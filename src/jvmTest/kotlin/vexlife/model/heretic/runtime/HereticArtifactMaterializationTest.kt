@@ -10,6 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import vexlife.artifact.ExactArtifactFile
+import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticProductIdentity
 
 class HereticArtifactMaterializationTest {
@@ -35,9 +36,11 @@ class HereticArtifactMaterializationTest {
             }
 
     @Test
-    fun currentCatalogReproducesTheCertifiedMaterializationPlanExactly() {
+    fun certified27BMaterializationPlanRemainsExactWhenExplicitlySelected() {
         val plan =
-            HereticArtifactMaterialization.plan()
+            HereticArtifactMaterialization.plan(
+                HereticModelCatalog.Models.Qwen27B,
+            )
 
         assertEquals(
             "808b82a2bd04b2bac362b5d0b7a1197aeea59e57",
@@ -70,6 +73,25 @@ class HereticArtifactMaterializationTest {
                     it.logicalPath
                 }
                 .sorted(),
+        )
+    }
+
+    @Test
+    fun ordinaryMaterializationDefaultsToTheFirstRun4BPlan() {
+        val plan =
+            HereticArtifactMaterialization.plan()
+
+        assertEquals(
+            HereticModelCatalog.FirstRunDefault.providerRevision,
+            plan.providerRevision,
+        )
+        assertEquals(
+            HereticModelCatalog.FirstRunDefault.totalBytes,
+            plan.totalBytes,
+        )
+        assertEquals(
+            HereticModelCatalog.FirstRunDefault.identity.artifactContentSetSha256,
+            plan.contentSetSha256,
         )
     }
 
@@ -239,7 +261,7 @@ class HereticArtifactMaterializationTest {
             plan.members.first()
         val modelPath =
             home.resolve(
-                HereticArtifactMaterialization.ModelRootRelativePath,
+                HereticArtifactMaterialization.FirstRunModelRootRelativePath,
             )
                 .resolve(
                     plan.providerRevision,
@@ -453,7 +475,7 @@ class HereticArtifactMaterializationTest {
             plan.members.first()
         val modelPath =
             home.resolve(
-                HereticArtifactMaterialization.ModelRootRelativePath,
+                HereticArtifactMaterialization.FirstRunModelRootRelativePath,
             )
                 .resolve(
                     plan.providerRevision,
