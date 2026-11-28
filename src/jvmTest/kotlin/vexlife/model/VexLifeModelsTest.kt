@@ -740,7 +740,7 @@ class VexLifeModelsTest {
                         owner.partnerServing(),
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -829,7 +829,7 @@ class VexLifeModelsTest {
                             ?.handle,
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -892,7 +892,7 @@ class VexLifeModelsTest {
                         owner.partnerServing(),
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -901,7 +901,7 @@ class VexLifeModelsTest {
                             .models
                             .single {
                                 it.handle ==
-                                    HereticModelCatalog.Models.Qwen27B.handle
+                                    HereticModelCatalog.FirstRunDefault.handle
                             }
                             .serving,
                     )
