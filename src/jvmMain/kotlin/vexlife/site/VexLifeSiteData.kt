@@ -62,7 +62,7 @@ object VexLifeSiteData {
                             },
                         standing = it.standing.name,
                         startsByDefault =
-                            it == HereticModelCatalog.recommendedFor(it.recommendedMemoryBytes),
+                            it == HereticModelCatalog.FirstRunDefault,
                         providerRepository = it.providerRepository,
                         providerRevision = it.providerRevision,
                     )
