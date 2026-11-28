@@ -14,7 +14,7 @@ import vexlife.model.heretic.HereticModelCatalog
  */
 object HereticArtifactDelivery {
     class Acquirer(
-        private val model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        private val model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
         private val transport: DirectHttpsArtifactDelivery.Transport =
             DirectHttpsArtifactDelivery.JdkTransport,
         private val onProgress: (

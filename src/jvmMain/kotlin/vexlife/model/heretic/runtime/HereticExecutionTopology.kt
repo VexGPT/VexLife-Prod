@@ -246,7 +246,7 @@ object HereticExecutionTopology {
      */
     fun observe(
         productHome: Path,
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
     ): Projection {
         require(productHome.isAbsolute) {
             "Heretic execution topology requires one absolute VexLife Home"

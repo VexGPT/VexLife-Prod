@@ -2461,21 +2461,6 @@
         "zh-Hant"
       ]
     },
-    "setup.status.model-recommended": {
-      "enHash": "8874a2845a73",
-      "langs": [
-        "ar",
-        "de",
-        "es",
-        "fr",
-        "hi",
-        "ja",
-        "ko",
-        "pt",
-        "zh",
-        "zh-Hant"
-      ]
-    },
     "setup.status.model-size-mismatch": {
       "enHash": "b929a65eed0f",
       "langs": [

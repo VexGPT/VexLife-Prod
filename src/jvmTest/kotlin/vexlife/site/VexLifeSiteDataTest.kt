@@ -12,6 +12,10 @@ class VexLifeSiteDataTest {
     fun everyOfferedModelAndTheAdmittedMacAreProjectedAsTheProductKnowsThem() {
         val data = VexLifeSiteData.form("a".repeat(40))
         assertEquals(HereticModelCatalog.Entries.map { it.handle }, data.models.map { it.handle })
+        assertEquals(
+            HereticModelCatalog.FirstRunDefault.handle,
+            data.models.single { it.startsByDefault }.handle,
+        )
         for ((model, entry) in data.models.zip(HereticModelCatalog.Entries)) {
             assertEquals(entry.totalBytes, model.downloadBytes)
             assertEquals(entry.recommendedMemoryBytes, model.recommendedMemoryBytes)

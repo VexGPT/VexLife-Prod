@@ -12,9 +12,11 @@ class HereticModelCatalogTest {
     private val gib = 1024L * 1024L * 1024L
 
     @Test
-    fun theCertified27BIsTheUnchangedDefaultAndTheOthersAreCandidates() {
+    fun certified27BRemainsLegacyCompatibleWhile4BIsTheFirstRunDefault() {
         val certified = HereticModelCatalog.Models.Qwen27B
-        assertEquals(HereticModelCatalog.Default, certified)
+        val legacyDefault = HereticModelCatalog.LegacyCertifiedDefault
+        assertEquals(certified, legacyDefault)
+        assertEquals(HereticModelCatalog.Models.Qwen4B, HereticModelCatalog.FirstRunDefault)
         assertEquals(HereticProductIdentity.Current, certified.identity)
         assertEquals(HereticArtifactCatalog.Members, certified.members)
         assertEquals(HereticArtifactCatalog.CertifiedBytes, certified.totalBytes)
@@ -75,9 +77,7 @@ class HereticModelCatalogTest {
             listOf("heretic-27b", "gpt-oss-20b", "heretic-9b", "heretic-4b"),
             HereticModelCatalog.Entries.map { it.handle },
         )
-        for (memory in listOf(8L, 16L, 24L, 32L, 64L)) {
-            assertTrue(HereticModelCatalog.recommendedFor(memory * gib) != oss, "$memory GiB")
-        }
+        assertTrue(HereticModelCatalog.FirstRunDefault != oss)
         assertEquals(
             HereticCompanionRepresentation.Profiles.Qwen27B,
             HereticModelCatalog.Models.Qwen27B.companionProfile,
@@ -147,14 +147,17 @@ class HereticModelCatalogTest {
     }
 
     @Test
-    fun aMacStartsWithTheLargestModelThatFitsItsMemory() {
-        assertEquals(HereticModelCatalog.Models.Qwen27B, HereticModelCatalog.recommendedFor(64 * gib))
-        assertEquals(HereticModelCatalog.Models.Qwen27B, HereticModelCatalog.recommendedFor(32 * gib))
-        assertEquals(HereticModelCatalog.Models.Qwen9B, HereticModelCatalog.recommendedFor(24 * gib))
-        assertEquals(HereticModelCatalog.Models.Qwen9B, HereticModelCatalog.recommendedFor(16 * gib))
-        assertEquals(HereticModelCatalog.Models.Qwen4B, HereticModelCatalog.recommendedFor(8 * gib))
-        assertEquals(HereticModelCatalog.Models.Qwen4B, HereticModelCatalog.recommendedFor(4 * gib))
-        assertEquals(HereticModelCatalog.Default, HereticModelCatalog.recommendedFor(null))
+    @Suppress("DEPRECATION")
+    fun firstRunAlwaysChoosesResponsive4BInsteadOfScalingUpWithMemory() {
+        for (memoryGiB in listOf<Long?>(null, 4L, 8L, 16L, 24L, 32L, 64L)) {
+            val bytes = memoryGiB?.times(gib)
+            assertEquals(
+                HereticModelCatalog.Models.Qwen4B,
+                HereticModelCatalog.recommendedFor(bytes),
+                "first-run model at $memoryGiB GiB",
+            )
+        }
+        assertEquals(HereticModelCatalog.Models.Qwen4B, HereticModelCatalog.FirstRunDefault)
         assertEquals(null, HereticModelCatalog.fits(HereticModelCatalog.Models.Qwen4B, null))
     }
 
@@ -169,10 +172,15 @@ class HereticModelCatalogTest {
         assertEquals(HereticModelCatalog.Models.Qwen9B.modelRef, nine.modelRef)
         assertEquals(HereticModelCatalog.Models.Qwen9B, HereticModelConfiguration.selected(nine))
         assertNotNull(HereticModelConfiguration.validate(nine, scope))
-        // The single-model-era value shape still reads as the certified default.
+        // Historical single-model-era formation can still name its exact legacy identity explicitly.
         assertEquals(
             HereticModelCatalog.Models.Qwen27B,
-            HereticModelConfiguration.selected(HereticModelConfiguration.pending(scope)),
+            HereticModelConfiguration.selected(
+                HereticModelConfiguration.pending(
+                    scope,
+                    HereticModelCatalog.LegacyCertifiedDefault,
+                ),
+            ),
         )
         runCatching {
                 HereticModelConfiguration.validate(nine.copy(modelRef = "model.not-offered"), scope)

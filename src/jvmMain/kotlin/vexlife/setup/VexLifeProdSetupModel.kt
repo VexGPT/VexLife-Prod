@@ -19,9 +19,9 @@ import vexlife.text.VexLifeText
  * (as HERETIC_ESTABLISHMENT_PENDING for that model), and Setup's ordinary Start/Set Up then
  * downloads and starts exactly that model.
  *
- * Resolution, most explicit first: the model chosen in this window, the model the Home chose, the
- * largest target-supported offering that fits this computer's memory. Choosing is not downloading
- * and not starting. A Home offering never implies runtime support on the current platform.
+ * Resolution, most explicit first: the model chosen in this window, the model the Home chose, then
+ * the Product's fast first-run 4B. Host memory remains useful fit information but never silently
+ * upgrades first run to a larger model. Choosing is not downloading or starting.
  */
 object VexLifeProdSetupModel {
     const val Schema = "vexlife-prod.setup-model/v1"
@@ -118,10 +118,7 @@ object VexLifeProdSetupModel {
                 ?: saved(
                     productHome,
                 )
-                ?: runtimeRealizations.recommendedFor(
-                    offerings = offered,
-                    totalMemoryBytes = totalMemoryBytes,
-                )
+                ?: HereticModelCatalog.FirstRunDefault
         val selected =
             requireNotNull(
                 candidate,
@@ -162,11 +159,8 @@ object VexLifeProdSetupModel {
                 totalMemoryBytes = totalMemoryBytes,
                 runtimeRealizations = runtimeRealizations,
             )
-        val recommended =
-            runtimeRealizations.recommendedFor(
-                offerings = offered,
-                totalMemoryBytes = totalMemoryBytes,
-            )
+        val firstRunDefault =
+            HereticModelCatalog.FirstRunDefault
         return Projection(
             schemaVersion = Schema,
             selected = selected.handle,
@@ -178,8 +172,6 @@ object VexLifeProdSetupModel {
                     val fits = HereticModelCatalog.fits(entry, totalMemoryBytes)
                     val fit =
                         when {
-                            entry == recommended && fits == true ->
-                                VexLifeText("setup.status.model-recommended")
                             fits == true -> VexLifeText("setup.status.model-fits")
                             memoryExpectation != null ->
                                 VexLifeText(
@@ -203,7 +195,7 @@ object VexLifeProdSetupModel {
                             ),
                         totalBytes = entry.totalBytes,
                         fits = fits,
-                        recommended = entry == recommended && fits == true,
+                        recommended = entry == firstRunDefault && fits == true,
                         standing = entry.standing.name,
                     )
                 },

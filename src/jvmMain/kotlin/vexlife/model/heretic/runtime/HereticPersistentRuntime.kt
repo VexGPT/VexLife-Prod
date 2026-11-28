@@ -233,8 +233,13 @@ object HereticPersistentRuntime {
         val pythonPath: String,
         val pythonEnvironmentRoot: String,
         val implementationIdentity: ImplementationIdentity,
-        /** The catalog model this runtime serves; its identity is what receipts must carry. */
-        val model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        /**
+         * The catalog model this runtime serves; its identity is what receipts must carry.
+         *
+         * The implicit value exists only for single-model-era compatibility. Product runtime
+         * formation passes the selected model explicitly.
+         */
+        val model: HereticModelCatalog.Entry = HereticModelCatalog.LegacyCertifiedDefault,
         /** Exact Product-owned mlx-lm prompt-cache entry limit for this runtime launch. */
         val promptCacheEntryLimit: Int = PromptCacheEntryLimit,
     )
