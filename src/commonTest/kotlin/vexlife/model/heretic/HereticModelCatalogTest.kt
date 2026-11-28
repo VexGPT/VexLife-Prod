@@ -78,9 +78,7 @@ class HereticModelCatalogTest {
             listOf("heretic-27b", "gpt-oss-20b", "heretic-9b", "heretic-4b"),
             HereticModelCatalog.Entries.map { it.handle },
         )
-        for (memory in listOf(8L, 16L, 24L, 32L, 64L)) {
-            assertTrue(HereticModelCatalog.recommendedFor(memory * gib) != oss, "$memory GiB")
-        }
+        assertTrue(HereticModelCatalog.FirstRunDefault != oss)
         assertEquals(
             HereticCompanionRepresentation.Profiles.Qwen27B,
             HereticModelCatalog.Models.Qwen27B.companionProfile,
