@@ -429,7 +429,7 @@ class HereticArtifactMaterializationTest {
                 observation.state,
             )
             assertEquals(
-                15_153_242_506L,
+                HereticModelCatalog.FirstRunDefault.totalBytes,
                 observation.totalBytes,
             )
             assertEquals(
