@@ -33,15 +33,32 @@ import vexlife.model.heretic.HereticProductIdentity
  */
 class DirectConversationStore(
     productHome: Path,
+    private val threadRef: String = DirectConversationIdentity.ThreadRef,
+    private val channelRef: String = DirectConversationIdentity.ChannelRef,
 ) {
     private var attemptIndex: DirectConversationAttemptIndex? =
         null
 
+    init {
+        requireSafeRef(
+            threadRef,
+            "threadRef",
+        )
+        requireSafeRef(
+            channelRef,
+            "channelRef",
+        )
+    }
+
     internal constructor(
         productHome: Path,
         attemptIndex: DirectConversationAttemptIndex,
+        threadRef: String = DirectConversationIdentity.ThreadRef,
+        channelRef: String = DirectConversationIdentity.ChannelRef,
     ) : this(
         productHome = productHome,
+        threadRef = threadRef,
+        channelRef = channelRef,
     ) {
         this.attemptIndex =
             attemptIndex
@@ -503,8 +520,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -644,8 +661,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -1405,7 +1422,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         )
 
     private val eventsDirectory: Path =
@@ -1414,7 +1431,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/events",
         )
 
@@ -1424,7 +1441,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/heads",
         )
 
@@ -1434,7 +1451,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/head.json",
         )
 
@@ -1451,7 +1468,7 @@ class DirectConversationStore(
             "runtime/thread-writer-locks/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 ".lock",
         )
 
@@ -3745,7 +3762,7 @@ class DirectConversationStore(
                 event.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 event.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 event.privacyClass ==
                 VexLifeConversationContract.PrivacyClass &&
                 event.content.isNotEmpty() &&
@@ -3937,7 +3954,7 @@ class DirectConversationStore(
                 head.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 head.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 semanticHash(
                     VexLifeConversationContract.HeadCore(
                         schemaVersion = head.schemaVersion,
@@ -4700,7 +4717,7 @@ class DirectConversationStore(
         "context/" +
             manifest.currentCompanionLineageRef +
             "/" +
-            DirectConversationIdentity.ThreadRef +
+            threadRef +
             "/" +
             turnRef +
             ".json"
@@ -4721,7 +4738,7 @@ class DirectConversationStore(
             ThreadWriterLeaseCore(
                 schemaVersion = ThreadWriterLeaseSchema,
                 companionLineageRef = manifest.currentCompanionLineageRef,
-                threadRef = DirectConversationIdentity.ThreadRef,
+                threadRef = threadRef,
                 instanceRef = instanceRef,
                 lockToken =
                     UUID.randomUUID()
@@ -4821,7 +4838,7 @@ class DirectConversationStore(
             lease.companionLineageRef !=
                 manifest.currentCompanionLineageRef ||
             lease.threadRef !=
-                DirectConversationIdentity.ThreadRef ||
+                threadRef ||
             lease.pid <=
                 0
         ) {
