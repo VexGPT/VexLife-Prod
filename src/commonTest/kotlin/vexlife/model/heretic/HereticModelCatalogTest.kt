@@ -14,8 +14,7 @@ class HereticModelCatalogTest {
     @Test
     fun certified27BRemainsLegacyCompatibleWhile4BIsTheFirstRunDefault() {
         val certified = HereticModelCatalog.Models.Qwen27B
-        @Suppress("DEPRECATION")
-        val legacyDefault = HereticModelCatalog.Default
+        val legacyDefault = HereticModelCatalog.LegacyCertifiedDefault
         assertEquals(certified, legacyDefault)
         assertEquals(HereticModelCatalog.Models.Qwen4B, HereticModelCatalog.FirstRunDefault)
         assertEquals(HereticProductIdentity.Current, certified.identity)
@@ -173,10 +172,15 @@ class HereticModelCatalogTest {
         assertEquals(HereticModelCatalog.Models.Qwen9B.modelRef, nine.modelRef)
         assertEquals(HereticModelCatalog.Models.Qwen9B, HereticModelConfiguration.selected(nine))
         assertNotNull(HereticModelConfiguration.validate(nine, scope))
-        // The single-model-era value shape still reads as the certified default.
+        // Historical single-model-era formation can still name its exact legacy identity explicitly.
         assertEquals(
             HereticModelCatalog.Models.Qwen27B,
-            HereticModelConfiguration.selected(HereticModelConfiguration.pending(scope)),
+            HereticModelConfiguration.selected(
+                HereticModelConfiguration.pending(
+                    scope,
+                    HereticModelCatalog.LegacyCertifiedDefault,
+                ),
+            ),
         )
         runCatching {
                 HereticModelConfiguration.validate(nine.copy(modelRef = "model.not-offered"), scope)
