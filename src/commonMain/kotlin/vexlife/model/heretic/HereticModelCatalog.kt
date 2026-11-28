@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
  * Source-owned catalog of the local Heretic models a person can choose.
  *
  * Why it exists now: while the Product offered one model, identity lived in one static owner and a
- * catalog would have been an unearned registry. Victor asked for selectable models (a quicker,
- * smaller model for Macs without high-end memory, beside the certified 27B), so offered models,
- * their exact bytes and their default are owned here.
+ * catalog would have been an unearned registry. Victor asked for selectable models and a fast,
+ * responsive first-run Companion. Offered models and their exact bytes are owned here; first-run
+ * choice is explicitly 4B, while larger models remain opt-in choices rather than RAM-derived defaults.
  *
  * The catalog answers: which models are offered, what each one's exact identity and bytes are,
  * where its files live in the Home, how much memory it wants, and how it stands. It does not own
@@ -597,8 +597,21 @@ object HereticModelCatalog {
         )
 
     /**
-     * What a Home without a choice gets: the certified model, unchanged from before the catalog.
+     * Product first-run default.
+     *
+     * A new Home should become responsive quickly and predictably. Host memory capacity does not
+     * silently upgrade first run to a larger model. People may explicitly choose 9B, 20B, or 27B
+     * later through the existing model-selection relationship.
      */
+    val FirstRunDefault: Entry = Qwen4BDefinition
+
+    /**
+     * Legacy single-model compatibility identity only.
+     *
+     * Historical values that omitted an explicit model were authored when the certified 27B was the
+     * only Product model. New setup/default selection MUST NOT use this value.
+     */
+    @Deprecated("Legacy certified-model compatibility only; first-run selection uses FirstRunDefault.")
     val Default: Entry = Qwen27BDefinition
 
     fun entry(modelRef: String): Entry? = Entries.firstOrNull { it.modelRef == modelRef }
@@ -621,21 +634,14 @@ object HereticModelCatalog {
     }
 
     /**
-     * The model a Home that has not chosen yet starts with on this Mac: the largest
-     * [Entry.autoRecommended] model that fits its memory (the certified 27B on a Mac like
-     * Victor's), the smallest such model when none fits, the certified default when memory is
-     * unknown. The person can choose any offered model.
+     * Deprecated predecessor policy.
+     *
+     * Memory-sized "largest model that fits" selection is retired for first run. This function
+     * remains only so historical callers cannot silently recover the old policy.
      */
-    fun recommendedFor(totalMemoryBytes: Long?): Entry {
-        if (totalMemoryBytes == null) return Default
-        val startable =
-            Entries.filter {
-                it.autoRecommended &&
-                    it.recommendedMemoryBytes != null
-            }
-        return startable.firstOrNull { fits(it, totalMemoryBytes) == true }
-            ?: startable.minBy { requireNotNull(it.recommendedMemoryBytes) }
-    }
+    @Deprecated("Largest-that-fits first-run policy is retired; use FirstRunDefault.")
+    @Suppress("UNUSED_PARAMETER")
+    fun recommendedFor(totalMemoryBytes: Long?): Entry = FirstRunDefault
 
     /**
      * A provider-published model shares the certified model's runtime relationship (adapter, class,
@@ -688,8 +694,9 @@ object HereticModelCatalog {
         ) {
             "content sets must be unique across models"
         }
-        require(Default.standing == Standing.CERTIFIED) { "the default model must be certified" }
-        require(Default.autoRecommended) { "the default model must be startable by default" }
+        require(Default.standing == Standing.CERTIFIED) { "the legacy certified default must remain certified" }
+        require(FirstRunDefault == Qwen4BDefinition) { "first-run model must remain the responsive 4B" }
+        require(FirstRunDefault.autoRecommended) { "the first-run model must be startable by default" }
     }
 }
 
