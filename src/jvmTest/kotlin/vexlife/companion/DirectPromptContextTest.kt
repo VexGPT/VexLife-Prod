@@ -4428,7 +4428,7 @@ class DirectPromptContextTest {
                         materialized.receipt.sourceReturnProtocolEnabled,
                     )
 
-                    DirectPromptContext.reverifyContinuity(
+                    DirectPromptContext.reverifyContinuityAt(
                         materialization = materialized,
                         conversationOwner = this,
                         prior = null,
