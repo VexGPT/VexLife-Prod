@@ -49,7 +49,7 @@ class VexLifeInferenceCurrentStateTest {
             VexLifeModels(
                 productHome = home,
                 servingModelRef = {
-                    HereticModelCatalog.Models.Qwen27B.modelRef
+                    HereticModelCatalog.FirstRunDefault.modelRef
                 },
                 totalMemoryBytes = {
                     16 * gib
@@ -165,11 +165,11 @@ class VexLifeInferenceCurrentStateTest {
                 )
 
             assertEquals(
-                "heretic-27b",
+                "heretic-4b",
                 current.inference.targeted?.handle,
             )
             assertEquals(
-                "heretic-27b",
+                "heretic-4b",
                 current.inference.serving?.handle,
             )
             assertEquals(
@@ -232,7 +232,7 @@ class VexLifeInferenceCurrentStateTest {
                 current.inference.targeted?.sourceKind,
             )
             assertEquals(
-                "heretic-27b",
+                "heretic-4b",
                 current.inference.serving?.handle,
             )
             assertEquals(
@@ -249,7 +249,7 @@ class VexLifeInferenceCurrentStateTest {
                 current.models.rows
                     .single {
                         it.handle ==
-                            "heretic-27b"
+                            "heretic-4b"
                     }
                     .targeted,
             )
