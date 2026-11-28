@@ -219,7 +219,7 @@ class FileHereticModelConfigurationStoreTest {
     }
 
     @Test
-    fun unsupportedPersistedModelDefaultsToCurrentRecommendedModelWithoutNeedingTheOldModel() {
+    fun unsupportedPersistedModelDefaultsToFast4BWithoutNeedingTheOldModel() {
         val parent =
             Files.createTempDirectory(
                 "vexlife-prod-model-selection-convergence-",
@@ -276,7 +276,7 @@ class FileHereticModelConfigurationStoreTest {
             )
             assertTrue(transition.writePerformed)
             assertEquals(
-                vexlife.model.heretic.HereticModelCatalog.Models.Qwen27B,
+                vexlife.model.heretic.HereticModelCatalog.Models.Qwen4B,
                 HereticModelConfiguration.selected(
                     transition.value,
                 ),
