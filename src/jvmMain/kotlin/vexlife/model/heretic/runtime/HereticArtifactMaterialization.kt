@@ -124,7 +124,7 @@ object HereticArtifactMaterialization {
 
 
     fun plan(
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
     ): Plan {
         val descriptors =
             model.members
