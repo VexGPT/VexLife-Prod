@@ -8,12 +8,15 @@ import kotlin.test.assertTrue
 import vexlife.artifact.DirectHttpsArtifactDelivery
 import vexlife.model.heretic.HereticArtifactCatalog
 import vexlife.model.heretic.HereticArtifactDeliveryCatalog
+import vexlife.model.heretic.HereticModelCatalog
 
 class HereticArtifactDeliveryTest {
     @Test
     fun acquirerDelegatesExactMemberBoundsToTheGenericDownloader() {
+        val model =
+            HereticModelCatalog.FirstRunDefault
         val member =
-            HereticArtifactCatalog.Members
+            model.members
                 .single {
                     it.filename ==
                         "generation_config.json"
@@ -33,6 +36,7 @@ class HereticArtifactDeliveryTest {
         try {
             val acquirer =
                 HereticArtifactDelivery.Acquirer(
+                    model = model,
                     transport =
                         DirectHttpsArtifactDelivery.Transport {
                             url,
@@ -69,7 +73,8 @@ class HereticArtifactDeliveryTest {
 
             assertEquals(
                 HereticArtifactDeliveryCatalog.channelFor(
-                    member.artifactRef,
+                    model = model,
+                    member = member,
                 )
                     .url,
                 openedUrl,
