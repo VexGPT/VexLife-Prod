@@ -236,6 +236,7 @@ class FileHereticModelConfigurationStore(
                         bindingScope(
                             currentManifest,
                         ),
+                        HereticModelCatalog.FirstRunDefault,
                     )
                 write(
                     currentManifest,
