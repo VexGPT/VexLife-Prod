@@ -611,8 +611,14 @@ object HereticModelCatalog {
      * Historical values that omitted an explicit model were authored when the certified 27B was the
      * only Product model. New setup/default selection MUST NOT use this value.
      */
-    @Deprecated("Legacy certified-model compatibility only; first-run selection uses FirstRunDefault.")
-    val Default: Entry = Qwen27BDefinition
+    val LegacyCertifiedDefault: Entry = Qwen27BDefinition
+
+    @Deprecated(
+        "Legacy certified-model compatibility only; first-run selection uses FirstRunDefault.",
+        ReplaceWith("HereticModelCatalog.FirstRunDefault"),
+    )
+    val Default: Entry
+        get() = LegacyCertifiedDefault
 
     fun entry(modelRef: String): Entry? = Entries.firstOrNull { it.modelRef == modelRef }
 
@@ -694,7 +700,9 @@ object HereticModelCatalog {
         ) {
             "content sets must be unique across models"
         }
-        require(Default.standing == Standing.CERTIFIED) { "the legacy certified default must remain certified" }
+        require(LegacyCertifiedDefault.standing == Standing.CERTIFIED) {
+            "the legacy certified default must remain certified"
+        }
         require(FirstRunDefault == Qwen4BDefinition) { "first-run model must remain the responsive 4B" }
         require(FirstRunDefault.autoRecommended) { "the first-run model must be startable by default" }
     }
