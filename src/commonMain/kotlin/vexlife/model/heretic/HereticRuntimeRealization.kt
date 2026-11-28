@@ -391,6 +391,15 @@ object HereticRuntimeRealization {
                 ) is Resolution.Supported
             }
 
+        /**
+         * Retired predecessor selector.
+         *
+         * Platform realization no longer scales the first-run model upward with host memory. The
+         * Product's explicit 4B first-run model must be admitted on the current target or first run
+         * is held rather than silently substituting a larger model.
+         */
+        @Deprecated("Memory-sized first-run model selection is retired; use FirstRunDefault.")
+        @Suppress("UNUSED_PARAMETER")
         fun recommendedFor(
             offerings: List<HereticModelCatalog.Entry>,
             totalMemoryBytes: Long?,
@@ -404,42 +413,14 @@ object HereticRuntimeRealization {
             ) {
                 "current target has no admitted Heretic runtime realization"
             }
-            val startable =
-                supported.filter {
-                    it.autoRecommended
-                }
+            val firstRun =
+                HereticModelCatalog.FirstRunDefault
             require(
-                startable.isNotEmpty(),
+                firstRun in supported,
             ) {
-                "current target has no auto-recommended Heretic runtime realization"
+                "current target does not admit the Product first-run 4B runtime realization"
             }
-
-            if (
-                totalMemoryBytes ==
-                    null
-            ) {
-                return HereticModelCatalog.Default
-                    .takeIf {
-                        it in
-                            startable
-                    }
-                    ?: startable.minBy {
-                        it.recommendedMemoryBytes
-                            ?: Long.MAX_VALUE
-                    }
-            }
-
-            return startable.firstOrNull {
-                HereticModelCatalog.fits(
-                    it,
-                    totalMemoryBytes,
-                ) ==
-                    true
-            }
-                ?: startable.minBy {
-                    it.recommendedMemoryBytes
-                        ?: Long.MAX_VALUE
-                }
+            return firstRun
         }
 
         fun resolve(
