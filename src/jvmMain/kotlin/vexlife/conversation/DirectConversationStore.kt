@@ -3763,6 +3763,8 @@ class DirectConversationStore(
                 manifest.currentCompanionLineageRef &&
                 event.threadRef ==
                 threadRef &&
+                event.channelRef ==
+                channelRef &&
                 event.privacyClass ==
                 VexLifeConversationContract.PrivacyClass &&
                 event.content.isNotEmpty() &&
