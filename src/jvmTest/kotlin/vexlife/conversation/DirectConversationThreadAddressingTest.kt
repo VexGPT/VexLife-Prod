@@ -197,14 +197,14 @@ class DirectConversationThreadAddressingTest {
             assertTrue(
                 Files.isRegularFile(
                     productHome.resolve(
-                        "context/thread-addressing-lineage/$threadA/turn.thread-addressing.preview-a.001.json",
+                        "context/companion-lineage.vexlife.thread-addressing-lineage/$threadA/turn.thread-addressing.preview-a.001.json",
                     ),
                 ),
             )
             assertTrue(
                 Files.isRegularFile(
                     productHome.resolve(
-                        "context/thread-addressing-lineage/$threadB/turn.thread-addressing.preview-b.001.json",
+                        "context/companion-lineage.vexlife.thread-addressing-lineage/$threadB/turn.thread-addressing.preview-b.001.json",
                     ),
                 ),
             )
@@ -275,7 +275,7 @@ class DirectConversationThreadAddressingTest {
             assertTrue(
                 Files.isRegularFile(
                     productHome.resolve(
-                        "conversations/thread-addressing-lineage/${DirectConversationIdentity.ThreadRef}/head.json",
+                        "conversations/companion-lineage.vexlife.thread-addressing-lineage/${DirectConversationIdentity.ThreadRef}/head.json",
                     ),
                 ),
             )
