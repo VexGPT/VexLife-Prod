@@ -5,6 +5,7 @@ import java.nio.file.Path
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -208,6 +209,15 @@ class DirectConversationThreadAddressingTest {
                     ),
                 ),
             )
+
+            assertFailsWith<IllegalArgumentException> {
+                DirectConversationStore(
+                    productHome = productHome,
+                    threadRef = threadA,
+                    channelRef = "channel.self-development.companion.wrong-preview-a",
+                )
+                    .current()
+            }
 
             assertNull(
                 DirectConversationStore(
