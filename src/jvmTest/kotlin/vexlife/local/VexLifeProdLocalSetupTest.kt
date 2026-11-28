@@ -21,8 +21,10 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeEffectBoundary
 import vexlife.model.heretic.HereticRuntimeQualification
+import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.HereticRuntimeState
 import vexlife.model.heretic.runtime.FileHereticModelConfigurationStore
+import vexlife.model.heretic.runtime.FileHereticRuntimeConfigurationStore
 import vexlife.model.heretic.runtime.HereticArtifactMaterialization
 import vexlife.model.heretic.runtime.HereticMacHostProfile
 import vexlife.model.heretic.runtime.HereticPersistentRuntime
@@ -758,6 +760,27 @@ class VexLifeProdLocalSetupTest {
                 HereticModelConfiguration.State.BoundProductModel,
                 result.modelConfigurationState,
             )
+            assertEquals(
+                2,
+                result.promptCacheEntryLimit,
+            )
+            assertEquals(
+                2,
+                FileHereticRuntimeConfigurationStore(
+                    home,
+                )
+                    .requireEffective(
+                        model = HereticModelCatalog.FirstRunDefault,
+                        realization =
+                            requireNotNull(
+                                HereticRuntimeRealization.resolve(
+                                    model = HereticModelCatalog.FirstRunDefault,
+                                    target = HereticRuntimeRealization.MacArm64,
+                                ),
+                            ),
+                    )
+                    .promptCacheEntries,
+            )
             assertEquals(HereticProductIdentity.Endpoint, result.endpoint)
             assertEquals(
                 "HELD_NOT_AVAILABLE",
@@ -1444,6 +1467,8 @@ class VexLifeProdLocalSetupTest {
                 second.visualEnvironmentDisposition,
             )
             assertEquals(first.productHome, second.productHome)
+            assertEquals(2, first.promptCacheEntryLimit)
+            assertEquals(2, second.promptCacheEntryLimit)
             assertEquals(homeBefore, Files.readString(home.resolve("config/home.json")))
             assertEquals(modelBefore, Files.readString(home.resolve("config/model.json")))
             assertEquals(
