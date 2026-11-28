@@ -161,9 +161,13 @@ object HereticModelConfiguration {
         val automaticActivation: Boolean,
     )
 
+    /**
+     * Legacy constructor compatibility keeps the old certified identity when no model is supplied.
+     * Current Product first-run selection passes [HereticModelCatalog.FirstRunDefault] explicitly.
+     */
     fun pending(
         homeIdentity: BindingScope,
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.LegacyCertifiedDefault,
     ): Value =
         formPending(
             homeIdentity = homeIdentity,
