@@ -56,6 +56,27 @@ class HereticRuntimeRealizationTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
+    fun runtimeRecommendationStaysOn4BRegardlessOfHostMemory() {
+        val resolver =
+            HereticRuntimeRealization.Resolver(
+                HereticRuntimeRealization.TargetSource {
+                    HereticRuntimeRealization.MacArm64
+                },
+            )
+
+        for (memoryGiB in listOf<Long?>(null, 8L, 16L, 32L, 64L)) {
+            assertEquals(
+                HereticModelCatalog.FirstRunDefault,
+                resolver.recommendedFor(
+                    offerings = HereticModelCatalog.Entries,
+                    totalMemoryBytes = memoryGiB?.times(1024L * 1024L * 1024L),
+                ),
+            )
+        }
+    }
+
+    @Test
     fun currentMacRuntimeIdentityAndRealizationMustMoveDeliberatelyTogether() {
         val realization =
             HereticRuntimeRealization.require(
