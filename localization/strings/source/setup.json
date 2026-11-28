@@ -6684,46 +6684,6 @@
       "setup.card"
     ]
   },
-  "setup.status.model-recommended": {
-    "strings": {
-      "en": {
-        "text": "recommended for this Mac"
-      },
-      "ja": {
-        "text": "この Mac におすすめ"
-      },
-      "zh": {
-        "text": "推荐用于这台 Mac"
-      },
-      "zh-Hant": {
-        "text": "推薦用於這台 Mac"
-      },
-      "ko": {
-        "text": "이 Mac에 권장"
-      },
-      "fr": {
-        "text": "recommandé pour ce Mac"
-      },
-      "de": {
-        "text": "für diesen Mac empfohlen"
-      },
-      "es": {
-        "text": "recomendado para este Mac"
-      },
-      "pt": {
-        "text": "recomendado para este Mac"
-      },
-      "ar": {
-        "text": "موصى به لهذا الـ Mac"
-      },
-      "hi": {
-        "text": "इस Mac के लिए सुझाया गया"
-      }
-    },
-    "surfaces": [
-      "setup.card"
-    ]
-  },
   "setup.status.model-fits": {
     "strings": {
       "en": {
