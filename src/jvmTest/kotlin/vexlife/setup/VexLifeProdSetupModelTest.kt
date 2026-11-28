@@ -39,7 +39,7 @@ class VexLifeProdSetupModelTest {
                     totalMemoryBytes = 16 * gib,
                     runtimeRealizations = resolver(),
                 )
-            assertEquals("heretic-9b", first.selected)
+            assertEquals("heretic-4b", first.selected)
             assertFalse(first.chosen)
             assertEquals(
                 HereticModelCatalog.Entries.map { it.handle },
@@ -47,9 +47,14 @@ class VexLifeProdSetupModelTest {
             )
             assertTrue(
                 first.models
-                    .first { it.handle == "heretic-9b" }
+                    .first { it.handle == "heretic-4b" }
                     .line
-                    .contains("recommended for this Mac")
+                    .contains("fits this Mac")
+            )
+            assertTrue(
+                first.models
+                    .single { it.handle == "heretic-4b" }
+                    .recommended,
             )
             assertTrue(
                 first.models
@@ -84,7 +89,7 @@ class VexLifeProdSetupModelTest {
     fun aMacBelowEveryModelIsNeverToldAModelIsRecommendedForIt() {
         val parent = Files.createTempDirectory("vexlife-setup-model-small-").toAbsolutePath()
         try {
-            // A 7 GiB Mac (the hosted macOS runner) is below the smallest model's 8 GiB.
+            // A 7 GiB Mac is below the first-run 4B model's established 8 GiB expectation.
             val observed =
                 VexLifeProdSetupModel.observe(
                     parent.resolve("new-home"),
