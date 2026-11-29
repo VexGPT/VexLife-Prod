@@ -154,6 +154,7 @@ internal object VexLifeFederatedContinuitySourceLocator {
 
     data class Result(
         val state: String,
+        val request: Request,
         val outcomes: List<ThreadOutcome>,
         val scannedThreadRefs: List<String>,
         val frontierThreadRefs: List<String>,
@@ -301,6 +302,7 @@ internal object VexLifeFederatedContinuitySourceLocator {
 
         return Result(
             state = state,
+            request = request,
             outcomes = outcomes,
             scannedThreadRefs =
                 scanned.map(
