@@ -141,6 +141,14 @@ object VexLifeWebP1 {
 
         /** Private mode: a conversation that isn't kept, apart from notes both agree to keep. */
         val ConversationPrivateCapability = VexWeb.CapabilityRef.of("conversation.private")
+        val ConversationSelectCapability =
+            VexWeb.CapabilityRef.of(
+                "conversation.select",
+            )
+        val ConversationStartNewCapability =
+            VexWeb.CapabilityRef.of(
+                "conversation.start-new-fresh",
+            )
 
         /** Persistent selected scope: choose one window (Engage) / release it (Stop). No capture. */
         val VisionSelectedScopeCapability =
@@ -1349,6 +1357,40 @@ object VexLifeWebP1 {
                 ),
         )
 
+    val ConversationSelection =
+        VexWebAuthoring.element(
+            element =
+                VexLifeWorkspaceBlueprint.ConversationSelection,
+            placement = VexWeb.Placement.InFlow,
+            depth = VexWeb.Depth.Chrome,
+            presentation = VexWeb.Presentation.Surface,
+            interactions =
+                setOf(
+                    VexWeb.Interaction.Change,
+                ),
+            binding =
+                VexWebAuthoring.capability(
+                    Refs.ConversationSelectCapability,
+                ),
+        )
+
+    val ConversationStartNew =
+        VexWebAuthoring.element(
+            element =
+                VexLifeWorkspaceBlueprint.ConversationStartNew,
+            placement = VexWeb.Placement.InFlow,
+            depth = VexWeb.Depth.Chrome,
+            presentation = VexWeb.Presentation.Surface,
+            interactions =
+                setOf(
+                    VexWeb.Interaction.Activate,
+                ),
+            binding =
+                VexWebAuthoring.capability(
+                    Refs.ConversationStartNewCapability,
+                ),
+        )
+
     val Vision =
         VexWebAuthoring.element(
             element = VexLifeWorkspaceBlueprint.Vision,
@@ -1402,6 +1444,8 @@ object VexLifeWebP1 {
                 listOf(
                     CompanionStatus,
                     CompanionMode,
+                    ConversationSelection,
+                    ConversationStartNew,
                     PrivateMode,
                     Vision,
                     CompanionViewSwitch,
