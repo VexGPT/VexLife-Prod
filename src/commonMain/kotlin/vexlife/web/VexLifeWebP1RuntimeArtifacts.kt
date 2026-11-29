@@ -4899,7 +4899,8 @@ object VexLifeWebP1RuntimeArtifacts {
                 const promptMemoryComponents =
                   (prompt.contextComponents ?? []).filter((component) =>
                     component.componentRef === 'component.vexlife-prod.prompt.memory-current-context' ||
-                    component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic'
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic' ||
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-cross-thread-accepted-semantic'
                   );
                 const dailyMemoryUsed =
                   promptMemoryComponents.some((component) =>
@@ -4907,6 +4908,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 const acceptedSemanticMemoryUsed =
                   promptMemoryComponents.some((component) =>
                     component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic');
+                const crossThreadSemanticMemoryUsed =
+                  promptMemoryComponents.some((component) =>
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-cross-thread-accepted-semantic');
                 const anyPromptMemoryUsed = promptMemoryComponents.length > 0;
 
                 const changes = [];
@@ -5134,6 +5138,22 @@ object VexLifeWebP1RuntimeArtifacts {
                       keyedText('workspace.label.context-memory-accepted-semantic')
                     );
                   }
+                  if (crossThreadSemanticMemoryUsed) {
+                    const sourceThreads = (prompt.crossThreadMemorySourceThreadRefs ?? []).map(String);
+                    const sourceStatements = (prompt.crossThreadMemoryStatementRefs ?? []).map(String);
+                    contextLine(
+                      ui.contextMemoryBody,
+                      sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence'),
+                      keyedText('workspace.label.context-memory-accepted-semantic')
+                    );
+                    if (sourceStatements.length > 0) {
+                      contextEvidenceDisclosure(
+                        ui.contextMemoryBody,
+                        keyedText('workspace.button.context-memory-show-reference'),
+                        sourceStatements.join('\n')
+                      );
+                    }
+                  }
                   contextLine(
                     ui.contextMemoryBody,
                     keyedText('workspace.description.context-memory-evidence'),
@@ -5240,6 +5260,49 @@ object VexLifeWebP1RuntimeArtifacts {
                   ui.contextConversationBody.append(card);
                 }
 
+                const federatedSourceThreads =
+                  (prompt.federatedConversationSourceThreadRefs ?? []).map(String);
+                const federatedSourceEvents =
+                  (prompt.federatedConversationSourceEventRefs ?? []).map(String);
+                const federatedFrontierThreads =
+                  (prompt.federatedConversationSourceFrontierThreadRefs ?? []).map(String);
+                const federatedFallbackThreads =
+                  (prompt.federatedConversationSourceFallbackThreadRefs ?? []).map(String);
+                const federatedGapThreads =
+                  (prompt.federatedConversationSourceGapThreadRefs ?? []).map(String);
+                if (prompt.federatedConversationSourceState) {
+                  contextLine(
+                    ui.contextConversationBody,
+                    [
+                      String(prompt.federatedConversationSourceState),
+                      ...federatedSourceThreads
+                    ].join(' · '),
+                    keyedText('workspace.label.context-conversation-source')
+                  );
+                  if (federatedSourceEvents.length > 0) {
+                    contextEvidenceDisclosure(
+                      ui.contextConversationBody,
+                      keyedText('workspace.button.context-conversation-show'),
+                      federatedSourceEvents.join('\n')
+                    );
+                  }
+                  if (
+                    Number(prompt.federatedConversationSourceFrontierThreadCount ?? 0) > 0 ||
+                    federatedFallbackThreads.length > 0 ||
+                    federatedGapThreads.length > 0
+                  ) {
+                    contextEvidenceDisclosure(
+                      ui.contextConversationBody,
+                      keyedText('workspace.label.context-memory-evidence'),
+                      [
+                        ...federatedFrontierThreads,
+                        ...federatedFallbackThreads,
+                        ...federatedGapThreads
+                      ].join('\n')
+                    );
+                  }
+                }
+
                 // Browser / reached context: exact historical content is intentionally not reconstructed.
                 ui.contextBrowserBody.replaceChildren();
                 ui.contextBrowserStatus.textContent = workspaceText(prompt.browserContextIncluded
@@ -5305,6 +5368,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   'foundational-field': 'workspace.label.context-component-foundation',
                   'memory-current-context': 'workspace.label.context-component-memory-daily',
                   'memory-current-accepted-semantic': 'workspace.label.context-component-memory-semantic',
+                  'memory-cross-thread-accepted-semantic': 'workspace.label.context-memory-accepted-semantic',
+                  'federated-conversation-source': 'workspace.label.context-conversation-source',
                   'capability-frame': 'workspace.label.context-component-capability-guide',
                   'current-state-envelope': 'workspace.label.context-component-current-state',
                   'capability-frame-current': 'workspace.label.context-component-capabilities-current',
