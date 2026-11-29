@@ -10,6 +10,7 @@ import java.util.Base64
 import kotlinx.serialization.Serializable
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexOwnedPath
 
@@ -58,6 +59,7 @@ internal class VexLifeFileBackedDenseSemanticBackend(
     @Serializable
     private data class GenerationRecord(
         val schemaVersion: String,
+        val threadRef: String = DirectConversationIdentity.ThreadRef,
         val sourceConversationHeadSha256: String?,
         val sourceConversationSequence: Long?,
         val fingerprintBindingRef: String,
@@ -593,6 +595,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         VexLifeContinuitySourceLocator.Generation =
         VexLifeContinuitySourceLocator.Generation(
             schemaVersion = schemaVersion,
+            threadRef =
+                threadRef,
             sourceConversationHeadSha256 =
                 sourceConversationHeadSha256,
             sourceConversationSequence =
@@ -652,6 +656,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         GenerationRecord =
         GenerationRecord(
             schemaVersion = schemaVersion,
+            threadRef =
+                threadRef,
             sourceConversationHeadSha256 =
                 sourceConversationHeadSha256,
             sourceConversationSequence =
