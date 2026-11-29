@@ -1382,7 +1382,7 @@ object FamilyBBuilderCanary {
                     primary.capabilityUses.any {
                         use ->
                         use.handle ==
-                            "self-context" &&
+                            "body" &&
                             use.action ==
                             "inspect"
                     }
@@ -1837,7 +1837,7 @@ object FamilyBBuilderCanary {
                 selfInspection.capabilityUses.any {
                     use ->
                     use.handle ==
-                        "self-context" &&
+                        "body" &&
                         use.action ==
                         "inspect"
                 }
@@ -2155,7 +2155,7 @@ object FamilyBBuilderCanary {
                             )
                             add(
                                 JsonPrimitive(
-                                    "Did bounded self-context explain current Working Focus / reopened-source standing without claiming semantic authority?",
+                                    "Did bounded body inspection explain current Working Focus / reopened-source standing without claiming semantic authority?",
                                 ),
                             )
                             add(
