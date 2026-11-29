@@ -159,7 +159,7 @@ internal object VexLifeReachDefinitions {
             ),
             Definition(
                 capabilityRef = SelfContextRef,
-                handle = "self-context",
+                handle = "body",
                 purpose =
                     "Inspect owner-returned evidence for this exact human turn when the current-state map is not enough: prompt " +
                         "receipt identity, component placement, Working Focus owner-currentness, held detail/source coordinates, " +
