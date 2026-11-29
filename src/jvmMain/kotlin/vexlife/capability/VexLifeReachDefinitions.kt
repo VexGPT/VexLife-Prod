@@ -29,6 +29,7 @@ internal object VexLifeReachDefinitions {
     }
 
     const val AtlasRef = "capability.vexlife.atlas.describe"
+    /** Host-side compatibility symbol only; Vex sees and requests [BodyState.Ref]. */
     const val SelfContextRef = BodyState.Ref
     const val WebRef = "capability.vexlife.web.read"
     const val RepositoryRef = "capability.vexlife.repository.read"
