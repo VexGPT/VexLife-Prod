@@ -777,6 +777,8 @@ object DirectCompanionTurn {
         capabilityOwners: VexLifeCapabilityBridge.OwnerBindings =
             VexLifeCapabilityBridge.OwnerBindings(),
         continuitySourceLocatorBackend: VexLifeContinuitySourceLocator.Backend? = null,
+        federatedContinuitySourceBackendProvider:
+            VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
         conversationAttemptIndex: DirectConversationAttemptIndex? = null,
         memoryHotPath: VexLifeCurrentMemoryHotPath? = null,
     ): Result =
@@ -863,6 +865,8 @@ object DirectCompanionTurn {
                         continuitySourceLocatorBackend != null,
                     continuitySourceLocatorBackend =
                         continuitySourceLocatorBackend,
+                    federatedContinuitySourceBackendProvider =
+                        federatedContinuitySourceBackendProvider,
                     conversationAttemptIndex =
                         conversationAttemptIndex,
                 ),
