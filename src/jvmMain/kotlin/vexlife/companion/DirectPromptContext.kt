@@ -1138,21 +1138,34 @@ object DirectPromptContext {
         contextProfile: VexLifeContextProfile.Effective? = null,
         memoryContext: VexLifeMemoryContract.Context? = null,
         memoryProviderSelection: VexLifeCurrentMemoryProviderSelection.Selection? = null,
+        conversationMemoryProviderSelection: VexLifeConversationMemoryProviderSelection.Selection? = null,
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
     ): ProviderPreparationPrefix {
         require(
-            memoryContext == null ||
-                memoryProviderSelection == null,
+            listOfNotNull(
+                memoryContext,
+                memoryProviderSelection,
+                conversationMemoryProviderSelection,
+            ).size <=
+                1,
         ) {
-            "provider preparation prefix accepts either one Memory context or one provider selection, not both"
+            "provider preparation prefix accepts one exact Memory source"
         }
 
         val memory =
-            memoryProviderSelection
-                ?.let(
-                    ::verifyMemoryProviderSelection,
-                )
+            conversationMemoryProviderSelection
+                ?.let {
+                    verifyConversationMemoryProviderSelection(
+                        selection = it,
+                        expectedReceivingThreadRef =
+                            it.receivingThreadRef,
+                    )
+                }
+                ?: memoryProviderSelection
+                    ?.let(
+                        ::verifyMemoryProviderSelection,
+                    )
                 ?: verifyMemoryContext(
                     memoryContext,
                 )
@@ -1258,6 +1271,26 @@ object DirectPromptContext {
                             systemPart(
                                 Section(
                                     ComponentRefs.MemoryCurrentAcceptedSemantic,
+                                    ComponentStability.STABLE,
+                                    requireNotNull(
+                                        block.content,
+                                    ),
+                                    block.sourceRefs,
+                                ),
+                            ),
+                        )
+                    }
+                memory
+                    ?.crossThreadAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.let {
+                        block ->
+                        add(
+                            systemPart(
+                                Section(
+                                    ComponentRefs.MemoryCrossThreadAcceptedSemantic,
                                     ComponentStability.STABLE,
                                     requireNotNull(
                                         block.content,
