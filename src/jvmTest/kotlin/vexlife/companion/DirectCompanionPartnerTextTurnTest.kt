@@ -19,6 +19,7 @@ import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeSemanticRelayContract
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.local.VexLifeProdLocalSetup
@@ -495,6 +496,209 @@ class DirectCompanionPartnerTextTurnTest {
                     .events
                     .isEmpty(),
                 "Partner text attachment hold must precede canonical Conversation mutation",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun customSelectedPartnerTurnStaysThreadLocalAndNeverInvokesCrossThreadPrivateContext() {
+        val home =
+            productHome()
+        val setup =
+            setup(
+                home,
+            )
+        val qualified =
+            qualifiedPartner()
+        val body =
+            resource(
+                "openai/responses-text.stream.txt",
+            )
+        var hostCalls =
+            0
+        var crossThreadMemoryCalls =
+            0
+        var federatedBackendCalls =
+            0
+        val executor =
+            VexLifePartnerHostEffect.Executor {
+                plan ->
+                hostCalls +=
+                    1
+                VexLifePartnerHostEffect.Result.Http(
+                    status = 200,
+                    body = body,
+                    providerRequestId = "req_partner_thread_private_fixture",
+                    receipt =
+                        VexLifePartnerHostEffect.receiptForHttp(
+                            plan = plan,
+                            status = 200,
+                            body = body,
+                        ),
+                )
+            }
+        val partner =
+            DirectCompanionTurn.PartnerTextTurn(
+                qualified = qualified,
+                executor = executor,
+                requestSemanticRelay =
+                    DirectCompanionTurn.SemanticRelayFactory {
+                        messageRef,
+                        originatorRef,
+                        recipientRefs,
+                        ->
+                        relay(
+                            messageRef = messageRef,
+                            originatorRef = originatorRef,
+                            originatorKind = "HUMAN",
+                            recipientRef = recipientRefs.single(),
+                            targetAudienceRef = "audience.vex",
+                        )
+                    },
+                responseSemanticRelay =
+                    DirectCompanionTurn.SemanticRelayFactory {
+                        messageRef,
+                        originatorRef,
+                        recipientRefs,
+                        ->
+                        relay(
+                            messageRef = messageRef,
+                            originatorRef = originatorRef,
+                            originatorKind = "AI",
+                            recipientRef = recipientRefs.single(),
+                            targetAudienceRef = "audience.person",
+                        )
+                    },
+            )
+        val address =
+            VexLifeConversationSelection.Address(
+                threadRef =
+                    "thread.self-development.partner-private-preview",
+                channelRef =
+                    "channel.self-development.companion.partner-private-preview",
+            )
+        val intent =
+            DirectCompanionTurn.Intent(
+                idempotencyKey =
+                    "send.self-development.partner-private-preview.001",
+                content =
+                    "Use the admitted Partner while remaining in this selected conversation.",
+                conversationAddress =
+                    address,
+                personContext =
+                    DirectPromptContext.PersonContext(
+                        replyLanguage = "en",
+                        replyLanguageName = "English",
+                        privateConversations = emptyList(),
+                    ),
+            )
+        val hooks =
+            DirectCompanionTurn.Hooks(
+                partnerTextTurn = partner,
+                conversationAddress = {
+                    VexLifeConversationSelection.LegacyDirect
+                },
+                conversationMemoryProviderSelectionAtCap = {
+                    _,
+                    _,
+                    _,
+                    ->
+                    crossThreadMemoryCalls +=
+                        1
+                    error(
+                        "Partner turn must not consume cross-thread private Memory selection",
+                    )
+                },
+                federatedContinuitySourceBackendProvider =
+                    vexlife.continuity.VexLifeFederatedContinuitySourceLocator.BackendProvider {
+                        federatedBackendCalls +=
+                            1
+                        error(
+                            "Partner turn must not consume cross-thread historical source backend",
+                        )
+                    },
+                now = {
+                    Instant.parse(
+                        "2026-11-29T22:50:00Z",
+                    )
+                },
+            )
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup = setup,
+                    intent = intent,
+                    hooks = hooks,
+                )
+
+            assertEquals(
+                1,
+                hostCalls,
+            )
+            assertEquals(
+                0,
+                crossThreadMemoryCalls,
+            )
+            assertEquals(
+                0,
+                federatedBackendCalls,
+            )
+            assertEquals(
+                address.threadRef,
+                result.promptContextReceipt.threadRef,
+            )
+            assertEquals(
+                emptyList(),
+                result.promptContextReceipt.crossThreadMemoryStatementRefs,
+            )
+            assertEquals(
+                emptyList(),
+                result.promptContextReceipt.crossThreadMemorySourceThreadRefs,
+            )
+            assertNull(
+                result.promptContextReceipt.crossThreadMemorySystemMessageSha256,
+            )
+            assertNull(
+                result.promptContextReceipt.federatedConversationSourceState,
+            )
+            assertEquals(
+                emptyList(),
+                result.promptContextReceipt.federatedConversationSourceThreadRefs,
+            )
+            assertEquals(
+                emptyList(),
+                result.promptContextReceipt.federatedConversationSourceEventRefs,
+            )
+            assertNull(
+                result.promptContextReceipt.federatedConversationSourceSystemMessageSha256,
+            )
+
+            val selected =
+                DirectConversationStore(
+                    productHome = home,
+                    threadRef = address.threadRef,
+                    channelRef = address.channelRef,
+                )
+                    .current()
+            assertEquals(
+                2,
+                selected.canonicalEvents.size,
+            )
+            assertNotNull(
+                selected.head,
+            )
+            assertNull(
+                DirectConversationStore(
+                    home,
+                )
+                    .current()
+                    .head,
+                "Partner turn frozen to custom address must not write the legacy direct thread",
             )
         } finally {
             home.parent
