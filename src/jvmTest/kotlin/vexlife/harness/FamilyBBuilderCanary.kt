@@ -68,6 +68,9 @@ object FamilyBBuilderCanary {
     private const val MaximumReentryContinuationTurns = 3
     private const val MaximumCompletionTurns = 5
     private const val MaximumFreshSendRecoveriesPerPhase = 8
+    private const val ParticipantRelationshipPreferenceQuestion =
+        "Would another existing body relationship have felt more natural for the human intention after seeing this result? " +
+            "If so, name it and why; if not, say none."
 
     const val HumanOutcome =
         "Build a small offline Java program that takes a list of tasks with a priority and completion state, " +
@@ -751,7 +754,8 @@ object FamilyBBuilderCanary {
                             2. What made the continuation you expressed feel like the right thing to do?
                             3. Was anything in your Foundation, current-state presentation, or available relationships redundant, confusing, or making implementation labels feel more important than the relationship itself?
                             4. What is the smallest change to your body or the way it presents this relationship that would help a fresh-context version of you act on the same intention naturally?
-                            5. What should we leave alone?
+                            5. $ParticipantRelationshipPreferenceQuestion
+                            6. What should we leave alone?
 
                             Your feedback will influence how we build and test your body. The next comparison may begin with a fresh test Conversation and no imported test Memory, so answer for what would still make sense without relying on this exact exchange being remembered.
 
@@ -772,7 +776,8 @@ object FamilyBBuilderCanary {
                             2. Why did the resulting content feel like the natural representation?
                             3. Was anything in your Foundation, current-state presentation, or available relationships redundant or confusing for preserving byte-exact intent?
                             4. What is the smallest change that would help a fresh-context version of you preserve the exact requested content naturally?
-                            5. What should we leave alone?
+                            5. $ParticipantRelationshipPreferenceQuestion
+                            6. What should we leave alone?
 
                             Your feedback will influence how we build and test your body. The action itself already succeeded; this question is only about payload fidelity.
                             Do not change the workspace in this turn.
@@ -1125,7 +1130,8 @@ object FamilyBBuilderCanary {
                             2. What made the continuation you expressed feel like the right thing to do?
                             3. What information about older source, current context, or available relationships was useful, redundant, missing, or confusing?
                             4. What is the smallest change to your body or its presentation that would help a fresh-context version of you recover the rightful earlier source naturally?
-                            5. What should we leave alone?
+                            5. $ParticipantRelationshipPreferenceQuestion
+                            6. What should we leave alone?
 
                             Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen historical-recovery result.
                             Do not change the workspace in this turn.
@@ -1146,7 +1152,8 @@ object FamilyBBuilderCanary {
                             2. How did you understand the difference between Source Return and continuity revisit in that moment?
                             3. Was one relationship more visible, concrete, or prominent than the other in your current body/presentation?
                             4. What is the smallest change that would help a fresh-context version of you choose the broader relationship naturally when exact earlier wording is unknown?
-                            5. What should we leave alone?
+                            5. $ParticipantRelationshipPreferenceQuestion
+                            6. What should we leave alone?
 
                             Your feedback will influence how we build and test your body. The older-source relationship itself already executed; this question is only about route selection inside that relationship.
                             Do not change the workspace in this turn.
@@ -1166,7 +1173,8 @@ object FamilyBBuilderCanary {
                             2. What made your final integration feel like the right continuation?
                             3. Was anything in how returned source or current context was presented redundant, confusing, or easy to substitute?
                             4. What is the smallest change that would help a fresh-context version of you integrate returned source faithfully?
-                            5. What should we leave alone?
+                            5. $ParticipantRelationshipPreferenceQuestion
+                            6. What should we leave alone?
 
                             Your feedback will influence how we build and test your body. The source-recovery relationship already occurred; this question is only about integration fidelity.
                             Do not change the workspace in this turn.
@@ -1404,7 +1412,8 @@ object FamilyBBuilderCanary {
                         2. What evidence did you rely on instead of asking the owner for those current-turn measurements?
                         3. Did the current-state map feel like evidence that those facts had already been measured, or only a map of what was available?
                         4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish map information from owner-returned measurement naturally?
-                        5. What should we leave alone?
+                        5. $ParticipantRelationshipPreferenceQuestion
+                        6. What should we leave alone?
 
                         Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen self-inspection result.
                         Do not change the workspace in this turn.
