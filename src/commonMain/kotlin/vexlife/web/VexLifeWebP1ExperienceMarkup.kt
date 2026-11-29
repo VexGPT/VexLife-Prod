@@ -326,6 +326,11 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
             <option value="PRIVATE" data-vex-text="workspace.status.private-active">workspace.status.private-active</option>
             <option value="LAB" data-vex-text="workspace.label.companion-mode-labs">workspace.label.companion-mode-labs</option>
           </select>
+          <div class="conversation-navigation" id="conversation-navigation" hidden>
+            <label class="visually-hidden" for="conversation-choice" data-vex-text="workspace.label.companion-mode-conversation">workspace.label.companion-mode-conversation</label>
+            <select class="conversation-choice" data-vex-ref="${VexLifeWebP1.ConversationSelection.identity.ref}" id="conversation-choice" data-vex-aria-label="workspace.label.companion-mode-conversation" aria-label="workspace.label.companion-mode-conversation"></select>
+            <button class="outline-button conversation-new" type="button" data-vex-ref="${VexLifeWebP1.ConversationStartNew.identity.ref}" id="conversation-new" data-vex-title="workspace.label.companion-mode-conversation" title="workspace.label.companion-mode-conversation"><span aria-hidden="true">＋</span><span data-vex-text="workspace.label.companion-mode-conversation">workspace.label.companion-mode-conversation</span></button>
+          </div>
         </div>
         <p class="companion-status" data-vex-ref="${VexLifeWebP1.CompanionStatus.identity.ref}" id="companion-status" role="status" aria-live="polite">
           <span class="status-dot" aria-hidden="true"></span>
