@@ -2429,6 +2429,33 @@ object DirectPromptContext {
             "direct continuity Conversation context projection exceeds remaining prompt attention"
         }
 
+        val federatedConversationSource =
+            federatedConversationSourceProjection
+                ?.let(
+                    ::verifyFederatedConversationSourceProjection,
+                )
+                ?.also {
+                    require(
+                        currentRequest.threadRef !in
+                            it.returnedThreadRefs
+                    ) {
+                        "federated Conversation source must not rehydrate the receiving thread"
+                    }
+                }
+        val afterFederatedConversationSource =
+            afterConversationContextProjection -
+                (
+                    federatedConversationSource
+                        ?.estimatedSystemMessageTokens
+                        ?: 0
+                    )
+        require(
+            afterFederatedConversationSource >=
+                0
+        ) {
+            "federated Conversation source exceeds remaining prompt attention"
+        }
+
         val sourceReturnRequestContent =
             sourceReturnDiscovery
                 ?.takeIf {
@@ -2443,7 +2470,7 @@ object DirectPromptContext {
                         )
                 }
         val afterSourceReturnRequest =
-            afterConversationContextProjection -
+            afterFederatedConversationSource -
                 (
                     sourceReturnRequestContent
                         ?.let(
