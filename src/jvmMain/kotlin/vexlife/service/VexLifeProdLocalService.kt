@@ -8242,6 +8242,10 @@ class VexLifeProdLocalService private constructor(
                 receipt.federatedConversationSourceThreadRefs,
             federatedConversationSourceEventRefs =
                 receipt.federatedConversationSourceEventRefs,
+            federatedConversationSourceBoundedOutTurnRefs =
+                receipt.federatedConversationSourceBoundedOutTurnRefs,
+            federatedConversationSourceBoundedOutThreadRefs =
+                receipt.federatedConversationSourceBoundedOutThreadRefs,
             federatedConversationSourceFrontierThreadRefs =
                 receipt.federatedConversationSourceFrontierThreadRefs,
             federatedConversationSourceFrontierThreadCount =
