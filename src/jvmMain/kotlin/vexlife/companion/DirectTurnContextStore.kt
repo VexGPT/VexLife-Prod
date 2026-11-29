@@ -34,7 +34,8 @@ import vexlife.model.VexLifeModelSourceProjection
  */
 class DirectTurnContextStore(
     productHome: Path,
-    private val threadRef: String = threadRef,
+    private val threadRef: String =
+        DirectConversationIdentity.ThreadRef,
 ) {
     companion object {
         const val Schema =
