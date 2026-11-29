@@ -699,6 +699,8 @@ object DirectCompanionTurn {
         val materialization: DirectPromptContext.Materialization,
         val memoryContext: VexLifeMemoryContract.Context,
         val promptResidentMemoryStatementRefs: Set<String>,
+        val federatedConversationSourceProjection:
+            VexLifeFederatedConversationSourceProjection.Projection?,
         val workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant>,
         val workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant>,
         val workspaceCheckRuntimeRef: String?,
@@ -2962,6 +2964,8 @@ object DirectCompanionTurn {
                 sourceReturnDiscovery = sourceReturnDiscovery,
                 conversationContextPreparation =
                     conversationContextPreparation,
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 foundationalField = foundationalField,
             contextProfile = contextProfile,
                 conversationExtentIncluded = true,
@@ -3035,6 +3039,8 @@ object DirectCompanionTurn {
             materialization = materialization,
             memoryContext = selectedMemory,
             promptResidentMemoryStatementRefs = promptResidentMemoryStatementRefs,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             workspaceEffectGrants = workspaceEffectGrants,
             workspaceCheckGrants = workspaceCheckGrants,
             workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
