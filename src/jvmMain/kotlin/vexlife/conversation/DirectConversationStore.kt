@@ -84,7 +84,7 @@ class DirectConversationStore(
             "vexlife.thread-writer-lease/v1"
 
         const val AddressSchema =
-            "vexlife-prod.direct-conversation-address/v1"
+            "vexlife.lived-companion-address/v1"
 
         private const val InstancePrefix =
             "instance.vexlife.local-process"
