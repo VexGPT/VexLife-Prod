@@ -517,13 +517,25 @@ object VexLifeWebP1 {
 
     val SourceTemplateFamily = blueprintSurface(VexLifeWorkspaceBlueprint.SourceTemplateFamily)
 
-    val ArchivesTimeline = blueprintSurface(VexLifeWorkspaceBlueprint.ArchivesTimeline)
+    val ArchivesThreads =
+        blueprintSurface(
+            VexLifeWorkspaceBlueprint.ArchivesThreads,
+        )
+
+    val ArchivesTimeline =
+        blueprintSurface(
+            VexLifeWorkspaceBlueprint.ArchivesTimeline,
+        )
 
     val Archives =
         blueprintSurface(
             element = VexLifeWorkspaceBlueprint.Archives,
             placement = VexWeb.Placement.FillAvailable,
-            children = listOf(ArchivesTimeline),
+            children =
+                listOf(
+                    ArchivesThreads,
+                    ArchivesTimeline,
+                ),
         )
 
     val VexContextProfileBadge =
