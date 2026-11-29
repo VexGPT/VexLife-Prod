@@ -161,6 +161,48 @@ class VexLifeCurrentMemoryThreadAddressingTest {
                 emptyList(),
                 customAccepted.statements,
             )
+
+            val selected =
+                VexLifeCurrentMemoryProviderSelection.read(
+                    productHome = productHome,
+                    threadRef = customThread,
+                )
+            assertEquals(
+                0,
+                selected.estimatedSelectedTokens,
+            )
+            assertEquals(
+                listOf(
+                    "NO_COMMITTED_DAILY_MEMORY",
+                ),
+                selected.dailyContext.reasons,
+            )
+            assertEquals(
+                emptyList(),
+                selected.currentAcceptedSemanticBlock.statementRefs,
+            )
+
+            val hotPath =
+                VexLifeCurrentMemoryHotPath(
+                    productHome = productHome,
+                    threadRef = customThread,
+                )
+            val hotSelection =
+                hotPath.readSelection()
+            assertEquals(
+                0,
+                hotSelection.estimatedSelectedTokens,
+            )
+            assertEquals(
+                emptyList(),
+                hotSelection.currentAcceptedSemanticBlock.statementRefs,
+            )
+            assertEquals(
+                1,
+                hotPath
+                    .diagnostics()
+                    .canonicalRebuildCount,
+            )
         } finally {
             parent
                 .toFile()
