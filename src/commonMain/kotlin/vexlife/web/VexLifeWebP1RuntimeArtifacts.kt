@@ -15,6 +15,7 @@ import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.person.VexLifePersonSettings
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
@@ -8220,7 +8221,9 @@ object VexLifeWebP1RuntimeArtifacts {
                       method: 'POST',
                       headers: { accept: 'application/json', 'content-type': 'application/json' },
                       body: JSON.stringify({
-                        controlRef: allowed ? 'ALLOW' : 'EXCLUDE',
+                        controlRef: allowed
+                          ? ${jsString(VexLifeConversationHistoricalReachFamily.ControlAllow)}
+                          : ${jsString(VexLifeConversationHistoricalReachFamily.ControlExclude)},
                         threadRef
                       })
                     }
