@@ -15,6 +15,7 @@ import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.person.VexLifePersonSettings
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.voiceinput.VexLifeVoiceInputFamily
@@ -580,6 +581,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 viewport: root.querySelector('.viewport'),
                 archives: byRef(${jsString(VexLifeWebP1.Archives.identity.ref)}),
                 archivesSummary: byId('archives-summary'),
+                archivesThreads: byRef(${jsString(VexLifeWebP1.ArchivesThreads.identity.ref)}),
                 archivesTimeline: byRef(${jsString(VexLifeWebP1.ArchivesTimeline.identity.ref)}),
                 vexContext: byRef(${jsString(VexLifeWebP1.VexContext.identity.ref)}),
                 contextProfileBadge: byId('context-profile-badge'),
@@ -4379,11 +4381,79 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (app === apps.vexContext) renderVexContext();
               };
 
+              const conversationAddressKey = (threadRef, channelRef) =>
+                String(threadRef ?? '') + '|' + String(channelRef ?? '');
+
+              const selectedConversationAddressKey = () =>
+                conversationAddressKey(
+                  state.conversationNavigation?.selectedThreadRef,
+                  state.conversationNavigation?.selectedChannelRef
+                );
+
+              const conversationOptionLabel = (entry) => {
+                const base = workspaceText('workspace.label.companion-mode-conversation');
+                const formedAt = String(entry?.formedAt ?? '');
+                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
+                const time = new Date(formedAt).toLocaleString(
+                  document.documentElement.lang || undefined,
+                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+                );
+                return base + ' · ' + time;
+              };
+
               const archiveDayKey = (date) =>
                 date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 
               const renderArchives = () => {
                 if (!ui.archivesTimeline) return;
+
+                if (ui.archivesThreads) {
+                  const navigation = state.conversationNavigation;
+                  const selectedKey = conversationAddressKey(
+                    navigation?.selectedThreadRef,
+                    navigation?.selectedChannelRef
+                  );
+                  const disabled =
+                    state.conversationNavigationInFlight ||
+                    state.sendInFlight ||
+                    state.conversationTurn?.display?.active ||
+                    state.privateInFlight ||
+                    Boolean(state.vexLabsInFlight);
+                  const threadItems = (navigation?.conversations ?? []).map((entry) => {
+                    const item = document.createElement('li');
+                    item.className = 'archives-thread';
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.threadRef = String(entry.threadRef ?? '');
+                    button.dataset.channelRef = String(entry.channelRef ?? '');
+                    button.setAttribute(
+                      'aria-current',
+                      String(
+                        conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey
+                      )
+                    );
+                    button.disabled = disabled;
+                    const label = document.createElement('span');
+                    label.className = 'archives-thread-label';
+                    label.textContent = conversationOptionLabel(entry);
+                    const meta = document.createElement('span');
+                    meta.className = 'archives-thread-meta';
+                    meta.textContent = String(entry.threadRef ?? '');
+                    button.append(label, meta);
+                    button.addEventListener('click', () => {
+                      if (button.disabled) return;
+                      void applyConversationNavigationControl({
+                        controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
+                        threadRef: button.dataset.threadRef,
+                        channelRef: button.dataset.channelRef
+                      });
+                    });
+                    item.append(button);
+                    return item;
+                  });
+                  ui.archivesThreads.replaceChildren(...threadItems);
+                }
+
                 const messages = (state.conversation?.messages ?? []).filter((message) => !Number.isNaN(Date.parse(message.formedAt)));
                 if (!messages.length) {
                   ui.archivesSummary.textContent = workspaceText('workspace.description.archives-empty');
@@ -6621,26 +6691,6 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.lowMemoryAlert.setAttribute('aria-checked', 'false');
                 ui.lowMemoryAlert.disabled = true;
                 ui.alertThreshold.textContent = workspaceText('workspace.status.low-memory-not-connected');
-              };
-
-              const conversationAddressKey = (threadRef, channelRef) =>
-                String(threadRef ?? '') + '|' + String(channelRef ?? '');
-
-              const selectedConversationAddressKey = () =>
-                conversationAddressKey(
-                  state.conversationNavigation?.selectedThreadRef,
-                  state.conversationNavigation?.selectedChannelRef
-                );
-
-              const conversationOptionLabel = (entry) => {
-                const base = workspaceText('workspace.label.companion-mode-conversation');
-                const formedAt = String(entry?.formedAt ?? '');
-                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
-                const time = new Date(formedAt).toLocaleString(
-                  document.documentElement.lang || undefined,
-                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-                );
-                return base + ' · ' + time;
               };
 
               const renderConversationNavigation = () => {
