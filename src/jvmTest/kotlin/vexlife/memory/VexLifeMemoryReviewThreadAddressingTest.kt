@@ -375,14 +375,19 @@ class VexLifeMemoryReviewThreadAddressingTest {
                             threadRef,
                     ),
             )
-            assertNull(
+            val legacyCoordinates =
                 VexLifeCurrentMemoryReader
-                    .readCurrentScoreStatementBinding(
-                        productHome = productHome,
-                        statementRef =
-                            recovered.statementRef,
-                    ),
+                    .readCurrentScoreCoordinates(
+                        productHome,
+                    )
+            assertEquals(
+                emptyList(),
+                legacyCoordinates.currentStatementRefs,
                 "recovered custom-thread Score statement must not leak into legacy thread",
+            )
+            assertNull(
+                legacyCoordinates.semanticAuthorityHeadSha256,
+                "custom-thread recovery must not establish legacy semantic authority",
             )
         } finally {
             parent
