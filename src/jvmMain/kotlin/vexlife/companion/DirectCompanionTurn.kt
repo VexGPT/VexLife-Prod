@@ -1503,6 +1503,98 @@ object DirectCompanionTurn {
         }
     }
 
+    private fun prepareFederatedConversationSource(
+        productHome: Path,
+        currentRequest: DirectConversationStore.Event,
+        ordinaryPrompt: ContinuityPromptSelection,
+        conversationContextPreparation: DirectConversationContextProjection.Prepared?,
+        hooks: Hooks,
+    ): VexLifeFederatedConversationSourceProjection.Projection? {
+        val backendProvider =
+            hooks.federatedContinuitySourceBackendProvider
+                ?: return null
+        DirectConversationContextProjection.cueOrNull(
+            currentRequest.content,
+        )
+            ?: return null
+        val queryTerms =
+            DirectConversationContextProjection.queryTerms(
+                currentRequest.content,
+            )
+        if (
+            queryTerms.isEmpty()
+        ) {
+            return null
+        }
+        val remainingAfterOrdinary =
+            ordinaryPrompt.materialization.receipt.inputTokenBudget -
+                ordinaryPrompt.materialization.receipt.providerMaterializedInputTokenEstimate
+        require(
+            remainingAfterOrdinary >=
+                0
+        ) {
+            "ordinary direct prompt exceeded its admitted input budget before federated source preparation"
+        }
+        val sameThreadHistoricalTokens =
+            conversationContextPreparation
+                ?.let {
+                    prepared ->
+                    DirectConversationContextProjection.project(
+                        prepared = prepared,
+                        availableTokens =
+                            remainingAfterOrdinary,
+                    )
+                        .estimatedSystemMessageTokens
+                }
+                ?: 0
+        val availableTokens =
+            minOf(
+                VexLifeContextRevisit.MaximumTokens,
+                maxOf(
+                    0,
+                    remainingAfterOrdinary -
+                        sameThreadHistoricalTokens,
+                ),
+            )
+        val speakerScope =
+            when (
+                DirectConversationContextProjection.speakerScope(
+                    currentRequest.content,
+                )
+            ) {
+                DirectConversationSourceReturn.HumanSpeaker ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.HUMAN
+
+                DirectConversationSourceReturn.VexSpeaker ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.VEX
+
+                else ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.ANY
+            }
+        val result =
+            VexLifeFederatedContinuitySourceLocator.locate(
+                productHome = productHome,
+                request =
+                    VexLifeFederatedContinuitySourceLocator.Request(
+                        queryTerms =
+                            queryTerms,
+                        speakerScope =
+                            speakerScope,
+                        excludedThreadRefs =
+                            setOf(
+                                currentRequest.threadRef,
+                            ),
+                    ),
+                backendProvider =
+                    backendProvider,
+            )
+        return VexLifeFederatedConversationSourceProjection.project(
+            result = result,
+            availableTokens =
+                availableTokens,
+        )
+    }
+
     private fun performProviderTurn(
         conversationOwner: DirectConversationStore.Locked,
         productHome: Path,
@@ -1593,6 +1685,8 @@ object DirectCompanionTurn {
             sourceReturnProtocolEnabled: Boolean,
             sourceReturnDiscovery: DirectConversationSourceReturn.Discovery? = null,
             conversationContextPreparation: DirectConversationContextProjection.Prepared? = null,
+            federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+                null,
         ): ContinuityPromptSelection =
             materializeContinuityPrompt(
                 conversationOwner = conversationOwner,
@@ -1619,6 +1713,8 @@ object DirectCompanionTurn {
                         hooks = hooks,
                         threadRef = currentRequest.threadRef,
                     ),
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 workingContinuityContext =
                     workingContinuityContext,
                 workingCycleRecovery =
@@ -1684,11 +1780,22 @@ object DirectCompanionTurn {
             } else {
                 null
             }
+        val federatedConversationSourceProjection =
+            prepareFederatedConversationSource(
+                productHome = productHome,
+                currentRequest = currentRequest,
+                ordinaryPrompt = ordinaryInitialPrompt,
+                conversationContextPreparation =
+                    conversationContextPreparation,
+                hooks = hooks,
+            )
         val initialSourceReturnProtocolEnabled =
             ordinarySourceReturnProtocolEnabled
         val initialPrompt =
             if (
                 conversationContextPreparation ==
+                    null &&
+                federatedConversationSourceProjection ==
                     null
             ) {
                 ordinaryInitialPrompt
@@ -1698,6 +1805,8 @@ object DirectCompanionTurn {
                         initialSourceReturnProtocolEnabled,
                     conversationContextPreparation =
                         conversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        federatedConversationSourceProjection,
                 )
             }
         val initialWorkingContinuity =
@@ -1764,6 +1873,8 @@ object DirectCompanionTurn {
                 initialSourceReturnProtocolEnabled,
             conversationContextPreparation =
                 conversationContextPreparation,
+            federatedConversationSourceProjection =
+                initialPrompt.federatedConversationSourceProjection,
             foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
             capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
