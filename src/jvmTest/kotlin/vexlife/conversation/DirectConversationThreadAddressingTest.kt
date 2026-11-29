@@ -235,6 +235,124 @@ class DirectConversationThreadAddressingTest {
     }
 
     @Test
+    fun volatileAttemptIndexesRemainBoundToOneExactThread() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-thread-attempt-index-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val threadA =
+            "thread.self-development.index-preview-a"
+        val channelA =
+            "channel.self-development.companion.index-preview-a"
+        val threadB =
+            "thread.self-development.index-preview-b"
+        val channelB =
+            "channel.self-development.companion.index-preview-b"
+
+        try {
+            home(
+                productHome,
+            )
+            val indexA =
+                DirectConversationAttemptIndex(
+                    threadRef = threadA,
+                )
+            val indexB =
+                DirectConversationAttemptIndex(
+                    threadRef = threadB,
+                )
+            val storeA =
+                DirectConversationStore(
+                    productHome = productHome,
+                    attemptIndex = indexA,
+                    threadRef = threadA,
+                    channelRef = channelA,
+                )
+            val storeB =
+                DirectConversationStore(
+                    productHome = productHome,
+                    attemptIndex = indexB,
+                    threadRef = threadB,
+                    channelRef = channelB,
+                )
+
+            indexA.rebuild(
+                storeA.current(),
+            )
+            indexB.rebuild(
+                storeB.current(),
+            )
+
+            completeTurn(
+                store = storeA,
+                productHome = productHome,
+                token = "index-preview-a",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-29T17:10:00Z",
+                    ),
+            )
+            completeTurn(
+                store = storeB,
+                productHome = productHome,
+                token = "index-preview-b",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-29T17:20:00Z",
+                    ),
+            )
+
+            val generationA =
+                (
+                    indexA.load() as
+                        DirectConversationAttemptIndex.Load.Ready
+                    )
+                    .generation
+            val generationB =
+                (
+                    indexB.load() as
+                        DirectConversationAttemptIndex.Load.Ready
+                    )
+                    .generation
+            assertEquals(
+                threadA,
+                generationA.threadRef,
+            )
+            assertEquals(
+                threadB,
+                generationB.threadRef,
+            )
+            assertNotEquals(
+                generationA.sourceConversationHeadSha256,
+                generationB.sourceConversationHeadSha256,
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                DirectConversationStore(
+                    productHome = productHome,
+                    attemptIndex = indexA,
+                    threadRef = threadB,
+                    channelRef = channelB,
+                )
+            }
+            assertFailsWith<IllegalArgumentException> {
+                indexB.rebuild(
+                    storeA.current(),
+                )
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun legacyDefaultAddressRemainsTheExactExistingDirectConversation() {
         val parent =
             Files.createTempDirectory(
