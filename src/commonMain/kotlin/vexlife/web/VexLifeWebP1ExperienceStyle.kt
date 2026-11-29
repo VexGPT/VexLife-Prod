@@ -435,7 +435,7 @@ svg { display: block; }
 }
 .archives-thread { flex: 0 0 min(260px, 72vw); }
 .archives-thread button {
-  width: 100%; min-height: 56px; display: grid; gap: 3px; text-align: left;
+  width: 100%; min-height: 56px; display: grid; gap: calc(var(--space-1) * 0.75); text-align: left;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
   background: var(--bg-surface); color: var(--text-primary);
