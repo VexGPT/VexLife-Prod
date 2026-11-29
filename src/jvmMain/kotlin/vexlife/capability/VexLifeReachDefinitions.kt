@@ -161,10 +161,10 @@ internal object VexLifeReachDefinitions {
                 capabilityRef = SelfContextRef,
                 handle = "self-context",
                 purpose =
-                    "Inspect the exact prompt/body evidence this human turn already holds: prompt " +
-                        "receipt identity, component placement/currentness, Working Focus standing, " +
-                        "held detail/source coordinates and bounded provider token/cache/timing facts. " +
-                        "This reads no source content and exposes no private reasoning.",
+                    "Inspect owner-returned evidence for this exact human turn when the current-state map is not enough: prompt " +
+                        "receipt identity, component placement, Working Focus owner-currentness, held detail/source coordinates, " +
+                        "and bounded provider token/cache/timing facts. Use this relationship for measured current-turn evidence " +
+                        "instead of inferring those facts from the current-state map. It reads no source content and exposes no private reasoning.",
                 defaultStage = VexLifeCapabilityAtlas.Stage.EXECUTABLE,
                 roleRefs = Roles,
                 platformRefs = Platforms,
@@ -181,7 +181,7 @@ internal object VexLifeReachDefinitions {
                         Action(
                             action = "inspect",
                             purpose =
-                                "Read bounded evidence for what this current human turn is carrying now.",
+                                "Read bounded owner evidence for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond the current-state map.",
                             arguments = emptyList(),
                             exampleArguments = "{}",
                             returns =
