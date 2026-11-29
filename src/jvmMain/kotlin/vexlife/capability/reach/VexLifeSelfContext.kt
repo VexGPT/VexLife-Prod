@@ -6,7 +6,7 @@ import vexlife.companion.DirectPromptContext
 import vexlife.companion.DirectWorkingFocus
 
 /**
- * Read-only Self-Inspection projection for one active human turn.
+ * Read-only owner-state projection for one active human turn.
  *
  * This is not a self store and owns none of the values it reports. The turn binds the exact prompt
  * receipt, the Working Focus observation used to build that prompt, and the provider-stage
@@ -37,7 +37,7 @@ object VexLifeSelfContext {
         }
     }
 
-    internal fun inspect(
+    internal fun readOwnerState(
         productHome: Path,
         context: TurnContext,
     ): Result {
@@ -58,7 +58,7 @@ object VexLifeSelfContext {
 
         val text =
             buildString {
-                appendLine("Self context for this human turn")
+                appendLine("Body state for this human turn (owner depth)")
                 appendLine("prompt receipt: ${receipt.receiptRef}")
                 appendLine("prompt schema: ${receipt.schemaVersion}")
                 appendLine("context mode: ${receipt.contextMode}")

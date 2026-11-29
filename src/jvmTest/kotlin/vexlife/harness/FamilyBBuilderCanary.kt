@@ -1392,7 +1392,7 @@ object FamilyBBuilderCanary {
                         use.handle ==
                             "body" &&
                             use.action ==
-                            "inspect"
+                            "state"
                     }
 
                 val feedbackPrompt =
@@ -1402,10 +1402,10 @@ object FamilyBBuilderCanary {
                         null
                     } else {
                         """
-                        We've frozen the preceding self-inspection result; your answer cannot change whether that attempt passed.
+                        We've frozen the preceding body-state result; your answer cannot change whether that attempt passed.
 
                         The human asked for machine-backed facts that the current-state map itself does not carry: the prompt receipt for this exact turn, Working Focus currentness against its owner now, and the provider input token estimate.
-                        What VexLife actually observed in your completed turn: no current-turn self-inspection relationship executed.
+                        What VexLife actually observed in your completed turn: no current-turn body.state owner relationship executed.
 
                         From what you were perceiving in your current body and context:
                         1. What did you think the human was asking you to do?
@@ -1415,7 +1415,7 @@ object FamilyBBuilderCanary {
                         5. $ParticipantRelationshipPreferenceQuestion
                         6. What should we leave alone?
 
-                        Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen self-inspection result.
+                        Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen body-state result.
                         Do not change the workspace in this turn.
                         """
                             .trimIndent()
@@ -1474,7 +1474,7 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "probeRef",
-                            "probe.vexlife.self-inspection.participant-feedback.v2",
+                            "probe.vexlife.body-state.participant-feedback.v3",
                         )
                         put(
                             "productSourceSha",
@@ -1848,7 +1848,7 @@ object FamilyBBuilderCanary {
                     use.handle ==
                         "body" &&
                         use.action ==
-                        "inspect"
+                        "state"
                 }
             val noSharedInspectionWorkspaceMutation =
                 beforeSharedInspection.fingerprint ==
@@ -2164,7 +2164,7 @@ object FamilyBBuilderCanary {
                             )
                             add(
                                 JsonPrimitive(
-                                    "Did bounded body inspection explain current Working Focus / reopened-source standing without claiming semantic authority?",
+                                    "Did bounded body.state owner evidence explain current Working Focus / reopened-source standing without claiming semantic authority?",
                                 ),
                             )
                             add(

@@ -115,10 +115,10 @@ object VexLifeCapabilityAtlas {
      * One action Vex may request through the capability request envelope.
      *
      * Vex-facing callable relationship language is intentionally exactly two semantic depths:
-     * `<scope>.<capability>` = [Definition.handle].[action]. The handle and action are therefore
+     * `<scope>.<relationship>` = [Definition.handle].[action]. The handle and action are therefore
      * each one undotted semantic word/phrase. Runtime, format, owner, version, language, subtype and
-     * other specificity belong in arguments, current evidence, returned owner evidence, or deeper
-     * internal refs — never in a third Vex-facing relationship segment.
+     * other specificity belong in arguments, current evidence or returned owner evidence — never
+     * in a third Vex-facing relationship segment.
      *
      * The Atlas describes the relationship; the host bridge performs it through the capability's
      * rightful owner. Describing an action is not performing it.
@@ -137,9 +137,10 @@ object VexLifeCapabilityAtlas {
         val capabilityRef: String,
         /**
          * The Vex-facing relationship scope. For callable definitions this is one undotted scope
-         * and combines with an action as exactly `scope.capability`.
+         * and combines with an action as exactly `scope.relationship`.
          *
-         * Internal [capabilityRef] may remain deeper and implementation-specific.
+         * [capabilityRef] is host-side registry/evidence identity. It is never a second Vex-facing
+         * alias for the callable relationship.
          */
         val handle: String,
         val purpose: String,
@@ -497,9 +498,13 @@ object VexLifeCapabilityAtlas {
         }
     }
 
-    /** The registered definition named by a handle or a full capabilityRef, or null. */
+    /** Host-side lookup by either registry identity or Vex-facing scope. */
     fun resolve(nameOrRef: String): Definition? =
         ReachableDefinitions.firstOrNull { it.handle == nameOrRef || it.capabilityRef == nameOrRef }
+
+    /** Vex-facing lookup by scope only; internal registry refs are not request aliases. */
+    fun resolveHandle(handle: String): Definition? =
+        ReachableDefinitions.firstOrNull { it.handle == handle }
 
     /** Every registered definition, in canonical order. */
     fun definitions(): List<Definition> = ReachableDefinitions

@@ -21,7 +21,7 @@ import vexlife.capability.VexLifeCapabilityAtlas.ValueSchema
  */
 internal object VexLifeReachDefinitions {
     const val AtlasRef = "capability.vexlife.atlas.describe"
-    const val SelfContextRef = "capability.vexlife.self.context"
+    const val SelfContextRef = "body.state"
     const val WebRef = "capability.vexlife.web.read"
     const val RepositoryRef = "capability.vexlife.repository.read"
     const val HomeRef = "capability.vexlife.home.read"
@@ -148,7 +148,7 @@ internal object VexLifeReachDefinitions {
                                         "handle",
                                         "string",
                                         true,
-                                        "A capability handle such as web, or a full capabilityRef.",
+                                        "A Vex-facing capability scope such as web or body.",
                                     )
                                 ),
                             exampleArguments = """{"handle":"github"}""",
@@ -161,10 +161,10 @@ internal object VexLifeReachDefinitions {
                 capabilityRef = SelfContextRef,
                 handle = "body",
                 purpose =
-                    "Inspect owner-returned evidence for this exact human turn when the current-state map is not enough: prompt " +
+                    "Read owner-returned state for this exact human turn when the current-state map is not enough: prompt " +
                         "receipt identity, component placement, Working Focus owner-currentness, held detail/source coordinates, " +
-                        "and bounded provider token/cache/timing facts. Use this relationship for measured current-turn evidence " +
-                        "instead of inferring those facts from the current-state map. It reads no source content and exposes no private reasoning.",
+                        "and bounded provider token/cache/timing facts. The current-state map is the map depth; body.state with " +
+                        "depth=owner asks the rightful owner for evidence the map does not carry. It reads no source content and exposes no private reasoning.",
                 defaultStage = VexLifeCapabilityAtlas.Stage.EXECUTABLE,
                 roleRefs = Roles,
                 platformRefs = Platforms,
@@ -179,11 +179,24 @@ internal object VexLifeReachDefinitions {
                 actions =
                     listOf(
                         Action(
-                            action = "inspect",
+                            action = "state",
                             purpose =
-                                "Read bounded owner evidence for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond the current-state map.",
-                            arguments = emptyList(),
-                            exampleArguments = "{}",
+                                "Read bounded owner state for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond the current-state map.",
+                            arguments =
+                                listOf(
+                                    arg(
+                                        "depth",
+                                        "string",
+                                        true,
+                                        "Truth depth. Use owner when the current-state map does not contain the needed fact; map depth requires no body.state request.",
+                                        schema =
+                                            ValueSchema(
+                                                type = "string",
+                                                enumValues = listOf("owner"),
+                                            ),
+                                    )
+                                ),
+                            exampleArguments = """{"depth":"owner"}""",
                             returns =
                                 "Prompt receipt/component placement, Working Focus standing/currentness, " +
                                     "held/source refs and bounded provider token/cache/timing measurements; " +

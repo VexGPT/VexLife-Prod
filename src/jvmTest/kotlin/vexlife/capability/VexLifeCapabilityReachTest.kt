@@ -1194,26 +1194,41 @@ class VexLifeCapabilityReachTest {
     }
 
     @Test
-    fun selfContextIsRegisteredAsTurnBoundReadAndDoesNotInventMissingTurnEvidence() =
+    fun bodyStateIsRegisteredAsTurnBoundOwnerReadAndDoesNotInventMissingTurnEvidence() =
         withHome {
             home ->
             val definition =
                 assertNotNull(
-                    VexLifeCapabilityAtlas.resolve(
-                        "self-context",
+                    VexLifeCapabilityAtlas.resolveHandle(
+                        "body",
                     ),
                 )
             assertEquals(
-                VexLifeReachDefinitions.SelfContextRef,
+                "body.state",
                 definition.capabilityRef,
+            )
+            assertNull(
+                VexLifeCapabilityAtlas.resolve(
+                    "capability.vexlife.self.context",
+                ),
             )
             assertEquals(
                 listOf(
-                    "inspect",
+                    "state",
                 ),
                 definition.actions.map {
                     it.action
                 },
+            )
+            val depth =
+                assertNotNull(
+                    definition.actions.single().arguments.singleOrNull {
+                        it.name == "depth"
+                    },
+                )
+            assertEquals(
+                listOf("owner"),
+                depth.schema.enumValues,
             )
             assertEquals(
                 "READ_ONLY_LOCAL",
@@ -1223,7 +1238,7 @@ class VexLifeCapabilityReachTest {
             val exchange =
                 VexLifeCapabilityBridge.perform(
                     request(
-                        """{"capability":"self-context","action":"inspect","arguments":{}}""",
+                        """{"capability":"body","action":"state","arguments":{"depth":"owner"}}""",
                     ),
                     admission(
                         home,
@@ -1238,7 +1253,7 @@ class VexLifeCapabilityReachTest {
             )
             assertTrue(
                 exchange.resultMessage.content.contains(
-                    "self context is not bound to this provider turn",
+                    "body state owner is not bound to this provider turn",
                 ),
             )
             assertFalse(

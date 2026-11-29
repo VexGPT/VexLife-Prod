@@ -220,14 +220,21 @@ class DirectPromptCurrentStateTest {
             assertTrue(fallbackSystem.contains("same Capability Atlas and Bridge"))
             assertTrue(
                 fallbackSystem.contains(
-                    "Inspect owner-returned evidence for this exact human turn when the current-state map is not enough",
+                    "Read owner-returned state for this exact human turn when the current-state map is not enough",
                 ),
             )
             assertTrue(
                 fallbackSystem.contains(
-                    "Use this relationship for measured current-turn evidence instead of inferring those facts from the current-state map.",
+                    "body.state with depth=owner asks the rightful owner for evidence the map does not carry.",
                 ),
             )
+            assertTrue(
+                fallbackSystem.contains(
+                    """body.state {"depth":"owner"}""",
+                ),
+            )
+            assertFalse(fallbackSystem.contains("capability.vexlife.self.context"))
+            assertFalse(fallbackSystem.contains("self-context"))
             assertFalse(fallbackSystem.contains("imported model"))
             assertFalse(fallbackSystem.contains("no native tool channel"))
             assertTrue(fallbackSystem.contains(VexLifeCapabilityRequest.RequestHeader))

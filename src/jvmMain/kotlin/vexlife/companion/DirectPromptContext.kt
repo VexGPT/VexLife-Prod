@@ -4077,7 +4077,7 @@ object DirectPromptContext {
                             definition.actions.forEach {
                                 action ->
                                 add(
-                                    "    ${action.action} ${action.exampleArguments} — ${action.purpose}",
+                                    "    ${definition.handle}.${action.action} ${action.exampleArguments} — ${action.purpose}",
                                 )
                             }
                         }
@@ -4285,6 +4285,10 @@ object DirectPromptContext {
                         definition.actions.forEach {
                             action ->
                             append("    ")
+                                .append(
+                                    definition.handle,
+                                )
+                                .append('.')
                                 .append(
                                     action.action,
                                 )

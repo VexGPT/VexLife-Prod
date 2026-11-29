@@ -260,6 +260,13 @@ class VexLifeCapabilityAtlasTest {
                 )
             },
         )
+        val bodyState =
+            assertNotNull(
+                VexLifeCapabilityAtlas.resolveHandle("body"),
+            )
+        assertEquals("body.state", bodyState.capabilityRef)
+        assertEquals(listOf("state"), bodyState.actions.map { it.action })
+
         registry.definitions
             .filter {
                 it.actions.isNotEmpty()
@@ -279,7 +286,7 @@ class VexLifeCapabilityAtlasTest {
                     assertEquals(
                         2,
                         relationship.split(".").size,
-                        "callable Vex-facing relationship must stay exactly scope.capability: $relationship",
+                        "callable Vex-facing relationship must stay exactly scope.relationship: $relationship",
                     )
                 }
             }
