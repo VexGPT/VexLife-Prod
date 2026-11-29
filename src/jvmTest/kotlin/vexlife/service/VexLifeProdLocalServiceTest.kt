@@ -63,6 +63,8 @@ import vexlife.release.VexLifeReleaseInboxFamily
 import vexlife.release.VexLifeReleaseUpdates
 import vexlife.model.VexLifeInferenceCurrentState
 import vexlife.model.VexLifeModelSourceProjection
+import vexlife.model.heretic.HereticCompanionRepresentation
+import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeQualification
@@ -5114,6 +5116,162 @@ class VexLifeProdLocalServiceTest {
             parent.toFile().deleteRecursively()
         }
     }
+    @Test
+    fun promptPreparationUsesQualifiedReachForHeld4BProfile() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-qualified-reach-preparation-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val prepared =
+            CountDownLatch(
+                1,
+            )
+        var preparedSystemContent: String? =
+            null
+        val qwen4b =
+            HereticModelCatalog.Models.Qwen4B
+        val baseSetup =
+            setup(
+                root,
+            )
+        val runtime =
+            baseSetup.qualifiedRuntimeEvidence.copy(
+                modelRef =
+                    qwen4b.modelRef,
+                modelProfileRef =
+                    qwen4b.identity.modelProfileRef,
+                artifactRef =
+                    qwen4b.identity.artifactSetRef,
+                artifactContentSetSha256 =
+                    qwen4b.identity.artifactContentSetSha256,
+                qualification =
+                    HereticRuntimeQualification.qualified(
+                        vexReachQualified =
+                            true,
+                    ),
+            )
+        val currentSetup =
+            baseSetup.copy(
+                qualifiedRuntimeEvidence =
+                    runtime,
+                endpoint =
+                    runtime.endpoint,
+                requestModel =
+                    runtime.requestModel,
+            )
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        qualifiedRuntime,
+                        systemContent,
+                        _,
+                        ->
+                        preparedSystemContent =
+                            systemContent
+                        prepared.countDown()
+                        DirectCompanionConnection.SystemPrefixPrefillResult.Performed(
+                            runtimeReceiptRef =
+                                qualifiedRuntime.runtimeReceiptRef,
+                            modelRef =
+                                qualifiedRuntime.modelRef,
+                            systemMessageSha256 =
+                                sha256(
+                                    systemContent,
+                                ),
+                            requestBodySha256 =
+                                "8".repeat(
+                                    64,
+                                ),
+                            promptTokens =
+                                null,
+                            cachedPromptTokens =
+                                null,
+                            completionTokens =
+                                null,
+                            totalMillis =
+                                1L,
+                        )
+                    },
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            assertEquals(
+                HereticCompanionRepresentation.ReachRepresentationStanding.HELD_PROVIDER_BRIDGE,
+                qwen4b.companionProfile.reachRepresentationStanding,
+                "the regression requires a model whose static profile is held until exact runtime qualification",
+            )
+            assertTrue(
+                HereticCompanionRepresentation.vexReachActive(
+                    profile =
+                        qwen4b.companionProfile,
+                    qualification =
+                        runtime.qualification,
+                ),
+                "the exact qualified 4B runtime must promote Vex Reach for this regression",
+            )
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "8".repeat(
+                            40,
+                        ),
+                    setup =
+                        currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "qualified-Reach preparation regression does not execute a human turn",
+                            )
+                        },
+                    promptPreparation =
+                        preparation,
+                )
+                .use {
+                    assertTrue(
+                        prepared.await(
+                            5,
+                            TimeUnit.SECONDS,
+                        ),
+                        "Prompt Preparation did not form the exact qualified 4B provider prefix",
+                    )
+                    val systemContent =
+                        requireNotNull(
+                            preparedSystemContent,
+                        )
+                    assertTrue(
+                        systemContent.contains(
+                            "VEXLIFE_CAPABILITY_REQUEST/v1",
+                        ),
+                        "Prompt Preparation must advertise Vex Reach when the exact 4B runtime qualification activates it",
+                    )
+                    assertFalse(
+                        systemContent.contains(
+                            "No outside-source capability reach is admitted in this turn.",
+                        ),
+                        "Prompt Preparation must not retain the static held Reach instruction after exact runtime qualification",
+                    )
+                }
+        } finally {
+            preparation.close()
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
     @Test
     fun laterPreparationGenerationNeverRearmsFirstLocalStartPresentation() {
         val parent =

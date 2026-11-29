@@ -3527,12 +3527,22 @@ class VexLifeProdLocalService private constructor(
                 productHome,
                 runtime.modelRef,
             )
-        val providerNativeTools =
-            entry.companionProfile.capabilityRepresentation ==
-                HereticCompanionRepresentation.CapabilityRepresentation.PROVIDER_NATIVE_TOOLS
+        val companionProfile =
+            entry.companionProfile
         val capabilityRequestsAdmitted =
-            entry.companionProfile.reachRepresentationStanding ==
-                HereticCompanionRepresentation.ReachRepresentationStanding.QUALIFIED
+            HereticCompanionRepresentation.vexReachActive(
+                profile =
+                    companionProfile,
+                qualification =
+                    runtime.qualification,
+            )
+        val providerNativeTools =
+            HereticCompanionRepresentation.providerNativeToolsActive(
+                profile =
+                    companionProfile,
+                qualification =
+                    runtime.qualification,
+            )
         return DirectPromptContext.projectProviderPreparationPrefix(
             foundationalField =
                 VexLifeFoundationalField.readCurrent(),
