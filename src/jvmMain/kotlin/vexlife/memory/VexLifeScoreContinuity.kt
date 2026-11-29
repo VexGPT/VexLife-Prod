@@ -1235,7 +1235,8 @@ object VexLifeScoreContinuity {
         val current =
             VexLifeCurrentMemoryReader
                 .readCurrentScoreCoordinates(
-                    home,
+                    productHome = home,
+                    threadRef = identity.threadRef,
                 )
         require(
             current.scoreHeadSha256 ==
@@ -1273,7 +1274,8 @@ object VexLifeScoreContinuity {
         val coordinates =
             VexLifeCurrentMemoryReader
                 .readCurrentScoreCoordinates(
-                    home,
+                    productHome = home,
+                    threadRef = identity.threadRef,
                 )
         require(
             coordinates.homeRef ==
