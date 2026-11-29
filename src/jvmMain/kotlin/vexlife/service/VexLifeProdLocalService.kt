@@ -12,6 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -44,6 +45,9 @@ import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.foundational.VexLifeFoundationalField
 import vexlife.local.VexLifeProdLocalSetup
@@ -83,6 +87,7 @@ import vexlife.partner.VexLifePartnerNativeHostClient
 import vexlife.memory.VexLifeCurrentMemoryReader
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeContinuitySemanticServiceSession
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
 import vexlife.continuity.VexLifePrivateConversation
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.continuity.VexLifeWorkingContinuityOwner
@@ -1125,16 +1130,72 @@ class VexLifeProdLocalService private constructor(
                         session.foundation.productHome,
                     ),
                 )
+            val serviceProductHome =
+                Path.of(
+                    session.foundation.productHome,
+                )
             val continuitySourceLocatorBackend =
                 continuitySemanticSession.backend
             val conversationAttemptIndex =
                 DirectConversationAttemptIndex()
+            val conversationAttemptIndexes =
+                ConcurrentHashMap<String, DirectConversationAttemptIndex>()
+                    .also {
+                        it[
+                            DirectConversationIdentity.ThreadRef
+                        ] =
+                            conversationAttemptIndex
+                    }
             val currentMemoryHotPath =
                 VexLifeCurrentMemoryHotPath(
-                    Path.of(
-                        session.foundation.productHome,
-                    ),
+                    serviceProductHome,
                 )
+            val memoryHotPaths =
+                ConcurrentHashMap<String, VexLifeCurrentMemoryHotPath>()
+                    .also {
+                        it[
+                            DirectConversationIdentity.ThreadRef
+                        ] =
+                            currentMemoryHotPath
+                    }
+
+            fun attemptIndexFor(
+                threadRef: String,
+            ): DirectConversationAttemptIndex =
+                conversationAttemptIndexes.computeIfAbsent(
+                    threadRef,
+                ) {
+                    DirectConversationAttemptIndex(
+                        threadRef = threadRef,
+                    )
+                }
+
+            fun memoryHotPathFor(
+                threadRef: String,
+            ): VexLifeCurrentMemoryHotPath =
+                memoryHotPaths.computeIfAbsent(
+                    threadRef,
+                ) {
+                    VexLifeCurrentMemoryHotPath(
+                        productHome = serviceProductHome,
+                        threadRef = threadRef,
+                    )
+                }
+
+            fun locatorBackendFor(
+                threadRef: String,
+            ): VexLifeContinuitySourceLocator.Backend =
+                continuitySemanticSession.backendForThread(
+                    threadRef,
+                )
+
+            val federatedContinuitySourceBackendProvider =
+                VexLifeFederatedContinuitySourceLocator.BackendProvider {
+                    address ->
+                    locatorBackendFor(
+                        address.threadRef,
+                    )
+                }
 
             fun <T> withCurrentSession(
                 block: (VexLifeProdRuntimeSession) -> T,
