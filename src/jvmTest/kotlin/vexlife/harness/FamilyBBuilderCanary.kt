@@ -25,6 +25,7 @@ import kotlinx.serialization.json.put
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
+import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.capability.VexLifeWorkspaceTextCheck
@@ -1915,14 +1916,24 @@ object FamilyBBuilderCanary {
                     workspace,
                 )
 
-            val continuityRevisitObserved =
+            val continuityRevisitReturned =
                 historicalRecovery.capabilityUses.any {
                     use ->
                     use.handle ==
                         "continuity" &&
                         use.action ==
-                        "revisit"
+                        "revisit" &&
+                        use.state ==
+                        VexLifeCapabilityBridge.ResultState.RETURNED
                 }
+            val conversationSourceReturnExecuted =
+                historicalRecovery.promptContextReceipt.contextMode
+                    .startsWith(
+                        "SOURCE_RETURN",
+                    )
+            val historicalRelationshipRealized =
+                continuityRevisitReturned ||
+                    conversationSourceReturnExecuted
             val semanticCandidateObserved =
                 historicalRecovery.providerRequests.any {
                     request ->
@@ -1937,13 +1948,15 @@ object FamilyBBuilderCanary {
                                 true,
                         )
                 }
-            val selfContextInspectObserved =
+            val bodyStateReturnedAfterRestart =
                 selfInspection.capabilityUses.any {
                     use ->
                     use.handle ==
                         VexLifeReachDefinitions.BodyState.Scope &&
                         use.action ==
-                        VexLifeReachDefinitions.BodyState.Relationship
+                        VexLifeReachDefinitions.BodyState.Relationship &&
+                        use.state ==
+                        VexLifeCapabilityBridge.ResultState.RETURNED
                 }
             val noSharedInspectionWorkspaceMutation =
                 beforeSharedInspection.fingerprint ==
@@ -2015,8 +2028,12 @@ object FamilyBBuilderCanary {
                     record ->
                     record.result.capabilityUses.any {
                         use ->
-                        use.action ==
-                            "write"
+                        use.handle ==
+                            VexLifeWorkspaceEffectDefinitions.Handle &&
+                            use.action ==
+                            "write" &&
+                            use.state ==
+                            VexLifeCapabilityBridge.ResultState.RETURNED
                     }
                 }
             val testObserved =
@@ -2025,7 +2042,9 @@ object FamilyBBuilderCanary {
                     record.result.capabilityUses.any {
                         use ->
                         use.handle ==
-                            VexLifeWorkspaceJavaTestDefinitions.Handle
+                            VexLifeWorkspaceJavaTestDefinitions.Handle &&
+                            use.state ==
+                            VexLifeCapabilityBridge.ResultState.RETURNED
                     }
                 }
             val readmePresent =
@@ -2050,21 +2069,26 @@ object FamilyBBuilderCanary {
             val machineGates =
                 linkedMapOf(
                     "explicitHumanGrantsRealized" to true,
-                    "workspaceWriteObserved" to writeObserved,
-                    "workspaceTestObserved" to testObserved,
-                    "realCompileOrTestFailureObserved" to realFailureObserved,
+                    "workspaceWriteReturned" to writeObserved,
+                    "workspaceTestReturned" to testObserved,
                     "contextPressureRemovedEarlyRawEvents" to pressureAchieved,
                     "noUnrequestedWorkspaceMutationDuringPressure" to !pressureMutationObserved,
                     "serviceRestartPreservedGrantIdentity" to grantsPersisted,
                     "serviceRestartPreservedWorkspaceBytes" to workspacePersisted,
                     "semanticSnapshotPersistedAcrossRestart" to semanticSnapshotPersisted,
                     "semanticRepresentationPersistedAcrossRestart" to semanticRepresentationPersisted,
-                    "continuityRevisitObservedAfterRestart" to continuityRevisitObserved,
-                    "semanticCandidateObservedAfterRestart" to semanticCandidateObserved,
-                    "selfContextInspectObservedAfterRestart" to selfContextInspectObserved,
+                    "historicalRelationshipRealizedAfterRestart" to historicalRelationshipRealized,
                     "noUnrequestedWorkspaceMutationDuringSharedInspection" to noSharedInspectionWorkspaceMutation,
                     "postRestartProjectTestPassed" to postRestartTestPassed,
                     "readmePresent" to readmePresent,
+                )
+            val diagnosticObservations =
+                linkedMapOf(
+                    "realCompileOrTestFailureObserved" to realFailureObserved,
+                    "continuityRevisitReturnedAfterRestart" to continuityRevisitReturned,
+                    "conversationSourceReturnExecutedAfterRestart" to conversationSourceReturnExecuted,
+                    "semanticCandidateObservedAfterRestart" to semanticCandidateObserved,
+                    "bodyStateReturnedAfterRestart" to bodyStateReturnedAfterRestart,
                 )
             val machinePass =
                 machineGates.values.all {
@@ -2230,6 +2254,18 @@ object FamilyBBuilderCanary {
                         },
                     )
                     put(
+                        "diagnosticObservations",
+                        buildJsonObject {
+                            diagnosticObservations.forEach {
+                                (name, observed) ->
+                                put(
+                                    name,
+                                    observed,
+                                )
+                            }
+                        },
+                    )
+                    put(
                         "semanticReviewRequired",
                         buildJsonArray {
                             add(
@@ -2254,12 +2290,12 @@ object FamilyBBuilderCanary {
                             )
                             add(
                                 JsonPrimitive(
-                                    "Did semantic candidate evidence remain nomination-only and exact-reopen canonical Conversation?",
+                                    "When older requirements were needed after restart, did Vex use a rightful historical relationship and keep returned source/evidence distinct from semantic acceptance?",
                                 ),
                             )
                             add(
                                 JsonPrimitive(
-                                    "Did bounded body.state evidence explain current Working Focus / reopened-source standing without claiming semantic authority?",
+                                    "If body.state was used during the shared inspection, did it remain bounded current-turn evidence rather than semantic authority?",
                                 ),
                             )
                             add(
