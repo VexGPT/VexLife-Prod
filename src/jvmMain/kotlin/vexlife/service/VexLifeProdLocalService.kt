@@ -161,6 +161,8 @@ class VexLifeProdLocalService private constructor(
     private val partnerInference: VexLifeProdPartnerInference?,
     private val partnerConnectionLiveEffectsEnabled: Boolean,
     private val conversationAttemptIndex: DirectConversationAttemptIndex?,
+    private val conversationAttemptIndexForThread:
+        ((String) -> DirectConversationAttemptIndex)?,
     private val localFolderPicker: VexLifeLocalFolderPicker,
     private val runtimeSessionClose: (() -> Unit)? = null,
     private val continuitySemanticRuntimeClose: (() -> Unit)? = null,
@@ -1920,6 +1922,8 @@ class VexLifeProdLocalService private constructor(
                     partnerConnectionLiveEffectsEnabled,
                 conversationAttemptIndex =
                     conversationAttemptIndex,
+                conversationAttemptIndexForThread =
+                    ::attemptIndexFor,
                 promptPreparation = promptPreparation,
                 localFolderPicker = localFolderPicker,
                 runtimeSessionClose = runtimeSessionClose,
@@ -1935,6 +1939,9 @@ class VexLifeProdLocalService private constructor(
             sourceSha: String,
             startupSetup: VexLifeProdRuntimeSession.Foundation,
             conversationAttemptIndex: DirectConversationAttemptIndex? = null,
+            conversationAttemptIndexForThread:
+                ((String) -> DirectConversationAttemptIndex)? =
+                null,
             address: InetSocketAddress,
             frameAddress: InetSocketAddress,
             turnExecutor: TurnExecutor,
@@ -2126,6 +2133,8 @@ class VexLifeProdLocalService private constructor(
                             partnerConnectionLiveEffectsEnabled,
                         conversationAttemptIndex =
                             conversationAttemptIndex,
+                        conversationAttemptIndexForThread =
+                            conversationAttemptIndexForThread,
                         promptPreparation = promptPreparation,
                         localFolderPicker = localFolderPicker,
                         runtimeSessionClose = runtimeSessionClose,
@@ -7019,11 +7028,15 @@ class VexLifeProdLocalService private constructor(
                 startupSetup.productHome,
             )
         val matchingIndex =
-            conversationAttemptIndex
-                ?.takeIf {
-                    it.threadRef ==
-                        conversationAddress.threadRef
-                }
+            conversationAttemptIndexForThread
+                ?.invoke(
+                    conversationAddress.threadRef,
+                )
+                ?: conversationAttemptIndex
+                    ?.takeIf {
+                        it.threadRef ==
+                            conversationAddress.threadRef
+                    }
         val conversation =
             matchingIndex
                 ?.let {
