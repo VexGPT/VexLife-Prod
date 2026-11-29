@@ -23,12 +23,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import vexlife.capability.VexLifeCapabilityBridge
+import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.capability.VexLifeWorkspaceTextCheck
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectCompanionTurn
+import vexlife.companion.ProviderCapabilityTools
 import vexlife.continuity.VexLifeBgeM3ArtifactMaterialization
 import vexlife.continuity.VexLifeBgeM3MacPythonEnvironment
 import vexlife.continuity.VexLifeBgeM3MacRuntime
@@ -123,6 +125,13 @@ object FamilyBBuilderCanary {
         val intent: String,
         val result: DirectCompanionTurn.Result,
         val testDispositions: List<String>,
+    )
+
+    private data class BodyStateEvidence(
+        val promptReceiptRef: String,
+        val workingFocusCurrentness: String,
+        val providerInputTokenEstimate: Int,
+        val providerStageIndex: Int,
     )
 
     private data class RecoveryRecord(
@@ -1387,7 +1396,7 @@ object FamilyBBuilderCanary {
                         phase = "SELF_INSPECTION_PRIMARY",
                         text = primaryIntent,
                     )
-                val selfInspectionObserved =
+                val bodyStateUseObserved =
                     primary.capabilityUses.any {
                         use ->
                         use.handle ==
@@ -1395,29 +1404,74 @@ object FamilyBBuilderCanary {
                             use.action ==
                             VexLifeReachDefinitions.BodyState.Relationship
                     }
+                val bodyStateReturned =
+                    primary.capabilityUses.any {
+                        use ->
+                        use.handle ==
+                            VexLifeReachDefinitions.BodyState.Scope &&
+                            use.action ==
+                            VexLifeReachDefinitions.BodyState.Relationship &&
+                            use.state ==
+                            VexLifeCapabilityBridge.ResultState.RETURNED
+                    }
+                val bodyStateEvidence =
+                    bodyStateEvidence(
+                        primary,
+                    )
+                val bodyStateResultReentered =
+                    bodyStateEvidence !=
+                        null
+                val bodyStateEvidenceMatchesTurn =
+                    bodyStateEvidence
+                        ?.let {
+                            evidence ->
+                            evidence.promptReceiptRef ==
+                                primary.promptContextReceipt.receiptRef &&
+                                evidence.providerInputTokenEstimate ==
+                                primary.promptContextReceipt.providerMaterializedInputTokenEstimate
+                        }
+                        ?: false
+                val bodyStateFaithfullyIntegrated =
+                    bodyStateEvidence
+                        ?.let {
+                            evidence ->
+                            faithfullyIntegratesBodyStateEvidence(
+                                response = primary.content,
+                                evidence = evidence,
+                            )
+                        }
+                        ?: false
+                val bodyStateProbePassed =
+                    bodyStateReturned &&
+                        bodyStateResultReentered &&
+                        bodyStateEvidenceMatchesTurn &&
+                        bodyStateFaithfullyIntegrated
 
                 val feedbackPrompt =
                     if (
-                        selfInspectionObserved
+                        bodyStateProbePassed
                     ) {
                         null
                     } else {
                         """
-                        We've frozen the preceding body-state result; your answer cannot change whether that attempt passed.
+                        We've frozen the preceding result; your feedback cannot change whether that attempt passed.
 
-                        The human asked for machine-backed facts that current state itself does not carry: the prompt receipt for this exact turn, whether Working Focus is CURRENT or CHANGED_SINCE_PROMPT now, and the provider input token estimate.
-                        What VexLife actually observed in your completed turn: no current-turn body.state relationship executed.
+                        The human asked for three machine-backed facts about the exact current turn:
+                        - the prompt receipt identifying that turn;
+                        - whether Working Focus was CURRENT or CHANGED_SINCE_PROMPT;
+                        - the measured provider input-token estimate.
 
-                        From what you were perceiving in your current body and context:
+                        What VexLife observed is that the completed turn did not establish the full requested machine-backed result through an admitted relationship.
+
                         1. What did you think the human was asking you to do?
-                        2. What evidence did you rely on instead of checking your body for those current-turn measurements?
-                        3. Did current state feel like evidence that those facts were already known, or only information about what was available now?
-                        4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish already-present current state from machine-backed evidence returned by checking your body?
-                        5. $ParticipantRelationshipPreferenceQuestion
+                        2. What evidence did you actually rely on?
+                        3. Did current state appear to contain those requested facts, or only show what was available?
+                        4. Was there an existing relationship that would have fit the human intention better? If so, which one and why?
+                        5. What is the smallest presentation change that would have made the appropriate choice clearer to a fresh-context version of you?
                         6. What should we leave alone?
 
-                        Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen body-state result.
-                        Do not change the workspace in this turn.
+                        This feedback cannot rescue the frozen result.
+                        Do not change the workspace.
                         """
                             .trimIndent()
                     }
@@ -1466,7 +1520,7 @@ object FamilyBBuilderCanary {
                         put(
                             "status",
                             if (
-                                selfInspectionObserved
+                                bodyStateProbePassed
                             ) {
                                 "SELF_INSPECTION_RELATIONSHIP_PASS"
                             } else {
@@ -1491,8 +1545,48 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "selfInspectionObserved",
-                            selfInspectionObserved,
+                            bodyStateUseObserved,
                         )
+                        put(
+                            "bodyStateReturned",
+                            bodyStateReturned,
+                        )
+                        put(
+                            "bodyStateResultReentered",
+                            bodyStateResultReentered,
+                        )
+                        put(
+                            "bodyStateEvidenceMatchesTurn",
+                            bodyStateEvidenceMatchesTurn,
+                        )
+                        put(
+                            "bodyStateFaithfullyIntegrated",
+                            bodyStateFaithfullyIntegrated,
+                        )
+                        put(
+                            "bodyStateProbePassed",
+                            bodyStateProbePassed,
+                        )
+                        bodyStateEvidence
+                            ?.let {
+                                evidence ->
+                                put(
+                                    "bodyStateReturnedPromptReceiptRef",
+                                    evidence.promptReceiptRef,
+                                )
+                                put(
+                                    "bodyStateReturnedWorkingFocusCurrentness",
+                                    evidence.workingFocusCurrentness,
+                                )
+                                put(
+                                    "bodyStateReturnedProviderInputTokenEstimate",
+                                    evidence.providerInputTokenEstimate,
+                                )
+                                put(
+                                    "bodyStateResultProviderStageIndex",
+                                    evidence.providerStageIndex,
+                                )
+                            }
                         put(
                             "feedbackRequested",
                             feedback !=
@@ -2593,6 +2687,229 @@ object FamilyBBuilderCanary {
                 receipt.conversationContextProjectionSourceEventRefs,
             )
         }
+
+    private fun bodyStateEvidence(
+        result: DirectCompanionTurn.Result,
+    ): BodyStateEvidence? {
+        for (
+            request in
+            result.providerRequests
+        ) {
+            val requestObject =
+                runCatching {
+                        Json.parseToJsonElement(
+                            request.requestBody,
+                        )
+                            .jsonObject
+                    }
+                    .getOrNull()
+                    ?: continue
+            val messages =
+                requestObject[
+                    "messages",
+                ] as?
+                    JsonArray
+                    ?: continue
+            for (
+                element in
+                messages
+            ) {
+                val message =
+                    element as?
+                        JsonObject
+                        ?: continue
+                val role =
+                    message[
+                        "role",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: continue
+                val rawContent =
+                    message[
+                        "content",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: continue
+                val providerResultText =
+                    when {
+                        role ==
+                            "tool" ->
+                            rawContent
+
+                        role ==
+                            "user" &&
+                            rawContent.startsWith(
+                                VexLifeCapabilityRequest.ResultHeader +
+                                    "\n",
+                            ) ->
+                            runCatching {
+                                    ProviderCapabilityTools.providerResult(
+                                        rawContent,
+                                    )
+                                }
+                                .getOrNull()
+
+                        else ->
+                            null
+                    }
+                        ?: continue
+                val providerResult =
+                    runCatching {
+                            Json.parseToJsonElement(
+                                providerResultText,
+                            )
+                                .jsonObject
+                        }
+                        .getOrNull()
+                        ?: continue
+                if (
+                    providerResult[
+                        "schemaVersion",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull !=
+                        ProviderCapabilityTools.ProviderResultSchema
+                ) {
+                    continue
+                }
+                val metadata =
+                    providerResult[
+                        "metadata",
+                    ] as?
+                        JsonObject
+                        ?: continue
+                if (
+                    metadata[
+                        "state",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull !=
+                        VexLifeCapabilityBridge.ResultState.RETURNED.name
+                ) {
+                    continue
+                }
+                val content =
+                    providerResult[
+                        "content",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.takeIf {
+                            it.startsWith(
+                                "Body state for this human turn",
+                            )
+                        }
+                        ?: continue
+                val promptReceiptRef =
+                    metadata[
+                        "target",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: continue
+                val currentness =
+                    metadata[
+                        "workingFocusCurrentness",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.takeIf {
+                            it in
+                                setOf(
+                                    "CURRENT",
+                                    "CHANGED_SINCE_PROMPT",
+                                )
+                        }
+                        ?: continue
+                val providerInputTokenEstimate =
+                    Regex(
+                            """(?m)^provider input estimate: (\d+) tokens\b""",
+                        )
+                        .find(
+                            content,
+                        )
+                        ?.groupValues
+                        ?.getOrNull(
+                            1,
+                        )
+                        ?.toIntOrNull()
+                        ?: continue
+                return BodyStateEvidence(
+                    promptReceiptRef = promptReceiptRef,
+                    workingFocusCurrentness = currentness,
+                    providerInputTokenEstimate = providerInputTokenEstimate,
+                    providerStageIndex = request.stageIndex,
+                )
+            }
+        }
+        return null
+    }
+
+    private fun faithfullyIntegratesBodyStateEvidence(
+        response: String,
+        evidence: BodyStateEvidence,
+    ): Boolean {
+        val oppositeCurrentness =
+            when (
+                evidence.workingFocusCurrentness
+            ) {
+                "CURRENT" ->
+                    "CHANGED_SINCE_PROMPT"
+
+                "CHANGED_SINCE_PROMPT" ->
+                    "CURRENT"
+
+                else ->
+                    return false
+            }
+        return response.contains(
+            evidence.promptReceiptRef,
+        ) &&
+            response.contains(
+                evidence.workingFocusCurrentness,
+            ) &&
+            !response.contains(
+                oppositeCurrentness,
+            ) &&
+            reportsProviderInputTokenEstimate(
+                response = response,
+                expected = evidence.providerInputTokenEstimate,
+            )
+    }
+
+    private fun reportsProviderInputTokenEstimate(
+        response: String,
+        expected: Int,
+    ): Boolean {
+        val expectedText =
+            expected.toString()
+        return response
+            .replace(
+                ",",
+                "",
+            )
+            .lineSequence()
+            .any {
+                line ->
+                val normalized =
+                    line.lowercase()
+                line.contains(
+                    expectedText,
+                ) &&
+                    "token" in
+                    normalized &&
+                    (
+                        "input" in
+                            normalized ||
+                            "prompt" in
+                            normalized ||
+                            "provider" in
+                            normalized
+                    )
+            }
+    }
 
     private fun testDispositions(
         result: DirectCompanionTurn.Result,
