@@ -112,9 +112,16 @@ object VexLifeCapabilityAtlas {
     }
 
     /**
-     * One action Vex may request through the capability request envelope. The Atlas describes it;
-     * the host bridge performs it through the capability's rightful owner. Describing an action is
-     * not performing it.
+     * One action Vex may request through the capability request envelope.
+     *
+     * Vex-facing callable relationship language is intentionally exactly two semantic depths:
+     * `<scope>.<capability>` = [Definition.handle].[action]. The handle and action are therefore
+     * each one undotted semantic word/phrase. Runtime, format, owner, version, language, subtype and
+     * other specificity belong in arguments, current evidence, returned owner evidence, or deeper
+     * internal refs — never in a third Vex-facing relationship segment.
+     *
+     * The Atlas describes the relationship; the host bridge performs it through the capability's
+     * rightful owner. Describing an action is not performing it.
      */
     @Serializable
     data class Action(
@@ -128,7 +135,12 @@ object VexLifeCapabilityAtlas {
     @Serializable
     data class Definition(
         val capabilityRef: String,
-        /** The short name Vex uses in a request; unique, stable, and listed in the frame. */
+        /**
+         * The Vex-facing relationship scope. For callable definitions this is one undotted scope
+         * and combines with an action as exactly `scope.capability`.
+         *
+         * Internal [capabilityRef] may remain deeper and implementation-specific.
+         */
         val handle: String,
         val purpose: String,
         val defaultStage: Stage,
@@ -1098,6 +1110,11 @@ object VexLifeCapabilityAtlas {
         }
         require(value.handle.matches(Regex("[a-z][a-z0-9.-]*"))) {
             "definition handle must be one short lowercase name"
+        }
+        if (value.actions.isNotEmpty()) {
+            require(value.handle.matches(Regex("[a-z][a-z0-9-]*"))) {
+                "callable Vex-facing relationship scope must be one undotted segment"
+            }
         }
         require(value.actions.map { it.action }.distinct().size == value.actions.size) {
             "definition actions must be unique"
