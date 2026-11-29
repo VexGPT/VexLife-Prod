@@ -1,6 +1,7 @@
 package vexlife.memory
 
 import java.nio.file.Path
+import vexlife.conversation.DirectConversationIdentity
 
 /**
  * Volatile service-lifetime acceleration for current Memory provider selection.
@@ -18,6 +19,8 @@ import java.nio.file.Path
  */
 internal class VexLifeCurrentMemoryHotPath(
     productHome: Path,
+    private val threadRef: String =
+        DirectConversationIdentity.ThreadRef,
 ) {
     data class Diagnostics(
         val canonicalRebuildCount: Int,
@@ -106,7 +109,8 @@ internal class VexLifeCurrentMemoryHotPath(
         val observed =
             VexLifeCurrentMemoryReader
                 .readCurrentMemoryHotPathFrontier(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
                 )
         val existing =
             generation
@@ -175,17 +179,21 @@ internal class VexLifeCurrentMemoryHotPath(
             VexLifeCurrentMemoryReader.readCurrent(
                 productHome =
                     productHome,
+                threadRef =
+                    threadRef,
                 memoryTokenCap =
                     VexLifeMemoryContract.MaximumMemoryTokens,
             )
         val semantic =
             VexLifeCurrentAcceptedSemanticProjection.read(
-                productHome,
+                productHome = productHome,
+                threadRef = threadRef,
             )
         val observedAfter =
             VexLifeCurrentMemoryReader
                 .readCurrentMemoryHotPathFrontier(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
                 )
         require(
             observedAfter ==

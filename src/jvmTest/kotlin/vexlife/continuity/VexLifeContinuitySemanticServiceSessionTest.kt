@@ -5,6 +5,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import vexlife.model.heretic.HereticRuntimeRealization
 
@@ -95,6 +98,61 @@ class VexLifeContinuitySemanticServiceSessionTest {
                 1,
                 starts,
             )
+
+            val threadA =
+                "thread.self-development.semantic-session-a"
+            val threadB =
+                "thread.self-development.semantic-session-b"
+            val backendA =
+                assertIs<VexLifeFileBackedDenseSemanticBackend>(
+                    session.backendForThread(
+                        threadA,
+                    ),
+                )
+            val backendAAgain =
+                session.backendForThread(
+                    threadA,
+                )
+            val backendB =
+                assertIs<VexLifeFileBackedDenseSemanticBackend>(
+                    session.backendForThread(
+                        threadB,
+                    ),
+                )
+            assertSame(
+                backendA,
+                backendAAgain,
+                "one service Session must reuse one backend instance per thread",
+            )
+            assertNotSame(
+                backendA,
+                backendB,
+            )
+            assertNotEquals(
+                backendA.persistentSnapshotPath(),
+                backendB.persistentSnapshotPath(),
+            )
+            assertEquals(
+                backend.semanticRepresentationBindingRef,
+                backendA.semanticRepresentationBindingRef,
+            )
+            assertEquals(
+                backend.semanticRepresentationBindingRef,
+                backendB.semanticRepresentationBindingRef,
+            )
+            assertEquals(
+                1,
+                starts,
+                "per-thread dense backends must share the one qualified BGE worker",
+            )
+            assertEquals(
+                setOf(
+                    vexlife.conversation.DirectConversationIdentity.ThreadRef,
+                    threadA,
+                    threadB,
+                ),
+                session.realizedThreadRefs(),
+            )
             assertTrue(
                 !closed.get(),
             )
@@ -174,6 +232,33 @@ class VexLifeContinuitySemanticServiceSessionTest {
             assertEquals(
                 0,
                 starts,
+            )
+            val lexicalA =
+                session.backendForThread(
+                    "thread.self-development.lexical-session-a",
+                )
+            val lexicalAAgain =
+                session.backendForThread(
+                    "thread.self-development.lexical-session-a",
+                )
+            val lexicalB =
+                session.backendForThread(
+                    "thread.self-development.lexical-session-b",
+                )
+            assertSame(
+                lexicalA,
+                lexicalAAgain,
+            )
+            assertNotSame(
+                lexicalA,
+                lexicalB,
+                "lexical generations must not share mutable derived state across threads",
+            )
+            assertIs<VexLifeContinuitySourceLocator.InMemoryBackend>(
+                lexicalA,
+            )
+            assertIs<VexLifeContinuitySourceLocator.InMemoryBackend>(
+                lexicalB,
             )
             session.close()
         } finally {

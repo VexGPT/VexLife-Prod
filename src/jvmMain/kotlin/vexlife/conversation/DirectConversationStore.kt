@@ -33,16 +33,39 @@ import vexlife.model.heretic.HereticProductIdentity
  */
 class DirectConversationStore(
     productHome: Path,
+    private val threadRef: String = DirectConversationIdentity.ThreadRef,
+    private val channelRef: String = DirectConversationIdentity.ChannelRef,
 ) {
     private var attemptIndex: DirectConversationAttemptIndex? =
         null
 
+    init {
+        requireSafeRef(
+            threadRef,
+            "threadRef",
+        )
+        requireSafeRef(
+            channelRef,
+            "channelRef",
+        )
+    }
+
     internal constructor(
         productHome: Path,
         attemptIndex: DirectConversationAttemptIndex,
+        threadRef: String = DirectConversationIdentity.ThreadRef,
+        channelRef: String = DirectConversationIdentity.ChannelRef,
     ) : this(
         productHome = productHome,
+        threadRef = threadRef,
+        channelRef = channelRef,
     ) {
+        require(
+            attemptIndex.threadRef ==
+                threadRef,
+        ) {
+            "Conversation attempt index belongs to another thread"
+        }
         this.attemptIndex =
             attemptIndex
     }
@@ -60,9 +83,39 @@ class DirectConversationStore(
         const val ThreadWriterLeaseSchema =
             "vexlife.thread-writer-lease/v1"
 
+        const val AddressSchema =
+            "vexlife.lived-companion-address/v1"
+
         private const val InstancePrefix =
             "instance.vexlife.local-process"
     }
+
+    @Serializable
+    private data class AddressCore(
+        val schemaVersion: String,
+        val homeRef: String,
+        val deviceRef: String,
+        val companionLineageRef: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val companionRoleRef: String,
+        val formedAt: String,
+    )
+
+    @Serializable
+    data class AddressRecord(
+        val schemaVersion: String,
+        val homeRef: String,
+        val deviceRef: String,
+        val companionLineageRef: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val companionRoleRef: String,
+        val formedAt: String,
+        val addressSha256: String,
+    )
 
     /**
      * Kotlin convenience projection of one canonical durable event.
@@ -325,6 +378,18 @@ class DirectConversationStore(
         fun canonicalPersonRef(): String =
             installation.personRef
 
+        /** Exact addressed Conversation thread owned by this writer lease. */
+        fun canonicalThreadRef(): String =
+            threadRef
+
+        /** Exact thread/channel source binding for a durable direct Conversation before or with messages. */
+        fun materializeAddress(
+            formedAt: Instant = Instant.now(),
+        ): AddressRecord =
+            materializeAddressRecord(
+                formedAt,
+            )
+
         fun current(): Snapshot =
             readCurrentComplete()
 
@@ -450,6 +515,9 @@ class DirectConversationStore(
             formedAt: Instant = Instant.now(),
             admissionSnapshot: RequestAdmission? = null,
         ): Event {
+            ensureAddressMaterializedForWrite(
+                formedAt,
+            )
             requireSafeRef(
                 turnRef,
                 "turnRef",
@@ -503,8 +571,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -592,6 +660,9 @@ class DirectConversationStore(
             formedAt: Instant = Instant.now(),
             admissionSnapshot: RequestAdmission? = null,
         ): Event {
+            ensureAddressMaterializedForWrite(
+                formedAt,
+            )
             requireSafeRef(
                 turnRef,
                 "turnRef",
@@ -644,8 +715,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -1405,7 +1476,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         )
 
     private val eventsDirectory: Path =
@@ -1414,7 +1485,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/events",
         )
 
@@ -1424,7 +1495,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/heads",
         )
 
@@ -1434,8 +1505,18 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/head.json",
+        )
+
+    private val addressPath: Path =
+        VexOwnedPath.resolveInside(
+            this.productHome,
+            "conversations/" +
+                manifest.currentCompanionLineageRef +
+                "/" +
+                threadRef +
+                "/address.json",
         )
 
     private val lockDirectory: Path =
@@ -1451,7 +1532,7 @@ class DirectConversationStore(
             "runtime/thread-writer-locks/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 ".lock",
         )
 
@@ -1631,8 +1712,19 @@ class DirectConversationStore(
         )
     }
 
-    fun current(): Snapshot =
-        readCurrentComplete()
+    fun readMaterializedAddress(): AddressRecord? =
+        VexDurableContractFile.read<AddressRecord>(
+            ownedRoot = productHome,
+            path = addressPath,
+        )
+            ?.also(
+                ::validateAddressRecord,
+            )
+
+    fun current(): Snapshot {
+        readMaterializedAddress()
+        return readCurrentComplete()
+    }
 
     /**
      * Verify one immutable historical completed head against the exact current committed lineage.
@@ -1866,6 +1958,8 @@ class DirectConversationStore(
         val currentHead =
             readHeadRecord()
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead
                     ?.conversationHeadSha256 ||
@@ -3098,6 +3192,8 @@ class DirectConversationStore(
                     load.generation
             }
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead.conversationHeadSha256 ||
             generation.sourceConversationSequence !=
@@ -3745,7 +3841,9 @@ class DirectConversationStore(
                 event.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 event.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
+                event.channelRef ==
+                channelRef &&
                 event.privacyClass ==
                 VexLifeConversationContract.PrivacyClass &&
                 event.content.isNotEmpty() &&
@@ -3937,7 +4035,7 @@ class DirectConversationStore(
                 head.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 head.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 semanticHash(
                     VexLifeConversationContract.HeadCore(
                         schemaVersion = head.schemaVersion,
@@ -4694,13 +4792,141 @@ class DirectConversationStore(
             "$hash.json",
         )
 
+    private fun ensureAddressMaterializedForWrite(
+        formedAt: Instant,
+    ) {
+        if (
+            threadRef ==
+                DirectConversationIdentity.ThreadRef &&
+            channelRef ==
+                DirectConversationIdentity.ChannelRef
+        ) {
+            return
+        }
+        materializeAddressRecord(
+            formedAt,
+        )
+    }
+
+    private fun materializeAddressRecord(
+        formedAt: Instant,
+    ): AddressRecord {
+        val core =
+            AddressCore(
+                schemaVersion = AddressSchema,
+                homeRef = manifest.homeRef,
+                deviceRef = manifest.currentDeviceRef,
+                companionLineageRef = manifest.currentCompanionLineageRef,
+                projectRef = DirectConversationIdentity.ProjectRef,
+                threadRef = threadRef,
+                channelRef = channelRef,
+                companionRoleRef = DirectConversationIdentity.CompanionRoleRef,
+                formedAt = formedAt.toString(),
+            )
+        val record =
+            AddressRecord(
+                schemaVersion = core.schemaVersion,
+                homeRef = core.homeRef,
+                deviceRef = core.deviceRef,
+                companionLineageRef = core.companionLineageRef,
+                projectRef = core.projectRef,
+                threadRef = core.threadRef,
+                channelRef = core.channelRef,
+                companionRoleRef = core.companionRoleRef,
+                formedAt = core.formedAt,
+                addressSha256 =
+                    semanticHash(
+                        core,
+                    ),
+            )
+                .also(
+                    ::validateAddressRecord,
+                )
+        val existing =
+            VexDurableContractFile.read<AddressRecord>(
+                ownedRoot = productHome,
+                path = addressPath,
+            )
+        if (
+            existing !=
+                null
+        ) {
+            validateAddressRecord(
+                existing,
+            )
+            return existing
+        }
+        VexDurableContractFile.write(
+            ownedRoot = productHome,
+            path = addressPath,
+            value = record,
+        )
+        return requireNotNull(
+            VexDurableContractFile.read<AddressRecord>(
+                ownedRoot = productHome,
+                path = addressPath,
+            ),
+        ) {
+            "canonical direct Conversation address did not persist"
+        }
+            .also(
+                ::validateAddressRecord,
+            )
+    }
+
+    private fun validateAddressRecord(
+        record: AddressRecord,
+    ) {
+        require(
+            record.schemaVersion ==
+                AddressSchema &&
+                record.homeRef ==
+                manifest.homeRef &&
+                record.deviceRef ==
+                manifest.currentDeviceRef &&
+                record.companionLineageRef ==
+                manifest.currentCompanionLineageRef &&
+                record.projectRef ==
+                DirectConversationIdentity.ProjectRef &&
+                record.threadRef ==
+                threadRef &&
+                record.channelRef ==
+                channelRef &&
+                record.companionRoleRef ==
+                DirectConversationIdentity.CompanionRoleRef &&
+                semanticHash(
+                    AddressCore(
+                        schemaVersion = record.schemaVersion,
+                        homeRef = record.homeRef,
+                        deviceRef = record.deviceRef,
+                        companionLineageRef = record.companionLineageRef,
+                        projectRef = record.projectRef,
+                        threadRef = record.threadRef,
+                        channelRef = record.channelRef,
+                        companionRoleRef = record.companionRoleRef,
+                        formedAt = record.formedAt,
+                    ),
+                ) ==
+                record.addressSha256,
+        ) {
+            "canonical direct Conversation address identity is invalid"
+        }
+        Instant.parse(
+            record.formedAt,
+        )
+        requireSha256(
+            record.addressSha256,
+            "address.addressSha256",
+        )
+    }
+
     private fun contextRelativePath(
         turnRef: String,
     ): String =
         "context/" +
             manifest.currentCompanionLineageRef +
             "/" +
-            DirectConversationIdentity.ThreadRef +
+            threadRef +
             "/" +
             turnRef +
             ".json"
@@ -4721,7 +4947,7 @@ class DirectConversationStore(
             ThreadWriterLeaseCore(
                 schemaVersion = ThreadWriterLeaseSchema,
                 companionLineageRef = manifest.currentCompanionLineageRef,
-                threadRef = DirectConversationIdentity.ThreadRef,
+                threadRef = threadRef,
                 instanceRef = instanceRef,
                 lockToken =
                     UUID.randomUUID()
@@ -4821,7 +5047,7 @@ class DirectConversationStore(
             lease.companionLineageRef !=
                 manifest.currentCompanionLineageRef ||
             lease.threadRef !=
-                DirectConversationIdentity.ThreadRef ||
+                threadRef ||
             lease.pid <=
                 0
         ) {

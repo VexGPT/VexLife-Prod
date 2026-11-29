@@ -5,6 +5,7 @@ import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 
 /**
@@ -93,6 +94,7 @@ object VexLifeContinuitySourceLocator {
      */
     data class Generation(
         val schemaVersion: String,
+        val threadRef: String = DirectConversationIdentity.ThreadRef,
         val sourceConversationHeadSha256: String?,
         val sourceConversationSequence: Long?,
         val fingerprintBindingRef: String,
@@ -719,6 +721,8 @@ object VexLifeContinuitySourceLocator {
             sourceLifecycleBindingRef,
             "sourceLifecycleBindingRef",
         )
+        val sourceThreadRef =
+            conversationOwner.canonicalThreadRef()
         val snapshot =
             conversationOwner.current()
         val events =
@@ -746,6 +750,14 @@ object VexLifeContinuitySourceLocator {
                         request = request,
                         response = response,
                     )
+                    require(
+                        request.threadRef ==
+                            sourceThreadRef &&
+                            response.threadRef ==
+                            sourceThreadRef
+                    ) {
+                        "continuity source locator rebuild pair belongs to another thread"
+                    }
                     if (
                         request.eventRef !in
                             excludedEventRefs &&
@@ -795,6 +807,8 @@ object VexLifeContinuitySourceLocator {
         val generation =
             Generation(
                 schemaVersion = GenerationSchema,
+                threadRef =
+                    sourceThreadRef,
                 sourceConversationHeadSha256 =
                     snapshot.head
                         ?.conversationHeadSha256,
@@ -909,8 +923,14 @@ object VexLifeContinuitySourceLocator {
             request = request,
             response = response,
         )
+        val sourceThreadRef =
+            request.threadRef
         require(
-            committedHead.requestEventHash ==
+            response.threadRef ==
+                sourceThreadRef &&
+                committedHead.threadRef ==
+                sourceThreadRef &&
+                committedHead.requestEventHash ==
                 request.eventHash &&
                 committedHead.eventHash ==
                 response.eventHash &&
@@ -936,6 +956,8 @@ object VexLifeContinuitySourceLocator {
                     ) {
                         Generation(
                             schemaVersion = GenerationSchema,
+                            threadRef =
+                                sourceThreadRef,
                             sourceConversationHeadSha256 = null,
                             sourceConversationSequence = null,
                             fingerprintBindingRef =
@@ -968,6 +990,8 @@ object VexLifeContinuitySourceLocator {
             }
 
         if (
+            priorGeneration.threadRef !=
+                sourceThreadRef ||
             priorGeneration.fingerprintBindingRef !=
                 backend.fingerprintBindingRef ||
             priorGeneration.sourceConversationHeadSha256 !=
@@ -1024,6 +1048,8 @@ object VexLifeContinuitySourceLocator {
         val updated =
             Generation(
                 schemaVersion = GenerationSchema,
+                threadRef =
+                    sourceThreadRef,
                 sourceConversationHeadSha256 =
                     committedHead.conversationHeadSha256,
                 sourceConversationSequence =
@@ -1136,6 +1162,8 @@ object VexLifeContinuitySourceLocator {
                     it.isNotEmpty()
                 }
                 .distinct()
+        val currentThreadRef =
+            conversationOwner.canonicalThreadRef()
         val currentHead =
             conversationOwner
                 .immediatePriorCompletedTurn()
@@ -1197,6 +1225,19 @@ object VexLifeContinuitySourceLocator {
                         )
                     }
             }
+
+        if (
+            generation.threadRef !=
+                currentThreadRef
+        ) {
+            return LocateOutcome.FallbackRequired(
+                reason =
+                    FallbackReason.SOURCE_COORDINATE_MISMATCH,
+                currentConversationHeadSha256 = currentHeadSha,
+                generationConversationHeadSha256 =
+                    generation.sourceConversationHeadSha256,
+            )
+        }
 
         if (
             generation.fingerprintBindingRef !=
@@ -1613,6 +1654,8 @@ object VexLifeContinuitySourceLocator {
             )
         }
 
+        val currentThreadRef =
+            conversationOwner.canonicalThreadRef()
         val currentHead =
             conversationOwner
                 .immediatePriorCompletedTurn()
@@ -1665,6 +1708,19 @@ object VexLifeContinuitySourceLocator {
                         )
                     }
             }
+        if (
+            generation.threadRef !=
+                currentThreadRef
+        ) {
+            return NeighborhoodOutcome.FallbackRequired(
+                reason =
+                    FallbackReason.SOURCE_COORDINATE_MISMATCH,
+                currentConversationHeadSha256 = currentHeadSha,
+                generationConversationHeadSha256 =
+                    generation.sourceConversationHeadSha256,
+            )
+        }
+
         if (
             generation.fingerprintBindingRef !=
                 backend.fingerprintBindingRef
@@ -2218,6 +2274,10 @@ object VexLifeContinuitySourceLocator {
         ) {
             "continuity source locator generation schema is not current"
         }
+        requirePortableRef(
+            generation.threadRef,
+            "generation threadRef",
+        )
         requirePortableRef(
             generation.fingerprintBindingRef,
             "generation fingerprintBindingRef",
