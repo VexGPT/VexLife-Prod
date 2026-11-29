@@ -4,6 +4,7 @@ import java.nio.file.Path
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationSelection
 
 /**
  * Read-only Product service projection of canonical Conversation history.
@@ -15,10 +16,14 @@ import vexlife.conversation.VexLifeConversationContract
 object VexLifeConversationServiceProjection {
     fun observe(
         productHome: Path,
+        address: VexLifeConversationSelection.Address =
+            VexLifeConversationSelection.LegacyDirect,
     ): VexLifeProdServiceContract.ConversationProjection {
         val snapshot =
             DirectConversationStore(
-                productHome,
+                productHome = productHome,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
                 .current()
         val sentResources =
@@ -30,8 +35,8 @@ object VexLifeConversationServiceProjection {
             schemaVersion =
                 VexLifeProdServiceContract.ConversationProjectionSchema,
             projectRef = DirectConversationIdentity.ProjectRef,
-            threadRef = DirectConversationIdentity.ThreadRef,
-            channelRef = DirectConversationIdentity.ChannelRef,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
             currentConversationHeadSha256 =
                 snapshot.head
                     ?.conversationHeadSha256,
