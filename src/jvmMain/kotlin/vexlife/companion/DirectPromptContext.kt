@@ -2083,6 +2083,12 @@ object DirectPromptContext {
             null,
         conversationContextPreparation: DirectConversationContextProjection.Prepared? =
             null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
         foundationalField: VexLifeFoundationalField.Reading? = null,
         contextProfile: VexLifeContextProfile.Effective? = null,
         conversationExtentIncluded: Boolean = false,
@@ -2113,6 +2119,10 @@ object DirectPromptContext {
             sourceReturnProtocolEnabled = sourceReturnProtocolEnabled,
             sourceReturnDiscovery = sourceReturnDiscovery,
             conversationContextPreparation = conversationContextPreparation,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap,
             foundationalField = foundationalField,
                 contextProfile = contextProfile,
             conversationExtentIncluded = conversationExtentIncluded,
@@ -2168,6 +2178,11 @@ object DirectPromptContext {
         memoryProviderSelectionAtCap: ((
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         /**
          * Experiment-local upper bound for Memory prompt residency.
          *
@@ -2189,6 +2204,16 @@ object DirectPromptContext {
                 ),
         ) {
             "direct continuity prompt cannot advertise another source return while projecting returned source"
+        }
+        require(
+            !(
+                memoryProviderSelectionAtCap !=
+                    null &&
+                    conversationMemoryProviderSelectionAtCap !=
+                    null
+                ),
+        ) {
+            "direct continuity prompt accepts either legacy-thread or receiving-thread Memory selection, not both"
         }
 
         val turnContext =
@@ -2467,7 +2492,7 @@ object DirectPromptContext {
                 ?.let {
                     availability ->
                     val verified =
-                        memoryProviderSelectionAtCap
+                        conversationMemoryProviderSelectionAtCap
                             ?.invoke(
                                 memoryTokenCap,
                             )
@@ -2477,12 +2502,30 @@ object DirectPromptContext {
                                     selection.memoryTokenCap ==
                                         memoryTokenCap,
                                 ) {
-                                    "Memory provider selection does not bind the exact remaining prompt cap"
+                                    "Conversation Memory provider selection does not bind the exact remaining prompt cap"
                                 }
-                                verifyMemoryProviderSelection(
-                                    selection,
+                                verifyConversationMemoryProviderSelection(
+                                    selection = selection,
+                                    expectedReceivingThreadRef =
+                                        currentRequest.threadRef,
                                 )
                             }
+                            ?: memoryProviderSelectionAtCap
+                                ?.invoke(
+                                    memoryTokenCap,
+                                )
+                                ?.let {
+                                    selection ->
+                                    require(
+                                        selection.memoryTokenCap ==
+                                            memoryTokenCap,
+                                    ) {
+                                        "Memory provider selection does not bind the exact remaining prompt cap"
+                                    }
+                                    verifyMemoryProviderSelection(
+                                        selection,
+                                    )
+                                }
                             ?: run {
                                 val selectedMemory =
                                     if (
@@ -2541,6 +2584,8 @@ object DirectPromptContext {
             recentConversation = recentConversation,
             conversationContextProjection =
                 conversationContextProjection,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             sourceReturnRequestContent = sourceReturnRequestContent,
             sourceReturnProjection = sourceReturnProjection,
             overlapTail = overlapTail?.evidence,
@@ -2574,6 +2619,12 @@ object DirectPromptContext {
             null,
         conversationContextPreparation: DirectConversationContextProjection.Prepared? =
             null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
         foundationalField: VexLifeFoundationalField.Reading? = null,
         contextProfile: VexLifeContextProfile.Effective? = null,
         conversationExtentIncluded: Boolean = false,
@@ -2605,6 +2656,10 @@ object DirectPromptContext {
             sourceReturnProtocolEnabled = sourceReturnProtocolEnabled,
             sourceReturnDiscovery = sourceReturnDiscovery,
             conversationContextPreparation = conversationContextPreparation,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap,
             foundationalField = foundationalField,
                 contextProfile = contextProfile,
             conversationExtentIncluded = conversationExtentIncluded,
@@ -2655,6 +2710,11 @@ object DirectPromptContext {
         memoryProviderSelectionAtCap: ((
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         maximumMemoryTokens: Int = VexLifeMemoryContract.MaximumMemoryTokens,
     ) {
         val current =
@@ -2694,6 +2754,10 @@ object DirectPromptContext {
             workspaceJavaTestRuntimeRef = workspaceJavaTestRuntimeRef,
                 experimentEffectiveInputTokenBudget = experimentEffectiveInputTokenBudget,
                 memoryProviderSelectionAtCap = memoryProviderSelectionAtCap,
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemoryProviderSelectionAtCap,
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 maximumMemoryTokens = maximumMemoryTokens,
             )
         require(
