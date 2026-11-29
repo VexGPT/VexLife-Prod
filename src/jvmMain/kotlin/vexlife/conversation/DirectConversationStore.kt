@@ -60,6 +60,12 @@ class DirectConversationStore(
         threadRef = threadRef,
         channelRef = channelRef,
     ) {
+        require(
+            attemptIndex.threadRef ==
+                threadRef,
+        ) {
+            "Conversation attempt index belongs to another thread"
+        }
         this.attemptIndex =
             attemptIndex
     }
@@ -1883,6 +1889,8 @@ class DirectConversationStore(
         val currentHead =
             readHeadRecord()
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead
                     ?.conversationHeadSha256 ||
@@ -3115,6 +3123,8 @@ class DirectConversationStore(
                     load.generation
             }
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead.conversationHeadSha256 ||
             generation.sourceConversationSequence !=
