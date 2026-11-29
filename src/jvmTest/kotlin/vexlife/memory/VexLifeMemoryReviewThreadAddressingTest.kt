@@ -178,6 +178,71 @@ class VexLifeMemoryReviewThreadAddressingTest {
                         productHome,
                     ),
             )
+
+            val customConversationHead =
+                assertNotNull(
+                    DirectConversationStore(
+                        productHome = productHome,
+                        threadRef = threadRef,
+                        channelRef = channelRef,
+                    )
+                        .current()
+                        .head,
+                )
+            val daily =
+                VexLifeDailyMemoryDream.commit(
+                    productHome = productHome,
+                    invocation =
+                        VexLifeDailyMemoryDream.Invocation(
+                            instanceRef =
+                                "instance.vexlife-prod.memory-review-thread.daily",
+                            restInvocationAuthorityRef =
+                                "authority.manual.memory-review-thread.daily",
+                            dayRef =
+                                "day.memory-review-thread.000",
+                            dayIndex =
+                                0,
+                            calendarDateRef =
+                                "2026-11-29",
+                            timeZoneRef =
+                                "America/Los_Angeles",
+                            observedAt =
+                                Instant.parse(
+                                    "2026-11-29T19:10:06Z",
+                                ),
+                            expectedConversationHeadSha256 =
+                                customConversationHead.conversationHeadSha256,
+                            expectedScoreHeadSha256 =
+                                result.scoreHeadSha256,
+                            expectedDailyDreamHeadSha256 =
+                                null,
+                        ),
+                    threadRef =
+                        threadRef,
+                )
+            assertEquals(
+                "COMMITTED",
+                daily.state,
+            )
+            val customFrontier =
+                VexLifeCurrentMemoryReader
+                    .readCurrentMemoryHotPathFrontier(
+                        productHome = productHome,
+                        threadRef = threadRef,
+                    )
+            assertEquals(
+                daily.dailyDreamHeadSha256,
+                customFrontier.dailyDreamHeadSha256,
+            )
+            val legacyFrontier =
+                VexLifeCurrentMemoryReader
+                    .readCurrentMemoryHotPathFrontier(
+                        productHome,
+                    )
+            assertNull(
+                legacyFrontier.dailyDreamHeadSha256,
+                "custom Daily Memory must not become the legacy thread's Daily head",
+            )
         } finally {
             parent
                 .toFile()
