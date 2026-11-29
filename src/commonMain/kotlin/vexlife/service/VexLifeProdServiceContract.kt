@@ -8,6 +8,7 @@ import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.VexLifeProdHome
@@ -43,6 +44,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationControlResultSchema =
         "vexlife-prod.local-service-conversation-navigation-control/v1"
+
+    const val ConversationHistoricalReachControlResultSchema =
+        "vexlife-prod.local-service-conversation-historical-reach-control/v1"
 
     const val ConversationResourceMetadataSchema =
         "vexlife-prod.local-service-conversation-resource-metadata/v1"
@@ -236,6 +240,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
+
+    const val ConversationHistoricalReachControlPath =
+        "/api/v1/conversation-historical-reach/control"
 
     const val ConversationResourceMetadataPath =
         "/api/v1/conversation/resource/metadata"
@@ -980,6 +987,7 @@ object VexLifeProdServiceContract {
         val formedAt: String?,
         val addressSource: String,
         val selected: Boolean,
+        val historicalReachAllowed: Boolean = true,
     ) {
         init {
             requirePortableRef(
@@ -1107,6 +1115,55 @@ object VexLifeProdServiceContract {
                     "Start New Fresh Control does not take a target address"
                 }
             }
+        }
+    }
+
+    @Serializable
+    data class ConversationHistoricalReachControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+    ) {
+        init {
+            require(
+                controlRef in
+                    setOf(
+                        VexLifeConversationHistoricalReachFamily.ControlAllow,
+                        VexLifeConversationHistoricalReachFamily.ControlExclude,
+                    )
+            ) {
+                "Conversation historical reach Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+        }
+    }
+
+    @Serializable
+    data class ConversationHistoricalReachControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val threadRef: String,
+        val allowed: Boolean,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationHistoricalReachControlResultSchema &&
+                    controlRef in
+                    setOf(
+                        VexLifeConversationHistoricalReachFamily.ControlAllow,
+                        VexLifeConversationHistoricalReachFamily.ControlExclude,
+                    )
+            ) {
+                "Conversation historical reach Control result is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
         }
     }
 
