@@ -95,6 +95,12 @@ internal object VexLifeFederatedContinuitySourceLocator {
         ): VexLifeContinuitySourceLocator.Backend
     }
 
+    fun interface ThreadAdmission {
+        fun allowed(
+            address: DirectConversationAddressDirectory.Binding,
+        ): Boolean
+    }
+
     sealed interface ThreadOutcome {
         val threadRef: String
         val channelRef: String
@@ -208,6 +214,10 @@ internal object VexLifeFederatedContinuitySourceLocator {
         productHome: Path,
         request: Request,
         backendProvider: BackendProvider,
+        threadAdmission: ThreadAdmission =
+            ThreadAdmission {
+                true
+            },
     ): Result {
         val addresses =
             DirectConversationAddressDirectory.list(
@@ -216,7 +226,10 @@ internal object VexLifeFederatedContinuitySourceLocator {
             )
                 .filter {
                     it.threadRef !in
-                        request.excludedThreadRefs
+                        request.excludedThreadRefs &&
+                        threadAdmission.allowed(
+                            it,
+                        )
                 }
         val byThread =
             addresses.associateBy(
