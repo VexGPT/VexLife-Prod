@@ -88,6 +88,7 @@ internal object VexLifeFederatedConversationSourceProjection {
         val returnedThreadRefs: List<String>,
         val returnedSourceRefs: List<String>,
         val boundedOutTurnRefs: List<String>,
+        val boundedOutThreadRefs: List<String>,
         val frontierThreadRefs: List<String>,
         val frontierThreadCount: Int,
         val fallbackThreadRefs: List<String>,
@@ -113,6 +114,7 @@ internal object VexLifeFederatedConversationSourceProjection {
         val returnedThreadRefs: List<String>,
         val returnedSourceRefs: List<String>,
         val boundedOutTurnRefs: List<String>,
+        val boundedOutThreadRefs: List<String>,
         val frontierThreadRefs: List<String>,
         val frontierThreadCount: Int,
         val fallbackThreadRefs: List<String>,
@@ -281,6 +283,19 @@ internal object VexLifeFederatedConversationSourceProjection {
                 ?.let(
                     ::sha256,
                 )
+        val boundedOutSet =
+            boundedOut
+                .toSet()
+        val boundedOutThreadRefs =
+            allCandidates
+                .filter {
+                    it.candidate.requestEvent.turnRef in
+                        boundedOutSet
+                }
+                .map {
+                    it.outcome.threadRef
+                }
+                .distinct()
         val core =
             Core(
                 schemaVersion = Schema,
@@ -298,6 +313,8 @@ internal object VexLifeFederatedConversationSourceProjection {
                 boundedOutTurnRefs =
                     boundedOut
                         .distinct(),
+                boundedOutThreadRefs =
+                    boundedOutThreadRefs,
                 frontierThreadRefs =
                     result.frontierThreadRefs,
                 frontierThreadCount =
@@ -344,6 +361,8 @@ internal object VexLifeFederatedConversationSourceProjection {
             boundedOutTurnRefs =
                 boundedOut
                     .distinct(),
+            boundedOutThreadRefs =
+                boundedOutThreadRefs,
             frontierThreadRefs =
                 result.frontierThreadRefs,
             frontierThreadCount =
