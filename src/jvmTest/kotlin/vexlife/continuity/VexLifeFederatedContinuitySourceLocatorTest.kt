@@ -202,8 +202,8 @@ class VexLifeFederatedContinuitySourceLocatorTest {
             )
             assertEquals(
                 listOf(
-                    "message.federated.human.b",
-                    "message.federated.vex.b",
+                    candidate.requestEvent.eventRef,
+                    candidate.responseEvent.eventRef,
                 ),
                 projection.returnedSourceRefs,
             )
