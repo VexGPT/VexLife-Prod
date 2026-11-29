@@ -2512,6 +2512,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationHistoricalReachControlPath ->
+                    handleConversationHistoricalReachControl(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationResourceMetadataPath ->
                     handleConversationResourceMetadata(
                         exchange,
@@ -3586,6 +3591,14 @@ class VexLifeProdLocalService private constructor(
                                 selected.threadRef &&
                                 address.channelRef ==
                                 selected.channelRef,
+                        historicalReachAllowed =
+                            VexLifeConversationHistoricalReachStore(
+                                productHome,
+                            )
+                                .read(
+                                    address.threadRef,
+                                )
+                                .allowed,
                     )
                 },
             effectsPerformed =
@@ -3722,6 +3735,71 @@ class VexLifeProdLocalService private constructor(
                         result.sourceMutationPerformed,
                     selectionMutationPerformed =
                         result.selectionMutationPerformed,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
+    }
+
+    private fun handleConversationHistoricalReachControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationHistoricalReachControlRequest>(
+                exchange,
+            )
+        val threadRef =
+            VexLifeConversationHistoricalReachFamily.ThreadRef(
+                request.threadRef,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationHistoricalReachFamily.ControlAllow ->
+                    VexLifeConversationHistoricalReachFamily.Allow(
+                        threadRef,
+                    )
+
+                VexLifeConversationHistoricalReachFamily.ControlExclude ->
+                    VexLifeConversationHistoricalReachFamily.Exclude(
+                        threadRef,
+                    )
+
+                else ->
+                    error(
+                        "unsupported historical Conversation reach Control",
+                    )
+            }
+        val reading =
+            VexLifeConversationHistoricalReachStore(
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            )
+                .realize(
+                    control,
+                )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationHistoricalReachControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationHistoricalReachControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    threadRef =
+                        reading.threadRef,
+                    allowed =
+                        reading.allowed,
                     navigation =
                         conversationNavigationProjection(),
                 ),
