@@ -71,7 +71,7 @@ class VexLifeFederatedContinuitySourceLocatorTest {
                     human =
                         "This thread discusses Android presentation structure.",
                     vex =
-                        "No lattice wording is present here.",
+                        "No requested historical-source wording is present here.",
                     formedAt =
                         Instant.parse(
                             "2026-11-29T21:20:00Z",
