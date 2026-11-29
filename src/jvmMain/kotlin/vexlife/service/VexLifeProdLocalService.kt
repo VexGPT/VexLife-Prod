@@ -5559,7 +5559,34 @@ class VexLifeProdLocalService private constructor(
      * guess.
      */
     private fun observeMemory(): VexLifeProdServiceContract.MemoryProjection {
-        val context = runCatching { memoryReader(Path.of(startupSetup.productHome)) }.getOrNull()
+        val productHome =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val selectedThreadRef =
+            selectedConversationAddressOrNull()
+                ?.threadRef
+        val context =
+            selectedThreadRef
+                ?.let {
+                    threadRef ->
+                    runCatching {
+                        if (
+                            threadRef ==
+                                DirectConversationIdentity.ThreadRef
+                        ) {
+                            memoryReader(
+                                productHome,
+                            )
+                        } else {
+                            VexLifeCurrentMemoryReader.readCurrent(
+                                productHome = productHome,
+                                threadRef = threadRef,
+                            )
+                        }
+                    }
+                        .getOrNull()
+                }
         val state =
             VexLifeMemoryFamily.observe(
                 readable = context != null,
