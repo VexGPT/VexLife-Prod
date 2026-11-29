@@ -1712,6 +1712,15 @@ class DirectConversationStore(
         )
     }
 
+    fun readMaterializedAddress(): AddressRecord? =
+        VexDurableContractFile.read<AddressRecord>(
+            ownedRoot = productHome,
+            path = addressPath,
+        )
+            ?.also(
+                ::validateAddressRecord,
+            )
+
     fun current(): Snapshot =
         readCurrentComplete()
 
