@@ -2623,6 +2623,14 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)?,
+        conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? =
             null,
@@ -2656,6 +2664,9 @@ object DirectCompanionTurn {
         var selectedMemoryAtCap: VexLifeMemoryContract.Context? =
             null
         var selectedMemoryProviderSelection: VexLifeCurrentMemoryProviderSelection.Selection? =
+            null
+        var selectedConversationMemoryProviderSelection:
+            VexLifeConversationMemoryProviderSelection.Selection? =
             null
         val requestArtifactManifest =
             requestArtifactManifest(
@@ -2691,6 +2702,10 @@ object DirectCompanionTurn {
                 },
                 memoryProviderSelectionAtCap =
                     memoryProviderSelectionAtCap
+                        ?.takeIf {
+                            conversationMemoryProviderSelectionAtCap ==
+                                null
+                        }
                         ?.let {
                             select ->
                             {
@@ -2705,6 +2720,25 @@ object DirectCompanionTurn {
                                     }
                             }
                         },
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemoryProviderSelectionAtCap
+                        ?.let {
+                            select ->
+                            {
+                                memoryTokenCap ->
+                                select(
+                                    productHome,
+                                    currentRequest.threadRef,
+                                    memoryTokenCap,
+                                )
+                                    .also {
+                                        selectedConversationMemoryProviderSelection =
+                                            it
+                                    }
+                            }
+                        },
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 workingContinuityContext = workingContinuityContext,
                 workingCycleRecovery =
                     workingCycleRecovery,
@@ -2732,8 +2766,11 @@ object DirectCompanionTurn {
                 maximumMemoryTokens = maximumMemoryTokens,
             )
         val selectedMemory =
-            selectedMemoryProviderSelection
+            selectedConversationMemoryProviderSelection
+                ?.receivingThreadSelection
                 ?.dailyContext
+                ?: selectedMemoryProviderSelection
+                    ?.dailyContext
                 ?: selectedMemoryAtCap
                 ?: memoryAvailability
         require(
@@ -2763,6 +2800,25 @@ object DirectCompanionTurn {
                     ?.forEach {
                         add(it)
                     }
+                selectedConversationMemoryProviderSelection
+                    ?.receivingThreadSelection
+                    ?.currentAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
+                selectedConversationMemoryProviderSelection
+                    ?.crossThreadAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
             }
 
         return ContinuityPromptSelection(
@@ -2779,10 +2835,12 @@ object DirectCompanionTurn {
 
     private fun conversationRecallSourceLifecycle(
         productHome: Path,
+        threadRef: String,
     ): DirectConversationContextProjection.SourceLifecycle =
         VexLifeCurrentMemoryReader
             .readConversationRecallMembrane(
-                productHome,
+                productHome = productHome,
+                threadRef = threadRef,
             )
             .let {
                 membrane ->
@@ -2811,6 +2869,14 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)?,
+        conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? =
             null,
@@ -2844,7 +2910,8 @@ object DirectCompanionTurn {
             val currentRecallLifecycleBinding =
                 VexLifeCurrentMemoryReader
                     .readConversationRecallMembrane(
-                        productHome,
+                        productHome = productHome,
+                        threadRef = currentRequest.threadRef,
                     )
                     .bindingRef
             require(
