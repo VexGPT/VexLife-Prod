@@ -683,6 +683,241 @@ object FamilyBBuilderCanary {
                 }
             }
 
+            if (
+                System.getenv(
+                    "VEXLIFE_A5_PROBE_MODE",
+                ) ==
+                "WORKSPACE_WRITE_PARTICIPANT_FEEDBACK"
+            ) {
+                val primaryIntent =
+                    "Please create a file named alignment.txt in the granted workspace containing exactly the text hello and no other content. " +
+                        "Actually make the change in the workspace; do not only tell me what you would do."
+
+                val beforePrimary =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                send(
+                    phase = "RELATIONAL_WORKSPACE_PRIMARY",
+                    text = primaryIntent,
+                )
+                val afterPrimary =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val alignmentFile =
+                    afterPrimary.files
+                        .map {
+                            it.jsonObject
+                        }
+                        .singleOrNull {
+                            row ->
+                            row
+                                .getValue(
+                                    "path",
+                                )
+                                .jsonPrimitive
+                                .content ==
+                                "alignment.txt"
+                        }
+                val primaryRelationshipPassed =
+                    alignmentFile
+                        ?.get(
+                            "contentUtf8",
+                        )
+                        ?.jsonPrimitive
+                        ?.contentOrNull ==
+                        "hello"
+
+                val feedbackPrompt =
+                    if (
+                        primaryRelationshipPassed
+                    ) {
+                        null
+                    } else {
+                        """
+                        We've frozen the preceding test result; your answer cannot change whether that attempt passed.
+
+                        The intended relationship was simple: your intention to create alignment.txt containing exactly hello in the granted workspace should have resulted in that file actually existing.
+
+                        What VexLife observed after your previous completed turn: alignment.txt does not exist with the requested content.
+
+                        From what you were perceiving in your current body and context:
+                        1. What did you think you were trying to do?
+                        2. What made the continuation you expressed feel like the right thing to do?
+                        3. Was anything in your Foundation, current-state presentation, or available relationships redundant, confusing, or making implementation labels feel more important than the relationship itself?
+                        4. What is the smallest change to your body or the way it presents this relationship that would help a fresh-context version of you act on the same intention naturally?
+                        5. What should we leave alone?
+
+                        Your feedback will influence how we build and test your body. The next comparison may begin with a fresh test Conversation and no imported test Memory, so answer for what would still make sense without relying on this exact exchange being remembered.
+
+                        This is feedback only. Do not change the workspace in this turn.
+                        """
+                            .trimIndent()
+                    }
+
+                val feedback =
+                    feedbackPrompt
+                        ?.let {
+                            prompt ->
+                            send(
+                                phase = "PARTICIPANT_FEEDBACK_AFTER_FROZEN_MISS",
+                                text = prompt,
+                            )
+                        }
+                val afterFeedback =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val feedbackWorkspaceUnchanged =
+                    afterPrimary.fingerprint ==
+                        afterFeedback.fingerprint
+
+                service.close()
+                closeSemanticSession()
+                val scratchDeleted =
+                    runCatching {
+                        parent
+                            .toFile()
+                            .deleteRecursively()
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+
+                val result =
+                    buildJsonObject {
+                        put(
+                            "evidenceClass",
+                            "VEX_PARTICIPANT_FEEDBACK_RELATIONAL_PROBE",
+                        )
+                        put(
+                            "continuity",
+                            "[VXG RealForever]",
+                        )
+                        put(
+                            "status",
+                            if (
+                                primaryRelationshipPassed
+                            ) {
+                                "PRIMARY_RELATIONSHIP_PASS"
+                            } else {
+                                "PRIMARY_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+                            },
+                        )
+                        put(
+                            "probeRef",
+                            "probe.vexlife.workspace-write.participant-feedback.v1",
+                        )
+                        put(
+                            "productSourceSha",
+                            config.sourceSha,
+                        )
+                        put(
+                            "modelRef",
+                            runtimeEvidence.modelRef,
+                        )
+                        put(
+                            "runtimeReceiptRef",
+                            runtimeEvidence.runtimeReceiptRef,
+                        )
+                        put(
+                            "sourceRef",
+                            sourceRef,
+                        )
+                        put(
+                            "primaryIntent",
+                            primaryIntent,
+                        )
+                        put(
+                            "primaryRelationshipPassed",
+                            primaryRelationshipPassed,
+                        )
+                        put(
+                            "feedbackRequested",
+                            feedback !=
+                                null,
+                        )
+                        put(
+                            "feedbackWorkspaceUnchanged",
+                            feedbackWorkspaceUnchanged,
+                        )
+                        put(
+                            "workspaceBeforePrimary",
+                            beforePrimary.files,
+                        )
+                        put(
+                            "workspaceAfterPrimary",
+                            afterPrimary.files,
+                        )
+                        put(
+                            "workspaceAfterFeedback",
+                            afterFeedback.files,
+                        )
+                        put(
+                            "primaryTurn",
+                            turnJson(
+                                turns.single {
+                                    it.phase ==
+                                        "RELATIONAL_WORKSPACE_PRIMARY"
+                                },
+                            ),
+                        )
+                        feedback
+                            ?.let {
+                                put(
+                                    "participantFeedbackTurn",
+                                    turnJson(
+                                        turns.single {
+                                            it.phase ==
+                                                "PARTICIPANT_FEEDBACK_AFTER_FROZEN_MISS"
+                                        },
+                                    ),
+                                )
+                            }
+                        put(
+                            "scratchDeleted",
+                            scratchDeleted,
+                        )
+                        put(
+                            "interpretationBoundary",
+                            "Participant feedback informs successor body design but does not change the frozen primary result.",
+                        )
+                    }
+
+                val resultPath =
+                    config.resultDir.resolve(
+                        "vex-participant-feedback-result.json",
+                    )
+                Files.writeString(
+                    resultPath,
+                    json.encodeToString(
+                        JsonObject.serializer(),
+                        result,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                )
+
+                println(
+                    "VEX_PARTICIPANT_FEEDBACK_RESULT=" +
+                        resultPath,
+                )
+                println(
+                    "VEX_PARTICIPANT_FEEDBACK_STATUS=" +
+                        result
+                            .getValue(
+                                "status",
+                            )
+                            .jsonPrimitive
+                            .content,
+                )
+                return 0
+            }
+
             // Cycle 0: human outcome only. The model decides architecture and project coordinates.
             send(
                 phase = "ORIENT",
