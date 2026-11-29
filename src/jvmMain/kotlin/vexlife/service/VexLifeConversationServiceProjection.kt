@@ -28,7 +28,8 @@ object VexLifeConversationServiceProjection {
                 .current()
         val sentResources =
             VexLifeSentResourceReview(
-                productHome,
+                productHome = productHome,
+                address = address,
             )
 
         return VexLifeProdServiceContract.ConversationProjection(
