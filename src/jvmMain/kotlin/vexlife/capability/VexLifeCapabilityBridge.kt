@@ -543,7 +543,7 @@ object VexLifeCapabilityBridge {
         return try {
             when (definition.capabilityRef) {
                 VexLifeReachDefinitions.AtlasRef -> atlas(action.action, args, admission)
-                VexLifeReachDefinitions.SelfContextRef -> bodyState(args, admission)
+                VexLifeReachDefinitions.BodyState.Ref -> bodyState(args, admission)
                 VexLifeReachDefinitions.WebRef ->
                     web(
                         action = action.action,
@@ -609,14 +609,19 @@ object VexLifeCapabilityBridge {
         args: JsonObject,
         admission: Admission,
     ): Body {
-        require(args.string("depth") == "owner") {
-            "body.state owner depth was not validated"
+        require(
+            args.string(
+                VexLifeReachDefinitions.BodyState.DepthArgument,
+            ) ==
+                VexLifeReachDefinitions.BodyState.OwnerDepth,
+        ) {
+            "${VexLifeReachDefinitions.BodyState.Ref} owner depth was not validated"
         }
         val bound =
             admission.selfContext
                 ?: return Body(
                     ResultState.NOT_AVAILABLE,
-                    "body.state",
+                    VexLifeReachDefinitions.BodyState.Ref,
                     "body state owner is not bound to this provider turn",
                     untrusted = false,
                 )
@@ -1291,8 +1296,8 @@ object VexLifeCapabilityBridge {
                                 "context already in this prompt"
                             } else {
                                 "relationships: " +
-                                    definition.actions.joinToString(", ") { action ->
-                                        "${definition.handle}.${action.action}"
+                                    definition.relationships.joinToString(", ") {
+                                        it.ref
                                     }
                             }
                         "- ${definition.handle} ($state; $relationships): ${definition.purpose}"
@@ -1328,8 +1333,8 @@ object VexLifeCapabilityBridge {
         if (definition.actions.isNotEmpty()) {
             appendLine(
                 "relationships: " +
-                    definition.actions.joinToString(", ") { action ->
-                        "${definition.handle}.${action.action}"
+                    definition.relationships.joinToString(", ") {
+                        it.ref
                     },
             )
         }
@@ -1346,7 +1351,9 @@ object VexLifeCapabilityBridge {
         } else {
             definition.actions.forEach { action ->
                 appendLine()
-                appendLine("relationship ${definition.handle}.${action.action}: ${action.purpose}")
+                appendLine(
+                    "relationship ${definition.relationship(action).ref}: ${action.purpose}",
+                )
                 action.arguments.forEach {
                     appendLine(
                         "  ${it.name} (${it.type}${if (it.required) ", required" else ", optional"}): ${it.meaning}"

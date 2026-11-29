@@ -1200,11 +1200,11 @@ class VexLifeCapabilityReachTest {
             val definition =
                 assertNotNull(
                     VexLifeCapabilityAtlas.resolveHandle(
-                        "body",
+                        VexLifeReachDefinitions.BodyState.Scope,
                     ),
                 )
             assertEquals(
-                "body.state",
+                VexLifeReachDefinitions.BodyState.Ref,
                 definition.capabilityRef,
             )
             assertNull(
@@ -1214,7 +1214,7 @@ class VexLifeCapabilityReachTest {
             )
             assertEquals(
                 listOf(
-                    "state",
+                    VexLifeReachDefinitions.BodyState.Relationship,
                 ),
                 definition.actions.map {
                     it.action
@@ -1223,11 +1223,14 @@ class VexLifeCapabilityReachTest {
             val depth =
                 assertNotNull(
                     definition.actions.single().arguments.singleOrNull {
-                        it.name == "depth"
+                        it.name ==
+                            VexLifeReachDefinitions.BodyState.DepthArgument
                     },
                 )
             assertEquals(
-                listOf("owner"),
+                listOf(
+                    VexLifeReachDefinitions.BodyState.OwnerDepth,
+                ),
                 depth.schema.enumValues,
             )
             assertEquals(
@@ -1238,7 +1241,7 @@ class VexLifeCapabilityReachTest {
             val exchange =
                 VexLifeCapabilityBridge.perform(
                     request(
-                        """{"capability":"body","action":"state","arguments":{"depth":"owner"}}""",
+                        """{"capability":"${VexLifeReachDefinitions.BodyState.Scope}","action":"${VexLifeReachDefinitions.BodyState.Relationship}","arguments":{"${VexLifeReachDefinitions.BodyState.DepthArgument}":"${VexLifeReachDefinitions.BodyState.OwnerDepth}"}}""",
                     ),
                     admission(
                         home,

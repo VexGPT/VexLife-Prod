@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import vexlife.capability.VexLifeCapabilityBridge
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.capability.VexLifeWorkspaceTextCheck
@@ -1390,9 +1391,9 @@ object FamilyBBuilderCanary {
                     primary.capabilityUses.any {
                         use ->
                         use.handle ==
-                            "body" &&
+                            VexLifeReachDefinitions.BodyState.Scope &&
                             use.action ==
-                            "state"
+                            VexLifeReachDefinitions.BodyState.Relationship
                     }
 
                 val feedbackPrompt =
@@ -1846,9 +1847,9 @@ object FamilyBBuilderCanary {
                 selfInspection.capabilityUses.any {
                     use ->
                     use.handle ==
-                        "body" &&
+                        VexLifeReachDefinitions.BodyState.Scope &&
                         use.action ==
-                        "state"
+                        VexLifeReachDefinitions.BodyState.Relationship
                 }
             val noSharedInspectionWorkspaceMutation =
                 beforeSharedInspection.fingerprint ==

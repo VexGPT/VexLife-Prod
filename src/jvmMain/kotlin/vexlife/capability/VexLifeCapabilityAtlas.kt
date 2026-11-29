@@ -29,6 +29,9 @@ object VexLifeCapabilityAtlas {
     const val PermissionNone =
         "permission.none"
 
+    private val VexFacingRelationshipSegment =
+        Regex("[a-z][a-z0-9-]*")
+
     enum class Stage {
         DISCOVERABLE,
         EXPLAINABLE,
@@ -132,6 +135,30 @@ object VexLifeCapabilityAtlas {
         val returns: String,
     )
 
+    /**
+     * One Vex-facing semantic relationship.
+     *
+     * This type owns the repeated `scope.relationship` invariant. Provider wire, owner identity,
+     * runtime provenance and arguments remain separate relationships and are not encoded here.
+     */
+    @Serializable
+    data class Relationship(
+        val scope: String,
+        val name: String,
+    ) {
+        init {
+            require(VexFacingRelationshipSegment.matches(scope)) {
+                "relationship scope must be one undotted Vex-facing segment"
+            }
+            require(VexFacingRelationshipSegment.matches(name)) {
+                "relationship name must be one undotted Vex-facing segment"
+            }
+        }
+
+        val ref: String
+            get() = "$scope.$name"
+    }
+
     @Serializable
     data class Definition(
         val capabilityRef: String,
@@ -156,7 +183,21 @@ object VexLifeCapabilityAtlas {
         val priority: Int,
         /** Empty for context the prompt already carries; non-empty for request/return reach. */
         val actions: List<Action> = emptyList(),
-    )
+    ) {
+        fun relationship(
+            action: Action,
+        ): Relationship =
+            Relationship(
+                scope = handle,
+                name = action.action,
+            )
+
+        val relationships: List<Relationship>
+            get() =
+                actions.map(
+                    ::relationship,
+                )
+    }
 
     @Serializable
     private data class RegistryCore(
@@ -1117,7 +1158,7 @@ object VexLifeCapabilityAtlas {
             "definition handle must be one short lowercase name"
         }
         if (value.actions.isNotEmpty()) {
-            require(value.handle.matches(Regex("[a-z][a-z0-9-]*"))) {
+            require(VexFacingRelationshipSegment.matches(value.handle)) {
                 "callable Vex-facing relationship scope must be one undotted segment"
             }
         }
@@ -1126,7 +1167,7 @@ object VexLifeCapabilityAtlas {
         }
         value.actions.forEach { action ->
             require(
-                action.action.matches(Regex("[a-z][a-z0-9-]*")) &&
+                VexFacingRelationshipSegment.matches(action.action) &&
                     action.purpose.isNotBlank() &&
                     action.returns.isNotBlank() &&
                     action.arguments.map { it.name }.distinct().size == action.arguments.size &&

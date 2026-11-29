@@ -20,8 +20,16 @@ import vexlife.capability.VexLifeCapabilityAtlas.ValueSchema
  * being hidden.
  */
 internal object VexLifeReachDefinitions {
+    object BodyState {
+        const val Ref = "body.state"
+        const val Scope = "body"
+        const val Relationship = "state"
+        const val DepthArgument = "depth"
+        const val OwnerDepth = "owner"
+    }
+
     const val AtlasRef = "capability.vexlife.atlas.describe"
-    const val SelfContextRef = "body.state"
+    const val SelfContextRef = BodyState.Ref
     const val WebRef = "capability.vexlife.web.read"
     const val RepositoryRef = "capability.vexlife.repository.read"
     const val HomeRef = "capability.vexlife.home.read"
@@ -158,8 +166,8 @@ internal object VexLifeReachDefinitions {
                     ),
             ),
             Definition(
-                capabilityRef = SelfContextRef,
-                handle = "body",
+                capabilityRef = BodyState.Ref,
+                handle = BodyState.Scope,
                 purpose =
                     "Read owner-returned state for this exact human turn when the current-state map is not enough: prompt " +
                         "receipt identity, component placement, Working Focus owner-currentness, held detail/source coordinates, " +
@@ -179,24 +187,25 @@ internal object VexLifeReachDefinitions {
                 actions =
                     listOf(
                         Action(
-                            action = "state",
+                            action = BodyState.Relationship,
                             purpose =
                                 "Read bounded owner state for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond the current-state map.",
                             arguments =
                                 listOf(
                                     arg(
-                                        "depth",
+                                        BodyState.DepthArgument,
                                         "string",
                                         true,
                                         "Truth depth. Use owner when the current-state map does not contain the needed fact; map depth requires no body.state request.",
                                         schema =
                                             ValueSchema(
                                                 type = "string",
-                                                enumValues = listOf("owner"),
+                                                enumValues = listOf(BodyState.OwnerDepth),
                                             ),
                                     )
                                 ),
-                            exampleArguments = """{"depth":"owner"}""",
+                            exampleArguments =
+                                """{"${BodyState.DepthArgument}":"${BodyState.OwnerDepth}"}""",
                             returns =
                                 "Prompt receipt/component placement, Working Focus standing/currentness, " +
                                     "held/source refs and bounded provider token/cache/timing measurements; " +
@@ -792,7 +801,7 @@ internal object VexLifeReachDefinitions {
      * Conversation source return keeps its dedicated semantic owner/control internally.
      */
     val EnvelopeCapabilityRefs: List<String> =
-        listOf(AtlasRef, SelfContextRef, AttachmentRef, LocalSourceRef, WebRef, RepositoryRef, HomeRef, MemoryRef, RevisitRef)
+        listOf(AtlasRef, BodyState.Ref, AttachmentRef, LocalSourceRef, WebRef, RepositoryRef, HomeRef, MemoryRef, RevisitRef)
 
     /** Every read route declared to provider-native tool-capable shipped models. */
     val ProviderToolCapabilityRefs: List<String> =

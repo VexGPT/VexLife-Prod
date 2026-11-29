@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocus
@@ -614,7 +615,7 @@ class DirectCompanionTurnTest {
                                   "finish_reason": "stop",
                                   "message": {
                                     "role": "assistant",
-                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"body\",\"action\":\"state\",\"arguments\":{\"depth\":\"owner\"}}"
+                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"${VexLifeReachDefinitions.BodyState.Scope}\",\"action\":\"${VexLifeReachDefinitions.BodyState.Relationship}\",\"arguments\":{\"${VexLifeReachDefinitions.BodyState.DepthArgument}\":\"${VexLifeReachDefinitions.BodyState.OwnerDepth}\"}}"
                                   }
                                 }
                               ],
@@ -776,9 +777,9 @@ class DirectCompanionTurnTest {
             assertTrue(
                 result.capabilityUses.any {
                     it.handle ==
-                        "body" &&
+                        VexLifeReachDefinitions.BodyState.Scope &&
                         it.action ==
-                        "state" &&
+                        VexLifeReachDefinitions.BodyState.Relationship &&
                         it.state ==
                         VexLifeCapabilityBridge.ResultState.RETURNED
                 },

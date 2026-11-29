@@ -225,12 +225,18 @@ class DirectPromptCurrentStateTest {
             )
             assertTrue(
                 fallbackSystem.contains(
-                    "body.state with depth=owner asks the rightful owner for evidence the map does not carry.",
+                    VexLifeReachDefinitions.BodyState.Ref +
+                        " with " +
+                        VexLifeReachDefinitions.BodyState.DepthArgument +
+                        "=" +
+                        VexLifeReachDefinitions.BodyState.OwnerDepth +
+                        " asks the rightful owner for evidence the map does not carry.",
                 ),
             )
             assertTrue(
                 fallbackSystem.contains(
-                    """body.state {"depth":"owner"}""",
+                    VexLifeReachDefinitions.BodyState.Ref +
+                        """ {"${VexLifeReachDefinitions.BodyState.DepthArgument}":"${VexLifeReachDefinitions.BodyState.OwnerDepth}"}""",
                 ),
             )
             assertFalse(fallbackSystem.contains("capability.vexlife.self.context"))
