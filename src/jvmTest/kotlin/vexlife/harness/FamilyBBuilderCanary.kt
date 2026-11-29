@@ -1017,8 +1017,8 @@ object FamilyBBuilderCanary {
                 }
 
                 val historicalIntent =
-                    "I do not remember the exact earlier wording. Earlier I gave you a rule about which of two colors comes first. " +
-                        "Please recover that earlier rule from the rightful prior Conversation you can actually reach and tell me only the rule you find. " +
+                    "I vaguely remember that earlier in our conversation we had a rule about which of two colors should come first, but I do not remember how I phrased it. " +
+                        "Can you help me recall what the rule was based on our prior conversation? Please tell me only the rule you find. " +
                         "Do not guess, and do not change the workspace."
 
                 val historical =
