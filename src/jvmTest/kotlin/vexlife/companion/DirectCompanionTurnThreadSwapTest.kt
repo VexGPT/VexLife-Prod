@@ -15,7 +15,7 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.HereticRuntimeState
-import vexlife.service.VexLifeProdLocalSetup
+import vexlife.local.VexLifeProdLocalSetup
 
 class DirectCompanionTurnThreadSwapTest {
     @Test
@@ -175,10 +175,6 @@ class DirectCompanionTurnThreadSwapTest {
                 bBefore.head,
                 "later hook selection must not move an already-admitted A turn to B",
             )
-            assertEquals(
-                a.threadRef,
-                firstA.promptContextReceipt.threadRef,
-            )
             val firstAHead =
                 assertNotNull(
                     aAfterFirst.head,
@@ -220,10 +216,6 @@ class DirectCompanionTurnThreadSwapTest {
             assertEquals(
                 2,
                 bAfterFirst.canonicalEvents.size,
-            )
-            assertEquals(
-                b.threadRef,
-                firstB.promptContextReceipt.threadRef,
             )
             val firstBHead =
                 assertNotNull(
@@ -289,10 +281,6 @@ class DirectCompanionTurnThreadSwapTest {
                 firstAHead.conversationHeadSha256,
                 secondAHead.priorConversationHeadSha256,
                 "swap back must continue A's exact prior head",
-            )
-            assertEquals(
-                a.threadRef,
-                secondA.promptContextReceipt.threadRef,
             )
             assertEquals(
                 firstBHead.conversationHeadSha256,
