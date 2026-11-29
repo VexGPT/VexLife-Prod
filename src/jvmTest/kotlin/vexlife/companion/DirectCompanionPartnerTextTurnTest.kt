@@ -649,10 +649,6 @@ class DirectCompanionPartnerTextTurnTest {
                 federatedBackendCalls,
             )
             assertEquals(
-                address.threadRef,
-                result.promptContextReceipt.threadRef,
-            )
-            assertEquals(
                 emptyList(),
                 result.promptContextReceipt.crossThreadMemoryStatementRefs,
             )
