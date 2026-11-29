@@ -1,6 +1,8 @@
 package vexlife.continuity
 
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.platform.VexLifeJvmPlatformTarget
 
@@ -25,9 +27,19 @@ internal object VexLifeContinuitySemanticServiceSession {
         val state: String,
         val backend: VexLifeContinuitySourceLocator.Backend,
         val representationBindingRef: String?,
+        private val backendFactory:
+            (String) -> VexLifeContinuitySourceLocator.Backend,
         private val closeSemanticRuntime: (() -> Unit)?,
     ) :
         AutoCloseable {
+        private val backendsByThread =
+            ConcurrentHashMap<String, VexLifeContinuitySourceLocator.Backend>()
+                .also {
+                    it[
+                        DirectConversationIdentity.ThreadRef
+                    ] =
+                        backend
+                }
         init {
             require(
                 state in
@@ -74,9 +86,45 @@ internal object VexLifeContinuitySemanticServiceSession {
             }
         }
 
+        fun backendForThread(
+            threadRef: String,
+        ): VexLifeContinuitySourceLocator.Backend {
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            return backendsByThread.computeIfAbsent(
+                threadRef,
+            ) {
+                backendFactory(
+                    threadRef,
+                )
+            }
+        }
+
+        internal fun realizedThreadRefs(): Set<String> =
+            backendsByThread
+                .keys
+                .toSet()
+
         override fun close() {
             closeSemanticRuntime
                 ?.invoke()
+        }
+
+        private fun requirePortableRef(
+            value: String,
+            label: String,
+        ) {
+            require(
+                value.matches(
+                    Regex(
+                        "[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?",
+                    ),
+                ),
+            ) {
+                "$label must be one lowercase portable canonical ref"
+            }
         }
     }
 
@@ -196,12 +244,21 @@ internal object VexLifeContinuitySemanticServiceSession {
                 )
 
         return try {
+            val backendFactory:
+                (String) -> VexLifeContinuitySourceLocator.Backend = {
+                    threadRef ->
+                    VexLifeFileBackedDenseSemanticBackend(
+                        productHome =
+                            productHome,
+                        encoder =
+                            runtime,
+                        threadRef =
+                            threadRef,
+                    )
+                }
             val backend =
-                VexLifeFileBackedDenseSemanticBackend(
-                    productHome =
-                        productHome,
-                    encoder =
-                        runtime,
+                backendFactory(
+                    DirectConversationIdentity.ThreadRef,
                 )
             Session(
                 state =
@@ -209,7 +266,13 @@ internal object VexLifeContinuitySemanticServiceSession {
                 backend =
                     backend,
                 representationBindingRef =
-                    backend.semanticRepresentationBindingRef,
+                    (
+                        backend as
+                            VexLifeContinuitySourceLocator.SemanticIndexedBackend
+                    )
+                        .semanticRepresentationBindingRef,
+                backendFactory =
+                    backendFactory,
                 closeSemanticRuntime =
                     runtime::close,
             )
@@ -225,17 +288,28 @@ internal object VexLifeContinuitySemanticServiceSession {
 
     private fun lexical(
         hooks: Hooks,
-    ): Session =
-        Session(
+    ): Session {
+        val backendFactory:
+            (String) -> VexLifeContinuitySourceLocator.Backend = {
+                hooks.lexicalBackend()
+            }
+        val backend =
+            backendFactory(
+                DirectConversationIdentity.ThreadRef,
+            )
+        return Session(
             state =
                 LexicalFallbackState,
             backend =
-                hooks.lexicalBackend(),
+                backend,
             representationBindingRef =
                 null,
+            backendFactory =
+                backendFactory,
             closeSemanticRuntime =
                 null,
         )
+    }
 }
 
 // [VXG RealForever]
