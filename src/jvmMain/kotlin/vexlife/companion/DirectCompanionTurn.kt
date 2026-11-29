@@ -2962,6 +2962,10 @@ object DirectCompanionTurn {
             },
             memoryProviderSelectionAtCap =
                 memoryProviderSelectionAtCap
+                    ?.takeIf {
+                        conversationMemoryProviderSelectionAtCap ==
+                            null
+                    }
                     ?.let {
                         select ->
                         {
@@ -2972,6 +2976,21 @@ object DirectCompanionTurn {
                             )
                         }
                     },
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap
+                    ?.let {
+                        select ->
+                        {
+                            memoryTokenCap ->
+                            select(
+                                productHome,
+                                currentRequest.threadRef,
+                                memoryTokenCap,
+                            )
+                        }
+                    },
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             workingContinuityContext = workingContinuityContext,
             workingCycleRecovery =
                 workingCycleRecovery,
