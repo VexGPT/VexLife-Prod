@@ -3685,6 +3685,10 @@ object DirectPromptContext {
                 "not by itself state or explain a different person, project, or subject in the Conversation. " +
                 "It comes after the Conversation because it is current now; earlier turns happened under " +
                 "whatever host context was current then.",
+            "Use this current state as a map of what VexLife has already projected and what relationships are available now. " +
+                "A relationship being listed here is not evidence that its owner has been read or that its effect occurred. " +
+                "When the map already contains the fact, answer from it. When the human asks for a fact the map does not carry, " +
+                "use the smallest available owner relationship that returns that evidence instead of inferring it from the map.",
         )
             .joinToString("\n")
 
