@@ -4,8 +4,11 @@ import java.nio.file.Files
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
@@ -242,6 +245,144 @@ class VexLifeMemoryReviewThreadAddressingTest {
             assertNull(
                 legacyFrontier.dailyDreamHeadSha256,
                 "custom Daily Memory must not become the legacy thread's Daily head",
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun retryAfterSemanticAcceptanceRecoversInsideExactCustomThread() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-memory-review-thread-recovery-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                ".vexlife",
+            )
+        val threadRef =
+            "thread.self-development.memory-review-recovery-a"
+        val channelRef =
+            "channel.self-development.companion.memory-review-recovery-a"
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = productHome,
+                deviceSuffix = "memory-review-recovery-device",
+                lineageSuffix = "memory-review-recovery-lineage",
+            )
+            val conversation =
+                completedConversation(
+                    home = productHome,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
+                )
+            val pending =
+                VexLifeMemoryReviewOwner.proposeHumanCorrection(
+                    productHome = productHome,
+                    invocation =
+                        VexLifeMemoryReviewOwner.ProposeHumanCorrectionInvocation(
+                            semanticSubjectRef =
+                                "subject.shared-language.thread-recovery",
+                            salience =
+                                correctionSalience(),
+                            sourceEventHashes =
+                                conversation.sourceEventHashes,
+                            formedAt =
+                                Instant.parse(
+                                    "2026-11-29T19:20:04Z",
+                                ),
+                        ),
+                    threadRef =
+                        threadRef,
+                )
+            val decidedAt =
+                Instant.parse(
+                    "2026-11-29T19:20:05Z",
+                )
+
+            assertFailsWith<IllegalStateException> {
+                VexLifeMemoryReviewOwner.act(
+                    productHome = productHome,
+                    control =
+                        VexLifeMemoryReviewFamily.Keep(
+                            pending.candidateRef,
+                        ),
+                    humanSubjectRef =
+                        "person.local-user",
+                    decidedAt =
+                        decidedAt,
+                    faults =
+                        VexLifeMemoryReviewOwner.Faults(
+                            failAfterSemanticAcceptance =
+                                true,
+                        ),
+                    threadRef =
+                        threadRef,
+                )
+            }
+
+            assertNotNull(
+                VexLifeCurrentMemoryReader
+                    .readCurrentSemanticAuthorityHead(
+                        productHome = productHome,
+                        threadRef = threadRef,
+                    ),
+                "the accepted custom-thread meaning must be visible to retry recovery",
+            )
+            assertNull(
+                VexLifeCurrentMemoryReader
+                    .readCurrentSemanticAuthorityHead(
+                        productHome,
+                    ),
+                "custom-thread acceptance must not appear in legacy semantic authority",
+            )
+
+            val recovered =
+                VexLifeMemoryReviewOwner.act(
+                    productHome = productHome,
+                    control =
+                        VexLifeMemoryReviewFamily.Keep(
+                            pending.candidateRef,
+                        ),
+                    humanSubjectRef =
+                        "person.local-user",
+                    decidedAt =
+                        decidedAt.plusSeconds(
+                            5,
+                        ),
+                    threadRef =
+                        threadRef,
+                ) as VexLifeMemoryReviewOwner.ActionResult.Kept
+
+            assertTrue(
+                recovered.semanticAcceptanceRecovered,
+            )
+            assertFalse(
+                recovered.scoreStatementRecovered,
+            )
+            assertNotNull(
+                VexLifeCurrentMemoryReader
+                    .readCurrentScoreStatementBinding(
+                        productHome = productHome,
+                        statementRef =
+                            recovered.statementRef,
+                        threadRef =
+                            threadRef,
+                    ),
+            )
+            assertNull(
+                VexLifeCurrentMemoryReader
+                    .readCurrentScoreStatementBinding(
+                        productHome = productHome,
+                        statementRef =
+                            recovered.statementRef,
+                    ),
+                "recovered custom-thread Score statement must not leak into legacy thread",
             )
         } finally {
             parent
