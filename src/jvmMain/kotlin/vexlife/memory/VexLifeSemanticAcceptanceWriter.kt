@@ -21,6 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexExclusiveFileLease
@@ -314,6 +315,8 @@ internal object VexLifeSemanticAcceptanceWriter {
         invocation: KeepInvocation,
         faults: Faults =
             Faults(),
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): Result {
         validateInvocation(
             invocation,
@@ -323,9 +326,20 @@ internal object VexLifeSemanticAcceptanceWriter {
                 productHome,
                 "canonical VexLife Home",
             )
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = threadRef,
+                ),
+            ) {
+                "semantic acceptance source thread has no verified Conversation address"
+            }
         val conversationStore =
             DirectConversationStore(
-                home,
+                productHome = home,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
 
         return conversationStore.withWriterLease(
@@ -414,6 +428,8 @@ internal object VexLifeSemanticAcceptanceWriter {
                         sourceEventHashes =
                             invocation.proposal.sourceEventHashes,
                     ),
+                threadRef =
+                    conversation.canonicalThreadRef(),
             )
         require(
             candidate.sourceConversationHeadSha256 ==
@@ -448,11 +464,13 @@ internal object VexLifeSemanticAcceptanceWriter {
             candidateValue.string(
                 "sourceThreadRef",
             )
-        require(
-            threadRef ==
-                DirectConversationIdentity.ThreadRef,
+        requireNotNull(
+            DirectConversationAddressDirectory.resolve(
+                productHome = home,
+                threadRef = threadRef,
+            ),
         ) {
-            "semantic acceptance candidate thread differs from current Product Conversation"
+            "semantic acceptance candidate thread has no verified Conversation address"
         }
         val root =
             VexOwnedPath.resolveInside(
@@ -979,6 +997,10 @@ internal object VexLifeSemanticAcceptanceWriter {
                         productHome = home,
                         statementRef =
                             targetStatementRef,
+                        threadRef =
+                            candidate.string(
+                                "sourceThreadRef",
+                            ),
                     ),
             ) {
                 "SEMANTIC_AUTHORITY_TRANSITION_TARGET_INVALID: target Score statement is not current"
