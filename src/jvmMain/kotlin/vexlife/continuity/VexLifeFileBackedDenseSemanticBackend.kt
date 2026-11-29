@@ -79,6 +79,7 @@ internal class VexLifeFileBackedDenseSemanticBackend(
     private data class EntryRecord(
         val turnRef: String,
         val canonicalOrdinal: Int,
+        val completedHeadSha256: String,
         val request: AddressRecord,
         val response: AddressRecord,
         val requestFingerprints: List<String>,
@@ -671,6 +672,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             turnRef = turnRef,
             canonicalOrdinal =
                 canonicalOrdinal,
+            completedHeadSha256 =
+                completedHeadSha256,
             coordinates =
                 VexLifeContinuitySourceLocator.SourceCoordinates(
                     request =
@@ -732,6 +735,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             turnRef = turnRef,
             canonicalOrdinal =
                 canonicalOrdinal,
+            completedHeadSha256 =
+                completedHeadSha256,
             request =
                 coordinates.request
                     .toRecord(),
