@@ -18,6 +18,7 @@ import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.contract.VexContractJson
 import vexlife.continuity.DirectConversationContextProjection
 import vexlife.continuity.VexLifeFederatedConversationSourceProjection
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
 import vexlife.conversation.DirectConversationIdentity
@@ -1704,8 +1705,17 @@ object DirectPromptContext {
             memory
                 ?.context
         val memoryIncluded =
-            memoryValue
-                ?.included ==
+            memory
+                ?.let {
+                    verified ->
+                    verified.context.included ||
+                        verified.currentAcceptedSemanticBlock
+                            ?.included ==
+                            true ||
+                        verified.crossThreadAcceptedSemanticBlock
+                            ?.included ==
+                            true
+                } ==
                 true
         val core =
             ReceiptCore(
