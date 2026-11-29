@@ -7887,14 +7887,23 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun contextProjection(): VexLifeProdServiceContract.ContextProjection {
+    private fun contextProjection(
+        address: VexLifeConversationSelection.Address =
+            requireNotNull(
+                selectedConversationAddressOrNull(),
+            ) {
+                "Context projection requires one current selected source"
+            },
+    ): VexLifeProdServiceContract.ContextProjection {
         val productHome =
             Path.of(
                 startupSetup.productHome,
             )
         val snapshot =
             DirectConversationStore(
-                productHome,
+                productHome = productHome,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
                 .current()
         val head =
@@ -7917,7 +7926,8 @@ class VexLifeProdLocalService private constructor(
                 )
         val contextStore =
             DirectTurnContextStore(
-                productHome,
+                productHome = productHome,
+                threadRef = address.threadRef,
             )
         val compatibility =
             contextStore.inspectPromptReceiptCompatibility(
@@ -8184,11 +8194,21 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun conversationProjection(): VexLifeProdServiceContract.ConversationProjection =
+    private fun conversationProjection(
+        address: VexLifeConversationSelection.Address =
+            requireNotNull(
+                selectedConversationAddressOrNull(),
+            ) {
+                "Conversation projection requires one current selected source"
+            },
+    ): VexLifeProdServiceContract.ConversationProjection =
         VexLifeConversationServiceProjection.observe(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            address =
+                address,
         )
 
     private fun requestHostAdmitted(
