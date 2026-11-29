@@ -375,6 +375,33 @@ internal object VexLifeFederatedContinuitySourceLocator {
                                 error.javaClass.simpleName,
                     )
                 }
+        val currentHead =
+            DirectConversationStore(
+                productHome = productHome,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
+            )
+                .currentHeadCoordinate()
+        if (
+            currentHead ==
+                null
+        ) {
+            return CurrentMiss(
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
+                sourceLifecycleBindingRef =
+                    lifecycle.bindingRef,
+                currentConversationHeadSha256 =
+                    null,
+                generationConversationHeadSha256 =
+                    null,
+                derivedEntryScanCount =
+                    0,
+                derivedPostingLookupCount =
+                    0,
+            )
+        }
+
         val backend =
             runCatching {
                 backendProvider.backendFor(
