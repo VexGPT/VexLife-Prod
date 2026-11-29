@@ -6664,26 +6664,42 @@ class VexLifeProdLocalService private constructor(
      */
     private fun durableRequestAttachments(
         idempotencyKey: String,
+        conversationAddress: VexLifeConversationSelection.Address,
     ): List<VexLifeLocalArtifact.RequestAttachment>? {
         val requestMessageRef =
             DirectCompanionTurn.requestMessageRefFor(
-                idempotencyKey,
+                idempotencyKey = idempotencyKey,
+                address = conversationAddress,
             )
         val productHome =
             Path.of(
                 startupSetup.productHome,
             )
-        val conversation =
+        val matchingIndex =
             conversationAttemptIndex
+                ?.takeIf {
+                    it.threadRef ==
+                        conversationAddress.threadRef
+                }
+        val conversation =
+            matchingIndex
                 ?.let {
                     index ->
                     DirectConversationStore(
                         productHome = productHome,
                         attemptIndex = index,
+                        threadRef =
+                            conversationAddress.threadRef,
+                        channelRef =
+                            conversationAddress.channelRef,
                     )
                 }
                 ?: DirectConversationStore(
-                    productHome,
+                    productHome = productHome,
+                    threadRef =
+                        conversationAddress.threadRef,
+                    channelRef =
+                        conversationAddress.channelRef,
                 )
         val request =
             conversation
@@ -6742,6 +6758,33 @@ class VexLifeProdLocalService private constructor(
         val request =
             decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
 
+        val conversationAddress =
+            when (
+                val navigation =
+                    VexLifeConversationNavigationOwner.observe(
+                        Path.of(
+                            startupSetup.productHome,
+                        ),
+                    )
+            ) {
+                is VexLifeConversationNavigationFamily.Current ->
+                    navigation.address.selection()
+
+                is VexLifeConversationNavigationFamily.Held -> {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code =
+                            "CONVERSATION_SELECTION_HELD",
+                        message =
+                            "The selected conversation is not currently available (" +
+                                navigation.reason +
+                                "). Select an available conversation before sending.",
+                    )
+                    return
+                }
+            }
+
         val partnerConnectionLease =
             if (
                 models.partnerServing() !=
@@ -6793,7 +6836,10 @@ class VexLifeProdLocalService private constructor(
 
         val durableAttachments =
             durableRequestAttachments(
-                request.idempotencyKey,
+                idempotencyKey =
+                    request.idempotencyKey,
+                conversationAddress =
+                    conversationAddress,
             )
         val requestAttachments =
             if (
@@ -6852,6 +6898,8 @@ class VexLifeProdLocalService private constructor(
             sendIntent(
                 request = request,
                 requestAttachments = requestAttachments,
+                conversationAddress =
+                    conversationAddress,
             )
         val streaming =
             if (
@@ -7004,6 +7052,7 @@ class VexLifeProdLocalService private constructor(
     private fun sendIntent(
         request: VexLifeProdServiceContract.SendRequest,
         requestAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
+        conversationAddress: VexLifeConversationSelection.Address,
     ): DirectCompanionTurn.Intent =
         DirectCompanionTurn.Intent(
             idempotencyKey = request.idempotencyKey,
@@ -7014,6 +7063,8 @@ class VexLifeProdLocalService private constructor(
                 contextProfiles.readActive(
                     productFoundationIdentity(),
                 ),
+            conversationAddress =
+                conversationAddress,
             browserContext =
                 request.browserContext
                     ?.let {
