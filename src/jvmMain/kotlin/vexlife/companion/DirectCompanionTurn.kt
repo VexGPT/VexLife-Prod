@@ -584,6 +584,11 @@ object DirectCompanionTurn {
         ) -> VexLifeMemoryContract.Context)? = null,
         val federatedContinuitySourceBackendProvider:
             VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
+        val federatedContinuitySourceThreadAdmission:
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission =
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                true
+            },
         val currentWorkspaceEffectGrants: (
             productHome: Path,
         ) -> List<VexLifeWorkspaceEffectsFamily.Grant> = {
@@ -779,6 +784,11 @@ object DirectCompanionTurn {
         continuitySourceLocatorBackend: VexLifeContinuitySourceLocator.Backend? = null,
         federatedContinuitySourceBackendProvider:
             VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
+        federatedContinuitySourceThreadAdmission:
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission =
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                true
+            },
         conversationAttemptIndex: DirectConversationAttemptIndex? = null,
         memoryHotPath: VexLifeCurrentMemoryHotPath? = null,
     ): Result =
@@ -867,6 +877,8 @@ object DirectCompanionTurn {
                         continuitySourceLocatorBackend,
                     federatedContinuitySourceBackendProvider =
                         federatedContinuitySourceBackendProvider,
+                    federatedContinuitySourceThreadAdmission =
+                        federatedContinuitySourceThreadAdmission,
                     conversationAttemptIndex =
                         conversationAttemptIndex,
                 ),
@@ -1628,6 +1640,8 @@ object DirectCompanionTurn {
                     ),
                 backendProvider =
                     backendProvider,
+                threadAdmission =
+                    hooks.federatedContinuitySourceThreadAdmission,
             )
         return VexLifeFederatedConversationSourceProjection.project(
             result = result,
