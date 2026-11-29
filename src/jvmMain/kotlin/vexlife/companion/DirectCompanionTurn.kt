@@ -21,6 +21,7 @@ import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.reach.VexLifeSelfContext
 import vexlife.conversation.DirectConversationStore
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.context.VexLifeContextProfile
 import vexlife.filesystem.VexOwnedPath
 import vexlife.foundational.VexLifeFoundationalField
@@ -1450,10 +1451,8 @@ object DirectCompanionTurn {
                 threadRef ==
                     DirectConversationIdentity.ThreadRef
             ) {
-                currentMemoryContextForThread(
-                    hooks = hooks,
-                    productHome = productHome,
-                    threadRef = currentRequest.threadRef,
+                hooks.currentMemoryContext(
+                    productHome,
                 )
             } else {
                 VexLifeCurrentMemoryReader.readCurrent(
