@@ -2877,6 +2877,32 @@ object VexLifeProdServiceContract {
             emptyList(),
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        val crossThreadMemoryStatementRefs: List<String> =
+            emptyList(),
+        val crossThreadMemorySourceThreadRefs: List<String> =
+            emptyList(),
+        val crossThreadMemorySystemMessageSha256: String? =
+            null,
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int =
+            0,
+        val federatedConversationSourceState: String? =
+            null,
+        val federatedConversationSourceThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceEventRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceFrontierThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceFrontierThreadCount: Int =
+            0,
+        val federatedConversationSourceFallbackThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceGapThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceSystemMessageSha256: String? =
+            null,
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int =
+            0,
         val trainingSelectionPerformed: Boolean,
         val browserContextIncluded: Boolean,
         val browserContextRef: String?,
