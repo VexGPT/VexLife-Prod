@@ -660,7 +660,7 @@ class DirectCompanionTurnTest {
                         resultContent
                     assertTrue(
                         resultContent.contains(
-                            "Self context for this human turn",
+                            "Body state for this human turn (owner depth)",
                         ),
                     )
                     assertTrue(

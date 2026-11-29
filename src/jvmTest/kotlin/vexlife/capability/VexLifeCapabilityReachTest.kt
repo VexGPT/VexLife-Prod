@@ -1070,9 +1070,9 @@ class VexLifeCapabilityReachTest {
             )
         assertEquals(VexLifeCapabilityBridge.ResultState.RETURNED, described.entry.state)
         listOf(
-                "action describe",
-                "action tree",
-                "action read",
+                "relationship github.describe",
+                "relationship github.tree",
+                "relationship github.read",
                 "repository (string, required)",
                 """{"capability":"github","action":"read","arguments":""",
             )
