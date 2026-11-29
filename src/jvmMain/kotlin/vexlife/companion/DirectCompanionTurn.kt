@@ -1731,10 +1731,24 @@ object DirectCompanionTurn {
                             "VexLife Memory availability changed at the initial provider boundary"
                         }
                     },
-            memoryContextAtCap =
-                hooks.memoryContextAtCap,
+            memoryContextAtCap = {
+                home,
+                cap,
+                ->
+                memoryContextAtCapForThread(
+                    hooks = hooks,
+                    productHome = home,
+                    threadRef = currentRequest.threadRef,
+                    memoryTokenCap = cap,
+                )
+            },
             memoryProviderSelectionAtCap =
                 hooks.memoryProviderSelectionAtCap,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemorySelectionForThread(
+                    hooks = hooks,
+                    threadRef = currentRequest.threadRef,
+                ),
             workingContinuityContext =
                 workingContinuityContext,
             workingCycleRecovery =
@@ -2376,10 +2390,24 @@ object DirectCompanionTurn {
                     currentRequest = currentRequest,
                     memoryAvailability =
                         currentFinalMemoryAvailability,
-                    memoryContextAtCap =
-                        hooks.memoryContextAtCap,
+                    memoryContextAtCap = {
+                        home,
+                        cap,
+                        ->
+                        memoryContextAtCapForThread(
+                            hooks = hooks,
+                            productHome = home,
+                            threadRef = currentRequest.threadRef,
+                            memoryTokenCap = cap,
+                        )
+                    },
                     memoryProviderSelectionAtCap =
                         hooks.memoryProviderSelectionAtCap,
+                    conversationMemoryProviderSelectionAtCap =
+                        conversationMemorySelectionForThread(
+                            hooks = hooks,
+                            threadRef = currentRequest.threadRef,
+                        ),
                     workingContinuityContext =
                         workingContinuityContext,
                     workingCycleRecovery =
@@ -2434,8 +2462,10 @@ object DirectCompanionTurn {
                     conversationOwner.immediatePriorCompletedTurn(),
                 currentRequest = currentRequest,
                 memoryAvailability =
-                    hooks.currentMemoryContext(
-                        productHome,
+                    currentMemoryContextForThread(
+                        hooks = hooks,
+                        productHome = productHome,
+                        threadRef = currentRequest.threadRef,
                     )
                         .also {
                             current ->
