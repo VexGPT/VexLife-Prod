@@ -7709,6 +7709,32 @@ class VexLifeProdLocalService private constructor(
                 receipt.memoryIncluded,
             memorySelectionPerformed =
                 receipt.memorySelectionPerformed,
+            crossThreadMemoryStatementRefs =
+                receipt.crossThreadMemoryStatementRefs,
+            crossThreadMemorySourceThreadRefs =
+                receipt.crossThreadMemorySourceThreadRefs,
+            crossThreadMemorySystemMessageSha256 =
+                receipt.crossThreadMemorySystemMessageSha256,
+            crossThreadMemoryEstimatedSystemMessageTokens =
+                receipt.crossThreadMemoryEstimatedSystemMessageTokens,
+            federatedConversationSourceState =
+                receipt.federatedConversationSourceState,
+            federatedConversationSourceThreadRefs =
+                receipt.federatedConversationSourceThreadRefs,
+            federatedConversationSourceEventRefs =
+                receipt.federatedConversationSourceEventRefs,
+            federatedConversationSourceFrontierThreadRefs =
+                receipt.federatedConversationSourceFrontierThreadRefs,
+            federatedConversationSourceFrontierThreadCount =
+                receipt.federatedConversationSourceFrontierThreadCount,
+            federatedConversationSourceFallbackThreadRefs =
+                receipt.federatedConversationSourceFallbackThreadRefs,
+            federatedConversationSourceGapThreadRefs =
+                receipt.federatedConversationSourceGapThreadRefs,
+            federatedConversationSourceSystemMessageSha256 =
+                receipt.federatedConversationSourceSystemMessageSha256,
+            federatedConversationSourceEstimatedSystemMessageTokens =
+                receipt.federatedConversationSourceEstimatedSystemMessageTokens,
             trainingSelectionPerformed =
                 receipt.trainingSelectionPerformed,
             browserContextIncluded =
