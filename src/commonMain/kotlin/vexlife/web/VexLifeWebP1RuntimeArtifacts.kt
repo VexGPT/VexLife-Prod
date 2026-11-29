@@ -335,6 +335,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
+                conversationHistoricalReachControlPath: ${jsString(VexLifeProdServiceContract.ConversationHistoricalReachControlPath)},
                 conversationResourceMetadataPath: ${jsString(VexLifeProdServiceContract.ConversationResourceMetadataPath)},
                 conversationResourceContentPath: ${jsString(VexLifeProdServiceContract.ConversationResourceContentPath)},
                 conversationResourceEventRefHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceEventRefHeader)},
@@ -4448,7 +4449,30 @@ object VexLifeWebP1RuntimeArtifacts {
                         channelRef: button.dataset.channelRef
                       });
                     });
-                    item.append(button);
+
+                    const reach = document.createElement('button');
+                    reach.type = 'button';
+                    reach.className = 'archives-thread-reach';
+                    reach.setAttribute('role', 'switch');
+                    reach.setAttribute('aria-checked', String(entry.historicalReachAllowed !== false));
+                    reach.setAttribute(
+                      'aria-label',
+                      workspaceText('workspace.label.context-conversation-source')
+                    );
+                    reach.title = workspaceText('workspace.label.context-conversation-source');
+                    reach.disabled = disabled;
+                    reach.textContent =
+                      (entry.historicalReachAllowed !== false ? '✓ ' : '○ ') +
+                      workspaceText('workspace.label.context-conversation-source');
+                    reach.addEventListener('click', () => {
+                      if (reach.disabled) return;
+                      void applyConversationHistoricalReachControl(
+                        String(entry.threadRef ?? ''),
+                        entry.historicalReachAllowed === false
+                      );
+                    });
+
+                    item.append(button, reach);
                     return item;
                   });
                   ui.archivesThreads.replaceChildren(...threadItems);
@@ -8172,6 +8196,47 @@ object VexLifeWebP1RuntimeArtifacts {
                 } finally {
                   state.conversationNavigationInFlight = false;
                   renderCompanionHead();
+                }
+              };
+
+              const applyConversationHistoricalReachControl = async (threadRef, allowed) => {
+                if (
+                  state.conversationNavigationInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight
+                ) {
+                  if (state.app === apps.archives) renderArchives();
+                  return;
+                }
+                state.conversationNavigationInFlight = true;
+                renderConversationNavigation();
+                if (state.app === apps.archives) renderArchives();
+                try {
+                  const response = await effectFetch(
+                    service.conversationHistoricalReachControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify({
+                        controlRef: allowed ? 'ALLOW' : 'EXCLUDE',
+                        threadRef
+                      })
+                    }
+                  );
+                  const result = await readJson(response);
+                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                } catch (error) {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.local-service-not-ready')
+                  );
+                } finally {
+                  state.conversationNavigationInFlight = false;
+                  renderConversationNavigation();
+                  if (state.app === apps.archives) renderArchives();
                 }
               };
 
