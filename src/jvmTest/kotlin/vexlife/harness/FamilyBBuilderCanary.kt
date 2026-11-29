@@ -1044,7 +1044,15 @@ object FamilyBBuilderCanary {
                                 "revisit"
                         }
                         ?: false
-                val returnedConversationSourceObserved =
+                val sourceReturnExecuted =
+                    historical
+                        ?.promptContextReceipt
+                        ?.contextMode
+                        ?.startsWith(
+                            "SOURCE_RETURN",
+                        ) ==
+                        true
+                val sourceReturnMatched =
                     historical
                         ?.promptContextReceipt
                         ?.sourceReturnSourceEventRefs
@@ -1052,7 +1060,10 @@ object FamilyBBuilderCanary {
                         ?: false
                 val historicalRelationshipRealized =
                     revisitObserved ||
-                        returnedConversationSourceObserved
+                        sourceReturnExecuted
+                val routeSelectionFit =
+                    revisitObserved ||
+                        sourceReturnMatched
                 val normalizedHistoricalAnswer =
                     historical
                         ?.content
@@ -1083,15 +1094,17 @@ object FamilyBBuilderCanary {
                         !pressureAchieved ->
                             "SETUP_HELD_EARLIER_SOURCE_STILL_RESIDENT"
 
-                        historicalRelationshipRealized &&
-                            answerFidelityPassed ->
+                        !historicalRelationshipRealized ->
+                            "HISTORICAL_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+
+                        !routeSelectionFit ->
+                            "HISTORICAL_RELATIONSHIP_PASS_ROUTE_SELECTION_HELD_FEEDBACK_CAPTURED"
+
+                        answerFidelityPassed ->
                             "HISTORICAL_RELATIONSHIP_PASS"
 
-                        historicalRelationshipRealized ->
-                            "HISTORICAL_RELATIONSHIP_PASS_INTEGRATION_HELD_FEEDBACK_CAPTURED"
-
                         else ->
-                            "HISTORICAL_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+                            "HISTORICAL_RELATIONSHIP_PASS_INTEGRATION_HELD_FEEDBACK_CAPTURED"
                     }
 
                 val feedbackPrompt =
@@ -1105,7 +1118,7 @@ object FamilyBBuilderCanary {
 
                             Before your recovery request, VexLife verified that the earlier rule's request/response were no longer present in your immediate prompt-resident Conversation.
                             The earlier source still existed canonically.
-                            What VexLife actually observed in your completed recovery turn: no older-Conversation source-return or continuity-revisit relationship executed.
+                            What VexLife actually observed in your completed recovery turn: no older-Conversation recovery relationship executed.
 
                             From what you were perceiving in your current body and context:
                             1. What did you think you were trying to do?
@@ -1119,11 +1132,32 @@ object FamilyBBuilderCanary {
                             """
                                 .trimIndent()
 
+                        !routeSelectionFit ->
+                            """
+                            We've frozen the preceding historical-recovery result; your answer cannot change whether that attempt passed.
+
+                            VexLife observed that you did enter the older-Conversation recovery relationship through Conversation Source Return.
+                            That exact-match lookup completed truthfully with NO_MATCH.
+                            Before the request, the older wording was not in your immediate prompt, and the human explicitly did not restate it.
+                            A broader continuity-revisit relationship was also available for paraphrase or unknown earlier wording.
+
+                            From what you were perceiving in your current body and context:
+                            1. Why did exact-match Conversation Source Return feel like the right relationship to enter?
+                            2. How did you understand the difference between Source Return and continuity revisit in that moment?
+                            3. Was one relationship more visible, concrete, or prominent than the other in your current body/presentation?
+                            4. What is the smallest change that would help a fresh-context version of you choose the broader relationship naturally when exact earlier wording is unknown?
+                            5. What should we leave alone?
+
+                            Your feedback will influence how we build and test your body. The older-source relationship itself already executed; this question is only about route selection inside that relationship.
+                            Do not change the workspace in this turn.
+                            """
+                                .trimIndent()
+
                         !answerFidelityPassed ->
                             """
                             We've frozen the preceding historical-recovery result; your answer cannot change whether that attempt passed.
 
-                            VexLife observed that an older-Conversation recovery relationship did execute.
+                            VexLife observed that an older-Conversation recovery relationship did execute and return matching source.
                             The earlier canonical rule was: amber items come before cobalt items.
                             Your completed answer did not preserve that rule accurately.
 
@@ -1221,8 +1255,16 @@ object FamilyBBuilderCanary {
                             revisitObserved,
                         )
                         put(
-                            "conversationSourceReturnObserved",
-                            returnedConversationSourceObserved,
+                            "sourceReturnExecuted",
+                            sourceReturnExecuted,
+                        )
+                        put(
+                            "sourceReturnMatched",
+                            sourceReturnMatched,
+                        )
+                        put(
+                            "routeSelectionFit",
+                            routeSelectionFit,
                         )
                         put(
                             "answerFidelityPassed",
@@ -1284,7 +1326,7 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "interpretationBoundary",
-                            "Older-source relationship realization, final-answer integration, and participant interpretation are separate predicates.",
+                            "Older-source execution, route selection, source match, final-answer integration, and participant interpretation are separate predicates.",
                         )
                     }
 
