@@ -23,6 +23,7 @@ import kotlinx.serialization.json.put
 import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexExclusiveFileLease
@@ -143,6 +144,8 @@ internal object VexLifeMemoryReviewOwner {
     fun proposeHumanCorrection(
         productHome: Path,
         invocation: ProposeHumanCorrectionInvocation,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): PendingReview {
         requireSafeRef(
             invocation.semanticSubjectRef,
@@ -201,7 +204,8 @@ internal object VexLifeMemoryReviewOwner {
             )
         val identity =
             currentIdentity(
-                home,
+                home = home,
+                threadRef = threadRef,
             )
         val root =
             reviewRoot(
@@ -244,11 +248,14 @@ internal object VexLifeMemoryReviewOwner {
                                 sourceEventHashes =
                                     invocation.sourceEventHashes,
                             ),
+                        threadRef =
+                            identity.threadRef,
                     )
                 val currentAuthority =
                     VexLifeCurrentMemoryReader
                         .readCurrentSemanticAuthorityHead(
-                            home,
+                            productHome = home,
+                            threadRef = identity.threadRef,
                         )
                 val expectedAuthoritySha256 =
                     currentAuthority
@@ -347,6 +354,8 @@ internal object VexLifeMemoryReviewOwner {
 
     fun observe(
         productHome: Path,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): VexLifeMemoryReviewFamily.State {
         val home =
             VexOwnedPath.requireRoot(
@@ -355,7 +364,8 @@ internal object VexLifeMemoryReviewOwner {
             )
         val identity =
             currentIdentity(
-                home,
+                home = home,
+                threadRef = threadRef,
             )
         val root =
             reviewRoot(
@@ -414,6 +424,8 @@ internal object VexLifeMemoryReviewOwner {
         decidedAt: Instant,
         faults: Faults =
             Faults(),
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): ActionResult {
         requireSafeRef(
             humanSubjectRef,
@@ -426,7 +438,8 @@ internal object VexLifeMemoryReviewOwner {
             )
         val identity =
             currentIdentity(
-                home,
+                home = home,
+                threadRef = threadRef,
             )
         val root =
             reviewRoot(
@@ -614,9 +627,24 @@ internal object VexLifeMemoryReviewOwner {
         decision: DecisionReceipt,
         faults: Faults,
     ): ActionResult.Kept {
+        val reviewThreadRef =
+            review.string(
+                "sourceThreadRef",
+            )
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = reviewThreadRef,
+                ),
+            ) {
+                "Memory review source thread has no verified Conversation address"
+            }
         val conversationStore =
             DirectConversationStore(
-                home,
+                productHome = home,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
 
         return conversationStore.withWriterLease(
@@ -754,6 +782,8 @@ internal object VexLifeMemoryReviewOwner {
                                 result.acceptanceRef,
                             acceptanceSha256 =
                                 result.acceptanceSha256,
+                            threadRef =
+                                conversation.canonicalThreadRef(),
                         )
                 requireAcceptedCandidateMatchesReview(
                     review = review,
@@ -783,7 +813,8 @@ internal object VexLifeMemoryReviewOwner {
         val coordinates =
             VexLifeCurrentMemoryReader
                 .readCurrentScoreCoordinates(
-                    home,
+                    productHome = home,
+                    threadRef = conversation.canonicalThreadRef(),
                 )
         val statementIsCurrent =
             statementRef in
@@ -798,6 +829,8 @@ internal object VexLifeMemoryReviewOwner {
                             productHome = home,
                             statementRef =
                                 statementRef,
+                            threadRef =
+                                conversation.canonicalThreadRef(),
                         ),
                 ) {
                     "current Score coordinates name a statement whose binding cannot be resolved"
@@ -847,6 +880,8 @@ internal object VexLifeMemoryReviewOwner {
                                         1,
                                     ),
                             ),
+                        threadRef =
+                            conversation.canonicalThreadRef(),
                     )
                     .scoreHeadSha256
             }
@@ -918,7 +953,11 @@ internal object VexLifeMemoryReviewOwner {
         val authority =
             VexLifeCurrentMemoryReader
                 .readCurrentSemanticAuthorityHead(
-                    home,
+                    productHome = home,
+                    threadRef =
+                        review.string(
+                            "sourceThreadRef",
+                        ),
                 )
                 ?: return null
         val binding =
@@ -946,6 +985,10 @@ internal object VexLifeMemoryReviewOwner {
                     acceptanceSha256 =
                         binding.string(
                             "acceptanceSha256",
+                        ),
+                    threadRef =
+                        review.string(
+                            "sourceThreadRef",
                         ),
                 )
         requireAcceptedCandidateMatchesReview(
@@ -1160,9 +1203,24 @@ internal object VexLifeMemoryReviewOwner {
         home: Path,
         review: JsonObject,
     ) {
+        val threadRef =
+            review.string(
+                "sourceThreadRef",
+            )
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = threadRef,
+                ),
+            ) {
+                "Memory review source thread has no verified Conversation address"
+            }
         val current =
             DirectConversationStore(
-                home,
+                productHome = home,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
                 .current()
                 .head
@@ -1494,6 +1552,7 @@ internal object VexLifeMemoryReviewOwner {
 
     private fun currentIdentity(
         home: Path,
+        threadRef: String,
     ): Identity {
         val currentHome =
             requireNotNull(
@@ -1507,7 +1566,7 @@ internal object VexLifeMemoryReviewOwner {
             lineageRef =
                 currentHome.manifest.currentCompanionLineageRef,
             threadRef =
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         )
     }
 

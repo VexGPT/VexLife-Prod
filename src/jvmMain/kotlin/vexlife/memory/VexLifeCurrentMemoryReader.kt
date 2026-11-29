@@ -25,6 +25,7 @@ import vexlife.continuity.VexLifeContinuityObservation
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
@@ -696,8 +697,9 @@ object VexLifeCurrentMemoryReader {
         }
 
         val conversationStore =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
         val conversation =
             conversationStore.current()
@@ -886,8 +888,9 @@ object VexLifeCurrentMemoryReader {
                                 "Score event",
                             )
                         val conversationStore =
-                            DirectConversationStore(
-                                home,
+                            directConversationStore(
+                                home = home,
+                                threadRef = identity.threadRef,
                             )
                         val conversation =
                             conversationStore.current()
@@ -930,8 +933,9 @@ object VexLifeCurrentMemoryReader {
         }
 
         val conversationStore =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
         val conversation =
             conversationStore.current()
@@ -1028,8 +1032,9 @@ object VexLifeCurrentMemoryReader {
                 threadRef = threadRef,
             )
         val conversation =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
                 .currentHeadCoordinate()
 
@@ -1376,8 +1381,9 @@ object VexLifeCurrentMemoryReader {
                 threadRef = threadRef,
             )
         val conversationStore =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
         val conversation =
             conversationStore.current()
@@ -1577,8 +1583,9 @@ object VexLifeCurrentMemoryReader {
         }
 
         val conversationStore =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
         val conversation =
             conversationStore.current()
@@ -1813,8 +1820,9 @@ object VexLifeCurrentMemoryReader {
                 threadRef = threadRef,
             )
         val conversationStore =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
             )
         val score =
             loadScore(
@@ -2407,7 +2415,11 @@ object VexLifeCurrentMemoryReader {
                 lineageRef = currentHome.manifest.currentCompanionLineageRef,
                 threadRef = threadRef,
             )
-        val conversationStore = DirectConversationStore(home)
+        val conversationStore =
+            directConversationStore(
+                home = home,
+                threadRef = identity.threadRef,
+            )
         val conversation = conversationStore.current()
         val conversationHead =
             requireNotNull(conversation.head) {
@@ -5756,6 +5768,26 @@ object VexLifeCurrentMemoryReader {
                 value,
             ),
         )
+
+    private fun directConversationStore(
+        home: Path,
+        threadRef: String,
+    ): DirectConversationStore {
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = threadRef,
+                ),
+            ) {
+                "Memory source thread has no verified Conversation address"
+            }
+        return DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+    }
 
     private fun inside(
         home: Path,

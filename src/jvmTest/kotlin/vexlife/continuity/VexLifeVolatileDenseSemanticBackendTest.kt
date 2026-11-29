@@ -599,6 +599,11 @@ class VexLifeVolatileDenseSemanticBackendTest {
                 "turn.test.$index",
             canonicalOrdinal =
                 index,
+            completedHeadSha256 =
+                "%064x".format(
+                    index +
+                        1,
+                ),
             coordinates =
                 VexLifeContinuitySourceLocator.SourceCoordinates(
                     request =

@@ -33,16 +33,39 @@ import vexlife.model.heretic.HereticProductIdentity
  */
 class DirectConversationStore(
     productHome: Path,
+    private val threadRef: String = DirectConversationIdentity.ThreadRef,
+    private val channelRef: String = DirectConversationIdentity.ChannelRef,
 ) {
     private var attemptIndex: DirectConversationAttemptIndex? =
         null
 
+    init {
+        requireSafeRef(
+            threadRef,
+            "threadRef",
+        )
+        requireSafeRef(
+            channelRef,
+            "channelRef",
+        )
+    }
+
     internal constructor(
         productHome: Path,
         attemptIndex: DirectConversationAttemptIndex,
+        threadRef: String = DirectConversationIdentity.ThreadRef,
+        channelRef: String = DirectConversationIdentity.ChannelRef,
     ) : this(
         productHome = productHome,
+        threadRef = threadRef,
+        channelRef = channelRef,
     ) {
+        require(
+            attemptIndex.threadRef ==
+                threadRef,
+        ) {
+            "Conversation attempt index belongs to another thread"
+        }
         this.attemptIndex =
             attemptIndex
     }
@@ -60,9 +83,39 @@ class DirectConversationStore(
         const val ThreadWriterLeaseSchema =
             "vexlife.thread-writer-lease/v1"
 
+        const val AddressSchema =
+            "vexlife.lived-companion-address/v1"
+
         private const val InstancePrefix =
             "instance.vexlife.local-process"
     }
+
+    @Serializable
+    private data class AddressCore(
+        val schemaVersion: String,
+        val homeRef: String,
+        val deviceRef: String,
+        val companionLineageRef: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val companionRoleRef: String,
+        val formedAt: String,
+    )
+
+    @Serializable
+    data class AddressRecord(
+        val schemaVersion: String,
+        val homeRef: String,
+        val deviceRef: String,
+        val companionLineageRef: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val companionRoleRef: String,
+        val formedAt: String,
+        val addressSha256: String,
+    )
 
     /**
      * Kotlin convenience projection of one canonical durable event.
@@ -325,6 +378,18 @@ class DirectConversationStore(
         fun canonicalPersonRef(): String =
             installation.personRef
 
+        /** Exact addressed Conversation thread owned by this writer lease. */
+        fun canonicalThreadRef(): String =
+            threadRef
+
+        /** Exact thread/channel source binding for a durable direct Conversation before or with messages. */
+        fun materializeAddress(
+            formedAt: Instant = Instant.now(),
+        ): AddressRecord =
+            materializeAddressRecord(
+                formedAt,
+            )
+
         fun current(): Snapshot =
             readCurrentComplete()
 
@@ -443,6 +508,23 @@ class DirectConversationStore(
                 addresses,
             )
 
+        /**
+         * Bounded exact reopen using a current derived index's committed-head coordinates.
+         *
+         * The derived index remains nomination/acceleration only. Conversation reopens the immutable
+         * completed head and exact request/response bytes and validates their canonical binding before
+         * returning source. No whole-history ancestry walk is performed.
+         */
+        internal fun exactCommittedConversationEvents(
+            addresses: List<EventAddress>,
+            committedHeadSha256ByEventRef: Map<String, String>,
+        ): ExactConversationReturn =
+            readExactCommittedConversationEventsFromCommittedHeads(
+                addresses = addresses,
+                committedHeadSha256ByEventRef =
+                    committedHeadSha256ByEventRef,
+            )
+
         fun beginRequest(
             turnRef: String,
             requestMessageRef: String,
@@ -450,6 +532,9 @@ class DirectConversationStore(
             formedAt: Instant = Instant.now(),
             admissionSnapshot: RequestAdmission? = null,
         ): Event {
+            ensureAddressMaterializedForWrite(
+                formedAt,
+            )
             requireSafeRef(
                 turnRef,
                 "turnRef",
@@ -503,8 +588,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -592,6 +677,9 @@ class DirectConversationStore(
             formedAt: Instant = Instant.now(),
             admissionSnapshot: RequestAdmission? = null,
         ): Event {
+            ensureAddressMaterializedForWrite(
+                formedAt,
+            )
             requireSafeRef(
                 turnRef,
                 "turnRef",
@@ -644,8 +732,8 @@ class DirectConversationStore(
                     deviceRef = manifest.currentDeviceRef,
                     companionLineageRef = manifest.currentCompanionLineageRef,
                     instanceRef = instanceRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                     turnRef = turnRef,
                     messageRef = requestMessageRef,
                     speakerRef = installation.personRef,
@@ -1405,7 +1493,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         )
 
     private val eventsDirectory: Path =
@@ -1414,7 +1502,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/events",
         )
 
@@ -1424,7 +1512,7 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/heads",
         )
 
@@ -1434,8 +1522,18 @@ class DirectConversationStore(
             "conversations/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 "/head.json",
+        )
+
+    private val addressPath: Path =
+        VexOwnedPath.resolveInside(
+            this.productHome,
+            "conversations/" +
+                manifest.currentCompanionLineageRef +
+                "/" +
+                threadRef +
+                "/address.json",
         )
 
     private val lockDirectory: Path =
@@ -1451,7 +1549,7 @@ class DirectConversationStore(
             "runtime/thread-writer-locks/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef +
+                threadRef +
                 ".lock",
         )
 
@@ -1631,8 +1729,19 @@ class DirectConversationStore(
         )
     }
 
-    fun current(): Snapshot =
-        readCurrentComplete()
+    fun readMaterializedAddress(): AddressRecord? =
+        VexDurableContractFile.read<AddressRecord>(
+            ownedRoot = productHome,
+            path = addressPath,
+        )
+            ?.also(
+                ::validateAddressRecord,
+            )
+
+    fun current(): Snapshot {
+        readMaterializedAddress()
+        return readCurrentComplete()
+    }
 
     /**
      * Verify one immutable historical completed head against the exact current committed lineage.
@@ -1866,6 +1975,8 @@ class DirectConversationStore(
         val currentHead =
             readHeadRecord()
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead
                     ?.conversationHeadSha256 ||
@@ -3081,6 +3192,256 @@ class DirectConversationStore(
         )
     }
 
+    private fun readExactCommittedConversationEventsFromCommittedHeads(
+        addresses: List<EventAddress>,
+        committedHeadSha256ByEventRef: Map<String, String>,
+    ): ExactConversationReturn {
+        require(
+            addresses.isNotEmpty(),
+        ) {
+            "derived exact Conversation return requires at least one event address"
+        }
+        addresses.forEach {
+            address ->
+            require(
+                address.sequence >=
+                    0,
+            ) {
+                "derived exact Conversation return sequence must be non-negative"
+            }
+            requireNonEmpty(
+                address.eventRef,
+                "derived exact Conversation return eventRef",
+            )
+            requireSha256(
+                address.eventHash,
+                "derived exact Conversation return eventHash",
+            )
+        }
+        require(
+            addresses
+                .map(
+                    EventAddress::sequence,
+                )
+                .zipWithNext()
+                .all {
+                    pair ->
+                    pair.first <
+                        pair.second
+                },
+        ) {
+            "derived exact Conversation return addresses must be strictly source-ordered by sequence"
+        }
+        val requestedEventRefs =
+            addresses
+                .map(
+                    EventAddress::eventRef,
+                )
+                .toSet()
+        require(
+            committedHeadSha256ByEventRef.keys ==
+                requestedEventRefs
+        ) {
+            "derived exact Conversation return head coordinates must exactly cover requested events"
+        }
+        committedHeadSha256ByEventRef.values.forEach {
+            requireSha256(
+                it,
+                "derived exact Conversation return completedHeadSha256",
+            )
+        }
+
+        val currentHead =
+            requireNotNull(
+                readHeadRecord(),
+            ) {
+                "derived exact Conversation return requires one current completed head"
+            }
+        require(
+            addresses.last()
+                .sequence <=
+                currentHead.sequence,
+        ) {
+            "derived exact Conversation return requests an event newer than the current completed head"
+        }
+
+        val headCache =
+            mutableMapOf<String, VexLifeConversationContract.Head>()
+        var headReads =
+            0
+        fun readHead(
+            sha256: String,
+        ): VexLifeConversationContract.Head =
+            headCache[
+                sha256
+            ]
+                ?: requireNotNull(
+                    VexDurableContractFile.read<VexLifeConversationContract.Head>(
+                        ownedRoot = productHome,
+                        path =
+                            immutableHeadPath(
+                                sha256,
+                            ),
+                    ),
+                ) {
+                    "derived exact Conversation return is missing an immutable head receipt"
+                }
+                    .also(
+                        ::validateCanonicalHeadRecord,
+                    )
+                    .also {
+                        head ->
+                        require(
+                            head.conversationHeadSha256 ==
+                                sha256
+                        ) {
+                            "derived exact Conversation return head is stored under the wrong identity"
+                        }
+                        headCache[
+                            sha256
+                        ] =
+                            head
+                        headReads +=
+                            1
+                    }
+
+        require(
+            readHead(
+                currentHead.conversationHeadSha256,
+            ) ==
+                currentHead
+        ) {
+            "derived exact Conversation return current head differs from its immutable receipt"
+        }
+
+        val addressesByHeadSha256 =
+            addresses.groupBy {
+                address ->
+                requireNotNull(
+                    committedHeadSha256ByEventRef[
+                        address.eventRef
+                    ],
+                )
+            }
+        val resolved =
+            mutableMapOf<Long, Event>()
+        var eventReads =
+            0
+
+        addressesByHeadSha256.forEach {
+            completedHeadSha256,
+            requested,
+            ->
+            val head =
+                readHead(
+                    completedHeadSha256,
+                )
+            require(
+                head.threadRef ==
+                    threadRef &&
+                    head.sequence <=
+                        currentHead.sequence
+            ) {
+                "derived exact Conversation return completed head belongs to another source coordinate"
+            }
+
+            val response =
+                requireNotNull(
+                    readEventAt(
+                        eventPath(
+                            sequence = head.sequence,
+                            eventHash = head.eventHash,
+                        ),
+                    ),
+                ) {
+                    "derived exact Conversation return response event is missing"
+                }
+            val requestHash =
+                requireNotNull(
+                    response.priorEventHash,
+                ) {
+                    "derived exact Conversation return response has no request predecessor"
+                }
+            val request =
+                requireNotNull(
+                    readEventAt(
+                        eventPath(
+                            sequence =
+                                head.sequence -
+                                    1,
+                            eventHash =
+                                requestHash,
+                        ),
+                    ),
+                ) {
+                    "derived exact Conversation return request event is missing"
+                }
+            eventReads +=
+                2
+
+            validateHeadAgainstPair(
+                head = head,
+                request = request,
+                response = response,
+            )
+            validateContextBinding(
+                relativePath = head.contextPath,
+                expectedContextSha256 = head.contextSha256,
+                request = request,
+                response = response,
+            )
+
+            requested.forEach {
+                address ->
+                val event =
+                    when (
+                        address.sequence
+                    ) {
+                        request.sequence ->
+                            request
+
+                        response.sequence ->
+                            response
+
+                        else ->
+                            error(
+                                "derived exact Conversation return address does not belong to its completed turn",
+                            )
+                    }
+                require(
+                    event.eventRef ==
+                        address.eventRef &&
+                        event.eventHash ==
+                            address.eventHash
+                ) {
+                    "derived exact Conversation return address does not match canonical committed source"
+                }
+                resolved[
+                    address.sequence
+                ] =
+                    event
+            }
+        }
+
+        return ExactConversationReturn(
+            events =
+                addresses.map {
+                    address ->
+                    requireNotNull(
+                        resolved[
+                            address.sequence
+                        ],
+                    )
+                },
+            exactEventFileReadCount =
+                eventReads,
+            exactHeadFileReadCount =
+                headReads,
+            wholeHistoryHeadTraversalPerformed = false,
+            effectsPerformed = false,
+        )
+    }
+
     private fun readExactCommittedConversationEventsFromIndex(
         addresses: List<EventAddress>,
         currentHead: VexLifeConversationContract.Head,
@@ -3098,6 +3459,8 @@ class DirectConversationStore(
                     load.generation
             }
         if (
+            generation.threadRef !=
+                threadRef ||
             generation.sourceConversationHeadSha256 !=
                 currentHead.conversationHeadSha256 ||
             generation.sourceConversationSequence !=
@@ -3745,7 +4108,9 @@ class DirectConversationStore(
                 event.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 event.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
+                event.channelRef ==
+                channelRef &&
                 event.privacyClass ==
                 VexLifeConversationContract.PrivacyClass &&
                 event.content.isNotEmpty() &&
@@ -3937,7 +4302,7 @@ class DirectConversationStore(
                 head.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 head.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 semanticHash(
                     VexLifeConversationContract.HeadCore(
                         schemaVersion = head.schemaVersion,
@@ -4694,13 +5059,141 @@ class DirectConversationStore(
             "$hash.json",
         )
 
+    private fun ensureAddressMaterializedForWrite(
+        formedAt: Instant,
+    ) {
+        if (
+            threadRef ==
+                DirectConversationIdentity.ThreadRef &&
+            channelRef ==
+                DirectConversationIdentity.ChannelRef
+        ) {
+            return
+        }
+        materializeAddressRecord(
+            formedAt,
+        )
+    }
+
+    private fun materializeAddressRecord(
+        formedAt: Instant,
+    ): AddressRecord {
+        val core =
+            AddressCore(
+                schemaVersion = AddressSchema,
+                homeRef = manifest.homeRef,
+                deviceRef = manifest.currentDeviceRef,
+                companionLineageRef = manifest.currentCompanionLineageRef,
+                projectRef = DirectConversationIdentity.ProjectRef,
+                threadRef = threadRef,
+                channelRef = channelRef,
+                companionRoleRef = DirectConversationIdentity.CompanionRoleRef,
+                formedAt = formedAt.toString(),
+            )
+        val record =
+            AddressRecord(
+                schemaVersion = core.schemaVersion,
+                homeRef = core.homeRef,
+                deviceRef = core.deviceRef,
+                companionLineageRef = core.companionLineageRef,
+                projectRef = core.projectRef,
+                threadRef = core.threadRef,
+                channelRef = core.channelRef,
+                companionRoleRef = core.companionRoleRef,
+                formedAt = core.formedAt,
+                addressSha256 =
+                    semanticHash(
+                        core,
+                    ),
+            )
+                .also(
+                    ::validateAddressRecord,
+                )
+        val existing =
+            VexDurableContractFile.read<AddressRecord>(
+                ownedRoot = productHome,
+                path = addressPath,
+            )
+        if (
+            existing !=
+                null
+        ) {
+            validateAddressRecord(
+                existing,
+            )
+            return existing
+        }
+        VexDurableContractFile.write(
+            ownedRoot = productHome,
+            path = addressPath,
+            value = record,
+        )
+        return requireNotNull(
+            VexDurableContractFile.read<AddressRecord>(
+                ownedRoot = productHome,
+                path = addressPath,
+            ),
+        ) {
+            "canonical direct Conversation address did not persist"
+        }
+            .also(
+                ::validateAddressRecord,
+            )
+    }
+
+    private fun validateAddressRecord(
+        record: AddressRecord,
+    ) {
+        require(
+            record.schemaVersion ==
+                AddressSchema &&
+                record.homeRef ==
+                manifest.homeRef &&
+                record.deviceRef ==
+                manifest.currentDeviceRef &&
+                record.companionLineageRef ==
+                manifest.currentCompanionLineageRef &&
+                record.projectRef ==
+                DirectConversationIdentity.ProjectRef &&
+                record.threadRef ==
+                threadRef &&
+                record.channelRef ==
+                channelRef &&
+                record.companionRoleRef ==
+                DirectConversationIdentity.CompanionRoleRef &&
+                semanticHash(
+                    AddressCore(
+                        schemaVersion = record.schemaVersion,
+                        homeRef = record.homeRef,
+                        deviceRef = record.deviceRef,
+                        companionLineageRef = record.companionLineageRef,
+                        projectRef = record.projectRef,
+                        threadRef = record.threadRef,
+                        channelRef = record.channelRef,
+                        companionRoleRef = record.companionRoleRef,
+                        formedAt = record.formedAt,
+                    ),
+                ) ==
+                record.addressSha256,
+        ) {
+            "canonical direct Conversation address identity is invalid"
+        }
+        Instant.parse(
+            record.formedAt,
+        )
+        requireSha256(
+            record.addressSha256,
+            "address.addressSha256",
+        )
+    }
+
     private fun contextRelativePath(
         turnRef: String,
     ): String =
         "context/" +
             manifest.currentCompanionLineageRef +
             "/" +
-            DirectConversationIdentity.ThreadRef +
+            threadRef +
             "/" +
             turnRef +
             ".json"
@@ -4721,7 +5214,7 @@ class DirectConversationStore(
             ThreadWriterLeaseCore(
                 schemaVersion = ThreadWriterLeaseSchema,
                 companionLineageRef = manifest.currentCompanionLineageRef,
-                threadRef = DirectConversationIdentity.ThreadRef,
+                threadRef = threadRef,
                 instanceRef = instanceRef,
                 lockToken =
                     UUID.randomUUID()
@@ -4821,7 +5314,7 @@ class DirectConversationStore(
             lease.companionLineageRef !=
                 manifest.currentCompanionLineageRef ||
             lease.threadRef !=
-                DirectConversationIdentity.ThreadRef ||
+                threadRef ||
             lease.pid <=
                 0
         ) {

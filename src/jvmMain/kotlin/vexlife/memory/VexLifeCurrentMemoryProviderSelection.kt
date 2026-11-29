@@ -1,6 +1,7 @@
 package vexlife.memory
 
 import java.nio.file.Path
+import vexlife.conversation.DirectConversationIdentity
 
 /**
  * Memory-owned selection of the provider components that may enter one prompt Memory budget.
@@ -25,16 +26,20 @@ internal object VexLifeCurrentMemoryProviderSelection {
     fun read(
         productHome: Path,
         memoryTokenCap: Int = VexLifeMemoryContract.MaximumMemoryTokens,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): Selection =
         form(
             daily =
                 VexLifeCurrentMemoryReader.readCurrent(
                     productHome = productHome,
+                    threadRef = threadRef,
                     memoryTokenCap = memoryTokenCap,
                 ),
             currentAcceptedSemantic =
                 VexLifeCurrentAcceptedSemanticProjection.read(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
                 ),
             memoryTokenCap =
                 memoryTokenCap,
