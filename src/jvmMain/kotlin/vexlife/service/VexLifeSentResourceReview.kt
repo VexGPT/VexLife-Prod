@@ -7,6 +7,7 @@ import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.text.VexLifeText
 
 /**
@@ -20,6 +21,8 @@ import vexlife.text.VexLifeText
  */
 class VexLifeSentResourceReview(
     productHome: Path,
+    address: VexLifeConversationSelection.Address =
+        VexLifeConversationSelection.LegacyDirect,
 ) {
     companion object {
         /**
@@ -37,7 +40,9 @@ class VexLifeSentResourceReview(
         )
     private val conversation =
         DirectConversationStore(
-            productHome,
+            productHome = productHome,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
         )
 
     sealed interface Lookup<out T> {
