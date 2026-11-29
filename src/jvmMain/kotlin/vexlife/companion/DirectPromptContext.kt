@@ -4733,6 +4733,88 @@ object DirectPromptContext {
         )
     }
 
+    private fun verifyConversationMemoryProviderSelection(
+        selection: VexLifeConversationMemoryProviderSelection.Selection,
+        expectedReceivingThreadRef: String,
+    ): VerifiedMemory {
+        require(
+            selection.receivingThreadRef ==
+                expectedReceivingThreadRef &&
+                selection.memoryTokenCap ==
+                selection.receivingThreadSelection.memoryTokenCap &&
+                !selection.effectsPerformed
+        ) {
+            "Conversation Memory provider selection does not bind the exact receiving thread"
+        }
+        val receiving =
+            verifyMemoryProviderSelection(
+                selection.receivingThreadSelection,
+            )
+        val crossThread =
+            selection.crossThreadAcceptedSemanticBlock
+        val crossContent =
+            crossThread.content
+        val crossTokens =
+            crossContent
+                ?.let(
+                    ::estimatedMessageTokens,
+                )
+                ?: 0
+        require(
+            crossThread.schemaVersion ==
+                VexLifeCrossThreadAcceptedSemanticPromptBlock.Schema &&
+                crossThread.receivingThreadRef ==
+                expectedReceivingThreadRef &&
+                crossThread.included ==
+                (
+                    crossContent !=
+                        null
+                ) &&
+                crossThread.contentSha256 ==
+                crossContent
+                    ?.let(
+                        ::sha256,
+                    ) &&
+                crossThread.estimatedContentTokens ==
+                crossTokens &&
+                !crossThread.effectsPerformed
+        ) {
+            "cross-thread accepted-semantic Memory block does not bind its exact provider bytes"
+        }
+        require(
+            selection.remainingCrossThreadTokenCap ==
+                selection.memoryTokenCap -
+                selection.receivingThreadSelection.estimatedSelectedTokens &&
+                crossThread.memoryTokenCap ==
+                selection.remainingCrossThreadTokenCap &&
+                selection.estimatedSelectedTokens ==
+                selection.receivingThreadSelection.estimatedSelectedTokens +
+                crossThread.estimatedContentTokens &&
+                selection.estimatedSelectedTokens <=
+                selection.memoryTokenCap
+        ) {
+            "Conversation Memory provider selection does not preserve the shared Memory token cap"
+        }
+        require(
+            expectedReceivingThreadRef !in
+                crossThread.sourceThreadRefs &&
+                receiving.promptResidentStatementRefs
+                    .intersect(
+                        crossThread.statementRefs.toSet(),
+                    )
+                    .isEmpty() &&
+                crossThread.statementRefs.distinct().size ==
+                    crossThread.statementRefs.size
+        ) {
+            "cross-thread accepted-semantic Memory selection overlaps receiving-thread Memory"
+        }
+
+        return receiving.copy(
+            crossThreadAcceptedSemanticBlock =
+                crossThread,
+        )
+    }
+
     private fun verifyMemoryContext(
         value: VexLifeMemoryContract.Context?,
     ): VerifiedMemory? {
