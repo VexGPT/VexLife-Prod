@@ -28,7 +28,7 @@ import vexlife.conversation.DirectConversationStore
  */
 object VexLifeContinuitySourceLocator {
     const val GenerationSchema =
-        "vexlife-prod.continuity-source-locator-generation/v4"
+        "vexlife-prod.continuity-source-locator-generation/v5"
 
     const val UnboundSourceLifecycleBindingRef =
         "lifecycle.unbound"
@@ -79,6 +79,7 @@ object VexLifeContinuitySourceLocator {
     data class Entry(
         val turnRef: String,
         val canonicalOrdinal: Int,
+        val completedHeadSha256: String,
         val coordinates: SourceCoordinates,
         val requestFingerprints: Set<String>,
         val responseFingerprints: Set<String>,
@@ -733,6 +734,13 @@ object VexLifeContinuitySourceLocator {
         ) {
             "continuity source locator rebuild requires complete canonical Conversation pairs"
         }
+        require(
+            snapshot.completedHeads.size *
+                2 ==
+                events.size
+        ) {
+            "continuity source locator rebuild requires one validated completed head per canonical pair"
+        }
 
         val entries =
             buildList {
@@ -746,6 +754,11 @@ object VexLifeContinuitySourceLocator {
                         events[index]
                     val response =
                         events[index + 1]
+                    val completedHead =
+                        snapshot.completedHeads[
+                            index /
+                                2
+                        ]
                     requireCompletedPair(
                         request = request,
                         response = response,
@@ -757,6 +770,20 @@ object VexLifeContinuitySourceLocator {
                             sourceThreadRef
                     ) {
                         "continuity source locator rebuild pair belongs to another thread"
+                    }
+                    require(
+                        completedHead.threadRef ==
+                            sourceThreadRef &&
+                            completedHead.requestEventHash ==
+                                request.eventHash &&
+                            completedHead.eventHash ==
+                                response.eventHash &&
+                            completedHead.turnRef ==
+                                request.turnRef &&
+                            completedHead.sequence ==
+                                response.sequence
+                    ) {
+                        "continuity source locator rebuild completed head does not bind its exact pair"
                     }
                     if (
                         request.eventRef !in
@@ -771,6 +798,8 @@ object VexLifeContinuitySourceLocator {
                                 canonicalOrdinal =
                                     index /
                                         2,
+                                completedHeadSha256 =
+                                    completedHead.conversationHeadSha256,
                                 coordinates =
                                     SourceCoordinates(
                                         request =
@@ -1019,6 +1048,8 @@ object VexLifeContinuitySourceLocator {
                     request.turnRef,
                 canonicalOrdinal =
                     priorGeneration.canonicalCompletedTurnCount,
+                completedHeadSha256 =
+                    committedHead.conversationHeadSha256,
                 coordinates =
                     SourceCoordinates(
                         request =
@@ -1422,10 +1453,24 @@ object VexLifeContinuitySourceLocator {
                 .sortedBy {
                     it.sequence
                 }
+        val committedHeadSha256ByEventRef =
+            approximate
+                .flatMap {
+                    candidate ->
+                    listOf(
+                        candidate.entry.coordinates.request.eventRef to
+                            candidate.entry.completedHeadSha256,
+                        candidate.entry.coordinates.response.eventRef to
+                            candidate.entry.completedHeadSha256,
+                    )
+                }
+                .toMap()
         val exact =
             try {
                 conversationOwner.exactCommittedConversationEvents(
-                    addresses,
+                    addresses = addresses,
+                    committedHeadSha256ByEventRef =
+                        committedHeadSha256ByEventRef,
                 )
             } catch (
                 _: RuntimeException,
@@ -2126,11 +2171,25 @@ object VexLifeContinuitySourceLocator {
                 .sortedBy(
                     DirectConversationStore.EventAddress::sequence,
                 )
+        val committedHeadSha256ByEventRef =
+            selectedEntries
+                .flatMap {
+                    entry ->
+                    listOf(
+                        entry.coordinates.request.eventRef to
+                            entry.completedHeadSha256,
+                        entry.coordinates.response.eventRef to
+                            entry.completedHeadSha256,
+                    )
+                }
+                .toMap()
         val exact =
             try {
                 conversationOwner
                     .exactCommittedConversationEvents(
-                        addresses,
+                        addresses = addresses,
+                        committedHeadSha256ByEventRef =
+                            committedHeadSha256ByEventRef,
                     )
             } catch (
                 _: RuntimeException,
@@ -2402,6 +2461,11 @@ object VexLifeContinuitySourceLocator {
                         ),
                     ) &&
                     entry.turnRef.isNotBlank() &&
+                    entry.completedHeadSha256.matches(
+                        Regex(
+                            "[0-9a-f]{64}",
+                        ),
+                    ) &&
                     entry.requestFingerprints.all(
                         ::isFingerprint,
                     ) &&
