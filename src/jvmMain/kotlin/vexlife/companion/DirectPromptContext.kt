@@ -17,11 +17,14 @@ import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.contract.VexContractJson
 import vexlife.continuity.DirectConversationContextProjection
+import vexlife.continuity.VexLifeFederatedConversationSourceProjection
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.foundational.VexLifeFoundationalField
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
+import vexlife.memory.VexLifeCrossThreadAcceptedSemanticPromptBlock
 import vexlife.memory.VexLifeCurrentAcceptedSemanticPromptBlock
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeMemoryContract
@@ -191,6 +194,7 @@ object DirectPromptContext {
         val context: VexLifeMemoryContract.Context,
         val systemContent: String?,
         val currentAcceptedSemanticBlock: VexLifeCurrentAcceptedSemanticPromptBlock.Block? = null,
+        val crossThreadAcceptedSemanticBlock: VexLifeCrossThreadAcceptedSemanticPromptBlock.Block? = null,
     ) {
         val promptResidentStatementRefs: Set<String> =
             buildSet {
@@ -200,6 +204,14 @@ object DirectPromptContext {
                     }
                 }
                 currentAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
+                crossThreadAcceptedSemanticBlock
                     ?.takeIf {
                         it.included
                     }
@@ -311,6 +323,8 @@ object DirectPromptContext {
         const val ContextProfileFoundation = Prefix + "context-profile-foundation"
         const val Memory = Prefix + "memory-current-context"
         const val MemoryCurrentAcceptedSemantic = Prefix + "memory-current-accepted-semantic"
+        const val MemoryCrossThreadAcceptedSemantic = Prefix + "memory-cross-thread-accepted-semantic"
+        const val FederatedConversationSource = Prefix + "federated-conversation-source"
         const val WorkingContinuity = Prefix + "working-continuity-successor"
         const val WorkingCycleRecovery = Prefix + "working-cycle-recovery"
         const val WorkingFocus = Prefix + "working-focus-current"
