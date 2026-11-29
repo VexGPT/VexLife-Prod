@@ -85,6 +85,7 @@ internal object VexLifeFederatedConversationSourceProjection {
         val queryTerms: List<String>,
         val speakerScope: String,
         val returnedTurnRefs: List<String>,
+        val returnedThreadRefs: List<String>,
         val returnedSourceRefs: List<String>,
         val boundedOutTurnRefs: List<String>,
         val frontierThreadRefs: List<String>,
@@ -109,6 +110,7 @@ internal object VexLifeFederatedConversationSourceProjection {
         val queryTerms: List<String>,
         val speakerScope: String,
         val returnedTurnRefs: List<String>,
+        val returnedThreadRefs: List<String>,
         val returnedSourceRefs: List<String>,
         val boundedOutTurnRefs: List<String>,
         val frontierThreadRefs: List<String>,
@@ -248,6 +250,12 @@ internal object VexLifeFederatedConversationSourceProjection {
                 .map {
                     it.candidate.requestEvent.turnRef
                 }
+        val returnedThreadRefs =
+            selected
+                .map {
+                    it.outcome.threadRef
+                }
+                .distinct()
         val returnedSourceRefs =
             selected
                 .flatMap {
@@ -283,6 +291,8 @@ internal object VexLifeFederatedConversationSourceProjection {
                     result.request.speakerScope.name,
                 returnedTurnRefs =
                     returnedTurnRefs,
+                returnedThreadRefs =
+                    returnedThreadRefs,
                 returnedSourceRefs =
                     returnedSourceRefs,
                 boundedOutTurnRefs =
@@ -327,6 +337,8 @@ internal object VexLifeFederatedConversationSourceProjection {
                 result.request.speakerScope.name,
             returnedTurnRefs =
                 returnedTurnRefs,
+            returnedThreadRefs =
+                returnedThreadRefs,
             returnedSourceRefs =
                 returnedSourceRefs,
             boundedOutTurnRefs =
