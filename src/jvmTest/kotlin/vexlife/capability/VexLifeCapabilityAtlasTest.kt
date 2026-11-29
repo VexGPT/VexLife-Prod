@@ -260,6 +260,29 @@ class VexLifeCapabilityAtlasTest {
                 )
             },
         )
+        registry.definitions
+            .filter {
+                it.actions.isNotEmpty()
+            }
+            .forEach {
+                definition ->
+                assertFalse(
+                    "." in definition.handle,
+                    "callable Vex-facing scope must stay one segment: ${definition.handle}",
+                )
+                definition.actions.forEach {
+                    action ->
+                    val relationship =
+                        definition.handle +
+                            "." +
+                            action.action
+                    assertEquals(
+                        2,
+                        relationship.split(".").size,
+                        "callable Vex-facing relationship must stay exactly scope.capability: $relationship",
+                    )
+                }
+            }
     }
 
     @Test
