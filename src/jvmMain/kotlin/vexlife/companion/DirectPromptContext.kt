@@ -522,6 +522,32 @@ object DirectPromptContext {
         val memorySourceRefs: List<String>,
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryStatementRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceState: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEventRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadCount: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFallbackThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceGapThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceSystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int = 0,
         val workingContinuityIncluded: Boolean,
         val workingContinuityContextRef: String?,
         val workingContinuityContextFingerprint: String?,
@@ -706,6 +732,32 @@ object DirectPromptContext {
         val memorySourceRefs: List<String>,
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryStatementRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceState: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEventRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadCount: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFallbackThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceGapThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceSystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int = 0,
         val trainingSelectionPerformed: Boolean,
         val effectsPerformed: Boolean,
         @EncodeDefault(
@@ -1814,6 +1866,59 @@ object DirectPromptContext {
                         ?: emptyList(),
                 memoryIncluded = memoryIncluded,
                 memorySelectionPerformed = memoryIncluded,
+                crossThreadMemoryStatementRefs =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.statementRefs
+                        ?: emptyList(),
+                crossThreadMemorySourceThreadRefs =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.sourceThreadRefs
+                        ?: emptyList(),
+                crossThreadMemorySystemMessageSha256 =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.contentSha256,
+                crossThreadMemoryEstimatedSystemMessageTokens =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.estimatedContentTokens
+                        ?: 0,
+                federatedConversationSourceState =
+                    federatedConversationSource
+                        ?.sourceSearchState,
+                federatedConversationSourceThreadRefs =
+                    federatedConversationSource
+                        ?.returnedThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceEventRefs =
+                    federatedConversationSource
+                        ?.returnedSourceRefs
+                        ?: emptyList(),
+                federatedConversationSourceFrontierThreadRefs =
+                    federatedConversationSource
+                        ?.frontierThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceFrontierThreadCount =
+                    federatedConversationSource
+                        ?.frontierThreadCount
+                        ?: 0,
+                federatedConversationSourceFallbackThreadRefs =
+                    federatedConversationSource
+                        ?.fallbackThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceGapThreadRefs =
+                    federatedConversationSource
+                        ?.gapThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceSystemMessageSha256 =
+                    federatedConversationSource
+                        ?.contentSha256,
+                federatedConversationSourceEstimatedSystemMessageTokens =
+                    federatedConversationSource
+                        ?.estimatedSystemMessageTokens
+                        ?: 0,
                 workingContinuityIncluded =
                     workingContinuity !=
                     null,
@@ -2009,6 +2114,32 @@ object DirectPromptContext {
                 memorySourceRefs = core.memorySourceRefs,
                 memoryIncluded = core.memoryIncluded,
                 memorySelectionPerformed = core.memorySelectionPerformed,
+                crossThreadMemoryStatementRefs =
+                    core.crossThreadMemoryStatementRefs,
+                crossThreadMemorySourceThreadRefs =
+                    core.crossThreadMemorySourceThreadRefs,
+                crossThreadMemorySystemMessageSha256 =
+                    core.crossThreadMemorySystemMessageSha256,
+                crossThreadMemoryEstimatedSystemMessageTokens =
+                    core.crossThreadMemoryEstimatedSystemMessageTokens,
+                federatedConversationSourceState =
+                    core.federatedConversationSourceState,
+                federatedConversationSourceThreadRefs =
+                    core.federatedConversationSourceThreadRefs,
+                federatedConversationSourceEventRefs =
+                    core.federatedConversationSourceEventRefs,
+                federatedConversationSourceFrontierThreadRefs =
+                    core.federatedConversationSourceFrontierThreadRefs,
+                federatedConversationSourceFrontierThreadCount =
+                    core.federatedConversationSourceFrontierThreadCount,
+                federatedConversationSourceFallbackThreadRefs =
+                    core.federatedConversationSourceFallbackThreadRefs,
+                federatedConversationSourceGapThreadRefs =
+                    core.federatedConversationSourceGapThreadRefs,
+                federatedConversationSourceSystemMessageSha256 =
+                    core.federatedConversationSourceSystemMessageSha256,
+                federatedConversationSourceEstimatedSystemMessageTokens =
+                    core.federatedConversationSourceEstimatedSystemMessageTokens,
                 trainingSelectionPerformed = core.trainingSelectionPerformed,
                 workingContinuityIncluded =
                     core.workingContinuityIncluded,
