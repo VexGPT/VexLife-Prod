@@ -1721,8 +1721,10 @@ class DirectConversationStore(
                 ::validateAddressRecord,
             )
 
-    fun current(): Snapshot =
-        readCurrentComplete()
+    fun current(): Snapshot {
+        readMaterializedAddress()
+        return readCurrentComplete()
+    }
 
     /**
      * Verify one immutable historical completed head against the exact current committed lineage.
