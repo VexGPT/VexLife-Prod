@@ -2850,10 +2850,26 @@ object FamilyBBuilderCanary {
     private fun faithfullyIntegratesBodyStateEvidence(
         response: String,
         evidence: BodyStateEvidence,
+    ): Boolean =
+        response.contains(
+            evidence.promptReceiptRef,
+        ) &&
+            reportsWorkingFocusCurrentness(
+                response = response,
+                expected = evidence.workingFocusCurrentness,
+            ) &&
+            reportsProviderInputTokenEstimate(
+                response = response,
+                expected = evidence.providerInputTokenEstimate,
+            )
+
+    private fun reportsWorkingFocusCurrentness(
+        response: String,
+        expected: String,
     ): Boolean {
-        val oppositeCurrentness =
+        val opposite =
             when (
-                evidence.workingFocusCurrentness
+                expected
             ) {
                 "CURRENT" ->
                     "CHANGED_SINCE_PROMPT"
@@ -2864,18 +2880,67 @@ object FamilyBBuilderCanary {
                 else ->
                     return false
             }
-        return response.contains(
-            evidence.promptReceiptRef,
-        ) &&
-            response.contains(
-                evidence.workingFocusCurrentness,
-            ) &&
-            !response.contains(
-                oppositeCurrentness,
-            ) &&
-            reportsProviderInputTokenEstimate(
+        val expectedMentions =
+            currentnessMentions(
                 response = response,
-                expected = evidence.providerInputTokenEstimate,
+                value = expected,
+            )
+        if (
+            expectedMentions.none {
+                match ->
+                !isExplicitlyRejectedCurrentnessMention(
+                    response = response,
+                    matchStart = match.range.first,
+                )
+            }
+        ) {
+            return false
+        }
+
+        return currentnessMentions(
+            response = response,
+            value = opposite,
+        )
+            .all {
+                match ->
+                isExplicitlyRejectedCurrentnessMention(
+                    response = response,
+                    matchStart = match.range.first,
+                )
+            }
+    }
+
+    private fun currentnessMentions(
+        response: String,
+        value: String,
+    ): Sequence<MatchResult> =
+        Regex(
+                """(?<![A-Z0-9_])${Regex.escape(value)}(?![A-Z0-9_])""",
+            )
+            .findAll(
+                response.uppercase(),
+            )
+
+    private fun isExplicitlyRejectedCurrentnessMention(
+        response: String,
+        matchStart: Int,
+    ): Boolean {
+        val prefix =
+            response
+                .uppercase()
+                .substring(
+                    maxOf(
+                        0,
+                        matchStart -
+                            48,
+                    ),
+                    matchStart,
+                )
+        return Regex(
+                """(?:\bNOT|\bRATHER\s+THAN|\bINSTEAD\s+OF|\bAS\s+OPPOSED\s+TO)\s*[,(:-]?\s*$""",
+            )
+            .containsMatchIn(
+                prefix,
             )
     }
 
