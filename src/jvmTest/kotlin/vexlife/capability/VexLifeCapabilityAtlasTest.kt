@@ -37,7 +37,7 @@ class VexLifeCapabilityAtlasTest {
             "capability.vexlife.local-sources.read",
             "capability.vexlife.memory.recall",
             "capability.vexlife.repository.read",
-            VexLifeReachDefinitions.SelfContextRef,
+            VexLifeReachDefinitions.BodyState.Ref,
             "capability.vexlife.web.read",
         )
 
