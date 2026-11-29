@@ -4843,12 +4843,6 @@ class DirectConversationStore(
             validateAddressRecord(
                 existing,
             )
-            require(
-                existing ==
-                    record
-            ) {
-                "canonical direct Conversation address already exists with different meaning"
-            }
             return existing
         }
         VexDurableContractFile.write(
