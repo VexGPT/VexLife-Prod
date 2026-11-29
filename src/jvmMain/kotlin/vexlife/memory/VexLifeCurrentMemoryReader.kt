@@ -888,8 +888,9 @@ object VexLifeCurrentMemoryReader {
                                 "Score event",
                             )
                         val conversationStore =
-                            DirectConversationStore(
-                                home,
+                            directConversationStore(
+                                home = home,
+                                threadRef = identity.threadRef,
                             )
                         val conversation =
                             conversationStore.current()
