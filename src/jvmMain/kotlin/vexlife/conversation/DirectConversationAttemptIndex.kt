@@ -16,7 +16,20 @@ package vexlife.conversation
  *
  * A Product restart may discard this entire object and rebuild it from canonical Conversation.
  */
-internal class DirectConversationAttemptIndex {
+internal class DirectConversationAttemptIndex(
+    val threadRef: String = DirectConversationIdentity.ThreadRef,
+) {
+    init {
+        require(
+            threadRef.matches(
+                Regex(
+                    "[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?",
+                ),
+            ),
+        ) {
+            "Conversation attempt index threadRef must be one lowercase portable canonical ref"
+        }
+    }
     data class Entry internal constructor(
         val requestMessageRef: String,
         val turnRef: String,
@@ -27,6 +40,7 @@ internal class DirectConversationAttemptIndex {
     )
 
     data class Generation internal constructor(
+        val threadRef: String,
         val sourceConversationHeadSha256: String?,
         val sourceConversationSequence: Long?,
         val entriesByRequestMessageRef: Map<String, Entry>,
@@ -42,6 +56,7 @@ internal class DirectConversationAttemptIndex {
     }
 
     data class RebuildReceipt(
+        val threadRef: String,
         val sourceConversationHeadSha256: String?,
         val attemptCount: Int,
         val wholeHistoryEventEnumerationPerformed: Boolean,
@@ -75,6 +90,28 @@ internal class DirectConversationAttemptIndex {
         synchronized(
             lock,
         ) {
+            require(
+                snapshot.canonicalEvents.all {
+                    it.threadRef ==
+                        threadRef
+                } &&
+                    snapshot.completedHeads.all {
+                        it.threadRef ==
+                            threadRef
+                    } &&
+                    snapshot.abandonedAttempts.all {
+                        it.requestEvent.threadRef ==
+                            threadRef &&
+                            (
+                                it.responseEventOrNull ==
+                                    null ||
+                                    it.responseEventOrNull.threadRef ==
+                                    threadRef
+                            )
+                    },
+            ) {
+                "Conversation attempt index rebuild source belongs to another thread"
+            }
             require(
                 snapshot.canonicalEvents.size %
                     2 ==
@@ -188,6 +225,8 @@ internal class DirectConversationAttemptIndex {
 
             val rebuilt =
                 Generation(
+                    threadRef =
+                        threadRef,
                     sourceConversationHeadSha256 =
                         snapshot.head
                             ?.conversationHeadSha256,
@@ -205,6 +244,8 @@ internal class DirectConversationAttemptIndex {
                 rebuilt
 
             RebuildReceipt(
+                threadRef =
+                    threadRef,
                 sourceConversationHeadSha256 =
                     rebuilt.sourceConversationHeadSha256,
                 attemptCount =
@@ -225,6 +266,14 @@ internal class DirectConversationAttemptIndex {
     ): Boolean =
         mutateOrInvalidate {
             before ->
+            require(
+                before.threadRef ==
+                    threadRef &&
+                    request.threadRef ==
+                    threadRef
+            ) {
+                "Conversation attempt index request belongs to another thread"
+            }
             require(
                 before.sourceConversationHeadSha256 ==
                     sourceConversationHeadSha256
@@ -332,6 +381,14 @@ internal class DirectConversationAttemptIndex {
                 ) {
                     "Conversation attempt index commit has no request identity"
                 }
+            require(
+                before.threadRef ==
+                    threadRef &&
+                    head.threadRef ==
+                    threadRef
+            ) {
+                "Conversation attempt index commit belongs to another thread"
+            }
             require(
                 existing.request ==
                     address(
@@ -484,6 +541,10 @@ internal class DirectConversationAttemptIndex {
                 VexLifeConversationContract.RequestKind &&
                 response.eventKind ==
                 VexLifeConversationContract.ResponseKind &&
+                request.threadRef ==
+                threadRef &&
+                response.threadRef ==
+                threadRef &&
                 response.turnRef ==
                 request.turnRef &&
                 response.sequence ==

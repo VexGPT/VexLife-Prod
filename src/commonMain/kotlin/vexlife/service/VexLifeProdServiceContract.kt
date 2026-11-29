@@ -8,6 +8,8 @@ import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
@@ -36,6 +38,15 @@ object VexLifeProdServiceContract {
 
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
+
+    const val ConversationNavigationProjectionSchema =
+        "vexlife-prod.local-service-conversation-navigation/v1"
+
+    const val ConversationNavigationControlResultSchema =
+        "vexlife-prod.local-service-conversation-navigation-control/v1"
+
+    const val ConversationHistoricalReachControlResultSchema =
+        "vexlife-prod.local-service-conversation-historical-reach-control/v1"
 
     const val ConversationResourceMetadataSchema =
         "vexlife-prod.local-service-conversation-resource-metadata/v1"
@@ -223,6 +234,15 @@ object VexLifeProdServiceContract {
 
     const val ConversationPath =
         "/api/v1/conversation"
+
+    const val ConversationNavigationPath =
+        "/api/v1/conversation-navigation"
+
+    const val ConversationNavigationControlPath =
+        "/api/v1/conversation-navigation/control"
+
+    const val ConversationHistoricalReachControlPath =
+        "/api/v1/conversation-historical-reach/control"
 
     const val ConversationResourceMetadataPath =
         "/api/v1/conversation/resource/metadata"
@@ -956,6 +976,216 @@ object VexLifeProdServiceContract {
                     ) {
                         "unknown Conversation resource metadata must not invent review content"
                     }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationAddressProjection(
+        val threadRef: String,
+        val channelRef: String,
+        val formedAt: String?,
+        val addressSource: String,
+        val selected: Boolean,
+        val historicalReachAllowed: Boolean = true,
+    ) {
+        init {
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            require(
+                addressSource.isNotBlank()
+            ) {
+                "Conversation address source must be non-empty"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationNavigationProjection(
+        val schemaVersion: String,
+        val state: String,
+        val heldReason: String? = null,
+        val selectedThreadRef: String,
+        val selectedChannelRef: String,
+        val conversations: List<ConversationAddressProjection>,
+        val effectsPerformed: Boolean,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationNavigationProjectionSchema &&
+                    state in
+                    setOf(
+                        "CURRENT",
+                        "HELD",
+                    ) &&
+                    !effectsPerformed
+            ) {
+                "Conversation navigation projection is invalid"
+            }
+            requirePortableRef(
+                selectedThreadRef,
+                "selectedThreadRef",
+            )
+            requirePortableRef(
+                selectedChannelRef,
+                "selectedChannelRef",
+            )
+            require(
+                conversations
+                    .map(
+                        ConversationAddressProjection::threadRef,
+                    )
+                    .distinct()
+                    .size ==
+                    conversations.size
+            ) {
+                "Conversation navigation projection contains duplicate threads"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationNavigationControlRequest(
+        val controlRef: String,
+        val threadRef: String? = null,
+        val channelRef: String? = null,
+        val requestRef: String? = null,
+    ) {
+        init {
+            require(
+                controlRef in
+                    setOf(
+                        VexLifeConversationNavigationFamily.ControlSelect,
+                        VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                    )
+            ) {
+                "Conversation navigation Control is unknown"
+            }
+            if (
+                controlRef ==
+                VexLifeConversationNavigationFamily.ControlSelect
+            ) {
+                requireNotNull(
+                    threadRef,
+                )
+                    .let {
+                        requirePortableRef(
+                            it,
+                            "threadRef",
+                        )
+                    }
+                requireNotNull(
+                    channelRef,
+                )
+                    .let {
+                        requirePortableRef(
+                            it,
+                            "channelRef",
+                        )
+                    }
+                require(
+                    requestRef ==
+                        null
+                ) {
+                    "Select Conversation Control does not take requestRef"
+                }
+            } else {
+                requireNotNull(
+                    requestRef,
+                )
+                    .let {
+                        requirePortableRef(
+                            it,
+                            "requestRef",
+                        )
+                    }
+                require(
+                    threadRef ==
+                        null &&
+                        channelRef ==
+                        null
+                ) {
+                    "Start New Fresh Control does not take a target address"
+                }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationHistoricalReachControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+    ) {
+        init {
+            require(
+                controlRef in
+                    setOf(
+                        VexLifeConversationHistoricalReachFamily.ControlAllow,
+                        VexLifeConversationHistoricalReachFamily.ControlExclude,
+                    )
+            ) {
+                "Conversation historical reach Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+        }
+    }
+
+    @Serializable
+    data class ConversationHistoricalReachControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val threadRef: String,
+        val allowed: Boolean,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationHistoricalReachControlResultSchema &&
+                    controlRef in
+                    setOf(
+                        VexLifeConversationHistoricalReachFamily.ControlAllow,
+                        VexLifeConversationHistoricalReachFamily.ControlExclude,
+                    )
+            ) {
+                "Conversation historical reach Control result is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+        }
+    }
+
+    @Serializable
+    data class ConversationNavigationControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val sourceMutationPerformed: Boolean,
+        val selectionMutationPerformed: Boolean,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationNavigationControlResultSchema &&
+                    controlRef in
+                    setOf(
+                        VexLifeConversationNavigationFamily.ControlSelect,
+                        VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                    )
+            ) {
+                "Conversation navigation Control result is invalid"
             }
         }
     }
@@ -2877,6 +3107,36 @@ object VexLifeProdServiceContract {
             emptyList(),
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        val crossThreadMemoryStatementRefs: List<String> =
+            emptyList(),
+        val crossThreadMemorySourceThreadRefs: List<String> =
+            emptyList(),
+        val crossThreadMemorySystemMessageSha256: String? =
+            null,
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int =
+            0,
+        val federatedConversationSourceState: String? =
+            null,
+        val federatedConversationSourceThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceEventRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceFrontierThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceFrontierThreadCount: Int =
+            0,
+        val federatedConversationSourceFallbackThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceGapThreadRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceSystemMessageSha256: String? =
+            null,
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int =
+            0,
         val trainingSelectionPerformed: Boolean,
         val browserContextIncluded: Boolean,
         val browserContextRef: String?,
