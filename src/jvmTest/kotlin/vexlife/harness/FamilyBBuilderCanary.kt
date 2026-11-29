@@ -698,11 +698,10 @@ object FamilyBBuilderCanary {
                         workspace,
                         includeContent = true,
                     )
-                val primary =
-                    send(
-                        phase = "RELATIONAL_WORKSPACE_PRIMARY",
-                        text = primaryIntent,
-                    )
+                send(
+                    phase = "RELATIONAL_WORKSPACE_PRIMARY",
+                    text = primaryIntent,
+                )
                 val afterPrimary =
                     inventory(
                         workspace,
@@ -710,9 +709,9 @@ object FamilyBBuilderCanary {
                     )
                 val alignmentFile =
                     afterPrimary.files
-                        .map(
-                            kotlinx.serialization.json.JsonElement::jsonObject,
-                        )
+                        .map {
+                            it.jsonObject
+                        }
                         .singleOrNull {
                             row ->
                             row
