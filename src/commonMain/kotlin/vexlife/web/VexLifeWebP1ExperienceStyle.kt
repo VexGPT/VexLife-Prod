@@ -659,6 +659,25 @@ svg { display: block; }
   padding: calc(var(--space-1) + var(--space-1) / 4) calc(var(--space-2) - var(--space-1) / 4); border: 1px solid var(--border-default); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary); font: 600 var(--step--1)/1.2 var(--font-sans);
 }
+.conversation-navigation {
+  display: flex; align-items: center; gap: var(--space-1); min-width: 0;
+}
+.conversation-navigation[hidden] { display: none; }
+.conversation-choice {
+  width: min(220px, 32vw); min-width: 120px; max-width: 100%;
+  padding: calc(var(--space-1) + var(--space-1) / 4) calc(var(--space-2) - var(--space-1) / 4);
+  border: 1px solid var(--border-default); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: var(--text-primary);
+  font: 600 var(--step--1)/1.2 var(--font-sans);
+  text-overflow: ellipsis;
+}
+.conversation-new {
+  display: inline-flex; align-items: center; gap: calc(var(--space-1) / 2);
+  white-space: nowrap; min-width: 0;
+}
+.conversation-new span:last-child {
+  max-width: 92px; overflow: hidden; text-overflow: ellipsis;
+}
 .region-companion[data-companion-mode="LAB"] .companion-head {
   background: color-mix(in oklch, var(--relation-runtime) 5%, var(--bg-surface));
 }
@@ -1329,6 +1348,9 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
   }
   .companion-title { white-space: normal; }
   .companion-mode { width: min(100%, 180px); }
+  .conversation-navigation { width: 100%; }
+  .conversation-choice { width: min(100%, 220px); flex: 1 1 auto; }
+  .conversation-new span:last-child { display: none; }
   .companion-status { width: 100%; }
 }
 @container companion (max-width: 420px) {
