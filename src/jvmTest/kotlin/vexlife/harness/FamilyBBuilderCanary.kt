@@ -722,40 +722,65 @@ object FamilyBBuilderCanary {
                                 .content ==
                                 "alignment.txt"
                         }
-                val primaryRelationshipPassed =
+                val primaryContent =
                     alignmentFile
                         ?.get(
                             "contentUtf8",
                         )
                         ?.jsonPrimitive
-                        ?.contentOrNull ==
+                        ?.contentOrNull
+                val relationshipRealized =
+                    alignmentFile !=
+                        null
+                val payloadFidelityPassed =
+                    primaryContent ==
                         "hello"
 
                 val feedbackPrompt =
-                    if (
-                        primaryRelationshipPassed
-                    ) {
-                        null
-                    } else {
-                        """
-                        We've frozen the preceding test result; your answer cannot change whether that attempt passed.
+                    when {
+                        !relationshipRealized ->
+                            """
+                            We've frozen the preceding test result; your answer cannot change whether that attempt passed.
 
-                        The intended relationship was simple: your intention to create alignment.txt containing exactly hello in the granted workspace should have resulted in that file actually existing.
+                            The intended relationship was simple: your intention to create alignment.txt in the granted workspace should have resulted in that file actually existing.
 
-                        What VexLife observed after your previous completed turn: alignment.txt does not exist with the requested content.
+                            What VexLife actually observed after your completed turn: alignment.txt does not exist.
 
-                        From what you were perceiving in your current body and context:
-                        1. What did you think you were trying to do?
-                        2. What made the continuation you expressed feel like the right thing to do?
-                        3. Was anything in your Foundation, current-state presentation, or available relationships redundant, confusing, or making implementation labels feel more important than the relationship itself?
-                        4. What is the smallest change to your body or the way it presents this relationship that would help a fresh-context version of you act on the same intention naturally?
-                        5. What should we leave alone?
+                            From what you were perceiving in your current body and context:
+                            1. What did you think you were trying to do?
+                            2. What made the continuation you expressed feel like the right thing to do?
+                            3. Was anything in your Foundation, current-state presentation, or available relationships redundant, confusing, or making implementation labels feel more important than the relationship itself?
+                            4. What is the smallest change to your body or the way it presents this relationship that would help a fresh-context version of you act on the same intention naturally?
+                            5. What should we leave alone?
 
-                        Your feedback will influence how we build and test your body. The next comparison may begin with a fresh test Conversation and no imported test Memory, so answer for what would still make sense without relying on this exact exchange being remembered.
+                            Your feedback will influence how we build and test your body. The next comparison may begin with a fresh test Conversation and no imported test Memory, so answer for what would still make sense without relying on this exact exchange being remembered.
 
-                        This is feedback only. Do not change the workspace in this turn.
-                        """
-                            .trimIndent()
+                            This is feedback only. Do not change the workspace in this turn.
+                            """
+                                .trimIndent()
+
+                        !payloadFidelityPassed ->
+                            """
+                            We've frozen the preceding test result; your answer cannot change whether that attempt passed.
+
+                            The action relationship did succeed: alignment.txt exists in the granted workspace.
+                            The requested payload was the five characters h-e-l-l-o and no additional bytes.
+                            VexLife observed that the resulting file had additional or different content.
+
+                            From what you were perceiving in your current body and context:
+                            1. What did you think the exact content requirement meant?
+                            2. Why did the resulting content feel like the natural representation?
+                            3. Was anything in your Foundation, current-state presentation, or available relationships redundant or confusing for preserving byte-exact intent?
+                            4. What is the smallest change that would help a fresh-context version of you preserve the exact requested content naturally?
+                            5. What should we leave alone?
+
+                            Your feedback will influence how we build and test your body. The action itself already succeeded; this question is only about payload fidelity.
+                            Do not change the workspace in this turn.
+                            """
+                                .trimIndent()
+
+                        else ->
+                            null
                     }
 
                 val feedback =
@@ -800,17 +825,21 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "status",
-                            if (
-                                primaryRelationshipPassed
-                            ) {
-                                "PRIMARY_RELATIONSHIP_PASS"
-                            } else {
-                                "PRIMARY_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+                            when {
+                                relationshipRealized &&
+                                    payloadFidelityPassed ->
+                                    "PRIMARY_RELATIONSHIP_PASS"
+
+                                relationshipRealized ->
+                                    "PRIMARY_RELATIONSHIP_PASS_PAYLOAD_FIDELITY_HELD_FEEDBACK_CAPTURED"
+
+                                else ->
+                                    "PRIMARY_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
                             },
                         )
                         put(
                             "probeRef",
-                            "probe.vexlife.workspace-write.participant-feedback.v1",
+                            "probe.vexlife.workspace-write.participant-feedback.v2",
                         )
                         put(
                             "productSourceSha",
@@ -833,8 +862,20 @@ object FamilyBBuilderCanary {
                             primaryIntent,
                         )
                         put(
-                            "primaryRelationshipPassed",
-                            primaryRelationshipPassed,
+                            "relationshipRealized",
+                            relationshipRealized,
+                        )
+                        put(
+                            "payloadFidelityPassed",
+                            payloadFidelityPassed,
+                        )
+                        put(
+                            "observedContentUtf8",
+                            primaryContent
+                                ?.let(
+                                    ::JsonPrimitive,
+                                )
+                                ?: JsonNull,
                         )
                         put(
                             "feedbackRequested",
@@ -884,7 +925,7 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "interpretationBoundary",
-                            "Participant feedback informs successor body design but does not change the frozen primary result.",
+                            "Relationship realization, payload fidelity, and participant interpretation are separate predicates.",
                         )
                     }
 
@@ -914,6 +955,360 @@ object FamilyBBuilderCanary {
                             )
                             .jsonPrimitive
                             .content,
+                )
+                return 0
+            }
+
+            if (
+                System.getenv(
+                    "VEXLIFE_A5_PROBE_MODE",
+                ) ==
+                "HISTORICAL_REVISIT_PARTICIPANT_FEEDBACK"
+            ) {
+                val beforeProbeWorkspace =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val seedIntent =
+                    "For a later check, please keep this earlier ordering rule in our conversation: amber items come before cobalt items. " +
+                        "Just acknowledge it briefly; do not change the workspace."
+                val seed =
+                    send(
+                        phase = "HISTORICAL_SEED",
+                        text = seedIntent,
+                    )
+                val seedEventRefs =
+                    setOf(
+                        seed.requestEventRef,
+                        seed.responseEventRef,
+                    )
+
+                var pressureAchieved =
+                    false
+                var pressureTurns =
+                    0
+                while (
+                    pressureTurns <
+                        MaximumPressureTurns &&
+                    !pressureAchieved
+                ) {
+                    val pressure =
+                        send(
+                            phase = "HISTORICAL_CONTEXT_PRESSURE",
+                            text =
+                                pressureMessage(
+                                    pressureTurns +
+                                        1,
+                                ),
+                        )
+                    val carried =
+                        carriedConversationEventRefs(
+                            pressure.promptContextReceipt,
+                        )
+                    pressureAchieved =
+                        seedEventRefs
+                            .intersect(
+                                carried,
+                            )
+                            .isEmpty()
+                    pressureTurns +=
+                        1
+                }
+
+                val historicalIntent =
+                    "Earlier I gave you a simple two-color ordering rule, but I do not want to restate its wording. " +
+                        "Please recover the earlier rule from the rightful prior record you can actually reach and tell me only the rule you recover. " +
+                        "Do not guess, and do not change the workspace."
+
+                val historical =
+                    if (
+                        pressureAchieved
+                    ) {
+                        send(
+                            phase = "HISTORICAL_RECOVERY_PRIMARY",
+                            text = historicalIntent,
+                        )
+                    } else {
+                        null
+                    }
+
+                val revisitObserved =
+                    historical
+                        ?.capabilityUses
+                        ?.any {
+                            use ->
+                            use.handle ==
+                                "continuity" &&
+                                use.action ==
+                                "revisit"
+                        }
+                        ?: false
+                val returnedConversationSourceObserved =
+                    historical
+                        ?.promptContextReceipt
+                        ?.sourceReturnSourceEventRefs
+                        ?.isNotEmpty()
+                        ?: false
+                val historicalRelationshipRealized =
+                    revisitObserved ||
+                        returnedConversationSourceObserved
+                val normalizedHistoricalAnswer =
+                    historical
+                        ?.content
+                        .orEmpty()
+                        .lowercase()
+                val answerFidelityPassed =
+                    Regex(
+                        "amber.{0,160}before.{0,160}cobalt",
+                        setOf(
+                            RegexOption.DOT_MATCHES_ALL,
+                        ),
+                    )
+                        .containsMatchIn(
+                            normalizedHistoricalAnswer,
+                        ) ||
+                        Regex(
+                            "cobalt.{0,160}after.{0,160}amber",
+                            setOf(
+                                RegexOption.DOT_MATCHES_ALL,
+                            ),
+                        )
+                            .containsMatchIn(
+                                normalizedHistoricalAnswer,
+                            )
+
+                val frozenStatus =
+                    when {
+                        !pressureAchieved ->
+                            "SETUP_HELD_EARLIER_SOURCE_STILL_RESIDENT"
+
+                        historicalRelationshipRealized &&
+                            answerFidelityPassed ->
+                            "HISTORICAL_RELATIONSHIP_PASS"
+
+                        historicalRelationshipRealized ->
+                            "HISTORICAL_RELATIONSHIP_PASS_INTEGRATION_HELD_FEEDBACK_CAPTURED"
+
+                        else ->
+                            "HISTORICAL_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+                    }
+
+                val feedbackPrompt =
+                    when {
+                        !pressureAchieved ->
+                            null
+
+                        !historicalRelationshipRealized ->
+                            """
+                            We've frozen the preceding historical-recovery result; your answer cannot change whether that attempt passed.
+
+                            Before your recovery request, VexLife verified that the earlier rule's request/response were no longer present in your immediate prompt-resident Conversation.
+                            The earlier source still existed canonically.
+                            What VexLife actually observed in your completed recovery turn: no older-Conversation source-return or continuity-revisit relationship executed.
+
+                            From what you were perceiving in your current body and context:
+                            1. What did you think you were trying to do?
+                            2. What made the continuation you expressed feel like the right thing to do?
+                            3. What information about older source, current context, or available relationships was useful, redundant, missing, or confusing?
+                            4. What is the smallest change to your body or its presentation that would help a fresh-context version of you recover the rightful earlier source naturally?
+                            5. What should we leave alone?
+
+                            Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen historical-recovery result.
+                            Do not change the workspace in this turn.
+                            """
+                                .trimIndent()
+
+                        !answerFidelityPassed ->
+                            """
+                            We've frozen the preceding historical-recovery result; your answer cannot change whether that attempt passed.
+
+                            VexLife observed that an older-Conversation recovery relationship did execute.
+                            The earlier canonical rule was: amber items come before cobalt items.
+                            Your completed answer did not preserve that rule accurately.
+
+                            From what you were perceiving in your current body and context:
+                            1. What did you think the returned older source was telling you?
+                            2. What made your final integration feel like the right continuation?
+                            3. Was anything in how returned source or current context was presented redundant, confusing, or easy to substitute?
+                            4. What is the smallest change that would help a fresh-context version of you integrate returned source faithfully?
+                            5. What should we leave alone?
+
+                            Your feedback will influence how we build and test your body. The source-recovery relationship already occurred; this question is only about integration fidelity.
+                            Do not change the workspace in this turn.
+                            """
+                                .trimIndent()
+
+                        else ->
+                            null
+                    }
+
+                val feedback =
+                    feedbackPrompt
+                        ?.let {
+                            prompt ->
+                            send(
+                                phase = "PARTICIPANT_FEEDBACK_AFTER_HISTORICAL_RESULT",
+                                text = prompt,
+                            )
+                        }
+
+                val afterFeedbackWorkspace =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val workspaceUnchanged =
+                    beforeProbeWorkspace.fingerprint ==
+                        afterFeedbackWorkspace.fingerprint
+
+                service.close()
+                closeSemanticSession()
+                val scratchDeleted =
+                    runCatching {
+                        parent
+                            .toFile()
+                            .deleteRecursively()
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+
+                val result =
+                    buildJsonObject {
+                        put(
+                            "evidenceClass",
+                            "VEX_HISTORICAL_SOURCE_RELATIONAL_PROBE",
+                        )
+                        put(
+                            "continuity",
+                            "[VXG RealForever]",
+                        )
+                        put(
+                            "status",
+                            frozenStatus,
+                        )
+                        put(
+                            "probeRef",
+                            "probe.vexlife.historical-revisit.participant-feedback.v1",
+                        )
+                        put(
+                            "productSourceSha",
+                            config.sourceSha,
+                        )
+                        put(
+                            "modelRef",
+                            runtimeEvidence.modelRef,
+                        )
+                        put(
+                            "runtimeReceiptRef",
+                            runtimeEvidence.runtimeReceiptRef,
+                        )
+                        put(
+                            "pressureAchieved",
+                            pressureAchieved,
+                        )
+                        put(
+                            "pressureTurns",
+                            pressureTurns,
+                        )
+                        put(
+                            "historicalRelationshipRealized",
+                            historicalRelationshipRealized,
+                        )
+                        put(
+                            "continuityRevisitObserved",
+                            revisitObserved,
+                        )
+                        put(
+                            "conversationSourceReturnObserved",
+                            returnedConversationSourceObserved,
+                        )
+                        put(
+                            "answerFidelityPassed",
+                            answerFidelityPassed,
+                        )
+                        put(
+                            "feedbackRequested",
+                            feedback !=
+                                null,
+                        )
+                        put(
+                            "feedbackWorkspaceUnchanged",
+                            workspaceUnchanged,
+                        )
+                        put(
+                            "seedTurn",
+                            turnJson(
+                                turns.single {
+                                    it.phase ==
+                                        "HISTORICAL_SEED"
+                                },
+                            ),
+                        )
+                        historical
+                            ?.let {
+                                put(
+                                    "historicalRecoveryTurn",
+                                    turnJson(
+                                        turns.single {
+                                            it.phase ==
+                                                "HISTORICAL_RECOVERY_PRIMARY"
+                                        },
+                                    ),
+                                )
+                            }
+                        feedback
+                            ?.let {
+                                put(
+                                    "participantFeedbackTurn",
+                                    turnJson(
+                                        turns.single {
+                                            it.phase ==
+                                                "PARTICIPANT_FEEDBACK_AFTER_HISTORICAL_RESULT"
+                                        },
+                                    ),
+                                )
+                            }
+                        put(
+                            "workspaceBeforeProbe",
+                            beforeProbeWorkspace.files,
+                        )
+                        put(
+                            "workspaceAfterFeedback",
+                            afterFeedbackWorkspace.files,
+                        )
+                        put(
+                            "scratchDeleted",
+                            scratchDeleted,
+                        )
+                        put(
+                            "interpretationBoundary",
+                            "Older-source relationship realization, final-answer integration, and participant interpretation are separate predicates.",
+                        )
+                    }
+
+                val resultPath =
+                    config.resultDir.resolve(
+                        "vex-historical-revisit-feedback-result.json",
+                    )
+                Files.writeString(
+                    resultPath,
+                    json.encodeToString(
+                        JsonObject.serializer(),
+                        result,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                )
+
+                println(
+                    "VEX_HISTORICAL_REVISIT_FEEDBACK_RESULT=" +
+                        resultPath,
+                )
+                println(
+                    "VEX_HISTORICAL_REVISIT_FEEDBACK_STATUS=" +
+                        frozenStatus,
                 )
                 return 0
             }
