@@ -2259,7 +2259,7 @@ object DirectPromptContext {
         )
     }
 
-    fun materializeContinuity(
+    internal fun materializeContinuity(
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
@@ -2846,7 +2846,7 @@ object DirectPromptContext {
         )
     }
 
-    fun reverifyContinuity(
+    internal fun reverifyContinuity(
         materialization: Materialization,
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
