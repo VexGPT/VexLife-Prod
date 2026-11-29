@@ -612,7 +612,7 @@ object VexLifeCapabilityBridge {
             admission.selfContext
                 ?: return Body(
                     ResultState.NOT_AVAILABLE,
-                    "self-context",
+                    "body",
                     "self context is not bound to this provider turn",
                     untrusted = false,
                 )
