@@ -614,7 +614,7 @@ class DirectCompanionTurnTest {
                                   "finish_reason": "stop",
                                   "message": {
                                     "role": "assistant",
-                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"self-context\",\"action\":\"inspect\",\"arguments\":{}}"
+                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"body\",\"action\":\"state\",\"arguments\":{\"depth\":\"owner\"}}"
                                   }
                                 }
                               ],
@@ -743,7 +743,7 @@ class DirectCompanionTurnTest {
                     intent =
                         DirectCompanionTurn.Intent(
                             idempotencyKey =
-                                "send.self-development.self-context.current-turn.001",
+                                "send.self-development.body-state.current-turn.001",
                             content =
                                 "What are you holding right now, and what evidence tells you that?",
                         ),
@@ -776,9 +776,9 @@ class DirectCompanionTurnTest {
             assertTrue(
                 result.capabilityUses.any {
                     it.handle ==
-                        "self-context" &&
+                        "body" &&
                         it.action ==
-                        "inspect" &&
+                        "state" &&
                         it.state ==
                         VexLifeCapabilityBridge.ResultState.RETURNED
                 },
