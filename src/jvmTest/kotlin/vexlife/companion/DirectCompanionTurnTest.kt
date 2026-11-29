@@ -27,12 +27,16 @@ import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.foundational.VexLifeFoundationalFieldFixture
 import vexlife.logging.VexLogger
 import vexlife.local.VexLifeProdLocalSetup
+import vexlife.memory.VexLifeCurrentMemoryReader
 import vexlife.memory.VexLifeMemoryContextFixture
 import vexlife.memory.VexLifeMemoryContract
+import vexlife.memory.VexLifeScoreContinuity
+import vexlife.memory.VexLifeSemanticAcceptanceWriter
 import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticModelImport
@@ -97,6 +101,170 @@ class DirectCompanionTurnTest {
             sourceBindingRefs = listOf("binding.direct-turn.focus.current"),
             sourceRefs = listOf("source.direct-turn.focus"),
         )
+
+    private fun seedAcceptedCustomConversation(
+        home: java.nio.file.Path,
+        address: VexLifeConversationSelection.Address,
+        suffix: String,
+        formedAt: Instant,
+    ): String {
+        val store =
+            DirectConversationStore(
+                productHome = home,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
+            )
+        lateinit var request: DirectConversationStore.Event
+        lateinit var response: DirectConversationStore.Event
+        store.withWriterLease(
+            instanceRef =
+                "instance.vexlife-prod.assurance-thread-seed.$suffix",
+        ) {
+            request =
+                beginRequest(
+                    turnRef =
+                        "turn.vexlife.assurance-thread-seed.$suffix",
+                    requestMessageRef =
+                        "message.assurance-thread-seed.human.$suffix",
+                    content =
+                        "The exact custom-thread recall anchor is indigo-$suffix.",
+                    formedAt =
+                        formedAt,
+                )
+            response =
+                appendResponse(
+                    request = request,
+                    responseMessageRef =
+                        "message.assurance-thread-seed.vex.$suffix",
+                    content =
+                        "I will keep that exact source inside this Conversation.",
+                    model =
+                        "default_model",
+                    endpointOrigin =
+                        "http://127.0.0.1:8765",
+                    runtimeObservationRef =
+                        "observation.vexlife-prod.assurance-thread-seed.$suffix",
+                    invocationEvidenceRef =
+                        "evidence.vexlife-prod.assurance-thread-seed.$suffix",
+                    formedAt =
+                        formedAt.plusSeconds(
+                            1,
+                        ),
+                )
+            val context =
+                CanonicalLivedContextFixture.write(
+                    productHome = home,
+                    request = request,
+                    response = response,
+                    formedAt =
+                        formedAt.plusSeconds(
+                            2,
+                        ),
+                )
+            commitCompletedTurn(
+                request = request,
+                response = response,
+                contextSha256 = context.sha256,
+                formedAt =
+                    formedAt.plusSeconds(
+                        3,
+                    ),
+            )
+        }
+
+        val summary =
+            "The exact custom-thread recall anchor is indigo-$suffix."
+        val kept =
+            VexLifeSemanticAcceptanceWriter.keep(
+                productHome = home,
+                invocation =
+                    VexLifeSemanticAcceptanceWriter.KeepInvocation(
+                        instanceRef =
+                            "instance.vexlife-prod.assurance-thread-acceptance.$suffix",
+                        proposal =
+                            VexLifeSemanticAcceptanceWriter.Proposal(
+                                semanticSubjectRef =
+                                    "subject.assurance-thread.$suffix",
+                                proposedSummary =
+                                    summary,
+                                memoryRelation =
+                                    VexLifeSemanticAcceptanceWriter.MemoryRelation.SHARED_RELATIONSHIP_HISTORY,
+                                proposedStatementState =
+                                    VexLifeSemanticAcceptanceWriter.InitialStatementState.HUMAN_CONFIRMED,
+                                proposerRef =
+                                    "owner.vexlife-prod.assurance-thread.test",
+                                proposerClass =
+                                    VexLifeSemanticAcceptanceWriter.ProposerClass.LINEAGE,
+                                sourceEventHashes =
+                                    listOf(
+                                        request.eventHash,
+                                        response.eventHash,
+                                    ),
+                            ),
+                        classification =
+                            VexLifeSemanticAcceptanceWriter.Classification.Initial(
+                                acceptedSummary =
+                                    summary,
+                                memoryRelation =
+                                    VexLifeSemanticAcceptanceWriter.MemoryRelation.SHARED_RELATIONSHIP_HISTORY,
+                                statementState =
+                                    VexLifeSemanticAcceptanceWriter.InitialStatementState.HUMAN_CONFIRMED,
+                            ),
+                        humanDecision =
+                            VexLifeSemanticAcceptanceWriter.HumanDecisionSource(
+                                humanSubjectRef =
+                                    "person.local-user",
+                                decisionRef =
+                                    "decision.memory.keep.assurance-thread.$suffix",
+                                decisionSha256 =
+                                    "a".repeat(
+                                        64,
+                                    ),
+                                decidedAt =
+                                    formedAt.plusSeconds(
+                                        4,
+                                    ),
+                            ),
+                        expectedSemanticAuthorityHeadSha256 =
+                            null,
+                        formedAt =
+                            formedAt.plusSeconds(
+                                5,
+                            ),
+                    ),
+                threadRef =
+                    address.threadRef,
+            )
+        VexLifeScoreContinuity.appendAcceptedStatement(
+            productHome = home,
+            invocation =
+                VexLifeScoreContinuity.AppendStatementInvocation(
+                    instanceRef =
+                        "instance.vexlife-prod.assurance-thread-score.$suffix",
+                    statementRef =
+                        "statement.vexlife-prod.assurance-thread.$suffix",
+                    semanticAcceptanceRef =
+                        kept.acceptanceRef,
+                    semanticAcceptanceSha256 =
+                        kept.acceptanceSha256,
+                    expectedScoreHeadSha256 =
+                        null,
+                    formedAt =
+                        formedAt.plusSeconds(
+                            6,
+                        ),
+                ),
+            threadRef =
+                address.threadRef,
+        )
+
+        return VexLifeCurrentMemoryReader
+            .readConversationRecallMembrane(
+                productHome = home,
+                threadRef = address.threadRef,
+            )
+            .bindingRef
+    }
 
     private fun setup(
         home: java.nio.file.Path,
@@ -2078,6 +2246,307 @@ class DirectCompanionTurnTest {
             )
             assertFalse(
                 trace.rawReasoningPersisted,
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sourceReturnKeepsRecallLifecycleOnSelectedCustomThread() {
+        val home =
+            productHome()
+        val address =
+            VexLifeConversationSelection.Address(
+                threadRef =
+                    "thread.self-development.assurance-source-return",
+                channelRef =
+                    "channel.self-development.companion.assurance-source-return",
+            )
+
+        try {
+            val customLifecycleBinding =
+                seedAcceptedCustomConversation(
+                    home = home,
+                    address = address,
+                    suffix = "source-return",
+                    formedAt =
+                        Instant.parse(
+                            "2026-11-29T23:10:00Z",
+                        ),
+                )
+            val legacyLifecycleBinding =
+                VexLifeCurrentMemoryReader
+                    .readConversationRecallMembrane(
+                        home,
+                    )
+                    .bindingRef
+            assertFalse(
+                customLifecycleBinding ==
+                    legacyLifecycleBinding,
+                "the regression requires custom and legacy recall lifecycles to be distinct",
+            )
+
+            var calls =
+                0
+            val sourceReturnRequest =
+                DirectConversationSourceReturn.RequestHeader +
+                    "\n" +
+                    """{"schemaVersion":"vexlife-prod.conversation-source-return-request/v1","queryTerms":["missing-detail"],"speakerScope":"ANY"}"""
+            val transport =
+                DirectCompanionConnection.Transport {
+                    _ ->
+                    calls +=
+                        1
+                    val content =
+                        if (
+                            calls ==
+                                1
+                        ) {
+                            sourceReturnRequest
+                        } else {
+                            "Custom-thread source-return continuation completed."
+                        }
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": __CONTENT__
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent()
+                                .replace(
+                                    "__CONTENT__",
+                                    JsonPrimitive(
+                                        content,
+                                    )
+                                        .toString(),
+                                ),
+                    )
+                }
+
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.assurance-source-return.001",
+                            content =
+                                "Reopen an older detail only if exact source supports it.",
+                            conversationAddress =
+                                address,
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-11-29T23:11:00Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                "Custom-thread source-return continuation completed.",
+                result.content,
+            )
+            assertEquals(
+                customLifecycleBinding,
+                VexLifeCurrentMemoryReader
+                    .readConversationRecallMembrane(
+                        productHome = home,
+                        threadRef = address.threadRef,
+                    )
+                    .bindingRef,
+            )
+            assertNull(
+                DirectConversationStore(
+                    home,
+                )
+                    .current()
+                    .head,
+                "custom-thread source return must not write the legacy direct Conversation",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun continuityCapabilityKeepsRecallLifecycleOnSelectedCustomThread() {
+        val home =
+            productHome()
+        val address =
+            VexLifeConversationSelection.Address(
+                threadRef =
+                    "thread.self-development.assurance-capability",
+                channelRef =
+                    "channel.self-development.companion.assurance-capability",
+            )
+
+        try {
+            val customLifecycleBinding =
+                seedAcceptedCustomConversation(
+                    home = home,
+                    address = address,
+                    suffix = "capability",
+                    formedAt =
+                        Instant.parse(
+                            "2026-11-29T23:20:00Z",
+                        ),
+                )
+            val legacyLifecycleBinding =
+                VexLifeCurrentMemoryReader
+                    .readConversationRecallMembrane(
+                        home,
+                    )
+                    .bindingRef
+            assertFalse(
+                customLifecycleBinding ==
+                    legacyLifecycleBinding,
+                "the regression requires custom and legacy recall lifecycles to be distinct",
+            )
+
+            var calls =
+                0
+            val revisitRequest =
+                VexLifeCapabilityRequest.RequestHeader +
+                    "\n" +
+                    """{"capability":"continuity","action":"revisit","arguments":{"queries":[{"ref":"assurance","terms":["indigo-capability"]}],"scopes":["CONVERSATION"],"maxTurns":6,"maxTokens":1000}}"""
+            val transport =
+                DirectCompanionConnection.Transport {
+                    _ ->
+                    calls +=
+                        1
+                    val content =
+                        if (
+                            calls ==
+                                1
+                        ) {
+                            revisitRequest
+                        } else {
+                            "Custom-thread continuity capability completed."
+                        }
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": __CONTENT__
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent()
+                                .replace(
+                                    "__CONTENT__",
+                                    JsonPrimitive(
+                                        content,
+                                    )
+                                        .toString(),
+                                ),
+                    )
+                }
+
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.assurance-capability.001",
+                            content =
+                                "Use exact continuity reach, then answer from what it returns.",
+                            conversationAddress =
+                                address,
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-11-29T23:21:00Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                "Custom-thread continuity capability completed.",
+                result.content,
+            )
+            assertTrue(
+                result.capabilityUses.any {
+                    it.handle ==
+                        "continuity" &&
+                        it.action ==
+                            "revisit"
+                },
+            )
+            assertEquals(
+                customLifecycleBinding,
+                VexLifeCurrentMemoryReader
+                    .readConversationRecallMembrane(
+                        productHome = home,
+                        threadRef = address.threadRef,
+                    )
+                    .bindingRef,
+            )
+            assertNull(
+                DirectConversationStore(
+                    home,
+                )
+                    .current()
+                    .head,
+                "custom-thread capability continuation must not write the legacy direct Conversation",
             )
         } finally {
             home.parent
