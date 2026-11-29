@@ -3064,6 +3064,10 @@ object VexLifeProdServiceContract {
             emptyList(),
         val federatedConversationSourceEventRefs: List<String> =
             emptyList(),
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> =
+            emptyList(),
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> =
+            emptyList(),
         val federatedConversationSourceFrontierThreadRefs: List<String> =
             emptyList(),
         val federatedConversationSourceFrontierThreadCount: Int =
