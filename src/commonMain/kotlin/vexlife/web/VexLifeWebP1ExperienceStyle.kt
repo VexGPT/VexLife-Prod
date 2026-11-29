@@ -445,6 +445,14 @@ svg { display: block; }
 .archives-thread button:disabled { color: var(--text-tertiary); }
 .archives-thread-label { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .archives-thread-meta { color: var(--text-tertiary); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archives-thread-reach {
+  margin-top: var(--space-1); padding: calc(var(--space-1) / 2) var(--space-2);
+  border: 0; border-radius: var(--radius-md); background: transparent;
+  color: var(--text-secondary); font: 600 var(--step--1)/1.2 var(--font-sans);
+  text-align: left;
+}
+.archives-thread-reach:hover:not(:disabled) { background: var(--bg-overlay); color: var(--text-primary); }
+.archives-thread-reach[aria-checked="false"] { color: var(--text-tertiary); }
 .archives-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
 .archives-day h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); }
 .archives-day h3 span { margin-left: var(--space-2); color: var(--text-tertiary); font-weight: 500; font-size: var(--step--1); }
