@@ -180,6 +180,74 @@ class VexLifeFederatedContinuitySourceLocatorTest {
                             VexLifeFederatedContinuitySourceLocator.CurrentMiss
                     },
             )
+
+            val projection =
+                VexLifeFederatedConversationSourceProjection.project(
+                    result = result,
+                    availableTokens =
+                        VexLifeContextRevisit.MaximumTokens,
+                )
+            assertTrue(
+                projection.included,
+            )
+            assertEquals(
+                VexLifeFederatedContinuitySourceLocator.StateReturned,
+                projection.sourceSearchState,
+            )
+            assertEquals(
+                listOf(
+                    "turn.vexlife.browser-companion.federated.b",
+                ),
+                projection.returnedTurnRefs,
+            )
+            assertEquals(
+                listOf(
+                    "message.federated.human.b",
+                    "message.federated.vex.b",
+                ),
+                projection.returnedSourceRefs,
+            )
+            assertTrue(
+                projection.content
+                    .orEmpty()
+                    .contains(
+                        VexLifeFederatedConversationSourceProjection.Header,
+                    ),
+            )
+            assertTrue(
+                projection.content
+                    .orEmpty()
+                    .contains(
+                        b.threadRef,
+                    ),
+            )
+            assertTrue(
+                projection.content
+                    .orEmpty()
+                    .contains(
+                        "memory lattice",
+                    ),
+            )
+
+            val noRoom =
+                VexLifeFederatedConversationSourceProjection.project(
+                    result = result,
+                    availableTokens =
+                        1,
+                )
+            assertTrue(
+                !noRoom.included,
+            )
+            assertEquals(
+                listOf(
+                    "turn.vexlife.browser-companion.federated.b",
+                ),
+                noRoom.boundedOutTurnRefs,
+            )
+            assertEquals(
+                emptyList(),
+                noRoom.returnedTurnRefs,
+            )
         } finally {
             parent
                 .toFile()
@@ -336,6 +404,36 @@ class VexLifeFederatedContinuitySourceLocatorTest {
             assertEquals(
                 1,
                 bounded.foundCandidateCount,
+            )
+            val boundedProjection =
+                VexLifeFederatedConversationSourceProjection.project(
+                    result = bounded,
+                    availableTokens =
+                        VexLifeContextRevisit.MaximumTokens,
+                )
+            assertTrue(
+                boundedProjection.included,
+            )
+            assertEquals(
+                VexLifeFederatedContinuitySourceLocator.StatePartial,
+                boundedProjection.sourceSearchState,
+            )
+            assertEquals(
+                listOf(
+                    b.threadRef,
+                ),
+                boundedProjection.frontierThreadRefs,
+            )
+            assertEquals(
+                1,
+                boundedProjection.frontierThreadCount,
+            )
+            assertTrue(
+                boundedProjection.content
+                    .orEmpty()
+                    .contains(
+                        "PARTIAL",
+                    ),
             )
 
             val fallback =
