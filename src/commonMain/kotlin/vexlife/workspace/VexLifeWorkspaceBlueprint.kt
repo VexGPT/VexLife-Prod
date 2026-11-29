@@ -170,6 +170,14 @@ object VexLifeWorkspaceBlueprint :
         Companion.control(
             "mode",
         )
+    val ConversationSelection =
+        Companion.control(
+            "conversation-selection",
+        )
+    val ConversationStartNew =
+        Companion.control(
+            "conversation-start-new",
+        )
     val Vision =
         Companion.control(
             "vision",
