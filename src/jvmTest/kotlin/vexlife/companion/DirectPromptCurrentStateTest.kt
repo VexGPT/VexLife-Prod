@@ -140,6 +140,16 @@ class DirectPromptCurrentStateTest {
             val envelope = chinese.messages[chinese.messages.size - 2]
             assertEquals("user", envelope.role)
             assertTrue(envelope.content.startsWith(DirectPromptContext.CurrentStateHeader))
+            assertTrue(
+                envelope.content.contains(
+                    "Use this current state as a map of what VexLife has already projected and what relationships are available now.",
+                ),
+            )
+            assertTrue(
+                envelope.content.contains(
+                    "use the smallest available owner relationship that returns that evidence instead of inferring it from the map.",
+                ),
+            )
             assertTrue("\"replyLanguage\":\"zh\"" in envelope.content)
             assertTrue("\"replyLanguage\":\"en\"" !in envelope.content)
             assertNotEquals(english.messages[english.messages.size - 2], envelope)
@@ -208,6 +218,16 @@ class DirectPromptCurrentStateTest {
             assertTrue(VexLifeCapabilityRequest.RequestHeader !in nativeSystem)
             assertTrue(fallbackSystem.contains("text-control fallback"))
             assertTrue(fallbackSystem.contains("same Capability Atlas and Bridge"))
+            assertTrue(
+                fallbackSystem.contains(
+                    "Inspect owner-returned evidence for this exact human turn when the current-state map is not enough",
+                ),
+            )
+            assertTrue(
+                fallbackSystem.contains(
+                    "Use this relationship for measured current-turn evidence instead of inferring those facts from the current-state map.",
+                ),
+            )
             assertFalse(fallbackSystem.contains("imported model"))
             assertFalse(fallbackSystem.contains("no native tool channel"))
             assertTrue(fallbackSystem.contains(VexLifeCapabilityRequest.RequestHeader))
