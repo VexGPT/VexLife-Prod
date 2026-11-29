@@ -149,6 +149,81 @@ class VexLifeCrossThreadAcceptedSemanticObservationTest {
                 2,
                 repeated.summaryHashes.size,
             )
+
+            val freshThread =
+                "thread.self-development.semantic-observation-c"
+            val freshBlock =
+                VexLifeCrossThreadAcceptedSemanticPromptBlock.form(
+                    observation = observed,
+                    receivingThreadRef = freshThread,
+                )
+            assertTrue(
+                freshBlock.included,
+            )
+            assertEquals(
+                freshThread,
+                freshBlock.receivingThreadRef,
+            )
+            assertEquals(
+                listOf(
+                    "statement.vexlife-prod.semantic-observation.a",
+                    "statement.vexlife-prod.semantic-observation.b",
+                ),
+                freshBlock.statementRefs,
+                "a fresh receiving thread must preserve both source-thread accepted meanings",
+            )
+            assertEquals(
+                listOf(
+                    threadA,
+                    threadB,
+                ),
+                freshBlock.sourceThreadRefs,
+            )
+            assertTrue(
+                freshBlock.content
+                    .orEmpty()
+                    .contains(
+                        VexLifeCrossThreadAcceptedSemanticPromptBlock.StandingAcceptedInSourceThread,
+                    ),
+            )
+            assertTrue(
+                freshBlock.content
+                    .orEmpty()
+                    .contains(
+                        threadA,
+                    ) &&
+                    freshBlock.content
+                        .orEmpty()
+                        .contains(
+                            threadB,
+                        ),
+            )
+            assertFalse(
+                freshBlock.content
+                    .orEmpty()
+                    .contains(
+                        "VEX_WIDE_CURRENT",
+                    ),
+            )
+
+            val receivingA =
+                VexLifeCrossThreadAcceptedSemanticPromptBlock.form(
+                    observation = observed,
+                    receivingThreadRef = threadA,
+                )
+            assertEquals(
+                listOf(
+                    "statement.vexlife-prod.semantic-observation.b",
+                ),
+                receivingA.statementRefs,
+                "the receiving thread's own accepted semantic projection must not be duplicated as cross-thread context",
+            )
+            assertEquals(
+                listOf(
+                    threadB,
+                ),
+                receivingA.sourceThreadRefs,
+            )
         } finally {
             parent
                 .toFile()
