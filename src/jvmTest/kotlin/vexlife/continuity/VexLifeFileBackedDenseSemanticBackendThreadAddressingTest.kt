@@ -4,6 +4,8 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertFailsWith
 
 class VexLifeFileBackedDenseSemanticBackendThreadAddressingTest {
     @Test
@@ -47,6 +49,7 @@ class VexLifeFileBackedDenseSemanticBackendThreadAddressingTest {
                 VexLifeFileBackedDenseSemanticBackend(
                     productHome = productHome,
                     encoder = encoder,
+                    threadRef = threadRef,
                     secretSource = {
                         ByteArray(
                             32,
@@ -79,6 +82,7 @@ class VexLifeFileBackedDenseSemanticBackendThreadAddressingTest {
                 VexLifeFileBackedDenseSemanticBackend(
                     productHome = productHome,
                     encoder = encoder,
+                    threadRef = threadRef,
                     secretSource = {
                         ByteArray(
                             32,
@@ -102,6 +106,59 @@ class VexLifeFileBackedDenseSemanticBackendThreadAddressingTest {
             assertEquals(
                 first.fingerprintBindingRef,
                 reloaded.fingerprintBindingRef,
+            )
+            assertNotEquals(
+                productHome.resolve(
+                    VexLifeFileBackedDenseSemanticBackend.SnapshotRelativePath,
+                ),
+                first.persistentSnapshotPath(),
+                "custom thread must not overwrite the legacy retained Locator snapshot",
+            )
+
+            val threadB =
+                "thread.self-development.file-backed-preview-b"
+            val backendB =
+                VexLifeFileBackedDenseSemanticBackend(
+                    productHome = productHome,
+                    encoder = encoder,
+                    threadRef = threadB,
+                    secretSource = {
+                        ByteArray(
+                            32,
+                        ) {
+                            13
+                        }
+                    },
+                )
+            assertNotEquals(
+                first.persistentSnapshotPath(),
+                backendB.persistentSnapshotPath(),
+            )
+            assertFailsWith<IllegalArgumentException> {
+                backendB.replaceWithSemanticSources(
+                    generation = generation,
+                    sourceContents = emptyList(),
+                )
+            }
+
+            val legacy =
+                VexLifeFileBackedDenseSemanticBackend(
+                    productHome = productHome,
+                    encoder = encoder,
+                    secretSource = {
+                        ByteArray(
+                            32,
+                        ) {
+                            17
+                        }
+                    },
+                )
+            assertEquals(
+                productHome.resolve(
+                    VexLifeFileBackedDenseSemanticBackend.SnapshotRelativePath,
+                ),
+                legacy.persistentSnapshotPath(),
+                "legacy direct Conversation must retain its exact pre-thread snapshot path",
             )
         } finally {
             productHome
