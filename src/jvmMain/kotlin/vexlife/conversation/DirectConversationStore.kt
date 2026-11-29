@@ -508,6 +508,23 @@ class DirectConversationStore(
                 addresses,
             )
 
+        /**
+         * Bounded exact reopen using a current derived index's committed-head coordinates.
+         *
+         * The derived index remains nomination/acceleration only. Conversation reopens the immutable
+         * completed head and exact request/response bytes and validates their canonical binding before
+         * returning source. No whole-history ancestry walk is performed.
+         */
+        internal fun exactCommittedConversationEvents(
+            addresses: List<EventAddress>,
+            committedHeadSha256ByEventRef: Map<String, String>,
+        ): ExactConversationReturn =
+            readExactCommittedConversationEventsFromCommittedHeads(
+                addresses = addresses,
+                committedHeadSha256ByEventRef =
+                    committedHeadSha256ByEventRef,
+            )
+
         fun beginRequest(
             turnRef: String,
             requestMessageRef: String,
@@ -3171,6 +3188,256 @@ class DirectConversationStore(
             exactHeadFileReadCount = headReads,
             wholeHistoryHeadTraversalPerformed =
                 reachedGenesis,
+            effectsPerformed = false,
+        )
+    }
+
+    private fun readExactCommittedConversationEventsFromCommittedHeads(
+        addresses: List<EventAddress>,
+        committedHeadSha256ByEventRef: Map<String, String>,
+    ): ExactConversationReturn {
+        require(
+            addresses.isNotEmpty(),
+        ) {
+            "derived exact Conversation return requires at least one event address"
+        }
+        addresses.forEach {
+            address ->
+            require(
+                address.sequence >=
+                    0,
+            ) {
+                "derived exact Conversation return sequence must be non-negative"
+            }
+            requireNonEmpty(
+                address.eventRef,
+                "derived exact Conversation return eventRef",
+            )
+            requireSha256(
+                address.eventHash,
+                "derived exact Conversation return eventHash",
+            )
+        }
+        require(
+            addresses
+                .map(
+                    EventAddress::sequence,
+                )
+                .zipWithNext()
+                .all {
+                    pair ->
+                    pair.first <
+                        pair.second
+                },
+        ) {
+            "derived exact Conversation return addresses must be strictly source-ordered by sequence"
+        }
+        val requestedEventRefs =
+            addresses
+                .map(
+                    EventAddress::eventRef,
+                )
+                .toSet()
+        require(
+            committedHeadSha256ByEventRef.keys ==
+                requestedEventRefs
+        ) {
+            "derived exact Conversation return head coordinates must exactly cover requested events"
+        }
+        committedHeadSha256ByEventRef.values.forEach {
+            requireSha256(
+                it,
+                "derived exact Conversation return completedHeadSha256",
+            )
+        }
+
+        val currentHead =
+            requireNotNull(
+                readHeadRecord(),
+            ) {
+                "derived exact Conversation return requires one current completed head"
+            }
+        require(
+            addresses.last()
+                .sequence <=
+                currentHead.sequence,
+        ) {
+            "derived exact Conversation return requests an event newer than the current completed head"
+        }
+
+        val headCache =
+            mutableMapOf<String, VexLifeConversationContract.Head>()
+        var headReads =
+            0
+        fun readHead(
+            sha256: String,
+        ): VexLifeConversationContract.Head =
+            headCache[
+                sha256
+            ]
+                ?: requireNotNull(
+                    VexDurableContractFile.read<VexLifeConversationContract.Head>(
+                        ownedRoot = productHome,
+                        path =
+                            immutableHeadPath(
+                                sha256,
+                            ),
+                    ),
+                ) {
+                    "derived exact Conversation return is missing an immutable head receipt"
+                }
+                    .also(
+                        ::validateCanonicalHeadRecord,
+                    )
+                    .also {
+                        head ->
+                        require(
+                            head.conversationHeadSha256 ==
+                                sha256
+                        ) {
+                            "derived exact Conversation return head is stored under the wrong identity"
+                        }
+                        headCache[
+                            sha256
+                        ] =
+                            head
+                        headReads +=
+                            1
+                    }
+
+        require(
+            readHead(
+                currentHead.conversationHeadSha256,
+            ) ==
+                currentHead
+        ) {
+            "derived exact Conversation return current head differs from its immutable receipt"
+        }
+
+        val addressesByHeadSha256 =
+            addresses.groupBy {
+                address ->
+                requireNotNull(
+                    committedHeadSha256ByEventRef[
+                        address.eventRef
+                    ],
+                )
+            }
+        val resolved =
+            mutableMapOf<Long, Event>()
+        var eventReads =
+            0
+
+        addressesByHeadSha256.forEach {
+            completedHeadSha256,
+            requested,
+            ->
+            val head =
+                readHead(
+                    completedHeadSha256,
+                )
+            require(
+                head.threadRef ==
+                    threadRef &&
+                    head.sequence <=
+                        currentHead.sequence
+            ) {
+                "derived exact Conversation return completed head belongs to another source coordinate"
+            }
+
+            val response =
+                requireNotNull(
+                    readEventAt(
+                        eventPath(
+                            sequence = head.sequence,
+                            eventHash = head.eventHash,
+                        ),
+                    ),
+                ) {
+                    "derived exact Conversation return response event is missing"
+                }
+            val requestHash =
+                requireNotNull(
+                    response.priorEventHash,
+                ) {
+                    "derived exact Conversation return response has no request predecessor"
+                }
+            val request =
+                requireNotNull(
+                    readEventAt(
+                        eventPath(
+                            sequence =
+                                head.sequence -
+                                    1,
+                            eventHash =
+                                requestHash,
+                        ),
+                    ),
+                ) {
+                    "derived exact Conversation return request event is missing"
+                }
+            eventReads +=
+                2
+
+            validateHeadAgainstPair(
+                head = head,
+                request = request,
+                response = response,
+            )
+            validateContextBinding(
+                relativePath = head.contextPath,
+                expectedContextSha256 = head.contextSha256,
+                request = request,
+                response = response,
+            )
+
+            requested.forEach {
+                address ->
+                val event =
+                    when (
+                        address.sequence
+                    ) {
+                        request.sequence ->
+                            request
+
+                        response.sequence ->
+                            response
+
+                        else ->
+                            error(
+                                "derived exact Conversation return address does not belong to its completed turn",
+                            )
+                    }
+                require(
+                    event.eventRef ==
+                        address.eventRef &&
+                        event.eventHash ==
+                            address.eventHash
+                ) {
+                    "derived exact Conversation return address does not match canonical committed source"
+                }
+                resolved[
+                    address.sequence
+                ] =
+                    event
+            }
+        }
+
+        return ExactConversationReturn(
+            events =
+                addresses.map {
+                    address ->
+                    requireNotNull(
+                        resolved[
+                            address.sequence
+                        ],
+                    )
+                },
+            exactEventFileReadCount =
+                eventReads,
+            exactHeadFileReadCount =
+                headReads,
+            wholeHistoryHeadTraversalPerformed = false,
             effectsPerformed = false,
         )
     }
