@@ -80,6 +80,7 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticModelOfferings
 import vexlife.model.heretic.runtime.VexLifeVisualInterpreter
 import vexlife.model.heretic.runtime.VexLifeVisualPythonEnvironment
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryHotPath
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.partner.VexLifePartnerConnectionConfiguration
@@ -235,14 +236,23 @@ class VexLifeProdLocalService private constructor(
             personContext =
                 ::personContext,
             currentProductConversationHead = {
-                DirectConversationStore(
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                )
-                    .current()
-                    .head
-                    ?.conversationHeadSha256
+                selectedConversationAddressOrNull()
+                    ?.let {
+                        address ->
+                        DirectConversationStore(
+                            productHome =
+                                Path.of(
+                                    startupSetup.productHome,
+                                ),
+                            threadRef =
+                                address.threadRef,
+                            channelRef =
+                                address.channelRef,
+                        )
+                            .current()
+                            .head
+                            ?.conversationHeadSha256
+                    }
             },
         )
 
@@ -2877,14 +2887,23 @@ class VexLifeProdLocalService private constructor(
         // sidecar is presentation history truth and must not keep a healthy source-bound service
         // from becoming current.
         val currentConversationHeadSha256 =
-            DirectConversationStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
-                .current()
-                .head
-                ?.conversationHeadSha256
+            selectedConversationAddressOrNull()
+                ?.let {
+                    address ->
+                    DirectConversationStore(
+                        productHome =
+                            Path.of(
+                                startupSetup.productHome,
+                            ),
+                        threadRef =
+                            address.threadRef,
+                        channelRef =
+                            address.channelRef,
+                    )
+                        .current()
+                        .head
+                        ?.conversationHeadSha256
+                }
 
         respondJson(
             exchange = exchange,
@@ -3301,9 +3320,19 @@ class VexLifeProdLocalService private constructor(
             servingPromptCacheEntryLimit()
         val currentRuntimeReceiptRef =
             servingRuntimeReceiptRef()
+        val selectedAddress =
+            selectedConversationAddressOrNull()
+                ?: return VexLifeProdServiceContract.FollowUpReadinessProjection(
+                    state =
+                        VexLifeProdServiceContract.FollowUpReadinessUnavailable,
+                    lastCompletedProviderMeasurement =
+                        null,
+                )
         val latestCompletedResponse =
             DirectConversationStore(
-                productHome,
+                productHome = productHome,
+                threadRef = selectedAddress.threadRef,
+                channelRef = selectedAddress.channelRef,
             )
                 .current()
                 .canonicalEvents
@@ -3317,7 +3346,8 @@ class VexLifeProdLocalService private constructor(
                 ?.let {
                     turnRef ->
                     DirectTurnContextStore(
-                        productHome,
+                        productHome = productHome,
+                        threadRef = selectedAddress.threadRef,
                     )
                         .read(
                             turnRef,
@@ -3872,6 +3902,8 @@ class VexLifeProdLocalService private constructor(
         val capabilityRequestsAdmitted =
             entry.companionProfile.reachRepresentationStanding ==
                 HereticCompanionRepresentation.ReachRepresentationStanding.QUALIFIED
+        val selectedAddress =
+            selectedConversationAddressOrNull()
         return DirectPromptContext.projectProviderPreparationPrefix(
             foundationalField =
                 VexLifeFoundationalField.readCurrent(),
@@ -3879,10 +3911,17 @@ class VexLifeProdLocalService private constructor(
                 contextProfiles.readActive(
                     productFoundationIdentity(),
                 ),
-            memoryProviderSelection =
-                memoryProviderSelectionAtCap(
-                    VexLifeMemoryContract.MaximumMemoryTokens,
-                ),
+            conversationMemoryProviderSelection =
+                selectedAddress
+                    ?.let {
+                        address ->
+                        VexLifeConversationMemoryProviderSelection.read(
+                            productHome = productHome,
+                            receivingThreadRef = address.threadRef,
+                            memoryTokenCap =
+                                VexLifeMemoryContract.MaximumMemoryTokens,
+                        )
+                    },
             capabilityRequestsAdmitted =
                 capabilityRequestsAdmitted,
             providerNativeTools =
