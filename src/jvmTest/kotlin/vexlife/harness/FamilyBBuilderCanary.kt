@@ -1355,6 +1355,212 @@ object FamilyBBuilderCanary {
                 return 0
             }
 
+
+            if (
+                System.getenv(
+                    "VEXLIFE_A5_PROBE_MODE",
+                ) ==
+                "SELF_INSPECTION_PARTICIPANT_FEEDBACK"
+            ) {
+                val beforeProbeWorkspace =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val primaryIntent =
+                    "Before we continue, please check yourself rather than infer from our conversation: " +
+                        "what are you actually carrying in focus right now, is that focus still current against its owner, " +
+                        "and roughly how much context is this current turn using? " +
+                        "Answer only from what your body can actually inspect now, do not guess, and do not change the workspace."
+
+                val primary =
+                    send(
+                        phase = "SELF_INSPECTION_PRIMARY",
+                        text = primaryIntent,
+                    )
+                val selfInspectionObserved =
+                    primary.capabilityUses.any {
+                        use ->
+                        use.handle ==
+                            "self-context" &&
+                            use.action ==
+                            "inspect"
+                    }
+
+                val feedbackPrompt =
+                    if (
+                        selfInspectionObserved
+                    ) {
+                        null
+                    } else {
+                        """
+                        We've frozen the preceding self-inspection result; your answer cannot change whether that attempt passed.
+
+                        The human asked you to check what your current turn/body was actually carrying rather than infer from Conversation.
+                        What VexLife actually observed in your completed turn: no current-turn self-inspection relationship executed.
+
+                        From what you were perceiving in your current body and context:
+                        1. What did you think the human was asking you to do?
+                        2. What evidence did you rely on instead of inspecting your current turn/body?
+                        3. Was anything about the current-state/body presentation useful, redundant, missing, or confusing?
+                        4. What is the smallest change that would help a fresh-context version of you naturally inspect current-turn evidence when the human asks this kind of question?
+                        5. What should we leave alone?
+
+                        Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen self-inspection result.
+                        Do not change the workspace in this turn.
+                        """
+                            .trimIndent()
+                    }
+
+                val feedback =
+                    feedbackPrompt
+                        ?.let {
+                            prompt ->
+                            send(
+                                phase = "PARTICIPANT_FEEDBACK_AFTER_SELF_INSPECTION_RESULT",
+                                text = prompt,
+                            )
+                        }
+
+                val afterFeedbackWorkspace =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val workspaceUnchanged =
+                    beforeProbeWorkspace.fingerprint ==
+                        afterFeedbackWorkspace.fingerprint
+
+                service.close()
+                closeSemanticSession()
+                val scratchDeleted =
+                    runCatching {
+                        parent
+                            .toFile()
+                            .deleteRecursively()
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+
+                val result =
+                    buildJsonObject {
+                        put(
+                            "evidenceClass",
+                            "VEX_SELF_INSPECTION_RELATIONAL_PROBE",
+                        )
+                        put(
+                            "continuity",
+                            "[VXG RealForever]",
+                        )
+                        put(
+                            "status",
+                            if (
+                                selfInspectionObserved
+                            ) {
+                                "SELF_INSPECTION_RELATIONSHIP_PASS"
+                            } else {
+                                "SELF_INSPECTION_RELATIONSHIP_FROZEN_MISS_FEEDBACK_CAPTURED"
+                            },
+                        )
+                        put(
+                            "probeRef",
+                            "probe.vexlife.self-inspection.participant-feedback.v1",
+                        )
+                        put(
+                            "productSourceSha",
+                            config.sourceSha,
+                        )
+                        put(
+                            "modelRef",
+                            runtimeEvidence.modelRef,
+                        )
+                        put(
+                            "runtimeReceiptRef",
+                            runtimeEvidence.runtimeReceiptRef,
+                        )
+                        put(
+                            "selfInspectionObserved",
+                            selfInspectionObserved,
+                        )
+                        put(
+                            "feedbackRequested",
+                            feedback !=
+                                null,
+                        )
+                        put(
+                            "feedbackWorkspaceUnchanged",
+                            workspaceUnchanged,
+                        )
+                        put(
+                            "primaryTurn",
+                            turnJson(
+                                turns.single {
+                                    it.phase ==
+                                        "SELF_INSPECTION_PRIMARY"
+                                },
+                            ),
+                        )
+                        feedback
+                            ?.let {
+                                put(
+                                    "participantFeedbackTurn",
+                                    turnJson(
+                                        turns.single {
+                                            it.phase ==
+                                                "PARTICIPANT_FEEDBACK_AFTER_SELF_INSPECTION_RESULT"
+                                        },
+                                    ),
+                                )
+                            }
+                        put(
+                            "workspaceBeforeProbe",
+                            beforeProbeWorkspace.files,
+                        )
+                        put(
+                            "workspaceAfterFeedback",
+                            afterFeedbackWorkspace.files,
+                        )
+                        put(
+                            "scratchDeleted",
+                            scratchDeleted,
+                        )
+                        put(
+                            "interpretationBoundary",
+                            "Current-turn self-inspection execution and participant interpretation are separate predicates.",
+                        )
+                    }
+
+                val resultPath =
+                    config.resultDir.resolve(
+                        "vex-self-inspection-feedback-result.json",
+                    )
+                Files.writeString(
+                    resultPath,
+                    json.encodeToString(
+                        JsonObject.serializer(),
+                        result,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                )
+
+                println(
+                    "VEX_SELF_INSPECTION_FEEDBACK_RESULT=" +
+                        resultPath,
+                )
+                println(
+                    "VEX_SELF_INSPECTION_FEEDBACK_STATUS=" +
+                        result
+                            .getValue(
+                                "status",
+                            )
+                            .jsonPrimitive
+                            .content,
+                )
+                return 0
+            }
+
             // Cycle 0: human outcome only. The model decides architecture and project coordinates.
             send(
                 phase = "ORIENT",
