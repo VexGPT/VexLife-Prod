@@ -2379,10 +2379,10 @@ object DirectCompanionTurn {
                     ?.let {
                         expectedLifecycleBinding ->
                         val currentLifecycleBinding =
-                            VexLifeCurrentMemoryReader
-                                .readConversationRecallMembrane(
-                                    productHome,
-                                )
+                            conversationRecallSourceLifecycle(
+                                productHome = productHome,
+                                threadRef = currentRequest.threadRef,
+                            )
                                 .bindingRef
                         require(
                             currentLifecycleBinding ==
@@ -2489,8 +2489,9 @@ object DirectCompanionTurn {
             }
 
             val sourceReturnLifecycle =
-                VexLifeCurrentMemoryReader.readConversationRecallMembrane(
-                    productHome,
+                conversationRecallSourceLifecycle(
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
             val excludedSourceRefs =
                 buildSet {
