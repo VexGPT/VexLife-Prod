@@ -1471,6 +1471,12 @@ class VexLifeProdLocalService private constructor(
                     },
                 )
 
+            fun turnAddress(
+                intent: DirectCompanionTurn.Intent,
+            ): VexLifeConversationSelection.Address =
+                intent.conversationAddress
+                    ?: VexLifeConversationSelection.LegacyDirect
+
             return startAt(
                 sourceSha = sourceSha,
                 startupSetup = session.foundation,
@@ -1493,6 +1499,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1509,11 +1519,19 @@ class VexLifeProdLocalService private constructor(
                                 capabilityOwners =
                                     workspaceCapabilityOwners,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1526,6 +1544,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1544,11 +1566,19 @@ class VexLifeProdLocalService private constructor(
                                 capabilityOwners =
                                     workspaceCapabilityOwners,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1560,6 +1590,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1567,11 +1601,19 @@ class VexLifeProdLocalService private constructor(
                                 promptPreparation =
                                     promptPreparation,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1585,6 +1627,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1594,11 +1640,19 @@ class VexLifeProdLocalService private constructor(
                                 promptPreparation =
                                     promptPreparation,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
