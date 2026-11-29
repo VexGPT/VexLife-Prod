@@ -121,6 +121,13 @@ object DirectCompanionTurn {
          * every provider stage in this turn; a later profile edit belongs to the next Send.
          */
         val contextProfile: VexLifeContextProfile.Effective? = null,
+        /**
+         * Product-selected direct Conversation address frozen when this Send is accepted.
+         *
+         * This is not human REQUEST content. null preserves legacy/test construction where the turn
+         * resolves its address through the execution Hooks.
+         */
+        val conversationAddress: VexLifeConversationSelection.Address? = null,
     ) {
         init {
             requireRef(
@@ -903,9 +910,10 @@ object DirectCompanionTurn {
                 .normalize()
 
         val conversationAddress =
-            hooks.conversationAddress(
-                productHome,
-            )
+            intent.conversationAddress
+                ?: hooks.conversationAddress(
+                    productHome,
+                )
         val identity =
             turnIdentity(
                 idempotencyKey =
