@@ -332,6 +332,8 @@ object VexLifeWebP1RuntimeArtifacts {
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
+                conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
                 conversationResourceMetadataPath: ${jsString(VexLifeProdServiceContract.ConversationResourceMetadataPath)},
                 conversationResourceContentPath: ${jsString(VexLifeProdServiceContract.ConversationResourceContentPath)},
                 conversationResourceEventRefHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceEventRefHeader)},
@@ -656,6 +658,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 frameStatus: byRef(${jsString(VexLifeWebP1.BrowserFrameStatus.identity.ref)}),
                 companionTitle: byId('companion-title'),
                 companionMode: byId('companion-mode'),
+                conversationNavigation: byId('conversation-navigation'),
+                conversationChoice: byRef(${jsString(VexLifeWebP1.ConversationSelection.identity.ref)}),
+                conversationNew: byRef(${jsString(VexLifeWebP1.ConversationStartNew.identity.ref)}),
                 companionStatus: byRef(${jsString(VexLifeWebP1.CompanionStatus.identity.ref)}),
                 companionStatusText: byId('companion-status-text'),
                 companionStatusModel: byId('companion-status-model'),
@@ -768,6 +773,8 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const state = {
                 conversation: null,
+                conversationNavigation: null,
+                conversationNavigationInFlight: false,
                 conversationTurn: null,
                 attachmentDraft: null,
                 // Browser-only upload transport/progress. Semantic draft truth remains service-owned.
@@ -6616,6 +6623,78 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.alertThreshold.textContent = workspaceText('workspace.status.low-memory-not-connected');
               };
 
+              const conversationAddressKey = (threadRef, channelRef) =>
+                String(threadRef ?? '') + '|' + String(channelRef ?? '');
+
+              const selectedConversationAddressKey = () =>
+                conversationAddressKey(
+                  state.conversationNavigation?.selectedThreadRef,
+                  state.conversationNavigation?.selectedChannelRef
+                );
+
+              const conversationOptionLabel = (entry) => {
+                const base = workspaceText('workspace.label.companion-mode-conversation');
+                const formedAt = String(entry?.formedAt ?? '');
+                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
+                const time = new Date(formedAt).toLocaleString(
+                  document.documentElement.lang || undefined,
+                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+                );
+                return base + ' · ' + time;
+              };
+
+              const renderConversationNavigation = () => {
+                if (!ui.conversationNavigation || !ui.conversationChoice || !ui.conversationNew) return;
+                const projection = state.conversationNavigation;
+                const labs = isVexLabs();
+                const privateNow = isPrivate();
+                const settings = state.view === 'settings';
+                const activeTurn = Boolean(state.conversationTurn?.display?.active || state.sendInFlight);
+                const visible = Boolean(projection) && !settings && !labs && !privateNow;
+                ui.conversationNavigation.hidden = !visible;
+                if (!visible) return;
+
+                const selectedKey = selectedConversationAddressKey();
+                const options = (projection.conversations ?? []).map((entry) => {
+                  const option = document.createElement('option');
+                  option.value = conversationAddressKey(entry.threadRef, entry.channelRef);
+                  option.dataset.threadRef = String(entry.threadRef ?? '');
+                  option.dataset.channelRef = String(entry.channelRef ?? '');
+                  option.textContent = conversationOptionLabel(entry);
+                  return option;
+                });
+                if (selectedKey && !options.some((option) => option.value === selectedKey)) {
+                  const held = document.createElement('option');
+                  held.value = selectedKey;
+                  held.dataset.threadRef = String(projection.selectedThreadRef ?? '');
+                  held.dataset.channelRef = String(projection.selectedChannelRef ?? '');
+                  const suffix = String(projection.selectedThreadRef ?? '').slice(-10);
+                  held.textContent =
+                    workspaceText('workspace.label.companion-mode-conversation') +
+                    (suffix ? ' · ' + suffix : '');
+                  held.disabled = true;
+                  options.unshift(held);
+                }
+                ui.conversationChoice.replaceChildren(...options);
+                if (selectedKey) ui.conversationChoice.value = selectedKey;
+
+                const disabled =
+                  state.conversationNavigationInFlight ||
+                  activeTurn ||
+                  state.privateInFlight ||
+                  Boolean(state.vexLabsInFlight);
+                ui.conversationChoice.disabled = disabled || options.length === 0;
+                ui.conversationNew.disabled = disabled;
+                ui.conversationChoice.setAttribute(
+                  'aria-busy',
+                  String(state.conversationNavigationInFlight)
+                );
+                ui.conversationNew.setAttribute(
+                  'aria-busy',
+                  String(state.conversationNavigationInFlight)
+                );
+              };
+
               const renderCompanionHead = () => {
                 const settings = state.view === 'settings';
                 const labs = isVexLabs();
@@ -6645,6 +6724,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.viewSwitch.setAttribute('aria-expanded', String(settings));
                 ui.conversation.hidden = settings;
                 ui.settings.hidden = !settings;
+                renderConversationNavigation();
                 const region = ui.companionTitle.closest('.region-companion');
                 if (region) region.dataset.companionMode = engagementMode;
               };
@@ -6741,6 +6821,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 renderQuickActions();
                 renderLocalAsr();
                 renderVoiceInput();
+                renderConversationNavigation();
                 renderTimeline();
                 renderComposer();
                 if (state.app === apps.archives) renderArchives();
