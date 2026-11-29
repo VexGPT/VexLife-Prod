@@ -538,6 +538,10 @@ object DirectPromptContext {
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val federatedConversationSourceEventRefs: List<String> = emptyList(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
         val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val federatedConversationSourceFrontierThreadCount: Int = 0,
@@ -747,6 +751,10 @@ object DirectPromptContext {
         val federatedConversationSourceThreadRefs: List<String> = emptyList(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val federatedConversationSourceEventRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> = emptyList(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
         val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
         @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -1939,6 +1947,14 @@ object DirectPromptContext {
                     federatedConversationSource
                         ?.returnedSourceRefs
                         ?: emptyList(),
+                federatedConversationSourceBoundedOutTurnRefs =
+                    federatedConversationSource
+                        ?.boundedOutTurnRefs
+                        ?: emptyList(),
+                federatedConversationSourceBoundedOutThreadRefs =
+                    federatedConversationSource
+                        ?.boundedOutThreadRefs
+                        ?: emptyList(),
                 federatedConversationSourceFrontierThreadRefs =
                     federatedConversationSource
                         ?.frontierThreadRefs
@@ -2171,6 +2187,10 @@ object DirectPromptContext {
                     core.federatedConversationSourceThreadRefs,
                 federatedConversationSourceEventRefs =
                     core.federatedConversationSourceEventRefs,
+                federatedConversationSourceBoundedOutTurnRefs =
+                    core.federatedConversationSourceBoundedOutTurnRefs,
+                federatedConversationSourceBoundedOutThreadRefs =
+                    core.federatedConversationSourceBoundedOutThreadRefs,
                 federatedConversationSourceFrontierThreadRefs =
                     core.federatedConversationSourceFrontierThreadRefs,
                 federatedConversationSourceFrontierThreadCount =
