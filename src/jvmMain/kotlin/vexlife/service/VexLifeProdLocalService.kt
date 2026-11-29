@@ -41,6 +41,7 @@ import vexlife.companion.DirectCompanionTurn
 import vexlife.companion.DirectPromptContext
 import vexlife.companion.DirectTurnContextStore
 import vexlife.companion.VexLifePromptPreparation
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
@@ -2422,6 +2423,16 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationNavigationPath ->
+                    handleConversationNavigation(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationNavigationControlPath ->
+                    handleConversationNavigationControl(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationResourceMetadataPath ->
                     handleConversationResourceMetadata(
                         exchange,
@@ -3419,6 +3430,205 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
+    private fun conversationNavigationProjection():
+        VexLifeProdServiceContract.ConversationNavigationProjection {
+        val productHome =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val state =
+            VexLifeConversationNavigationOwner.observe(
+                productHome,
+            )
+        val selected =
+            state.address
+        val addresses =
+            DirectConversationAddressDirectory.list(
+                productHome,
+            )
+
+        return VexLifeProdServiceContract.ConversationNavigationProjection(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
+            state =
+                when (
+                    state
+                ) {
+                    is VexLifeConversationNavigationFamily.Current ->
+                        "CURRENT"
+
+                    is VexLifeConversationNavigationFamily.Held ->
+                        "HELD"
+                },
+            heldReason =
+                (
+                    state as?
+                        VexLifeConversationNavigationFamily.Held
+                    )
+                    ?.reason,
+            selectedThreadRef =
+                selected.threadRef,
+            selectedChannelRef =
+                selected.channelRef,
+            conversations =
+                addresses.map {
+                    address ->
+                    VexLifeProdServiceContract.ConversationAddressProjection(
+                        threadRef =
+                            address.threadRef,
+                        channelRef =
+                            address.channelRef,
+                        formedAt =
+                            address.formedAt,
+                        addressSource =
+                            address.source,
+                        selected =
+                            address.threadRef ==
+                                selected.threadRef &&
+                                address.channelRef ==
+                                selected.channelRef,
+                    )
+                },
+            effectsPerformed =
+                false,
+        )
+    }
+
+    private fun selectedConversationAddressOrNull():
+        VexLifeConversationSelection.Address? =
+        when (
+            val state =
+                VexLifeConversationNavigationOwner.observe(
+                    Path.of(
+                        startupSetup.productHome,
+                    ),
+                )
+        ) {
+            is VexLifeConversationNavigationFamily.Current ->
+                state.address.selection()
+
+            is VexLifeConversationNavigationFamily.Held ->
+                null
+        }
+
+    private fun requireSelectedConversationAddress(
+        exchange: HttpExchange,
+    ): VexLifeConversationSelection.Address? {
+        val address =
+            selectedConversationAddressOrNull()
+        if (
+            address ==
+                null
+        ) {
+            val navigation =
+                conversationNavigationProjection()
+            respondError(
+                exchange = exchange,
+                status = 409,
+                code =
+                    "CONVERSATION_SELECTION_HELD",
+                message =
+                    "The selected conversation is not currently available (" +
+                        (
+                            navigation.heldReason
+                                ?: "UNKNOWN"
+                            ) +
+                        "). Select an available conversation.",
+            )
+        }
+        return address
+    }
+
+    private fun handleConversationNavigation(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "GET",
+        )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                conversationNavigationProjection(),
+        )
+    }
+
+    private fun handleConversationNavigationControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
+                exchange,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationNavigationFamily.ControlSelect ->
+                    VexLifeConversationNavigationFamily.Select(
+                        VexLifeConversationNavigationFamily.Address(
+                            threadRef =
+                                requireNotNull(
+                                    request.threadRef,
+                                ),
+                            channelRef =
+                                requireNotNull(
+                                    request.channelRef,
+                                ),
+                        ),
+                    )
+
+                VexLifeConversationNavigationFamily.ControlStartNewFresh ->
+                    VexLifeConversationNavigationFamily.StartNewFresh(
+                        VexLifeConversationNavigationFamily.StartRequestRef(
+                            requireNotNull(
+                                request.requestRef,
+                            ),
+                        ),
+                    )
+
+                else ->
+                    error(
+                        "unsupported Conversation navigation Control",
+                    )
+            }
+        val result =
+            VexLifeConversationNavigationOwner.realize(
+                productHome =
+                    Path.of(
+                        startupSetup.productHome,
+                    ),
+                control =
+                    control,
+            )
+        startPromptPreparation()
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationNavigationControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    sourceMutationPerformed =
+                        result.sourceMutationPerformed,
+                    selectionMutationPerformed =
+                        result.selectionMutationPerformed,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
+    }
+
     private fun handleConversation(
         exchange: HttpExchange,
     ) {
@@ -3427,11 +3637,18 @@ class VexLifeProdLocalService private constructor(
             "GET",
         )
 
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         respondJson(
             exchange = exchange,
             status = 200,
             value =
-                conversationProjection(),
+                conversationProjection(
+                    address,
+                ),
         )
     }
 
@@ -3605,11 +3822,18 @@ class VexLifeProdLocalService private constructor(
             "GET",
         )
 
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         respondJson(
             exchange = exchange,
             status = 200,
             value =
-                contextProjection(),
+                contextProjection(
+                    address,
+                ),
         )
     }
 
