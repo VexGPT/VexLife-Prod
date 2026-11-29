@@ -953,7 +953,11 @@ internal object VexLifeMemoryReviewOwner {
         val authority =
             VexLifeCurrentMemoryReader
                 .readCurrentSemanticAuthorityHead(
-                    home,
+                    productHome = home,
+                    threadRef =
+                        review.string(
+                            "sourceThreadRef",
+                        ),
                 )
                 ?: return null
         val binding =
