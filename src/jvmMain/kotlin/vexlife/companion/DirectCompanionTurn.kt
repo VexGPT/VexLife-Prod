@@ -2567,6 +2567,8 @@ object DirectCompanionTurn {
                     sourceReturnDiscovery = discovery,
                     conversationContextPreparation =
                         baseConversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        base.federatedConversationSourceProjection,
                     foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -2653,6 +2655,8 @@ object DirectCompanionTurn {
                 sourceReturnDiscovery = discovery,
                 conversationContextPreparation =
                     baseConversationContextPreparation,
+                federatedConversationSourceProjection =
+                    finalPrompt.federatedConversationSourceProjection,
                 foundationalField = hooks.currentFoundationalField(),
                 contextProfile = contextProfile,
                 capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -2768,7 +2772,15 @@ object DirectCompanionTurn {
                         memoryTokenCap = cap,
                     )
                 },
-                memoryProviderSelectionAtCap = hooks.memoryProviderSelectionAtCap,
+                memoryProviderSelectionAtCap =
+                    currentThreadMemoryProviderSelectionForThread(
+                        hooks = hooks,
+                        threadRef = currentRequest.threadRef,
+                    ),
+                conversationMemoryProviderSelectionAtCap =
+                    null,
+                federatedConversationSourceProjection =
+                    null,
                 workingContinuityContext = workingContinuityContext,
                 workingCycleRecovery = workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
@@ -2825,12 +2837,15 @@ object DirectCompanionTurn {
                         memoryTokenCap = cap,
                     )
                 },
-            memoryProviderSelectionAtCap = hooks.memoryProviderSelectionAtCap,
-            conversationMemoryProviderSelectionAtCap =
-                conversationMemorySelectionForThread(
+            memoryProviderSelectionAtCap =
+                currentThreadMemoryProviderSelectionForThread(
                     hooks = hooks,
                     threadRef = currentRequest.threadRef,
                 ),
+            conversationMemoryProviderSelectionAtCap =
+                null,
+            federatedConversationSourceProjection =
+                null,
             workingContinuityContext = workingContinuityContext,
             workingCycleRecovery = workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
