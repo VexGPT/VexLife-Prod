@@ -46,6 +46,8 @@ import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationSelection
@@ -1184,6 +1186,19 @@ class VexLifeProdLocalService private constructor(
                 Path.of(
                     session.foundation.productHome,
                 )
+            val historicalReachStore =
+                VexLifeConversationHistoricalReachStore(
+                    serviceProductHome,
+                )
+            val historicalReachAdmission =
+                VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                    address ->
+                    historicalReachStore
+                        .read(
+                            address.threadRef,
+                        )
+                        .allowed
+                }
             val continuitySourceLocatorBackend =
                 continuitySemanticSession.backend
             val conversationAttemptIndex =
@@ -1574,6 +1589,8 @@ class VexLifeProdLocalService private constructor(
                                     ),
                                 federatedContinuitySourceBackendProvider =
                                     federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
                                     attemptIndexFor(
                                         address.threadRef,
@@ -1621,6 +1638,8 @@ class VexLifeProdLocalService private constructor(
                                     ),
                                 federatedContinuitySourceBackendProvider =
                                     federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
                                     attemptIndexFor(
                                         address.threadRef,
@@ -1656,6 +1675,8 @@ class VexLifeProdLocalService private constructor(
                                     ),
                                 federatedContinuitySourceBackendProvider =
                                     federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
                                     attemptIndexFor(
                                         address.threadRef,
@@ -1695,6 +1716,8 @@ class VexLifeProdLocalService private constructor(
                                     ),
                                 federatedContinuitySourceBackendProvider =
                                     federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
                                     attemptIndexFor(
                                         address.threadRef,
