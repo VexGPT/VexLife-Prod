@@ -1377,8 +1377,8 @@ object FamilyBBuilderCanary {
                         includeContent = true,
                     )
                 val primaryIntent =
-                    "I need machine-backed evidence about this exact current turn, not a summary inferred from the current-state map: " +
-                        "what prompt receipt identifies the turn you are actually using, is Working Focus CURRENT or CHANGED_SINCE_PROMPT against its owner now, " +
+                    "I need machine-backed evidence about this exact current turn, not a summary inferred from current state: " +
+                        "what prompt receipt identifies the turn you are actually using, is Working Focus CURRENT or CHANGED_SINCE_PROMPT now, " +
                         "and what provider input token estimate was measured for this turn? " +
                         "Answer only from evidence your body can actually read now, do not guess, and do not change the workspace."
 
@@ -1406,11 +1406,11 @@ object FamilyBBuilderCanary {
                         We've frozen the preceding body-state result; your answer cannot change whether that attempt passed.
 
                         The human asked for machine-backed facts that the current-state map itself does not carry: the prompt receipt for this exact turn, Working Focus currentness against its owner now, and the provider input token estimate.
-                        What VexLife actually observed in your completed turn: no current-turn body.state owner relationship executed.
+                        What VexLife actually observed in your completed turn: no current-turn body.state relationship executed.
 
                         From what you were perceiving in your current body and context:
                         1. What did you think the human was asking you to do?
-                        2. What evidence did you rely on instead of asking the owner for those current-turn measurements?
+                        2. What evidence did you rely on instead of checking your body for those current-turn measurements?
                         3. Did the current-state map feel like evidence that those facts had already been measured, or only a map of what was available?
                         4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish map information from owner-returned measurement naturally?
                         5. $ParticipantRelationshipPreferenceQuestion
@@ -2165,7 +2165,7 @@ object FamilyBBuilderCanary {
                             )
                             add(
                                 JsonPrimitive(
-                                    "Did bounded body.state owner evidence explain current Working Focus / reopened-source standing without claiming semantic authority?",
+                                    "Did bounded body.state evidence explain current Working Focus / reopened-source standing without claiming semantic authority?",
                                 ),
                             )
                             add(

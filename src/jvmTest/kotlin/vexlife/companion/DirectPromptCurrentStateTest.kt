@@ -143,12 +143,12 @@ class DirectPromptCurrentStateTest {
             assertTrue(envelope.content.startsWith(DirectPromptContext.CurrentStateHeader))
             assertTrue(
                 envelope.content.contains(
-                    "Use this current state as a map of what VexLife has already projected and what relationships are available now.",
+                    "Use current state for facts it already contains.",
                 ),
             )
             assertTrue(
                 envelope.content.contains(
-                    "use the smallest available owner relationship that returns that evidence instead of inferring it from the map.",
+                    "use the smallest available relationship that can check it rather than infer it.",
                 ),
             )
             assertTrue("\"replyLanguage\":\"zh\"" in envelope.content)
@@ -221,25 +221,21 @@ class DirectPromptCurrentStateTest {
             assertTrue(fallbackSystem.contains("same Capability Atlas and Bridge"))
             assertTrue(
                 fallbackSystem.contains(
-                    "Read owner-returned state for this exact human turn when the current-state map is not enough",
+                    "Check machine-backed state for this exact human turn when current state is not enough",
                 ),
             )
             assertTrue(
                 fallbackSystem.contains(
-                    VexLifeReachDefinitions.BodyState.Ref +
-                        " with " +
-                        VexLifeReachDefinitions.BodyState.DepthArgument +
-                        "=" +
-                        VexLifeReachDefinitions.BodyState.OwnerDepth +
-                        " asks the rightful owner for evidence the map does not carry.",
+                    "VexLife resolves the required evidence internally.",
                 ),
             )
             assertTrue(
                 fallbackSystem.contains(
-                    VexLifeReachDefinitions.BodyState.Ref +
-                        """ {"${VexLifeReachDefinitions.BodyState.DepthArgument}":"${VexLifeReachDefinitions.BodyState.OwnerDepth}"}""",
+                    VexLifeReachDefinitions.BodyState.Ref + " {}",
                 ),
             )
+            assertFalse(fallbackSystem.contains("depth=owner"))
+            assertFalse(fallbackSystem.contains("owner depth"))
             assertFalse(fallbackSystem.contains("capability.vexlife.self.context"))
             assertFalse(fallbackSystem.contains("self-context"))
             assertFalse(fallbackSystem.contains("imported model"))

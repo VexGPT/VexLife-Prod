@@ -543,7 +543,7 @@ object VexLifeCapabilityBridge {
         return try {
             when (definition.capabilityRef) {
                 VexLifeReachDefinitions.AtlasRef -> atlas(action.action, args, admission)
-                VexLifeReachDefinitions.BodyState.Ref -> bodyState(args, admission)
+                VexLifeReachDefinitions.BodyState.Ref -> bodyState(admission)
                 VexLifeReachDefinitions.WebRef ->
                     web(
                         action = action.action,
@@ -606,17 +606,8 @@ object VexLifeCapabilityBridge {
     }
 
     private fun bodyState(
-        args: JsonObject,
         admission: Admission,
     ): Body {
-        require(
-            args.string(
-                VexLifeReachDefinitions.BodyState.DepthArgument,
-            ) ==
-                VexLifeReachDefinitions.BodyState.OwnerDepth,
-        ) {
-            "${VexLifeReachDefinitions.BodyState.Ref} owner depth was not validated"
-        }
         val bound =
             admission.selfContext
                 ?: return Body(
@@ -626,7 +617,7 @@ object VexLifeCapabilityBridge {
                     untrusted = false,
                 )
         val result =
-            VexLifeSelfContext.readOwnerState(
+            VexLifeSelfContext.readBodyState(
                 productHome = admission.productHome,
                 context = bound,
             )

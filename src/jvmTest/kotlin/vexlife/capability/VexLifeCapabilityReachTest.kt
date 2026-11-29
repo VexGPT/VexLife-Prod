@@ -1220,19 +1220,7 @@ class VexLifeCapabilityReachTest {
                     it.action
                 },
             )
-            val depth =
-                assertNotNull(
-                    definition.actions.single().arguments.singleOrNull {
-                        it.name ==
-                            VexLifeReachDefinitions.BodyState.DepthArgument
-                    },
-                )
-            assertEquals(
-                listOf(
-                    VexLifeReachDefinitions.BodyState.OwnerDepth,
-                ),
-                depth.schema.enumValues,
-            )
+            assertTrue(definition.actions.single().arguments.isEmpty())
             assertEquals(
                 "READ_ONLY_LOCAL",
                 definition.effectClass,
@@ -1241,7 +1229,7 @@ class VexLifeCapabilityReachTest {
             val exchange =
                 VexLifeCapabilityBridge.perform(
                     request(
-                        """{"capability":"${VexLifeReachDefinitions.BodyState.Scope}","action":"${VexLifeReachDefinitions.BodyState.Relationship}","arguments":{"${VexLifeReachDefinitions.BodyState.DepthArgument}":"${VexLifeReachDefinitions.BodyState.OwnerDepth}"}}""",
+                        """{"capability":"${VexLifeReachDefinitions.BodyState.Scope}","action":"${VexLifeReachDefinitions.BodyState.Relationship}","arguments":{}}""",
                     ),
                     admission(
                         home,

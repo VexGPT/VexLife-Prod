@@ -232,13 +232,13 @@ CURRENT STATE
 = facts already projected now
 = no owner call needed when sufficient
 
-body.state(depth=owner)
-= ask the rightful current-turn owner for bounded evidence the map does not establish
+body.state
+= check current-turn body truth the map does not establish
 ~~~
 
 `body.state` is therefore the relationship itself. `state` is not an instruction to expose private
-reasoning, and `owner` is an evidentiary depth rather than implementation hierarchy. The current
-owner returns prompt-receipt identity, Working Focus owner-currentness and bounded provider
+reasoning. Vex asks to check its body; VexLife resolves the required current-turn evidence
+internally and returns prompt-receipt identity, Working Focus currentness and bounded provider
 token/cache/timing evidence without prompt/provider bodies, Memory bodies or raw reasoning.
 
 The Capability Atlas is the semantic tool contract. The selected model/provider relationship compiles

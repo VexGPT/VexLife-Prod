@@ -6,7 +6,7 @@ import vexlife.companion.DirectPromptContext
 import vexlife.companion.DirectWorkingFocus
 
 /**
- * Read-only owner-state projection for one active human turn.
+ * Read-only current-turn body-state projection for one active human turn.
  *
  * This is not a self store and owns none of the values it reports. The turn binds the exact prompt
  * receipt, the Working Focus observation used to build that prompt, and the provider-stage
@@ -37,7 +37,7 @@ object VexLifeSelfContext {
         }
     }
 
-    internal fun readOwnerState(
+    internal fun readBodyState(
         productHome: Path,
         context: TurnContext,
     ): Result {
@@ -58,7 +58,7 @@ object VexLifeSelfContext {
 
         val text =
             buildString {
-                appendLine("Body state for this human turn (owner depth)")
+                appendLine("Body state for this human turn")
                 appendLine("prompt receipt: ${receipt.receiptRef}")
                 appendLine("prompt schema: ${receipt.schemaVersion}")
                 appendLine("context mode: ${receipt.contextMode}")
@@ -84,7 +84,7 @@ object VexLifeSelfContext {
                 appendLine("Working Focus:")
                 appendLine("- currentness against owner now: $focusCurrentness")
                 if (focus == null) {
-                    appendLine("- receipt predates Working Focus self-context evidence")
+                    appendLine("- receipt predates Working Focus evidence")
                 } else {
                     appendLine("- observed standing: ${focus.observedStanding}")
                     appendLine("- projection: ${focus.projectionState}")
@@ -125,7 +125,7 @@ object VexLifeSelfContext {
                     appendLine("- total ms: ${measurement.totalMillis}")
                 }
                 append(
-                    "This read reports owner/receipt/measurement evidence only. " +
+                    "This read reports current-turn receipt/currentness/measurement evidence only. " +
                         "It contains no prompt body, provider body, private reasoning, Memory body, or source contents.",
                 )
             }

@@ -24,8 +24,6 @@ internal object VexLifeReachDefinitions {
         const val Ref = "body.state"
         const val Scope = "body"
         const val Relationship = "state"
-        const val DepthArgument = "depth"
-        const val OwnerDepth = "owner"
     }
 
     const val AtlasRef = "capability.vexlife.atlas.describe"
@@ -170,10 +168,10 @@ internal object VexLifeReachDefinitions {
                 capabilityRef = BodyState.Ref,
                 handle = BodyState.Scope,
                 purpose =
-                    "Read owner-returned state for this exact human turn when the current-state map is not enough: prompt " +
-                        "receipt identity, component placement, Working Focus owner-currentness, held detail/source coordinates, " +
-                        "and bounded provider token/cache/timing facts. The current-state map is the map depth; body.state with " +
-                        "depth=owner asks the rightful owner for evidence the map does not carry. It reads no source content and exposes no private reasoning.",
+                    "Check machine-backed state for this exact human turn when current state is not enough: prompt " +
+                        "receipt identity, component placement, Working Focus currentness, held detail/source coordinates, " +
+                        "and bounded provider token/cache/timing facts. VexLife resolves the required evidence internally. " +
+                        "It reads no source content and exposes no private reasoning.",
                 defaultStage = VexLifeCapabilityAtlas.Stage.EXECUTABLE,
                 roleRefs = Roles,
                 platformRefs = Platforms,
@@ -190,23 +188,9 @@ internal object VexLifeReachDefinitions {
                         Action(
                             action = BodyState.Relationship,
                             purpose =
-                                "Read bounded owner state for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond the current-state map.",
-                            arguments =
-                                listOf(
-                                    arg(
-                                        BodyState.DepthArgument,
-                                        "string",
-                                        true,
-                                        "Truth depth. Use owner when the current-state map does not contain the needed fact; map depth requires no body.state request.",
-                                        schema =
-                                            ValueSchema(
-                                                type = "string",
-                                                enumValues = listOf(BodyState.OwnerDepth),
-                                            ),
-                                    )
-                                ),
-                            exampleArguments =
-                                """{"${BodyState.DepthArgument}":"${BodyState.OwnerDepth}"}""",
+                                "Check bounded machine-backed state for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond current state.",
+                            arguments = emptyList(),
+                            exampleArguments = "{}",
                             returns =
                                 "Prompt receipt/component placement, Working Focus standing/currentness, " +
                                     "held/source refs and bounded provider token/cache/timing measurements; " +

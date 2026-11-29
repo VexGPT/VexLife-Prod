@@ -615,7 +615,7 @@ class DirectCompanionTurnTest {
                                   "finish_reason": "stop",
                                   "message": {
                                     "role": "assistant",
-                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"${VexLifeReachDefinitions.BodyState.Scope}\",\"action\":\"${VexLifeReachDefinitions.BodyState.Relationship}\",\"arguments\":{\"${VexLifeReachDefinitions.BodyState.DepthArgument}\":\"${VexLifeReachDefinitions.BodyState.OwnerDepth}\"}}"
+                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"${VexLifeReachDefinitions.BodyState.Scope}\",\"action\":\"${VexLifeReachDefinitions.BodyState.Relationship}\",\"arguments\":{}}"
                                   }
                                 }
                               ],
@@ -661,7 +661,7 @@ class DirectCompanionTurnTest {
                         resultContent
                     assertTrue(
                         resultContent.contains(
-                            "Body state for this human turn (owner depth)",
+                            "Body state for this human turn",
                         ),
                     )
                     assertTrue(
