@@ -1945,8 +1945,6 @@ class VexLifeProdLocalService private constructor(
                     partnerConnectionLiveEffectsEnabled,
                 conversationAttemptIndex =
                     conversationAttemptIndex,
-                conversationAttemptIndexForThread =
-                    ::attemptIndexFor,
                 promptPreparation = promptPreparation,
                 localFolderPicker = localFolderPicker,
                 runtimeSessionClose = runtimeSessionClose,
