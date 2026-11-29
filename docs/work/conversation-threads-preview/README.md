@@ -94,24 +94,46 @@ A2  volatile Send-attempt index generation is bound to one thread
 A3  Continuity Source Locator generation is thread-bound
     + file-backed derived snapshot preserves thread identity
 A4  Product active Conversation selection has a separate Home-backed owner
+A5  immutable direct Conversation thread/channel address source
+    + verified read-only address directory
+A6  Memory source descent reopens the exact thread/channel Conversation
+A7  accepted-semantic projection / provider selection / Memory hot path are thread-addressable
+A8  Score candidate / statement / open-loop mutation is thread-addressable
+A9  semantic acceptance follows the exact Conversation thread
+A10 Memory-review propose / observe / Keep / retry remains in sourceThreadRef
+A11 Daily Memory Dream entrypoint follows the exact thread frontier
 ```
 
 Implemented Product source/proof paths currently include:
 
 ```text
 src/commonMain/kotlin/vexlife/conversation/VexLifeConversationSelection.kt
+
 src/jvmMain/kotlin/vexlife/conversation/DirectConversationStore.kt
 src/jvmMain/kotlin/vexlife/conversation/DirectConversationAttemptIndex.kt
+src/jvmMain/kotlin/vexlife/conversation/DirectConversationAddressDirectory.kt
 src/jvmMain/kotlin/vexlife/conversation/VexLifeConversationSelectionStore.kt
 src/jvmMain/kotlin/vexlife/companion/DirectTurnContextStore.kt
 src/jvmMain/kotlin/vexlife/continuity/VexLifeContinuitySourceLocator.kt
 src/jvmMain/kotlin/vexlife/continuity/VexLifeFileBackedDenseSemanticBackend.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeCurrentMemoryReader.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeCurrentAcceptedSemanticProjection.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeCurrentMemoryProviderSelection.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeCurrentMemoryHotPath.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeScoreContinuity.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeSemanticAcceptanceWriter.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeMemoryReviewOwner.kt
+src/jvmMain/kotlin/vexlife/memory/VexLifeDailyMemoryDream.kt
 
 src/jvmTest/kotlin/vexlife/conversation/DirectConversationThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/conversation/DirectConversationAddressDirectoryTest.kt
 src/jvmTest/kotlin/vexlife/conversation/VexLifeConversationSelectionStoreTest.kt
 src/jvmTest/kotlin/vexlife/companion/DirectTurnContextThreadAddressingTest.kt
 src/jvmTest/kotlin/vexlife/continuity/VexLifeContinuitySourceLocatorThreadAddressingTest.kt
 src/jvmTest/kotlin/vexlife/continuity/VexLifeFileBackedDenseSemanticBackendThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/memory/VexLifeCurrentMemoryThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/memory/VexLifeSemanticAcceptanceThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/memory/VexLifeMemoryReviewThreadAddressingTest.kt
 ```
 
 The human-preview harness remains isolated:
@@ -122,7 +144,15 @@ docs/work/conversation-threads-preview/preview.html
 ```
 
 The selection owner is not yet consumed by the Product service. The live Product still serves the exact
-legacy direct Conversation. Memory/Score/Daily federation and production UI controls remain held.
+legacy direct Conversation. Production UI controls remain held.
+
+The thread-local Memory circuit is now addressable end-to-end, but **cross-thread/Vex-wide Memory is
+still held**. Current semantic-subject identity includes `sourceThreadRef` even when a caller supplies
+a broader-looking `subjectScopeRef`, so two threads may each hold a lawful current accepted statement
+about the same semantic subject. A naive union would silently convert thread-local currentness into
+global currentness. The next earned relationship is therefore read-only cross-thread convergence
+observation first; any lineage-level accepted meaning needs its own rightful convergence/authority
+decision rather than a prompt-side merge.
 
 Focused Gradle tests are source-shaped but have not been executed by this chat environment because it
 has no networked repository checkout and the repository has no automatic PR workflow for this path.
