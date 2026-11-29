@@ -1503,6 +1503,35 @@ object DirectCompanionTurn {
         }
     }
 
+    private fun currentThreadMemoryProviderSelectionForThread(
+        hooks: Hooks,
+        threadRef: String,
+    ): (
+        productHome: Path,
+        memoryTokenCap: Int,
+    ) -> VexLifeCurrentMemoryProviderSelection.Selection =
+        if (
+            threadRef ==
+                DirectConversationIdentity.ThreadRef &&
+            hooks.memoryProviderSelectionAtCap !=
+                null
+        ) {
+            requireNotNull(
+                hooks.memoryProviderSelectionAtCap,
+            )
+        } else {
+            {
+                productHome,
+                memoryTokenCap,
+                ->
+                VexLifeCurrentMemoryProviderSelection.read(
+                    productHome = productHome,
+                    memoryTokenCap = memoryTokenCap,
+                    threadRef = threadRef,
+                )
+            }
+        }
+
     private fun prepareFederatedConversationSource(
         productHome: Path,
         currentRequest: DirectConversationStore.Event,
@@ -1960,7 +1989,8 @@ object DirectCompanionTurn {
                     (receipt.selectedConversationEventRefs +
                             listOfNotNull(receipt.successorPriorResponseEventRef) +
                             receipt.conversationContextProjectionSourceEventRefs +
-                            receipt.sourceReturnSourceEventRefs)
+                            receipt.sourceReturnSourceEventRefs +
+                            receipt.federatedConversationSourceEventRefs)
                         .toSet()
                 },
                 promptResidentStatementRefs = {
@@ -2134,7 +2164,8 @@ object DirectCompanionTurn {
                 readConversationLifecycle = {
                     VexLifeCurrentMemoryReader
                         .readConversationRecallMembrane(
-                            productHome,
+                            productHome = productHome,
+                            threadRef = currentRequest.threadRef,
                         )
                         .let {
                             membrane ->
@@ -2405,6 +2436,8 @@ object DirectCompanionTurn {
                     sourceReturnDiscovery = baseDiscovery,
                     conversationContextPreparation =
                         baseConversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        base.federatedConversationSourceProjection,
                     foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
