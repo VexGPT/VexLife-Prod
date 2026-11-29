@@ -224,6 +224,96 @@ class VexLifeCrossThreadAcceptedSemanticObservationTest {
                 ),
                 receivingA.sourceThreadRefs,
             )
+
+            DirectConversationStore(
+                productHome = productHome,
+                threadRef = freshThread,
+                channelRef =
+                    "channel.self-development.companion.semantic-observation-c",
+            )
+                .withWriterLease(
+                    instanceRef =
+                        "instance.vexlife-prod.semantic-observation.empty-c",
+                ) {
+                    materializeAddress(
+                        formedAt =
+                            Instant.parse(
+                                "2026-11-29T19:40:00Z",
+                            ),
+                    )
+                }
+
+            val freshSelection =
+                VexLifeConversationMemoryProviderSelection.read(
+                    productHome = productHome,
+                    receivingThreadRef = freshThread,
+                )
+            assertEquals(
+                0,
+                freshSelection.receivingThreadSelection
+                    .estimatedSelectedTokens,
+            )
+            assertEquals(
+                emptyList(),
+                freshSelection.receivingThreadSelection
+                    .currentAcceptedSemanticBlock
+                    .statementRefs,
+            )
+            assertEquals(
+                listOf(
+                    "statement.vexlife-prod.semantic-observation.a",
+                    "statement.vexlife-prod.semantic-observation.b",
+                ),
+                freshSelection.crossThreadAcceptedSemanticBlock
+                    .statementRefs,
+            )
+            assertEquals(
+                listOf(
+                    threadA,
+                    threadB,
+                ),
+                freshSelection.crossThreadAcceptedSemanticBlock
+                    .sourceThreadRefs,
+            )
+            assertTrue(
+                freshSelection.estimatedSelectedTokens <=
+                    freshSelection.memoryTokenCap,
+            )
+
+            val selectionA =
+                VexLifeConversationMemoryProviderSelection.read(
+                    productHome = productHome,
+                    receivingThreadRef = threadA,
+                )
+            assertEquals(
+                listOf(
+                    "statement.vexlife-prod.semantic-observation.a",
+                ),
+                selectionA.receivingThreadSelection
+                    .currentAcceptedSemanticBlock
+                    .statementRefs,
+            )
+            assertEquals(
+                listOf(
+                    "statement.vexlife-prod.semantic-observation.b",
+                ),
+                selectionA.crossThreadAcceptedSemanticBlock
+                    .statementRefs,
+            )
+            assertEquals(
+                listOf(
+                    threadB,
+                ),
+                selectionA.crossThreadAcceptedSemanticBlock
+                    .sourceThreadRefs,
+            )
+            assertTrue(
+                selectionA.receivingThreadSelection
+                    .estimatedSelectedTokens +
+                    selectionA.crossThreadAcceptedSemanticBlock
+                        .estimatedContentTokens <=
+                    selectionA.memoryTokenCap,
+            )
         } finally {
             parent
                 .toFile()
