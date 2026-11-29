@@ -85,19 +85,47 @@ required consequence.
 
 ## Current source boundary
 
-Current PR #703 implementation source changes remain limited to:
+PR #703 is still a draft/unmerged convergence surface. Its implemented substrate is now staged:
 
 ```text
-src/jvmMain/kotlin/vexlife/conversation/DirectConversationStore.kt
-src/jvmTest/kotlin/vexlife/conversation/DirectConversationThreadAddressingTest.kt
+A0  canonical Conversation thread/channel addressing
+A1  completed-turn canonical Context custody follows threadRef
+A2  volatile Send-attempt index generation is bound to one thread
+A3  Continuity Source Locator generation is thread-bound
+    + file-backed derived snapshot preserves thread identity
+A4  Product active Conversation selection has a separate Home-backed owner
 ```
 
-The preview adds only:
+Implemented Product source/proof paths currently include:
+
+```text
+src/commonMain/kotlin/vexlife/conversation/VexLifeConversationSelection.kt
+src/jvmMain/kotlin/vexlife/conversation/DirectConversationStore.kt
+src/jvmMain/kotlin/vexlife/conversation/DirectConversationAttemptIndex.kt
+src/jvmMain/kotlin/vexlife/conversation/VexLifeConversationSelectionStore.kt
+src/jvmMain/kotlin/vexlife/companion/DirectTurnContextStore.kt
+src/jvmMain/kotlin/vexlife/continuity/VexLifeContinuitySourceLocator.kt
+src/jvmMain/kotlin/vexlife/continuity/VexLifeFileBackedDenseSemanticBackend.kt
+
+src/jvmTest/kotlin/vexlife/conversation/DirectConversationThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/conversation/VexLifeConversationSelectionStoreTest.kt
+src/jvmTest/kotlin/vexlife/companion/DirectTurnContextThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/continuity/VexLifeContinuitySourceLocatorThreadAddressingTest.kt
+src/jvmTest/kotlin/vexlife/continuity/VexLifeFileBackedDenseSemanticBackendThreadAddressingTest.kt
+```
+
+The human-preview harness remains isolated:
 
 ```text
 docs/work/conversation-threads-preview/README.md
 docs/work/conversation-threads-preview/preview.html
 ```
+
+The selection owner is not yet consumed by the Product service. The live Product still serves the exact
+legacy direct Conversation. Memory/Score/Daily federation and production UI controls remain held.
+
+Focused Gradle tests are source-shaped but have not been executed by this chat environment because it
+has no networked repository checkout and the repository has no automatic PR workflow for this path.
 
 No merge claim is made by this directory.
 
