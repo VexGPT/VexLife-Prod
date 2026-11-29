@@ -5341,6 +5341,10 @@ object VexLifeWebP1RuntimeArtifacts {
                   (prompt.federatedConversationSourceThreadRefs ?? []).map(String);
                 const federatedSourceEvents =
                   (prompt.federatedConversationSourceEventRefs ?? []).map(String);
+                const federatedBoundedTurns =
+                  (prompt.federatedConversationSourceBoundedOutTurnRefs ?? []).map(String);
+                const federatedBoundedThreads =
+                  (prompt.federatedConversationSourceBoundedOutThreadRefs ?? []).map(String);
                 const federatedFrontierThreads =
                   (prompt.federatedConversationSourceFrontierThreadRefs ?? []).map(String);
                 const federatedFallbackThreads =
@@ -5364,6 +5368,7 @@ object VexLifeWebP1RuntimeArtifacts {
                     );
                   }
                   if (
+                    federatedBoundedTurns.length > 0 ||
                     Number(prompt.federatedConversationSourceFrontierThreadCount ?? 0) > 0 ||
                     federatedFallbackThreads.length > 0 ||
                     federatedGapThreads.length > 0
@@ -5372,6 +5377,8 @@ object VexLifeWebP1RuntimeArtifacts {
                       ui.contextConversationBody,
                       keyedText('workspace.label.context-memory-evidence'),
                       [
+                        ...federatedBoundedThreads,
+                        ...federatedBoundedTurns,
                         ...federatedFrontierThreads,
                         ...federatedFallbackThreads,
                         ...federatedGapThreads
