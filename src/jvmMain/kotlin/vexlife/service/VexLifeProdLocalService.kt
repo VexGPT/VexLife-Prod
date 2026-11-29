@@ -983,17 +983,44 @@ class VexLifeProdLocalService private constructor(
                     )
             }
 
+        private fun selectedConversationThreadRef(
+            productHome: Path,
+        ): String =
+            when (
+                val state =
+                    VexLifeConversationNavigationOwner.observe(
+                        productHome,
+                    )
+            ) {
+                is VexLifeConversationNavigationFamily.Current ->
+                    state.address.threadRef
+
+                is VexLifeConversationNavigationFamily.Held ->
+                    throw IllegalStateException(
+                        "selected Conversation is held: " +
+                            state.reason,
+                    )
+            }
+
         private val ProductDreamExecutor =
             object : DreamExecutor {
                 override fun observe(
                     setup: VexLifeProdRuntimeSession.Foundation,
                 ): VexLifeProdServiceContract.MemoryDreamProjection =
-                    VexLifeCurrentMemoryReader
-                        .readDreamSourceFrontier(
-                            Path.of(
-                                setup.productHome,
-                            ),
-                        )
+                    Path.of(
+                        setup.productHome,
+                    )
+                        .let {
+                            productHome ->
+                            VexLifeCurrentMemoryReader
+                                .readDreamSourceFrontier(
+                                    productHome = productHome,
+                                    threadRef =
+                                        selectedConversationThreadRef(
+                                            productHome,
+                                        ),
+                                )
+                        }
                         .let(
                             ::memoryDreamProjection,
                         )
@@ -1029,11 +1056,13 @@ class VexLifeProdLocalService private constructor(
                         )
                     }
 
+                    val productHome =
+                        Path.of(
+                            setup.productHome,
+                        )
                     return VexLifeDailyMemoryDream.commit(
                         productHome =
-                            Path.of(
-                                setup.productHome,
-                            ),
+                            productHome,
                         invocation =
                             VexLifeDailyMemoryDream.Invocation(
                                 instanceRef =
@@ -1049,6 +1078,10 @@ class VexLifeProdLocalService private constructor(
                                 expectedConversationHeadSha256 = request.expectedConversationHeadSha256,
                                 expectedScoreHeadSha256 = request.expectedScoreHeadSha256,
                                 expectedDailyDreamHeadSha256 = request.expectedDailyDreamHeadSha256,
+                            ),
+                        threadRef =
+                            selectedConversationThreadRef(
+                                productHome,
                             ),
                     )
                 }
