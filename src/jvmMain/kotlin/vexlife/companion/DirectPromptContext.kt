@@ -1471,6 +1471,14 @@ object DirectPromptContext {
                 ?.let(
                     ::verifyFederatedConversationSourceProjection,
                 )
+                ?.also {
+                    require(
+                        currentRequest.threadRef !in
+                            it.returnedThreadRefs
+                    ) {
+                        "federated Conversation source must not rehydrate the receiving thread"
+                    }
+                }
         val workingContinuity =
             turnContext.workingContinuity
         val capabilityFrame =
@@ -2466,6 +2474,31 @@ object DirectPromptContext {
                 },
         ) {
             "direct continuity provider Source Return overlaps already-resident Conversation context"
+        }
+        val existingHydratedSourceRefs =
+            buildSet {
+                addAll(
+                    selectedConversationRefs,
+                )
+                addAll(
+                    conversationContextPreparationSourceRefs,
+                )
+                addAll(
+                    sourceReturnProjection
+                        ?.sourceEventRefs
+                        .orEmpty(),
+                )
+            }
+        require(
+            federatedConversationSource
+                ?.returnedSourceRefs
+                .orEmpty()
+                .none {
+                    it in
+                        existingHydratedSourceRefs
+                },
+        ) {
+            "federated Conversation source overlaps already-resident Conversation context"
         }
         val selectedConversationTokens =
             selected.sumOf {
@@ -4844,6 +4877,83 @@ object DirectPromptContext {
         return daily.copy(
             currentAcceptedSemanticBlock = semantic,
         )
+    }
+
+    private fun verifyFederatedConversationSourceProjection(
+        projection: VexLifeFederatedConversationSourceProjection.Projection,
+    ): VexLifeFederatedConversationSourceProjection.Projection {
+        val content =
+            projection.content
+        val estimatedTokens =
+            content
+                ?.let(
+                    ::estimatedMessageTokens,
+                )
+                ?: 0
+        require(
+            projection.schemaVersion ==
+                VexLifeFederatedConversationSourceProjection.Schema &&
+                projection.sourceSearchState in
+                setOf(
+                    VexLifeFederatedContinuitySourceLocator.StateReturned,
+                    VexLifeFederatedContinuitySourceLocator.StatePartial,
+                    VexLifeFederatedContinuitySourceLocator.StateNotFound,
+                ) &&
+                projection.included ==
+                (
+                    content !=
+                        null
+                ) &&
+                projection.contentSha256 ==
+                content
+                    ?.let(
+                        ::sha256,
+                    ) &&
+                projection.estimatedSystemMessageTokens ==
+                estimatedTokens &&
+                estimatedTokens <=
+                projection.availableTokens &&
+                projection.returnedThreadRefs.distinct().size ==
+                projection.returnedThreadRefs.size &&
+                projection.returnedSourceRefs.distinct().size ==
+                projection.returnedSourceRefs.size &&
+                projection.frontierThreadRefs.distinct().size ==
+                projection.frontierThreadRefs.size &&
+                projection.frontierThreadCount >=
+                projection.frontierThreadRefs.size &&
+                !projection.effectsPerformed
+        ) {
+            "federated Conversation source projection does not bind its exact provider bytes"
+        }
+        if (
+            projection.sourceSearchState ==
+            VexLifeFederatedContinuitySourceLocator.StateNotFound
+        ) {
+            require(
+                !projection.included &&
+                    projection.returnedTurnRefs.isEmpty() &&
+                    projection.returnedThreadRefs.isEmpty() &&
+                    projection.returnedSourceRefs.isEmpty() &&
+                    projection.frontierThreadCount ==
+                    0 &&
+                    projection.fallbackThreadRefs.isEmpty() &&
+                    projection.gapThreadRefs.isEmpty()
+            ) {
+                "exhaustive federated NOT_FOUND cannot carry returned or unresolved source"
+            }
+        }
+        if (
+            projection.included
+        ) {
+            require(
+                projection.returnedTurnRefs.isNotEmpty() &&
+                    projection.returnedThreadRefs.isNotEmpty() &&
+                    projection.returnedSourceRefs.isNotEmpty()
+            ) {
+                "included federated Conversation source requires exact source coordinates"
+            }
+        }
+        return projection
     }
 
     private fun verifyConversationMemoryProviderSelection(
