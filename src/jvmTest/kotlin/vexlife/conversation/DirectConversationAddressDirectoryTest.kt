@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -108,6 +109,16 @@ class DirectConversationAddressDirectoryTest {
                 ),
                 "materializing a thread address must not invent a Conversation head",
             )
+
+            assertFailsWith<IllegalArgumentException> {
+                DirectConversationStore(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                    channelRef =
+                        "channel.self-development.companion.wrong-empty-preview-a",
+                )
+                    .current()
+            }
 
             val reopened =
                 assertNotNull(
