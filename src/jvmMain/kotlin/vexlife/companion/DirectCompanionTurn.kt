@@ -3123,8 +3123,6 @@ object DirectCompanionTurn {
                 sourceReturnDiscovery = sourceReturnDiscovery,
                 conversationContextPreparation =
                     conversationContextPreparation,
-                federatedConversationSourceProjection =
-                    federatedConversationSourceProjection,
                 foundationalField = foundationalField,
             contextProfile = contextProfile,
                 conversationExtentIncluded = true,
