@@ -29,8 +29,11 @@ import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.continuity.VexLifeContextRevisit
 import vexlife.continuity.DirectConversationContextProjection
 import vexlife.continuity.VexLifeContinuitySourceLocator
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
+import vexlife.continuity.VexLifeFederatedConversationSourceProjection
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingContinuity
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryHotPath
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryReader
@@ -514,6 +517,11 @@ object DirectCompanionTurn {
     internal data class Hooks(
         val transport: DirectCompanionConnection.Transport =
             DirectCompanionConnection.SystemTransport,
+        val conversationAddress: (
+            productHome: Path,
+        ) -> VexLifeConversationSelection.Address = {
+            VexLifeConversationSelection.LegacyDirect
+        },
         val now: () -> Instant = {
             Instant.now()
         },
@@ -553,6 +561,22 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        val conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        val currentConversationMemoryContext: ((
+            productHome: Path,
+            threadRef: String,
+        ) -> VexLifeMemoryContract.Context)? = null,
+        val conversationMemoryContextAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeMemoryContract.Context)? = null,
+        val federatedContinuitySourceBackendProvider:
+            VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
         val currentWorkspaceEffectGrants: (
             productHome: Path,
         ) -> List<VexLifeWorkspaceEffectsFamily.Grant> = {
@@ -876,9 +900,16 @@ object DirectCompanionTurn {
                 }
                 .normalize()
 
+        val conversationAddress =
+            hooks.conversationAddress(
+                productHome,
+            )
         val identity =
             turnIdentity(
-                intent.idempotencyKey,
+                idempotencyKey =
+                    intent.idempotencyKey,
+                address =
+                    conversationAddress,
             )
         val conversation =
             hooks.conversationAttemptIndex
@@ -887,14 +918,24 @@ object DirectCompanionTurn {
                     DirectConversationStore(
                         productHome = productHome,
                         attemptIndex = attemptIndex,
+                        threadRef =
+                            conversationAddress.threadRef,
+                        channelRef =
+                            conversationAddress.channelRef,
                     )
                 }
                 ?: DirectConversationStore(
                     productHome = productHome,
+                    threadRef =
+                        conversationAddress.threadRef,
+                    channelRef =
+                        conversationAddress.channelRef,
                 )
         val contextStore =
             DirectTurnContextStore(
-                productHome,
+                productHome = productHome,
+                threadRef =
+                    conversationAddress.threadRef,
             )
 
         return try {
@@ -3135,6 +3176,8 @@ object DirectCompanionTurn {
 
     internal fun requestMessageRefFor(
         idempotencyKey: String,
+        address: VexLifeConversationSelection.Address =
+            VexLifeConversationSelection.LegacyDirect,
     ): String {
         require(
             idempotencyKey.matches(
@@ -3150,8 +3193,8 @@ object DirectCompanionTurn {
                 BrowserRequestIdentityCore(
                     surface = "reference.browser.direct-companion",
                     projectRef = DirectConversationIdentity.ProjectRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = address.threadRef,
+                    channelRef = address.channelRef,
                     idempotencyKey = idempotencyKey,
                 ),
             )
@@ -3163,10 +3206,12 @@ object DirectCompanionTurn {
 
     private fun turnIdentity(
         idempotencyKey: String,
+        address: VexLifeConversationSelection.Address,
     ): Identity {
         val requestMessageRef =
             requestMessageRefFor(
-                idempotencyKey,
+                idempotencyKey = idempotencyKey,
+                address = address,
             )
         val responseFingerprint =
             semanticHash(
