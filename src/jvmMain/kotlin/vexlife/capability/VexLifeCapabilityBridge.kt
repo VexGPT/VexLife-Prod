@@ -349,7 +349,7 @@ object VexLifeCapabilityBridge {
     ): Exchange {
         val startedAt = ownerBindings.now()
         val call = (parsed as? VexLifeCapabilityRequest.Parsed.Request)?.call
-        val definition = call?.let { VexLifeCapabilityAtlas.resolve(it.capability) }
+        val definition = call?.let { VexLifeCapabilityAtlas.resolveHandle(it.capability) }
         val callRef =
             "call.vexlife-prod.capability." +
                 parsed.controlSha256.take(24) +

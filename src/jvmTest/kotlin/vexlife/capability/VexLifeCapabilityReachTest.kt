@@ -1265,6 +1265,34 @@ class VexLifeCapabilityReachTest {
         }
 
     @Test
+    fun internalRegistryRefIsNotAModelRequestAlias() =
+        withHome {
+            home ->
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    request(
+                        """{"capability":"capability.vexlife.web.read","action":"fetch","arguments":{"url":"https://example.com/"}}""",
+                    ),
+                    admission(
+                        home,
+                    ),
+                    estimateTokens =
+                        tokens,
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+                exchange.entry.state,
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    "No capability is named \"capability.vexlife.web.read\"",
+                ),
+            )
+            assertFalse(exchange.entry.externalEffectsExecuted)
+        }
+
+    @Test
     fun historicalFixedQuotaTraceRemainsReadableWithoutBecomingCurrentReachLaw() = withHome { home ->
         val exchange =
             VexLifeCapabilityBridge.perform(
