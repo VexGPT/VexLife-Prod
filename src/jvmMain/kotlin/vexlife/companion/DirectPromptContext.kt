@@ -1460,10 +1460,17 @@ object DirectPromptContext {
         recentConversation: DirectConversationStore.RecentCompletedConversation?,
         conversationContextProjection: DirectConversationContextProjection.Projection? =
             null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         sourceReturnRequestContent: String? = null,
         sourceReturnProjection: DirectConversationSourceReturn.Projection?,
         overlapTail: DirectContinuityOverlapTail.Evidence? = null,
     ): Materialization {
+        val federatedConversationSource =
+            federatedConversationSourceProjection
+                ?.let(
+                    ::verifyFederatedConversationSourceProjection,
+                )
         val workingContinuity =
             turnContext.workingContinuity
         val capabilityFrame =
@@ -1503,11 +1510,53 @@ object DirectPromptContext {
                                 ),
                             )
                         }
+                    verified.crossThreadAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.let {
+                            block ->
+                            add(
+                                systemPart(
+                                    Section(
+                                        ComponentRefs.MemoryCrossThreadAcceptedSemantic,
+                                        ComponentStability.STABLE,
+                                        requireNotNull(
+                                            block.content,
+                                        ),
+                                        block.sourceRefs,
+                                    ),
+                                ),
+                            )
+                        }
                 }
                 addAll(turnContext.systemParts)
             }
         val hydrated =
             buildList {
+                federatedConversationSource
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.let {
+                        projection ->
+                        add(
+                            Placed(
+                                "user",
+                                ComponentPlacement.HYDRATED_CONTEXT,
+                                listOf(
+                                    Section(
+                                        ComponentRefs.FederatedConversationSource,
+                                        ComponentStability.EPHEMERAL_CURRENT,
+                                        requireNotNull(
+                                            projection.content,
+                                        ),
+                                        projection.returnedSourceRefs,
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
                 conversationContextProjection
                     ?.let {
                         projection ->
