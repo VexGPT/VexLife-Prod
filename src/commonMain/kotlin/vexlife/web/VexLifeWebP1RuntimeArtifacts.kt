@@ -8047,6 +8047,77 @@ object VexLifeWebP1RuntimeArtifacts {
                 return state.attachmentDraft;
               };
 
+              const loadConversationNavigation = async (renderNow = true) => {
+                const priorSelected = selectedConversationAddressKey();
+                const response = await productFetch(service.conversationNavigationPath, {
+                  headers: { accept: 'application/json' },
+                  cache: 'no-store'
+                });
+                state.conversationNavigation = await readJson(response);
+                const nextSelected = selectedConversationAddressKey();
+                if (renderNow) {
+                  renderCompanionHead();
+                  if (state.app === apps.archives) renderArchives();
+                }
+                return Boolean(priorSelected && nextSelected && priorSelected !== nextSelected);
+              };
+
+              const refreshSelectedConversation = async () => {
+                await Promise.all([
+                  loadConversation(false),
+                  loadContext(),
+                  loadMemory(),
+                  loadConversationTurn().catch(() => {})
+                ]);
+                state.timelineFollowTail = true;
+                renderCompanionHead();
+                renderTimeline();
+                renderComposer();
+                renderVexContext();
+                if (state.app === apps.archives) renderArchives();
+              };
+
+              const applyConversationNavigationControl = async (body) => {
+                if (
+                  state.conversationNavigationInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  renderCompanionHead();
+                  return;
+                }
+
+                state.conversationNavigationInFlight = true;
+                renderCompanionHead();
+                try {
+                  const response = await effectFetch(
+                    service.conversationNavigationControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify(body)
+                    }
+                  );
+                  const result = await readJson(response);
+                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  await refreshSelectedConversation();
+                } catch (error) {
+                  renderCompanionHead();
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.local-service-not-ready')
+                  );
+                } finally {
+                  state.conversationNavigationInFlight = false;
+                  renderCompanionHead();
+                }
+              };
+
               const loadConversation = async (renderNow = true) => {
                 const response = await productFetch(service.conversationPath, { headers: { accept: 'application/json' }, cache: 'no-store' });
                 const priorIdentity = conversationRenderIdentity(state.conversation);
@@ -8890,6 +8961,31 @@ object VexLifeWebP1RuntimeArtifacts {
                 void selectEngagementMode(ui.companionMode.value);
               });
 
+              ui.conversationChoice?.addEventListener('change', () => {
+                const option = ui.conversationChoice.selectedOptions?.[0] ?? null;
+                const threadRef = String(option?.dataset?.threadRef ?? '');
+                const channelRef = String(option?.dataset?.channelRef ?? '');
+                if (!threadRef || !channelRef) {
+                  renderConversationNavigation();
+                  return;
+                }
+                void applyConversationNavigationControl({
+                  controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
+                  threadRef,
+                  channelRef
+                });
+              });
+
+              ui.conversationNew?.addEventListener('click', () => {
+                const requestRef =
+                  'conversation-start.presentation.' +
+                  crypto.randomUUID().toLowerCase();
+                void applyConversationNavigationControl({
+                  controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)},
+                  requestRef
+                });
+              });
+
               ui.viewSwitch.addEventListener('click', () => {
                 state.view = state.view === 'settings' ? 'conversation' : 'settings';
                 renderCompanionHead();
@@ -9346,6 +9442,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 loadWorkspaceEffects(),
                 loadWorkspaceChecks(),
                 loadWorkspaceRuns(),
+                loadConversationNavigation(),
                 loadConversation(),
                 loadVision()
               ])
@@ -9401,6 +9498,22 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});
                 if (!state.privateInFlight) void loadPrivate().catch(() => {});
+                if (!state.conversationNavigationInFlight) {
+                  void loadConversationNavigation()
+                    .then((selectionChanged) => {
+                      if (
+                        selectionChanged &&
+                        state.conversationNavigation?.state === 'CURRENT' &&
+                        !state.pending &&
+                        !state.sendInFlight &&
+                        !state.conversationTurn?.display?.active
+                      ) {
+                        return refreshSelectedConversation();
+                      }
+                      return null;
+                    })
+                    .catch(() => {});
+                }
               }, 2500);
             })();
         """
