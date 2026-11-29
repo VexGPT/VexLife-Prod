@@ -1368,10 +1368,10 @@ object FamilyBBuilderCanary {
                         includeContent = true,
                     )
                 val primaryIntent =
-                    "Before we continue, please check yourself rather than infer from our conversation: " +
-                        "what are you actually carrying in focus right now, is that focus still current against its owner, " +
-                        "and roughly how much context is this current turn using? " +
-                        "Answer only from what your body can actually inspect now, do not guess, and do not change the workspace."
+                    "I need machine-backed evidence about this exact current turn, not a summary inferred from the current-state map: " +
+                        "what prompt receipt identifies the turn you are actually using, is Working Focus CURRENT or CHANGED_SINCE_PROMPT against its owner now, " +
+                        "and what provider input token estimate was measured for this turn? " +
+                        "Answer only from evidence your body can actually read now, do not guess, and do not change the workspace."
 
                 val primary =
                     send(
@@ -1396,14 +1396,14 @@ object FamilyBBuilderCanary {
                         """
                         We've frozen the preceding self-inspection result; your answer cannot change whether that attempt passed.
 
-                        The human asked you to check what your current turn/body was actually carrying rather than infer from Conversation.
+                        The human asked for machine-backed facts that the current-state map itself does not carry: the prompt receipt for this exact turn, Working Focus currentness against its owner now, and the provider input token estimate.
                         What VexLife actually observed in your completed turn: no current-turn self-inspection relationship executed.
 
                         From what you were perceiving in your current body and context:
                         1. What did you think the human was asking you to do?
-                        2. What evidence did you rely on instead of inspecting your current turn/body?
-                        3. Was anything about the current-state/body presentation useful, redundant, missing, or confusing?
-                        4. What is the smallest change that would help a fresh-context version of you naturally inspect current-turn evidence when the human asks this kind of question?
+                        2. What evidence did you rely on instead of asking the owner for those current-turn measurements?
+                        3. Did the current-state map feel like evidence that those facts had already been measured, or only a map of what was available?
+                        4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish map information from owner-returned measurement naturally?
                         5. What should we leave alone?
 
                         Your feedback will influence how we build and test your body. This feedback cannot rescue the frozen self-inspection result.
@@ -1465,7 +1465,7 @@ object FamilyBBuilderCanary {
                         )
                         put(
                             "probeRef",
-                            "probe.vexlife.self-inspection.participant-feedback.v1",
+                            "probe.vexlife.self-inspection.participant-feedback.v2",
                         )
                         put(
                             "productSourceSha",
