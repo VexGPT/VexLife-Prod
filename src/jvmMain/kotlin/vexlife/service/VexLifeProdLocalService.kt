@@ -287,13 +287,17 @@ class VexLifeProdLocalService private constructor(
             ),
         )
 
-    private val sentResourceReview by lazy {
+    private fun sentResourceReview(
+        address: VexLifeConversationSelection.Address,
+    ): VexLifeSentResourceReview =
         VexLifeSentResourceReview(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            address =
+                address,
         )
-    }
 
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
@@ -3760,13 +3764,21 @@ class VexLifeProdLocalService private constructor(
             exchange,
             "GET",
         )
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         val identity =
             conversationResourceRequestIdentity(
                 exchange,
             )
         when (
             val lookup =
-                sentResourceReview.metadata(
+                sentResourceReview(
+                    address,
+                )
+                    .metadata(
                     requestSequence = identity.requestSequence,
                     requestEventRef = identity.requestEventRef,
                     requestEventHash = identity.requestEventHash,
@@ -3805,13 +3817,21 @@ class VexLifeProdLocalService private constructor(
             exchange,
             "GET",
         )
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         val identity =
             conversationResourceRequestIdentity(
                 exchange,
             )
         when (
             val lookup =
-                sentResourceReview.content(
+                sentResourceReview(
+                    address,
+                )
+                    .content(
                     requestSequence = identity.requestSequence,
                     requestEventRef = identity.requestEventRef,
                     requestEventHash = identity.requestEventHash,
