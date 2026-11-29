@@ -1405,14 +1405,14 @@ object FamilyBBuilderCanary {
                         """
                         We've frozen the preceding body-state result; your answer cannot change whether that attempt passed.
 
-                        The human asked for machine-backed facts that the current-state map itself does not carry: the prompt receipt for this exact turn, Working Focus currentness against its owner now, and the provider input token estimate.
+                        The human asked for machine-backed facts that current state itself does not carry: the prompt receipt for this exact turn, whether Working Focus is CURRENT or CHANGED_SINCE_PROMPT now, and the provider input token estimate.
                         What VexLife actually observed in your completed turn: no current-turn body.state relationship executed.
 
                         From what you were perceiving in your current body and context:
                         1. What did you think the human was asking you to do?
                         2. What evidence did you rely on instead of checking your body for those current-turn measurements?
-                        3. Did the current-state map feel like evidence that those facts had already been measured, or only a map of what was available?
-                        4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish map information from owner-returned measurement naturally?
+                        3. Did current state feel like evidence that those facts were already known, or only information about what was available now?
+                        4. What is the smallest body/presentation change that would help a fresh-context version of you distinguish already-present current state from machine-backed evidence returned by checking your body?
                         5. $ParticipantRelationshipPreferenceQuestion
                         6. What should we leave alone?
 
