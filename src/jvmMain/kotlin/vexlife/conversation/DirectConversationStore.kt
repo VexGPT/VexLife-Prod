@@ -348,6 +348,10 @@ class DirectConversationStore(
         fun canonicalPersonRef(): String =
             installation.personRef
 
+        /** Exact addressed Conversation thread owned by this writer lease. */
+        fun canonicalThreadRef(): String =
+            threadRef
+
         fun current(): Snapshot =
             readCurrentComplete()
 
