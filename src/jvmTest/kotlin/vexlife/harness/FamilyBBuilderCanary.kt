@@ -143,6 +143,16 @@ object FamilyBBuilderCanary {
             override val messageIndex: Int,
         ) : WorkspaceMachineEvent
 
+        /**
+         * A workspace.write FAILED result is the owner's UnknownAfterAttempt case: mutation may
+         * have landed, but the observer must not claim that it did. It invalidates older test
+         * verification until a later returned write recovers/reestablishes a known generation.
+         */
+        data class WriteUncertain(
+            override val turnOrdinal: Int,
+            override val messageIndex: Int,
+        ) : WorkspaceMachineEvent
+
         data class TestResult(
             override val turnOrdinal: Int,
             override val messageIndex: Int,
@@ -3335,34 +3345,51 @@ object FamilyBBuilderCanary {
                             WorkspaceMachineEvent::messageIndex,
                         ),
                 )
-        val latestWrite =
+        val latestWriteBoundary =
+            events
+                .filter {
+                    event ->
+                    event is
+                        WorkspaceMachineEvent.WriteReturned ||
+                        event is
+                        WorkspaceMachineEvent.WriteUncertain
+                }
+                .lastOrNull()
+        val latestReturnedWrite =
             events
                 .filterIsInstance<
                     WorkspaceMachineEvent.WriteReturned
                 >()
                 .lastOrNull()
         val latestTestAfterWrite =
-            events
-                .filterIsInstance<
-                    WorkspaceMachineEvent.TestResult
-                >()
-                .filter {
-                    test ->
-                    latestWrite ==
-                        null ||
-                        test.turnOrdinal >
-                        latestWrite.turnOrdinal ||
-                        (
-                            test.turnOrdinal ==
-                                latestWrite.turnOrdinal &&
-                                test.messageIndex >
-                                latestWrite.messageIndex
-                        )
-                }
-                .lastOrNull()
+            if (
+                latestWriteBoundary is
+                WorkspaceMachineEvent.WriteUncertain
+            ) {
+                null
+            } else {
+                events
+                    .filterIsInstance<
+                        WorkspaceMachineEvent.TestResult
+                    >()
+                    .filter {
+                        test ->
+                        latestReturnedWrite ==
+                            null ||
+                            test.turnOrdinal >
+                            latestReturnedWrite.turnOrdinal ||
+                            (
+                                test.turnOrdinal ==
+                                    latestReturnedWrite.turnOrdinal &&
+                                    test.messageIndex >
+                                    latestReturnedWrite.messageIndex
+                            )
+                    }
+                    .lastOrNull()
+            }
         return WorkspaceVerification(
             writeReturned =
-                latestWrite !=
+                latestReturnedWrite !=
                     null,
             workspaceTestReturnedAfterLatestWrite =
                 latestTestAfterWrite
@@ -3471,15 +3498,25 @@ object FamilyBBuilderCanary {
                         VexLifeWorkspaceEffectDefinitions.Handle,
                         "write",
                     ) ->
-                        if (
-                            state ==
-                            VexLifeCapabilityBridge.ResultState.RETURNED
+                        when (
+                            state
                         ) {
-                            observed +=
-                                WorkspaceMachineEvent.WriteReturned(
-                                    turnOrdinal = record.ordinal,
-                                    messageIndex = index,
-                                )
+                            VexLifeCapabilityBridge.ResultState.RETURNED ->
+                                observed +=
+                                    WorkspaceMachineEvent.WriteReturned(
+                                        turnOrdinal = record.ordinal,
+                                        messageIndex = index,
+                                    )
+
+                            VexLifeCapabilityBridge.ResultState.FAILED ->
+                                observed +=
+                                    WorkspaceMachineEvent.WriteUncertain(
+                                        turnOrdinal = record.ordinal,
+                                        messageIndex = index,
+                                    )
+
+                            else ->
+                                Unit
                         }
 
                     ProviderCapabilityTools.functionName(
@@ -3571,14 +3608,27 @@ object FamilyBBuilderCanary {
                 parsedRequest.call.capability ==
                     VexLifeWorkspaceEffectDefinitions.Handle &&
                     parsedRequest.call.action ==
-                    "write" &&
-                    state ==
-                    VexLifeCapabilityBridge.ResultState.RETURNED ->
-                    observed +=
-                        WorkspaceMachineEvent.WriteReturned(
-                            turnOrdinal = record.ordinal,
-                            messageIndex = index,
-                        )
+                    "write" ->
+                    when (
+                        state
+                    ) {
+                        VexLifeCapabilityBridge.ResultState.RETURNED ->
+                            observed +=
+                                WorkspaceMachineEvent.WriteReturned(
+                                    turnOrdinal = record.ordinal,
+                                    messageIndex = index,
+                                )
+
+                        VexLifeCapabilityBridge.ResultState.FAILED ->
+                            observed +=
+                                WorkspaceMachineEvent.WriteUncertain(
+                                    turnOrdinal = record.ordinal,
+                                    messageIndex = index,
+                                )
+
+                        else ->
+                            Unit
+                    }
 
                 parsedRequest.call.capability ==
                     VexLifeWorkspaceJavaTestDefinitions.Handle &&
