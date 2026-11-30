@@ -1813,8 +1813,10 @@ class DirectTurnContextStore(
             "turnRef",
         )
         return VexOwnedPath.resolveInside(
-            runtimeEvidenceDirectory,
-            "$turnRef.json",
+            productHome,
+            "runtime/vexlife-prod/turn-evidence/" +
+                turnRef +
+                ".json",
         )
     }
 
