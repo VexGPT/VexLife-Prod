@@ -239,6 +239,22 @@ class VexLifeConversationRetirementQuarantinePlanTest {
                         it.presentNow
                 },
             )
+            val runtimeEvidence =
+                quarantine.payloadMoves.single {
+                    it.ownerRef ==
+                        "owner.vexlife-prod.turn-context-runtime-evidence"
+                }
+            assertEquals(
+                "runtime/vexlife-prod/turn-evidence/turn.retirement-quarantine.target.json",
+                runtimeEvidence.sourceRelativePath,
+            )
+            assertFalse(
+                runtimeEvidence.required,
+            )
+            assertFalse(
+                runtimeEvidence.presentNow,
+            )
+
             val decision =
                 quarantine.artifactDecisions.single()
             assertEquals(
