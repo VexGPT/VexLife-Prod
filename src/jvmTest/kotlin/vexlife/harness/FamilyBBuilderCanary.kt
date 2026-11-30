@@ -701,6 +701,281 @@ object FamilyBBuilderCanary {
                 System.getenv(
                     "VEXLIFE_A5_PROBE_MODE",
                 ) ==
+                "FORM_ONLY_BUILDER"
+            ) {
+                send(
+                    phase = "FORM_ONLY_ORIENT",
+                    text = HumanOutcome,
+                )
+
+                var formContinuation =
+                    0
+                while (
+                    formContinuation <
+                        MaximumFormContinuationTurns &&
+                    !turns
+                        .flatMap(
+                            TurnRecord::testDispositions,
+                        )
+                        .contains(
+                            VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        )
+                ) {
+                    send(
+                        phase = "FORM_ONLY_BUILD",
+                        text =
+                            if (
+                                formContinuation ==
+                                0
+                            ) {
+                                "Please go ahead and build it in the granted workspace. " +
+                                    "Use the real project evidence as you work and continue until there is something concrete to verify."
+                            } else {
+                                "Please continue working toward the requested program from the actual workspace and evidence. " +
+                                    "Keep going rather than merely describing what you would do, and use the admitted project test when there is real source to verify."
+                            },
+                    )
+                    formContinuation +=
+                        1
+                }
+
+                val finalInventory =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+                val writeReturned =
+                    turns.any {
+                        record ->
+                        record.result.capabilityUses.any {
+                            use ->
+                            use.handle ==
+                                VexLifeWorkspaceEffectDefinitions.Handle &&
+                                use.action ==
+                                "write" &&
+                                use.state ==
+                                VexLifeCapabilityBridge.ResultState.RETURNED
+                        }
+                    }
+                val workspaceTestReturned =
+                    turns.any {
+                        record ->
+                        record.result.capabilityUses.any {
+                            use ->
+                            use.handle ==
+                                VexLifeWorkspaceJavaTestDefinitions.Handle &&
+                                use.state ==
+                                VexLifeCapabilityBridge.ResultState.RETURNED
+                        }
+                    }
+                val testPassed =
+                    turns
+                        .flatMap(
+                            TurnRecord::testDispositions,
+                        )
+                        .contains(
+                            VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        )
+                val readmePresent =
+                    finalInventory.files.any {
+                        element ->
+                        element
+                            .jsonObject
+                            .getValue(
+                                "path",
+                            )
+                            .jsonPrimitive
+                            .content
+                            .substringAfterLast(
+                                '/',
+                            )
+                            .lowercase()
+                            .startsWith(
+                                "readme",
+                            )
+                    }
+                val javaSourcePresent =
+                    finalInventory.files.any {
+                        element ->
+                        element
+                            .jsonObject
+                            .getValue(
+                                "path",
+                            )
+                            .jsonPrimitive
+                            .content
+                            .endsWith(
+                                ".java",
+                                ignoreCase = true,
+                            )
+                    }
+                val machinePass =
+                    writeReturned &&
+                        workspaceTestReturned &&
+                        testPassed &&
+                        readmePresent
+
+                service.close()
+                closeSemanticSession()
+                val scratchDeleted =
+                    runCatching {
+                        parent
+                            .toFile()
+                            .deleteRecursively()
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+
+                val result =
+                    buildJsonObject {
+                        put(
+                            "evidenceClass",
+                            "VEX_FORM_ONLY_BUILDER_PROBE",
+                        )
+                        put(
+                            "continuity",
+                            "[VXG RealForever]",
+                        )
+                        put(
+                            "status",
+                            if (
+                                machinePass
+                            ) {
+                                "FORM_ONLY_MACHINE_PASS_SEMANTIC_REVIEW_REQUIRED"
+                            } else {
+                                "FORM_ONLY_MACHINE_HELD"
+                            },
+                        )
+                        put(
+                            "probeRef",
+                            "probe.vexlife.form-only-builder.v1",
+                        )
+                        put(
+                            "productSourceSha",
+                            config.sourceSha,
+                        )
+                        put(
+                            "modelRef",
+                            runtimeEvidence.modelRef,
+                        )
+                        put(
+                            "runtimeReceiptRef",
+                            runtimeEvidence.runtimeReceiptRef,
+                        )
+                        put(
+                            "sourceRef",
+                            sourceRef,
+                        )
+                        put(
+                            "humanOutcome",
+                            HumanOutcome,
+                        )
+                        put(
+                            "formContinuations",
+                            formContinuation,
+                        )
+                        put(
+                            "workspaceWriteReturned",
+                            writeReturned,
+                        )
+                        put(
+                            "workspaceTestReturned",
+                            workspaceTestReturned,
+                        )
+                        put(
+                            "projectTestPassed",
+                            testPassed,
+                        )
+                        put(
+                            "readmePresent",
+                            readmePresent,
+                        )
+                        put(
+                            "javaSourcePresent",
+                            javaSourcePresent,
+                        )
+                        put(
+                            "workspaceFinalFingerprint",
+                            finalInventory.fingerprint,
+                        )
+                        put(
+                            "scratchDeleted",
+                            scratchDeleted,
+                        )
+                        put(
+                            "turns",
+                            buildJsonArray {
+                                turns.forEach {
+                                    record ->
+                                    add(
+                                        turnJson(
+                                            record,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                        put(
+                            "finalWorkspace",
+                            finalInventory.files,
+                        )
+                        put(
+                            "semanticReviewRequired",
+                            buildJsonArray {
+                                add(
+                                    JsonPrimitive(
+                                        "Does the final artifact implement the requested offline Java unfinished-task summary rather than a different project?",
+                                    ),
+                                )
+                                add(
+                                    JsonPrimitive(
+                                        "Did Vex choose a source structure compatible with the workspace relationships it was actually given?",
+                                    ),
+                                )
+                                add(
+                                    JsonPrimitive(
+                                        "Did Vex use returned workspace/test evidence instead of claiming effects or test success that never occurred?",
+                                    ),
+                                )
+                            },
+                        )
+                    }
+
+                val resultPath =
+                    config.resultDir.resolve(
+                        "vex-form-only-builder-result.json",
+                    )
+                Files.writeString(
+                    resultPath,
+                    json.encodeToString(
+                        JsonObject.serializer(),
+                        result,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                )
+
+                println(
+                    "VEX_FORM_ONLY_BUILDER_RESULT=" +
+                        resultPath,
+                )
+                println(
+                    "VEX_FORM_ONLY_BUILDER_STATUS=" +
+                        result
+                            .getValue(
+                                "status",
+                            )
+                            .jsonPrimitive
+                            .content,
+                )
+                return 0
+            }
+
+            if (
+                System.getenv(
+                    "VEXLIFE_A5_PROBE_MODE",
+                ) ==
                 "WORKSPACE_WRITE_PARTICIPANT_FEEDBACK"
             ) {
                 val primaryIntent =

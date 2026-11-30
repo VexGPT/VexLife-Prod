@@ -4304,11 +4304,10 @@ object DirectPromptContext {
                                 appendLine(
                                     "    complete request:",
                                 )
-                                append("    ")
-                                    .appendLine(
-                                        VexLifeCapabilityRequest.RequestHeader,
-                                    )
-                                append("    {\"capability\":\"")
+                                appendLine(
+                                    VexLifeCapabilityRequest.RequestHeader,
+                                )
+                                append("{\"capability\":\"")
                                     .append(
                                         definition.handle,
                                     )

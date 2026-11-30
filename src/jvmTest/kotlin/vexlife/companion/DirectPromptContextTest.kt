@@ -3932,6 +3932,16 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "Create a text file only when its parent directory already exists; this relationship does not create directories.",
+                    )
+                    assertFalse(
+                        current.contains(
+                            "    " + VexLifeCapabilityRequest.RequestHeader,
+                        ),
+                        "the complete text-control request must not be shown as an indented Markdown code block",
+                    )
+                    assertContains(
+                        current,
                         "- ${VexLifeWorkspaceCheckDefinitions.Handle}:",
                     )
                     assertContains(
@@ -3959,21 +3969,21 @@ class DirectPromptContextTest {
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceEffectDefinitions.Handle +
                             "\",\"action\":\"write\",\"arguments\":",
                     )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceCheckDefinitions.Handle +
                             "\",\"action\":\"check\",\"arguments\":",
                     )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceJavaTestDefinitions.Handle +
                             "\",\"action\":\"test\",\"arguments\":",
                     )
