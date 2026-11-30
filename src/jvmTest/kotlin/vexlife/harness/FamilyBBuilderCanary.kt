@@ -577,10 +577,12 @@ object FamilyBBuilderCanary {
                                 },
                             // Reach Health now permits one productive Send to remain inside
                             // evidence-changing work for longer than the old observer ceiling.
-                            // Keep this host-only timeout above that observed process-flow duration.
+                            // The focused FORM diagnostic observed one real Send reaching the old
+                            // 30-minute host ceiling before Product fresh-Send recovery could return.
+                            // Keep this host-only timeout above that lived process-flow duration.
                             timeout =
                                 Duration.ofMinutes(
-                                    30,
+                                    60,
                                 ),
                         )
 
