@@ -371,25 +371,43 @@ internal object VexLifeConversationRetirementFrontier {
         val home =
             VexOwnedPath.requireRoot(
                 productHome,
-                "canonical VexLife Home",
+                "VexLife lifecycle-aware owner root",
             )
-        if (
-            VexLifeProdHomeFiles.observeExisting(
-                home,
-            ) ==
-            null
+        when (
+            val location =
+                VexLifeProdHomeFiles.observeLocation(
+                    home,
+                )
         ) {
-            return
-        }
-        require(
-            readCurrent(
-                productHome = home,
-                threadRef = threadRef,
-            ) ==
-                null
-        ) {
-            "Conversation thread was retired by person: " +
-                threadRef
+            is VexLifeProdHomeFiles.Location.Existing ->
+                require(
+                    readCurrent(
+                        productHome = home,
+                        threadRef = threadRef,
+                    ) ==
+                        null
+                ) {
+                    "Conversation thread was retired by person: " +
+                        threadRef
+                }
+
+            is VexLifeProdHomeFiles.Location.Formable ->
+                return
+
+            is VexLifeProdHomeFiles.Location.Held ->
+                if (
+                    location.disposition ==
+                    vexlife.home.VexLifeProdHome.LocationDisposition.HeldNoncanonicalContent
+                ) {
+                    return
+                } else {
+                    error(
+                        "VexLife retirement lifecycle cannot classify owner root safely: " +
+                            location.disposition.name +
+                            ": " +
+                            location.detail,
+                    )
+                }
         }
     }
 
