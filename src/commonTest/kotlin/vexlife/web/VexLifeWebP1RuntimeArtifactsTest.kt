@@ -246,6 +246,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 VexLifeWorkspaceBlueprint.LocalSourceStopChecks.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceAllowTests.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceStopTests.ref,
+                VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref,
             )
         VexLifeWorkspaceBlueprint.elements.forEach { element ->
             if (

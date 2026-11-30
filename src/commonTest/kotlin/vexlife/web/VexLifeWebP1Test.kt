@@ -25,7 +25,7 @@ class VexLifeWebP1Test {
                 .toSet()
 
         assertEquals(
-            148,
+            149,
             blueprint.size,
         )
 
@@ -53,6 +53,16 @@ class VexLifeWebP1Test {
         assertEquals(
             VexLifeWebP1.Refs.AttachmentDraftCapability,
             (coordinates.getValue(VexLifeWorkspaceBlueprint.Attach.ref).binding as VexWeb.Binding.Capability).capabilityRef,
+        )
+        assertEquals(
+            VexLifeWorkspaceBlueprint.ArchivesThreads.ref,
+            coordinates.getValue(VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref).containerRef,
+            "Archive Delete remains a child of the Threads collection",
+        )
+        assertEquals(
+            VexLifeWebP1.Refs.ConversationDeleteCapability,
+            (coordinates.getValue(VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref).binding as VexWeb.Binding.Capability).capabilityRef,
+            "Archive Delete manifests the typed Conversation retirement doorway",
         )
 
         assertEquals(
