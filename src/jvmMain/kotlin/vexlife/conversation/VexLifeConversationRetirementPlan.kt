@@ -1,6 +1,7 @@
 package vexlife.conversation
 
 import java.nio.file.Path
+import kotlinx.serialization.Serializable
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.continuity.VexLifeWorkingContinuityOwner
@@ -24,6 +25,7 @@ internal object VexLifeConversationRetirementPlan {
     const val AddressDirectoryPlanningLimit =
         1000
 
+    @Serializable
     data class WriterCustody(
         val state: String,
         val ownerState: String?,
@@ -32,12 +34,14 @@ internal object VexLifeConversationRetirementPlan {
         val recoveryRequired: Boolean,
     )
 
+    @Serializable
     data class HistoricalReach(
         val allowed: Boolean,
         val explicit: Boolean,
         val changedAt: String?,
     )
 
+    @Serializable
     data class WorkingContinuity(
         val checkpointRef: String,
         val checkpointFingerprint: String,
@@ -47,6 +51,7 @@ internal object VexLifeConversationRetirementPlan {
         val headFingerprint: String,
     )
 
+    @Serializable
     data class WorkingCycle(
         val cycleCheckpointRef: String,
         val cycleFingerprint: String,
@@ -59,6 +64,7 @@ internal object VexLifeConversationRetirementPlan {
         val externalEffectMayHaveExecuted: Boolean,
     )
 
+    @Serializable
     data class WorkingFocus(
         val state: String,
         val stateRef: String,
@@ -68,6 +74,7 @@ internal object VexLifeConversationRetirementPlan {
         val headFingerprint: String,
     )
 
+    @Serializable
     data class MemoryFrontier(
         val conversationHeadSha256: String?,
         val priorConversationHeadSha256: String?,
@@ -81,6 +88,7 @@ internal object VexLifeConversationRetirementPlan {
         val dailySourceSemanticAuthorityHeadSha256: String?,
     )
 
+    @Serializable
     data class AcceptedSemantic(
         val state: String,
         val projectionRef: String,
@@ -93,6 +101,7 @@ internal object VexLifeConversationRetirementPlan {
         val crossThreadObservationMustReobserve: Boolean,
     )
 
+    @Serializable
     data class RequestResource(
         val requestEventRef: String,
         val requestEventHash: String,
@@ -113,12 +122,14 @@ internal object VexLifeConversationRetirementPlan {
                 survivingProjectionRequestEventHashes.isNotEmpty()
     }
 
+    @Serializable
     data class LocatorInvalidation(
         val threadRef: String,
         val sourceConversationHeadSha256: String?,
         val required: Boolean = true,
     )
 
+    @Serializable
     data class Plan(
         val scope: VexLifeConversationRetirementScope.Current,
         val writerCustody: WriterCustody,

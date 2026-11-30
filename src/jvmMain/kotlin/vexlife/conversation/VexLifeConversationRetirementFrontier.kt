@@ -13,9 +13,9 @@ import vexlife.home.VexLifeProdHomeFiles
 /**
  * Content-free lifecycle custody for one whole Conversation retired by the person.
  *
- * The prepared plan receipt freezes the exact dependency closure before current source is cut off.
- * The frontier then changes lifecycle currentness atomically by pointing at that receipt. Physical
- * quarantine remains a later resumable effect.
+ * The prepared receipt persists the exact read-only [VexLifeConversationRetirementPlan.Plan] proven
+ * immediately before retirement. The frontier then changes lifecycle currentness by binding that
+ * exact plan hash. Physical quarantine remains a later resumable effect.
  *
  * RETIRED_BY_PERSON != MISSING
  * RETIRED_BY_PERSON != NEVER_EXISTED
@@ -40,144 +40,17 @@ internal object VexLifeConversationRetirementFrontier {
         "RETIREMENT_FRONTIER_PUBLISHED"
 
     @Serializable
-    data class CanonicalSources(
-        val conversationRoot: String,
-        val contextRoot: String,
-        val scoreRoot: String,
-        val dailyMemoryRoot: String,
-    )
-
-    @Serializable
-    data class HistoricalReach(
-        val allowed: Boolean,
-        val explicit: Boolean,
-        val changedAt: String?,
-    )
-
-    @Serializable
-    data class WorkingContinuity(
-        val refs: List<String>,
-    )
-
-    @Serializable
-    data class WorkingCycle(
-        val refs: List<String>,
-        val externalEffectsExecuted: Boolean,
-        val externalEffectMayHaveExecuted: Boolean,
-    )
-
-    @Serializable
-    data class WorkingFocus(
-        val state: String,
-        val refs: List<String>,
-    )
-
-    @Serializable
-    data class MemoryFrontier(
-        val conversationHeadSha256: String?,
-        val priorConversationHeadSha256: String?,
-        val conversationSequence: Long?,
-        val scoreHeadSha256: String?,
-        val scoreSourceConversationHeadSha256: String?,
-        val semanticAuthorityHeadSha256: String?,
-        val dailyDreamHeadSha256: String?,
-        val dailySourceConversationHeadSha256: String?,
-        val dailySourceScoreHeadSha256: String?,
-        val dailySourceSemanticAuthorityHeadSha256: String?,
-    )
-
-    @Serializable
-    data class AcceptedSemantic(
-        val state: String,
-        val projectionRef: String,
-        val projectionFingerprint: String,
-        val scoreHeadSha256: String?,
-        val semanticAuthorityHeadSha256: String?,
-        val statementRefs: List<String>,
-        val semanticAcceptanceRefs: List<String>,
-        val sourceConversationHeadSha256s: List<String>,
-        val crossThreadObservationMustReobserve: Boolean,
-    )
-
-    @Serializable
-    data class RequestResource(
-        val requestEventRef: String,
-        val requestEventHash: String,
-        val requestResourceRef: String,
-        val artifactRef: String,
-        val projectionRef: String,
-        val visualInterpretationRefOrNull: String?,
-        val visualInterpretationSha256OrNull: String?,
-        val survivingArtifactRequestEventHashes: List<String>,
-        val survivingProjectionRequestEventHashes: List<String>,
-    )
-
-    @Serializable
-    data class LocatorInvalidation(
-        val sourceConversationHeadSha256: String?,
-        val required: Boolean,
-    )
-
-    @Serializable
     private data class PlanCore(
         val schemaVersion: String,
         val truthClass: String,
-        val homeRef: String,
-        val deviceRef: String,
-        val companionLineageRef: String,
-        val threadRef: String,
-        val channelRef: String,
-        val addressSource: String,
-        val addressFormedAt: String?,
-        val currentConversationHeadSha256: String?,
-        val priorConversationHeadSha256: String?,
-        val conversationSequence: Long?,
-        val selected: Boolean,
-        val canonicalSources: CanonicalSources,
-        val writerState: String,
-        val historicalReach: HistoricalReach,
-        val workingContinuityOrNull: WorkingContinuity?,
-        val workingCycleOrNull: WorkingCycle?,
-        val workingFocusOrNull: WorkingFocus?,
-        val memoryFrontier: MemoryFrontier,
-        val acceptedSemantic: AcceptedSemantic,
-        val requestResources: List<RequestResource>,
-        val locatorInvalidation: LocatorInvalidation,
-        val addressDirectoryCount: Int,
-        val runtimeTurnAdmissionRequired: Boolean,
-        val destructiveRealizationAdmitted: Boolean,
-        val effectsPerformed: Boolean,
+        val plan: VexLifeConversationRetirementPlan.Plan,
     )
 
     @Serializable
     data class PlanReceipt(
         val schemaVersion: String,
         val truthClass: String,
-        val homeRef: String,
-        val deviceRef: String,
-        val companionLineageRef: String,
-        val threadRef: String,
-        val channelRef: String,
-        val addressSource: String,
-        val addressFormedAt: String?,
-        val currentConversationHeadSha256: String?,
-        val priorConversationHeadSha256: String?,
-        val conversationSequence: Long?,
-        val selected: Boolean,
-        val canonicalSources: CanonicalSources,
-        val writerState: String,
-        val historicalReach: HistoricalReach,
-        val workingContinuityOrNull: WorkingContinuity?,
-        val workingCycleOrNull: WorkingCycle?,
-        val workingFocusOrNull: WorkingFocus?,
-        val memoryFrontier: MemoryFrontier,
-        val acceptedSemantic: AcceptedSemantic,
-        val requestResources: List<RequestResource>,
-        val locatorInvalidation: LocatorInvalidation,
-        val addressDirectoryCount: Int,
-        val runtimeTurnAdmissionRequired: Boolean,
-        val destructiveRealizationAdmitted: Boolean,
-        val effectsPerformed: Boolean,
+        val plan: VexLifeConversationRetirementPlan.Plan,
         val planRef: String,
         val planSha256: String,
     )
@@ -226,216 +99,14 @@ internal object VexLifeConversationRetirementFrontier {
     fun formPlanReceipt(
         plan: VexLifeConversationRetirementPlan.Plan,
     ): PlanReceipt {
-        require(
-            !plan.scope.selected &&
-                plan.writerCustody.state ==
-                "IDLE" &&
-                !plan.writerCustody.recoveryRequired &&
-                plan.writerCustody.instanceRef ==
-                null &&
-                plan.writerCustody.leaseSha256 ==
-                null &&
-                !plan.destructiveRealizationAdmitted &&
-                !plan.effectsPerformed
-        ) {
-            "Conversation retirement plan receipt requires one non-selected idle read-only plan"
-        }
-
+        requireReadOnlyQuiescentPlan(
+            plan,
+        )
         val core =
             PlanCore(
                 schemaVersion = PlanSchema,
                 truthClass = PlanTruthClass,
-                homeRef =
-                    plan.scope.homeIdentity.homeRef,
-                deviceRef =
-                    plan.scope.homeIdentity.deviceRef,
-                companionLineageRef =
-                    plan.scope.homeIdentity.companionLineageRef,
-                threadRef =
-                    plan.scope.address.threadRef,
-                channelRef =
-                    plan.scope.address.channelRef,
-                addressSource =
-                    plan.scope.addressSource,
-                addressFormedAt =
-                    plan.scope.addressFormedAt,
-                currentConversationHeadSha256 =
-                    plan.scope.currentConversationHeadSha256,
-                priorConversationHeadSha256 =
-                    plan.scope.priorConversationHeadSha256,
-                conversationSequence =
-                    plan.scope.conversationSequence,
-                selected =
-                    plan.scope.selected,
-                canonicalSources =
-                    CanonicalSources(
-                        conversationRoot =
-                            plan.scope.canonicalSources.conversationRoot,
-                        contextRoot =
-                            plan.scope.canonicalSources.contextRoot,
-                        scoreRoot =
-                            plan.scope.canonicalSources.scoreRoot,
-                        dailyMemoryRoot =
-                            plan.scope.canonicalSources.dailyMemoryRoot,
-                    ),
-                writerState =
-                    plan.writerCustody.state,
-                historicalReach =
-                    HistoricalReach(
-                        allowed =
-                            plan.historicalReach.allowed,
-                        explicit =
-                            plan.historicalReach.explicit,
-                        changedAt =
-                            plan.historicalReach.changedAt,
-                    ),
-                workingContinuityOrNull =
-                    plan.workingContinuityOrNull
-                        ?.let {
-                            current ->
-                            WorkingContinuity(
-                                refs =
-                                    listOf(
-                                        current.checkpointRef,
-                                        current.checkpointFingerprint,
-                                        current.commitReceiptRef,
-                                        current.commitReceiptFingerprint,
-                                        current.headRef,
-                                        current.headFingerprint,
-                                    )
-                                        .sorted(),
-                            )
-                        },
-                workingCycleOrNull =
-                    plan.workingCycleOrNull
-                        ?.let {
-                            current ->
-                            WorkingCycle(
-                                refs =
-                                    listOfNotNull(
-                                        current.cycleCheckpointRef,
-                                        current.cycleFingerprint,
-                                        current.requestEventRef,
-                                        current.requestEventSha256,
-                                        current.workingFocusRefOrNull,
-                                        current.workingFocusStateRefOrNull,
-                                        current.workingFocusRevisionRefOrNull,
-                                    )
-                                        .sorted(),
-                                externalEffectsExecuted =
-                                    current.externalEffectsExecuted,
-                                externalEffectMayHaveExecuted =
-                                    current.externalEffectMayHaveExecuted,
-                            )
-                        },
-                workingFocusOrNull =
-                    plan.workingFocusOrNull
-                        ?.let {
-                            current ->
-                            WorkingFocus(
-                                state =
-                                    current.state,
-                                refs =
-                                    listOfNotNull(
-                                        current.stateRef,
-                                        current.stateFingerprint,
-                                        current.revisionRefOrNull,
-                                        current.revisionFingerprintOrNull,
-                                        current.headFingerprint,
-                                    )
-                                        .sorted(),
-                            )
-                        },
-                memoryFrontier =
-                    MemoryFrontier(
-                        conversationHeadSha256 =
-                            plan.memoryFrontier.conversationHeadSha256,
-                        priorConversationHeadSha256 =
-                            plan.memoryFrontier.priorConversationHeadSha256,
-                        conversationSequence =
-                            plan.memoryFrontier.conversationSequence,
-                        scoreHeadSha256 =
-                            plan.memoryFrontier.scoreHeadSha256,
-                        scoreSourceConversationHeadSha256 =
-                            plan.memoryFrontier.scoreSourceConversationHeadSha256,
-                        semanticAuthorityHeadSha256 =
-                            plan.memoryFrontier.semanticAuthorityHeadSha256,
-                        dailyDreamHeadSha256 =
-                            plan.memoryFrontier.dailyDreamHeadSha256,
-                        dailySourceConversationHeadSha256 =
-                            plan.memoryFrontier.dailySourceConversationHeadSha256,
-                        dailySourceScoreHeadSha256 =
-                            plan.memoryFrontier.dailySourceScoreHeadSha256,
-                        dailySourceSemanticAuthorityHeadSha256 =
-                            plan.memoryFrontier.dailySourceSemanticAuthorityHeadSha256,
-                    ),
-                acceptedSemantic =
-                    AcceptedSemantic(
-                        state =
-                            plan.acceptedSemantic.state,
-                        projectionRef =
-                            plan.acceptedSemantic.projectionRef,
-                        projectionFingerprint =
-                            plan.acceptedSemantic.projectionFingerprint,
-                        scoreHeadSha256 =
-                            plan.acceptedSemantic.scoreHeadSha256,
-                        semanticAuthorityHeadSha256 =
-                            plan.acceptedSemantic.semanticAuthorityHeadSha256,
-                        statementRefs =
-                            plan.acceptedSemantic.statementRefs.sorted(),
-                        semanticAcceptanceRefs =
-                            plan.acceptedSemantic.semanticAcceptanceRefs.sorted(),
-                        sourceConversationHeadSha256s =
-                            plan.acceptedSemantic.sourceConversationHeadSha256s.sorted(),
-                        crossThreadObservationMustReobserve =
-                            plan.acceptedSemantic.crossThreadObservationMustReobserve,
-                    ),
-                requestResources =
-                    plan.requestResources
-                        .map {
-                            resource ->
-                            RequestResource(
-                                requestEventRef =
-                                    resource.requestEventRef,
-                                requestEventHash =
-                                    resource.requestEventHash,
-                                requestResourceRef =
-                                    resource.requestResourceRef,
-                                artifactRef =
-                                    resource.artifactRef,
-                                projectionRef =
-                                    resource.projectionRef,
-                                visualInterpretationRefOrNull =
-                                    resource.visualInterpretationRefOrNull,
-                                visualInterpretationSha256OrNull =
-                                    resource.visualInterpretationSha256OrNull,
-                                survivingArtifactRequestEventHashes =
-                                    resource.survivingArtifactRequestEventHashes.sorted(),
-                                survivingProjectionRequestEventHashes =
-                                    resource.survivingProjectionRequestEventHashes.sorted(),
-                            )
-                        }
-                        .sortedWith(
-                            compareBy<RequestResource>(
-                                RequestResource::requestEventHash,
-                                RequestResource::requestResourceRef,
-                            ),
-                        ),
-                locatorInvalidation =
-                    LocatorInvalidation(
-                        sourceConversationHeadSha256 =
-                            plan.locatorInvalidation.sourceConversationHeadSha256,
-                        required =
-                            plan.locatorInvalidation.required,
-                    ),
-                addressDirectoryCount =
-                    plan.addressDirectoryCount,
-                runtimeTurnAdmissionRequired =
-                    plan.runtimeTurnAdmissionRequired,
-                destructiveRealizationAdmitted =
-                    plan.destructiveRealizationAdmitted,
-                effectsPerformed =
-                    plan.effectsPerformed,
+                plan = plan,
             )
         val digest =
             sha256(
@@ -446,53 +117,13 @@ internal object VexLifeConversationRetirementFrontier {
         return PlanReceipt(
             schemaVersion = core.schemaVersion,
             truthClass = core.truthClass,
-            homeRef = core.homeRef,
-            deviceRef = core.deviceRef,
-            companionLineageRef =
-                core.companionLineageRef,
-            threadRef = core.threadRef,
-            channelRef = core.channelRef,
-            addressSource = core.addressSource,
-            addressFormedAt = core.addressFormedAt,
-            currentConversationHeadSha256 =
-                core.currentConversationHeadSha256,
-            priorConversationHeadSha256 =
-                core.priorConversationHeadSha256,
-            conversationSequence =
-                core.conversationSequence,
-            selected = core.selected,
-            canonicalSources = core.canonicalSources,
-            writerState = core.writerState,
-            historicalReach = core.historicalReach,
-            workingContinuityOrNull =
-                core.workingContinuityOrNull,
-            workingCycleOrNull =
-                core.workingCycleOrNull,
-            workingFocusOrNull =
-                core.workingFocusOrNull,
-            memoryFrontier =
-                core.memoryFrontier,
-            acceptedSemantic =
-                core.acceptedSemantic,
-            requestResources =
-                core.requestResources,
-            locatorInvalidation =
-                core.locatorInvalidation,
-            addressDirectoryCount =
-                core.addressDirectoryCount,
-            runtimeTurnAdmissionRequired =
-                core.runtimeTurnAdmissionRequired,
-            destructiveRealizationAdmitted =
-                core.destructiveRealizationAdmitted,
-            effectsPerformed =
-                core.effectsPerformed,
+            plan = core.plan,
             planRef =
                 "retirement-plan." +
                     digest.take(
                         32,
                     ),
-            planSha256 =
-                digest,
+            planSha256 = digest,
         )
             .also(
                 ::validatePlanReceipt,
@@ -506,22 +137,23 @@ internal object VexLifeConversationRetirementFrontier {
         validatePlanReceipt(
             receipt,
         )
-        val home =
+        val (
+            home,
+            current,
+        ) =
             currentHome(
                 productHome,
             )
         requireCurrentHomeIdentity(
-            current = home.second,
-            homeRef = receipt.homeRef,
-            deviceRef = receipt.deviceRef,
-            lineageRef =
-                receipt.companionLineageRef,
+            current = current,
+            plan = receipt.plan,
         )
 
         val existingFrontier =
             readCurrent(
-                productHome = home.first,
-                threadRef = receipt.threadRef,
+                productHome = home,
+                threadRef =
+                    receipt.plan.scope.address.threadRef,
             )
         if (
             existingFrontier !=
@@ -537,30 +169,27 @@ internal object VexLifeConversationRetirementFrontier {
             }
             return requireNotNull(
                 readPlanReceipt(
-                    productHome = home.first,
+                    productHome = home,
                     marker = existingFrontier,
                 ),
             )
         }
 
         VexDurableContractFile.write(
-            ownedRoot = home.first,
+            ownedRoot = home,
             path =
                 planPath(
-                    home = home.first,
-                    lineageRef =
-                        receipt.companionLineageRef,
-                    threadRef =
-                        receipt.threadRef,
+                    home = home,
+                    plan = receipt.plan,
                 ),
             value = receipt,
         )
 
         return requireNotNull(
             readPreparedPlanReceipt(
-                productHome = home.first,
+                productHome = home,
                 threadRef =
-                    receipt.threadRef,
+                    receipt.plan.scope.address.threadRef,
             ),
         ) {
             "Conversation retirement plan receipt did not re-observe"
@@ -607,13 +236,10 @@ internal object VexLifeConversationRetirementFrontier {
         )
         requireCurrentHomeIdentity(
             current = current,
-            homeRef = receipt.homeRef,
-            deviceRef = receipt.deviceRef,
-            lineageRef =
-                receipt.companionLineageRef,
+            plan = receipt.plan,
         )
         require(
-            receipt.threadRef ==
+            receipt.plan.scope.address.threadRef ==
                 threadRef
         ) {
             "Conversation retirement plan receipt thread differs from its lifecycle coordinate"
@@ -627,12 +253,10 @@ internal object VexLifeConversationRetirementFrontier {
         retirementRef: String,
         retiredAt: Instant,
     ): Marker {
-        val expectedReceipt =
+        require(
             formPlanReceipt(
                 plan,
-            )
-        require(
-            expectedReceipt ==
+            ) ==
                 planReceipt
         ) {
             "Conversation retirement frontier requires the exact prepared plan receipt"
@@ -656,10 +280,8 @@ internal object VexLifeConversationRetirementFrontier {
                 channelRef = scope.address.channelRef,
                 sourceConversationHeadSha256 =
                     scope.currentConversationHeadSha256,
-                planRef =
-                    planReceipt.planRef,
-                planSha256 =
-                    planReceipt.planSha256,
+                planRef = planReceipt.planRef,
+                planSha256 = planReceipt.planSha256,
                 sourceClass = SourceClass,
                 scope = ScopeWholeThread,
                 retiredAt = retiredAt.toString(),
@@ -727,18 +349,17 @@ internal object VexLifeConversationRetirementFrontier {
         validateMarker(
             marker,
         )
-        requireCurrentHomeIdentity(
-            current = current,
-            homeRef = marker.homeRef,
-            deviceRef = marker.deviceRef,
-            lineageRef =
-                marker.companionLineageRef,
-        )
         require(
-            marker.threadRef ==
-                threadRef
+            marker.homeRef ==
+                current.manifest.homeRef &&
+                marker.deviceRef ==
+                    current.manifest.currentDeviceRef &&
+                marker.companionLineageRef ==
+                    current.manifest.currentCompanionLineageRef &&
+                marker.threadRef ==
+                    threadRef
         ) {
-            "Conversation retirement frontier thread differs from its lifecycle coordinate"
+            "Conversation retirement frontier does not belong to the current Home/lineage/thread"
         }
         return marker
     }
@@ -757,22 +378,24 @@ internal object VexLifeConversationRetirementFrontier {
                     marker.threadRef,
             )
                 ?: return null
+        val plan =
+            receipt.plan
         require(
             receipt.planRef ==
                 marker.planRef &&
                 receipt.planSha256 ==
                     marker.planSha256 &&
-                receipt.homeRef ==
+                plan.scope.homeIdentity.homeRef ==
                     marker.homeRef &&
-                receipt.deviceRef ==
+                plan.scope.homeIdentity.deviceRef ==
                     marker.deviceRef &&
-                receipt.companionLineageRef ==
+                plan.scope.homeIdentity.companionLineageRef ==
                     marker.companionLineageRef &&
-                receipt.threadRef ==
+                plan.scope.address.threadRef ==
                     marker.threadRef &&
-                receipt.channelRef ==
+                plan.scope.address.channelRef ==
                     marker.channelRef &&
-                receipt.currentConversationHeadSha256 ==
+                plan.scope.currentConversationHeadSha256 ==
                     marker.sourceConversationHeadSha256
         ) {
             "Conversation retirement frontier and prepared plan receipt disagree"
@@ -794,13 +417,16 @@ internal object VexLifeConversationRetirementFrontier {
             currentHome(
                 productHome,
             )
-        requireCurrentHomeIdentity(
-            current = current,
-            homeRef = marker.homeRef,
-            deviceRef = marker.deviceRef,
-            lineageRef =
-                marker.companionLineageRef,
-        )
+        require(
+            marker.homeRef ==
+                current.manifest.homeRef &&
+                marker.deviceRef ==
+                    current.manifest.currentDeviceRef &&
+                marker.companionLineageRef ==
+                    current.manifest.currentCompanionLineageRef
+        ) {
+            "Conversation retirement frontier target differs from the current Home/lineage"
+        }
         requireNotNull(
             readPlanReceipt(
                 productHome = home,
@@ -866,163 +492,19 @@ internal object VexLifeConversationRetirementFrontier {
             receipt.schemaVersion ==
                 PlanSchema &&
                 receipt.truthClass ==
-                    PlanTruthClass &&
-                !receipt.selected &&
-                receipt.writerState ==
-                    "IDLE" &&
-                receipt.runtimeTurnAdmissionRequired &&
-                !receipt.destructiveRealizationAdmitted &&
-                !receipt.effectsPerformed &&
-                receipt.locatorInvalidation.required
+                    PlanTruthClass
         ) {
             "Conversation retirement plan receipt identity is invalid"
         }
-        listOf(
-            receipt.homeRef,
-            receipt.deviceRef,
-            receipt.companionLineageRef,
-            receipt.threadRef,
-            receipt.channelRef,
-            receipt.addressSource,
-            receipt.acceptedSemantic.state,
-            receipt.acceptedSemantic.projectionRef,
+        requireReadOnlyQuiescentPlan(
+            receipt.plan,
         )
-            .forEachIndexed {
-                index,
-                value,
-                ->
-                requirePortableRef(
-                    value,
-                    "planRefField[$index]",
-                )
-            }
-        listOfNotNull(
-            receipt.currentConversationHeadSha256,
-            receipt.priorConversationHeadSha256,
-            receipt.memoryFrontier.conversationHeadSha256,
-            receipt.memoryFrontier.priorConversationHeadSha256,
-            receipt.memoryFrontier.scoreHeadSha256,
-            receipt.memoryFrontier.scoreSourceConversationHeadSha256,
-            receipt.memoryFrontier.semanticAuthorityHeadSha256,
-            receipt.memoryFrontier.dailyDreamHeadSha256,
-            receipt.memoryFrontier.dailySourceConversationHeadSha256,
-            receipt.memoryFrontier.dailySourceScoreHeadSha256,
-            receipt.memoryFrontier.dailySourceSemanticAuthorityHeadSha256,
-            receipt.acceptedSemantic.scoreHeadSha256,
-            receipt.acceptedSemantic.semanticAuthorityHeadSha256,
-            receipt.locatorInvalidation.sourceConversationHeadSha256,
-        )
-            .forEach {
-                requireSha256(
-                    it,
-                    "planShaField",
-                )
-            }
-        receipt.addressFormedAt
-            ?.let(
-                Instant::parse,
-            )
-        receipt.historicalReach.changedAt
-            ?.let(
-                Instant::parse,
-            )
-        require(
-            receipt.addressDirectoryCount >=
-                1 &&
-                receipt.acceptedSemantic.crossThreadObservationMustReobserve
-        ) {
-            "Conversation retirement plan receipt currentness envelope is invalid"
-        }
-        receipt.requestResources.forEach {
-            resource ->
-            listOf(
-                resource.requestEventRef,
-                resource.requestResourceRef,
-                resource.artifactRef,
-                resource.projectionRef,
-            )
-                .forEach {
-                    requirePortableRef(
-                        it,
-                        "requestResourceRef",
-                    )
-                }
-            requireSha256(
-                resource.requestEventHash,
-                "requestEventHash",
-            )
-            resource.visualInterpretationRefOrNull
-                ?.let {
-                    requirePortableRef(
-                        it,
-                        "visualInterpretationRef",
-                    )
-                }
-            resource.visualInterpretationSha256OrNull
-                ?.let {
-                    requireSha256(
-                        it,
-                        "visualInterpretationSha256",
-                    )
-                }
-            (
-                resource.survivingArtifactRequestEventHashes +
-                    resource.survivingProjectionRequestEventHashes
-            )
-                .forEach {
-                    requireSha256(
-                        it,
-                        "survivingRequestEventHash",
-                    )
-                }
-        }
 
         val core =
             PlanCore(
                 schemaVersion = receipt.schemaVersion,
                 truthClass = receipt.truthClass,
-                homeRef = receipt.homeRef,
-                deviceRef = receipt.deviceRef,
-                companionLineageRef =
-                    receipt.companionLineageRef,
-                threadRef = receipt.threadRef,
-                channelRef = receipt.channelRef,
-                addressSource = receipt.addressSource,
-                addressFormedAt = receipt.addressFormedAt,
-                currentConversationHeadSha256 =
-                    receipt.currentConversationHeadSha256,
-                priorConversationHeadSha256 =
-                    receipt.priorConversationHeadSha256,
-                conversationSequence =
-                    receipt.conversationSequence,
-                selected = receipt.selected,
-                canonicalSources =
-                    receipt.canonicalSources,
-                writerState = receipt.writerState,
-                historicalReach =
-                    receipt.historicalReach,
-                workingContinuityOrNull =
-                    receipt.workingContinuityOrNull,
-                workingCycleOrNull =
-                    receipt.workingCycleOrNull,
-                workingFocusOrNull =
-                    receipt.workingFocusOrNull,
-                memoryFrontier =
-                    receipt.memoryFrontier,
-                acceptedSemantic =
-                    receipt.acceptedSemantic,
-                requestResources =
-                    receipt.requestResources,
-                locatorInvalidation =
-                    receipt.locatorInvalidation,
-                addressDirectoryCount =
-                    receipt.addressDirectoryCount,
-                runtimeTurnAdmissionRequired =
-                    receipt.runtimeTurnAdmissionRequired,
-                destructiveRealizationAdmitted =
-                    receipt.destructiveRealizationAdmitted,
-                effectsPerformed =
-                    receipt.effectsPerformed,
+                plan = receipt.plan,
             )
         val expectedSha =
             sha256(
@@ -1040,6 +522,120 @@ internal object VexLifeConversationRetirementFrontier {
                     )
         ) {
             "Conversation retirement plan receipt fingerprint is invalid"
+        }
+    }
+
+    private fun requireReadOnlyQuiescentPlan(
+        plan: VexLifeConversationRetirementPlan.Plan,
+    ) {
+        require(
+            !plan.scope.selected &&
+                !plan.scope.effectsPerformed &&
+                plan.writerCustody.state ==
+                    "IDLE" &&
+                plan.writerCustody.ownerState ==
+                    null &&
+                plan.writerCustody.instanceRef ==
+                    null &&
+                plan.writerCustody.leaseSha256 ==
+                    null &&
+                !plan.writerCustody.recoveryRequired &&
+                plan.runtimeTurnAdmissionRequired &&
+                !plan.destructiveRealizationAdmitted &&
+                !plan.effectsPerformed &&
+                plan.locatorInvalidation.required &&
+                plan.acceptedSemantic.crossThreadObservationMustReobserve
+        ) {
+            "Conversation retirement plan receipt requires one non-selected idle read-only plan"
+        }
+    }
+
+    private fun planPath(
+        home: Path,
+        plan: VexLifeConversationRetirementPlan.Plan,
+    ): Path =
+        planPath(
+            home = home,
+            lineageRef =
+                plan.scope.homeIdentity.companionLineageRef,
+            threadRef =
+                plan.scope.address.threadRef,
+        )
+
+    private fun planPath(
+        home: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        lifecycleRoot(
+            home = home,
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .resolve(
+                "plan.json",
+            )
+
+    private fun markerPath(
+        home: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        lifecycleRoot(
+            home = home,
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .resolve(
+                "frontier.json",
+            )
+
+    private fun lifecycleRoot(
+        home: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        VexOwnedPath.resolveInside(
+            home,
+            "lifecycle/conversation-retirements/" +
+                lineageRef +
+                "/" +
+                threadRef,
+        )
+
+    private fun currentHome(
+        productHome: Path,
+    ): Pair<Path, VexLifeProdHomeFiles.Result> {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        val current =
+            requireNotNull(
+                VexLifeProdHomeFiles.observeExisting(
+                    home,
+                ),
+            ) {
+                "Conversation retirement lifecycle requires one current canonical VexLife Home"
+            }
+        return home to
+            current
+    }
+
+    private fun requireCurrentHomeIdentity(
+        current: VexLifeProdHomeFiles.Result,
+        plan: VexLifeConversationRetirementPlan.Plan,
+    ) {
+        require(
+            plan.scope.homeIdentity.homeRef ==
+                current.manifest.homeRef &&
+                plan.scope.homeIdentity.deviceRef ==
+                    current.manifest.currentDeviceRef &&
+                plan.scope.homeIdentity.companionLineageRef ==
+                    current.manifest.currentCompanionLineageRef
+        ) {
+            "Conversation retirement plan target differs from the current Home/lineage"
         }
     }
 
@@ -1124,85 +720,6 @@ internal object VexLifeConversationRetirementFrontier {
                 )
         ) {
             "Conversation retirement frontier fingerprint is invalid"
-        }
-    }
-
-    private fun planPath(
-        home: Path,
-        lineageRef: String,
-        threadRef: String,
-    ): Path =
-        lifecycleRoot(
-            home = home,
-            lineageRef = lineageRef,
-            threadRef = threadRef,
-        )
-            .resolve(
-                "plan.json",
-            )
-
-    private fun markerPath(
-        home: Path,
-        lineageRef: String,
-        threadRef: String,
-    ): Path =
-        lifecycleRoot(
-            home = home,
-            lineageRef = lineageRef,
-            threadRef = threadRef,
-        )
-            .resolve(
-                "frontier.json",
-            )
-
-    private fun lifecycleRoot(
-        home: Path,
-        lineageRef: String,
-        threadRef: String,
-    ): Path =
-        VexOwnedPath.resolveInside(
-            home,
-            "lifecycle/conversation-retirements/" +
-                lineageRef +
-                "/" +
-                threadRef,
-        )
-
-    private fun currentHome(
-        productHome: Path,
-    ): Pair<Path, VexLifeProdHomeFiles.Result> {
-        val home =
-            VexOwnedPath.requireRoot(
-                productHome,
-                "canonical VexLife Home",
-            )
-        val current =
-            requireNotNull(
-                VexLifeProdHomeFiles.observeExisting(
-                    home,
-                ),
-            ) {
-                "Conversation retirement lifecycle requires one current canonical VexLife Home"
-            }
-        return home to
-            current
-    }
-
-    private fun requireCurrentHomeIdentity(
-        current: VexLifeProdHomeFiles.Result,
-        homeRef: String,
-        deviceRef: String,
-        lineageRef: String,
-    ) {
-        require(
-            homeRef ==
-                current.manifest.homeRef &&
-                deviceRef ==
-                    current.manifest.currentDeviceRef &&
-                lineageRef ==
-                    current.manifest.currentCompanionLineageRef
-        ) {
-            "Conversation retirement lifecycle target differs from the current Home/lineage"
         }
     }
 

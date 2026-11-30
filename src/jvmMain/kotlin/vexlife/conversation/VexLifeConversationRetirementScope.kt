@@ -1,6 +1,7 @@
 package vexlife.conversation
 
 import java.nio.file.Path
+import kotlinx.serialization.Serializable
 import vexlife.continuity.VexLifeContinuity
 import vexlife.home.VexLifeProdHomeFiles
 
@@ -19,6 +20,7 @@ internal object VexLifeConversationRetirementScope {
     /**
      * Thread-local canonical coordinates only; retained Home/runtime/service substrate stays out.
      */
+    @Serializable
     data class CanonicalSources(
         val conversationRoot: String,
         val contextRoot: String,
@@ -26,6 +28,7 @@ internal object VexLifeConversationRetirementScope {
         val dailyMemoryRoot: String,
     )
 
+    @Serializable
     data class Current(
         val homeIdentity: VexLifeContinuity.HomeIdentity,
         val address: VexLifeConversationRetirementFamily.Address,
