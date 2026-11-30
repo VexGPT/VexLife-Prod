@@ -311,31 +311,9 @@ internal class VexLifePromptPreparation(
                 return
             }
         val validation =
-            Validation(
+            currentValidation(
                 runtime = runtime,
-                leadingMessage =
-                    prefix.messages.singleOrNull(),
-                foundationalFieldRef =
-                    prefix.foundationalField
-                        ?.fieldRef,
-                foundationalFieldVersion =
-                    prefix.foundationalField
-                        ?.fieldVersion,
-                foundationalBodySha256 =
-                    prefix.foundationalField
-                        ?.bodySha256,
-                contextProfileRef =
-                    prefix.contextProfileRef,
-                contextProfileFingerprint =
-                    prefix.contextProfileFingerprint,
-                memoryContextRef =
-                    prefix.memoryContextRef,
-                memoryContextFingerprint =
-                    prefix.memoryContextFingerprint,
-                capabilityRequestsAdmitted =
-                    prefix.capabilityRequestsAdmitted,
-                providerNativeTools =
-                    prefix.providerNativeTools,
+                prefix = prefix,
             )
         val activeBinding =
             when (
@@ -406,6 +384,41 @@ internal class VexLifePromptPreparation(
             ->
                 false
         }
+
+    /**
+     * Whether PREPARING still belongs to the exact current Product prefix.
+     *
+     * This is read-only projection support. A stale prior-Conversation preparation must never be
+     * surfaced as current merely because its worker is still alive.
+     */
+    internal fun exactCurrentPreparationPending(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+    ): Boolean {
+        val preparing =
+            state.get() as?
+                State.Preparing
+                ?: return false
+        val currentPrefixProvider =
+            prefixProvider.get()
+                ?: return false
+        val prefix =
+            runCatching {
+                currentPrefixProvider.current(
+                    runtime,
+                )
+            }
+                .getOrNull()
+                ?: return false
+        return mismatchReason(
+            binding = preparing.binding,
+            validation =
+                currentValidation(
+                    runtime = runtime,
+                    prefix = prefix,
+                ),
+        ) ==
+            null
+    }
 
     /** Preparation formation is best-effort; failure never controls Product availability. */
     internal fun failBeforeStart(
@@ -1011,6 +1024,37 @@ internal class VexLifePromptPreparation(
         )
         attempt.cancellation.request()
     }
+
+    private fun currentValidation(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+        prefix: DirectPromptContext.ProviderPreparationPrefix,
+    ): Validation =
+        Validation(
+            runtime = runtime,
+            leadingMessage =
+                prefix.messages.singleOrNull(),
+            foundationalFieldRef =
+                prefix.foundationalField
+                    ?.fieldRef,
+            foundationalFieldVersion =
+                prefix.foundationalField
+                    ?.fieldVersion,
+            foundationalBodySha256 =
+                prefix.foundationalField
+                    ?.bodySha256,
+            contextProfileRef =
+                prefix.contextProfileRef,
+            contextProfileFingerprint =
+                prefix.contextProfileFingerprint,
+            memoryContextRef =
+                prefix.memoryContextRef,
+            memoryContextFingerprint =
+                prefix.memoryContextFingerprint,
+            capabilityRequestsAdmitted =
+                prefix.capabilityRequestsAdmitted,
+            providerNativeTools =
+                prefix.providerNativeTools,
+        )
 
     private fun mismatchReason(
         binding: Binding,

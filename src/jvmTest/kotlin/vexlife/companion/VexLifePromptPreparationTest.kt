@@ -835,6 +835,103 @@ class VexLifePromptPreparationTest {
     }
 
     @Test
+    fun exactCurrentPreparationPendingRejectsAStalePriorConversationBinding() {
+        val runtime =
+            runtime(
+                "receipt.vexlife-prod.prompt-preparation.exact-pending",
+            )
+        val firstPrefix =
+            prefix()
+        val secondPrefix =
+            firstPrefix.copy(
+                memoryContextFingerprint =
+                    "c".repeat(
+                        64,
+                    ),
+            )
+        val currentPrefix =
+            AtomicReference(
+                firstPrefix,
+            )
+        val workerStarted =
+            CountDownLatch(
+                1,
+            )
+        val releaseWorker =
+            CountDownLatch(
+                1,
+            )
+        val executor =
+            Executors.newCachedThreadPool()
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        current,
+                        _,
+                        cancellation,
+                        ->
+                        workerStarted.countDown()
+                        while (
+                            !releaseWorker.await(
+                                10,
+                                TimeUnit.MILLISECONDS,
+                            )
+                        ) {
+                            cancellation.checkpoint()
+                        }
+                        performed(
+                            runtime = current,
+                            prefix = firstPrefix,
+                        )
+                    },
+            )
+
+        try {
+            preparation.attach(
+                executor = executor,
+                prefixProvider =
+                    VexLifePromptPreparation.PrefixProvider {
+                        currentPrefix.get()
+                    },
+            )
+            preparation.startCurrent(
+                runtime,
+            )
+            assertTrue(
+                workerStarted.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+            )
+            assertTrue(
+                preparation.exactCurrentPreparationPending(
+                    runtime,
+                ),
+                "the exact current PREPARING binding must remain human-projectable",
+            )
+
+            currentPrefix.set(
+                secondPrefix,
+            )
+            assertFalse(
+                preparation.exactCurrentPreparationPending(
+                    runtime,
+                ),
+                "a still-running prior-Conversation preparation must not project as current",
+            )
+        } finally {
+            releaseWorker.countDown()
+            preparation.close()
+            executor.shutdownNow()
+            executor.awaitTermination(
+                5,
+                TimeUnit.SECONDS,
+            )
+        }
+    }
+
+    @Test
     fun consumedGenerationCanRearmForANewRuntimeReceipt() {
         val firstRuntime =
             runtime(

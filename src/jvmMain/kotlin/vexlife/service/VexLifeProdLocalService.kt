@@ -3498,6 +3498,20 @@ class VexLifeProdLocalService private constructor(
                         ?.successorContextRequired
                 } ==
             true
+        val exactPreparationPending =
+            promptPreparation
+                ?.let {
+                    preparation ->
+                    runCatching {
+                        preparation.exactCurrentPreparationPending(
+                            currentQualifiedRuntimeEvidence(),
+                        )
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+                } ==
+                true
         val state =
             when {
                 promptCacheEntryLimit == null ->
@@ -3506,7 +3520,9 @@ class VexLifeProdLocalService private constructor(
                 promptCacheEntryLimit < 2 ->
                     VexLifeProdServiceContract.FollowUpReadinessLowerMemory
 
-                active != null ->
+                active !=
+                    null ||
+                    exactPreparationPending ->
                     VexLifeProdServiceContract.FollowUpReadinessPreparing
 
                 successorResetPending ->
