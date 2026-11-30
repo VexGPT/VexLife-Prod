@@ -227,6 +227,32 @@ Preserve:
 The exact set of "other customization" remains owner-inventory work. A file is not admitted merely
 because it lives under `config/`; its source owner must define what "factory default" means.
 
+### Delete one Conversation
+
+Human meaning:
+
+> Remove this whole Conversation and the VexLife-owned state that depends on it.
+
+This is admitted in the first lifecycle family because a whole Conversation is already one durable
+source boundary. It is not arbitrary message/range graph surgery.
+
+~~~text
+DELETE_ONE_CONVERSATION(threadRef)
+-> verify one current Conversation address
+-> plan dependency closure for that thread
+-> retire canonical Conversation + thread-owned Context/Score/Daily/continuity/index state
+-> reconcile cross-thread accepted Memory whose source bindings include that thread
+-> retire request-resource bindings and only unreferenced Product-owned attachment/projection bytes
+-> publish content-free RETIRED_BY_PERSON marker
+-> re-observe Archives / Memory / Vex Context
+~~~
+
+If the target is the currently selected Conversation, the coordinator must ensure another selected
+Conversation exists before completion. The exact formation/selection/retirement ordering is a recovery
+and atomicity question for the lifecycle owner; presentation must not fake a replacement.
+
+Hold deletion while the target has an active/unresolved Send or writer.
+
 ### Clear all Conversation history
 
 Human meaning:
