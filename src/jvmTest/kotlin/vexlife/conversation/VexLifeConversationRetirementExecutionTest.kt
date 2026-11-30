@@ -3,7 +3,6 @@ package vexlife.conversation
 import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,9 +39,6 @@ class VexLifeConversationRetirementExecutionTest {
                 channelRef =
                     "channel.retirement-execution.selected",
             )
-        val executor =
-            Executors.newSingleThreadExecutor()
-
         try {
             CanonicalVexLifeHomeFixture.form(
                 home = home,
@@ -87,7 +83,6 @@ class VexLifeConversationRetirementExecutionTest {
                     attachmentDraft =
                         VexLifeAttachmentDraftRuntime(),
                     executionGate = gate,
-                    executor = executor,
                     now = {
                         Instant.parse(
                             "2026-11-30T09:00:00Z",
@@ -184,7 +179,6 @@ class VexLifeConversationRetirementExecutionTest {
                 gate.observe(),
             )
         } finally {
-            executor.shutdownNow()
             parent
                 .toFile()
                 .deleteRecursively()
@@ -192,7 +186,7 @@ class VexLifeConversationRetirementExecutionTest {
     }
 
     @Test
-    fun busyExecutionAndPreWorkCancellationPerformNoRetirementEffect() {
+    fun busyExecutionAndCancellationAtFrontierBoundaryRemainRecoverySafe() {
         val parent =
             Files.createTempDirectory(
                 "vexlife-retirement-execution-cancel-",
@@ -216,13 +210,11 @@ class VexLifeConversationRetirementExecutionTest {
                 channelRef =
                     "channel.retirement-execution.cancel-selected",
             )
-        val executor =
-            Executors.newSingleThreadExecutor()
-        val workerEntered =
+        val frontierEntered =
             CountDownLatch(
                 1,
             )
-        val workerRelease =
+        val frontierRelease =
             CountDownLatch(
                 1,
             )
@@ -269,7 +261,20 @@ class VexLifeConversationRetirementExecutionTest {
                     attachmentDraft =
                         VexLifeAttachmentDraftRuntime(),
                     executionGate = gate,
-                    executor = executor,
+                    now = {
+                        frontierEntered.countDown()
+                        check(
+                            frontierRelease.await(
+                                10,
+                                TimeUnit.SECONDS,
+                            ),
+                        ) {
+                            "frontier-boundary cancellation test was not released"
+                        }
+                        Instant.parse(
+                            "2026-11-30T09:10:00Z",
+                        )
+                    },
                 )
             val busy =
                 execution.submitNonSelected(
@@ -286,20 +291,6 @@ class VexLifeConversationRetirementExecutionTest {
             )
             sendLease.close()
 
-            executor.submit {
-                workerEntered.countDown()
-                workerRelease.await(
-                    10,
-                    TimeUnit.SECONDS,
-                )
-            }
-            assertTrue(
-                workerEntered.await(
-                    5,
-                    TimeUnit.SECONDS,
-                ),
-            )
-
             val accepted =
                 execution.submitNonSelected(
                     address = target,
@@ -310,9 +301,17 @@ class VexLifeConversationRetirementExecutionTest {
                 ) as
                     VexLifeConversationRetirementExecution.Admission.Accepted
             assertTrue(
+                frontierEntered.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+                "retirement never reached the frontier-publication boundary",
+            )
+            assertTrue(
                 accepted.handle.requestCancel(),
             )
-            workerRelease.countDown()
+            frontierRelease.countDown()
+
             val cancelled =
                 accepted.handle.await(
                     20,
@@ -323,30 +322,76 @@ class VexLifeConversationRetirementExecutionTest {
                 cancelled.state,
             )
             assertEquals(
-                VexLifeConversationRetirementExecution.CompletedPhase.NONE,
+                VexLifeConversationRetirementExecution.CompletedPhase.FRONTIER_PUBLISHED,
                 cancelled.completedPhase,
             )
+            val marker =
+                assertNotNull(
+                    cancelled.markerOrNull,
+                )
+            val receipt =
+                assertNotNull(
+                    VexLifeConversationRetirementFrontier.readPlanReceipt(
+                        productHome = home,
+                        marker = marker,
+                    ),
+                )
             assertNull(
-                cancelled.markerOrNull,
-            )
-            assertNull(
-                VexLifeConversationRetirementFrontier.readCurrent(
-                    productHome = home,
-                    threadRef = target.threadRef,
-                ),
-            )
-            assertNotNull(
                 DirectConversationAddressDirectory.resolve(
                     productHome = home,
                     threadRef = target.threadRef,
                 ),
             )
+            val conversationRoot =
+                home.resolve(
+                    receipt.plan.scope.canonicalSources.conversationRoot,
+                )
+            assertTrue(
+                Files.isDirectory(
+                    conversationRoot,
+                ),
+                "cooperative cancellation after frontier publication must not interrupt payload quarantine",
+            )
+            assertNull(
+                gate.observe(),
+            )
+
+            val resumed =
+                execution.submitNonSelected(
+                    address = target,
+                    instanceRef =
+                        "instance.retirement-execution.resume-after-cancel",
+                    retirementRef =
+                        "retirement.conversation.execution.cancel",
+                ) as
+                    VexLifeConversationRetirementExecution.Admission.Accepted
+            val completed =
+                resumed.handle.await(
+                    20,
+                    TimeUnit.SECONDS,
+                )
+            assertEquals(
+                VexLifeConversationRetirementExecution.State.COMPLETED,
+                completed.state,
+            )
+            assertTrue(
+                completed.resumedFromFrontier,
+            )
+            assertEquals(
+                marker,
+                completed.markerOrNull,
+            )
+            assertFalse(
+                Files.exists(
+                    conversationRoot,
+                ),
+                "resumed retirement must complete the already-published payload quarantine",
+            )
             assertNull(
                 gate.observe(),
             )
         } finally {
-            workerRelease.countDown()
-            executor.shutdownNow()
+            frontierRelease.countDown()
             parent
                 .toFile()
                 .deleteRecursively()

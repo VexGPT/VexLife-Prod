@@ -65,6 +65,46 @@ class VexLifeConversationExecutionGateTest {
             gate.observe(),
         )
     }
+    @Test
+    fun sealingPreventsAClosingServiceFromAdmittingAnotherConversationEffect() {
+        val gate =
+            VexLifeConversationExecutionGate()
+        val active =
+            assertNotNull(
+                gate.tryAcquire(
+                    kind =
+                        VexLifeConversationExecutionGate.Kind.SEND,
+                    executionRef =
+                        "send.execution-gate.close.001",
+                ),
+            )
+        assertEquals(
+            active.observed,
+            gate.stopAccepting(),
+        )
+
+        active.close()
+        assertNull(
+            gate.observe(),
+        )
+        assertNull(
+            gate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.SEND,
+                executionRef =
+                    "send.execution-gate.close.002",
+            ),
+        )
+        assertNull(
+            gate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.RETIREMENT,
+                executionRef =
+                    "retirement.execution-gate.close.001",
+            ),
+        )
+    }
+
 }
 
 // [VXG RealForever]

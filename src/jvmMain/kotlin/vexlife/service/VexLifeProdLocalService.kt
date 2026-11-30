@@ -2295,6 +2295,9 @@ class VexLifeProdLocalService private constructor(
             frameHost.origin
 
     override fun close() {
+        val activeConversationExecutionAtClose =
+            conversationExecutionGate.stopAccepting()
+
         runCatching { promptPreparation?.close() }
         runCatching { vexLabs.close() }
         runCatching { diagnostics.close() }
@@ -2330,12 +2333,12 @@ class VexLifeProdLocalService private constructor(
             0,
         )
         frameHost.close()
-        val activeTurnBlocksRuntimeRelinquish =
-            activeTurn.get() !=
+        val activeConversationExecutionBlocksRuntimeRelinquish =
+            activeConversationExecutionAtClose !=
                 null
         executor.shutdownNow()
         val runtimeReleaseRelinquished =
-            !activeTurnBlocksRuntimeRelinquish &&
+            !activeConversationExecutionBlocksRuntimeRelinquish &&
                 runCatching {
                     runtimeSessionRelinquishForRestart
                         ?.invoke() ==

@@ -775,6 +775,146 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun serviceCloseNeverRelinquishesRuntimeWhileANonStreamingSendOwnsExecution() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-runtime-relinquish-bulk-send-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val entered =
+            CountDownLatch(
+                1,
+            )
+        val release =
+            CountDownLatch(
+                1,
+            )
+        var runtimeCloseCount =
+            0
+        var relinquishCount =
+            0
+        var service: VexLifeProdLocalService? =
+            null
+        var requestThread: Thread? =
+            null
+        var closed =
+            false
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            service =
+                VexLifeProdLocalService.startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            entered.countDown()
+                            release.await(
+                                10,
+                                TimeUnit.SECONDS,
+                            )
+                            error(
+                                "bulk-send close test intentionally ends without a completed turn",
+                            )
+                        },
+                    runtimeSessionClose = {
+                        runtimeCloseCount +=
+                            1
+                    },
+                    runtimeSessionRelinquishForRestart = {
+                        relinquishCount +=
+                            1
+                        true
+                    },
+                )
+            val current =
+                requireNotNull(
+                    service,
+                )
+            requestThread =
+                Thread(
+                    {
+                        runCatching {
+                            postJson(
+                                origin = current.origin,
+                                path =
+                                    VexLifeProdServiceContract.ConversationSendPath,
+                                body =
+                                    json.encodeToString(
+                                        VexLifeProdServiceContract.SendRequest(
+                                            idempotencyKey =
+                                                "send.vexlife-prod.runtime-handoff.bulk.001",
+                                            content =
+                                                "Keep this bulk Send active while service close is tested.",
+                                        ),
+                                    ),
+                            )
+                        }
+                    },
+                    "runtime-handoff-bulk-send-test",
+                )
+                    .also(
+                        Thread::start,
+                    )
+
+            assertTrue(
+                entered.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+                "bulk human turn never reached the turn executor",
+            )
+
+            current.close()
+            closed =
+                true
+
+            assertEquals(
+                0,
+                relinquishCount,
+                "restart handoff must not be consulted while any Conversation execution lease is active",
+            )
+            assertEquals(
+                1,
+                runtimeCloseCount,
+                "active bulk Send keeps ordinary runtime release fail-closed",
+            )
+        } finally {
+            release.countDown()
+            requestThread
+                ?.join(
+                    5_000L,
+                )
+            if (
+                !closed
+            ) {
+                runCatching {
+                    service
+                        ?.close()
+                }
+            }
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun serviceCloseNeverRelinquishesRuntimeWhileAHumanTurnIsActive() {
         val parent =
             Files.createTempDirectory(

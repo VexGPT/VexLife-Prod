@@ -2,9 +2,7 @@ package vexlife.conversation
 
 import java.nio.file.Path
 import java.time.Instant
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Future
-import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
@@ -21,7 +19,6 @@ internal class VexLifeConversationRetirementExecution(
     private val productHome: Path,
     private val attachmentDraft: VexLifeAttachmentDraftRuntime,
     private val executionGate: VexLifeConversationExecutionGate,
-    private val executor: ExecutorService,
     private val now: () -> Instant = Instant::now,
     private val monotonicNanos: () -> Long = System::nanoTime,
 ) {
@@ -82,11 +79,11 @@ internal class VexLifeConversationRetirementExecution(
     class Handle internal constructor(
         val retirementRef: String,
         private val cancellationRequested: AtomicBoolean,
-        private val future: Future<Result>,
+        private val completion: CompletableFuture<Result>,
     ) {
         fun requestCancel(): Boolean {
             if (
-                future.isDone
+                completion.isDone
             ) {
                 return false
             }
@@ -100,13 +97,13 @@ internal class VexLifeConversationRetirementExecution(
             timeout: Long,
             unit: TimeUnit,
         ): Result =
-            future.get(
+            completion.get(
                 timeout,
                 unit,
             )
 
         fun completed(): Boolean =
-            future.isDone
+            completion.isDone
     }
 
     fun submitNonSelected(
@@ -137,33 +134,55 @@ internal class VexLifeConversationRetirementExecution(
                 false,
             )
 
-        return try {
-            val future =
-                executor.submit<Result> {
-                    lease.use {
-                        execute(
-                            address = address,
-                            instanceRef = instanceRef,
-                            retirementRef = retirementRef,
-                            cancellationRequested = cancellationRequested,
-                        )
+        val completion =
+            CompletableFuture<Result>()
+        val worker =
+            Thread(
+                {
+                    runCatching {
+                        lease.use {
+                            execute(
+                                address = address,
+                                instanceRef = instanceRef,
+                                retirementRef = retirementRef,
+                                cancellationRequested = cancellationRequested,
+                            )
+                        }
                     }
+                        .onSuccess(
+                            completion::complete,
+                        )
+                        .onFailure(
+                            completion::completeExceptionally,
+                        )
+                },
+                "vexlife-conversation-retirement-" +
+                    retirementRef.takeLast(
+                        32,
+                    ),
+            )
+                .apply {
+                    isDaemon =
+                        false
                 }
+
+        return try {
+            worker.start()
             Admission.Accepted(
                 Handle(
                     retirementRef = retirementRef,
                     cancellationRequested = cancellationRequested,
-                    future = future,
+                    completion = completion,
                 ),
             )
         } catch (
-            _: RejectedExecutionException,
+            _: RuntimeException,
         ) {
             lease.close()
             Admission.Held(
                 activeOrNull = null,
                 reason =
-                    "RETIREMENT_EXECUTOR_NOT_ACCEPTING_WORK",
+                    "RETIREMENT_WORKER_NOT_STARTED",
             )
         }
     }
@@ -198,9 +217,7 @@ internal class VexLifeConversationRetirementExecution(
             null
 
         fun cancelled(): Boolean =
-            cancellationRequested.get() ||
-                Thread.currentThread()
-                    .isInterrupted
+            cancellationRequested.get()
 
         fun timing(): Timing =
             Timing(

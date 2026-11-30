@@ -24,6 +24,11 @@ internal class VexLifeConversationExecutionGate {
         val executionRef: String,
     )
 
+    private val accepting =
+        AtomicBoolean(
+            true,
+        )
+
     private val active =
         AtomicReference<Lease?>(
             null,
@@ -66,6 +71,12 @@ internal class VexLifeConversationExecutionGate {
         ) {
             "Conversation execution requires one non-blank execution ref"
         }
+        if (
+            !accepting.get()
+        ) {
+            return null
+        }
+
         val lease =
             Lease(
                 Active(
@@ -73,16 +84,36 @@ internal class VexLifeConversationExecutionGate {
                     executionRef = executionRef,
                 ),
             )
-        return if (
-            active.compareAndSet(
+        if (
+            !active.compareAndSet(
                 null,
                 lease,
             )
         ) {
-            lease
-        } else {
-            null
+            return null
         }
+
+        if (
+            accepting.get()
+        ) {
+            return lease
+        }
+
+        lease.close()
+        return null
+    }
+
+    /**
+     * Permanently seals this service-local execution gate against new Conversation effects.
+     *
+     * A caller that races with sealing either became the exact active lease before the seal and is
+     * returned by this observation, or observes the seal before returning and releases itself.
+     */
+    fun stopAccepting(): Active? {
+        accepting.set(
+            false,
+        )
+        return observe()
     }
 
     fun observe(): Active? =
