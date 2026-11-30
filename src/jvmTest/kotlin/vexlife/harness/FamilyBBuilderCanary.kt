@@ -708,18 +708,42 @@ object FamilyBBuilderCanary {
                     text = HumanOutcome,
                 )
 
-                var formContinuation =
-                    0
-                while (
-                    formContinuation <
-                        MaximumFormContinuationTurns &&
-                    !turns
+                fun formOutcomeComplete(): Boolean =
+                    turns
                         .flatMap(
                             TurnRecord::testDispositions,
                         )
                         .contains(
                             VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        ) &&
+                        inventory(
+                            workspace,
                         )
+                            .files
+                            .any {
+                                element ->
+                                element
+                                    .jsonObject
+                                    .getValue(
+                                        "path",
+                                    )
+                                    .jsonPrimitive
+                                    .content
+                                    .substringAfterLast(
+                                        '/',
+                                    )
+                                    .lowercase()
+                                    .startsWith(
+                                        "readme",
+                                    )
+                            }
+
+                var formContinuation =
+                    0
+                while (
+                    formContinuation <
+                        MaximumFormContinuationTurns &&
+                    !formOutcomeComplete()
                 ) {
                     send(
                         phase = "FORM_ONLY_BUILD",
