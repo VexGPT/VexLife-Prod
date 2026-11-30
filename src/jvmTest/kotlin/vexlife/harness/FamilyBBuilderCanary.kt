@@ -3311,105 +3311,199 @@ object FamilyBBuilderCanary {
             }
     }
 
-    private fun testDispositions(
-        result: DirectCompanionTurn.Result,
-    ): List<String> {
-        val known =
-            listOf(
-                VexLifeWorkspaceJavaTest.DispositionTestPassed,
-                VexLifeWorkspaceJavaTest.DispositionCompileFailed,
-                VexLifeWorkspaceJavaTest.DispositionTestFailed,
-                VexLifeWorkspaceJavaTest.DispositionSourceChanged,
-                VexLifeWorkspaceJavaTest.DispositionTimeout,
-                VexLifeWorkspaceJavaTest.DispositionHostFailed,
-            )
+    private val KnownWorkspaceTestDispositions =
+        setOf(
+            VexLifeWorkspaceJavaTest.DispositionTestPassed,
+            VexLifeWorkspaceJavaTest.DispositionCompileFailed,
+            VexLifeWorkspaceJavaTest.DispositionTestFailed,
+            VexLifeWorkspaceJavaTest.DispositionSourceChanged,
+            VexLifeWorkspaceJavaTest.DispositionTimeout,
+            VexLifeWorkspaceJavaTest.DispositionHostFailed,
+        )
+
+    internal fun testDispositionsFromProviderRequestBody(
+        requestBody: String,
+    ): Set<String> {
+        val requestObject =
+            runCatching {
+                Json.parseToJsonElement(
+                    requestBody,
+                )
+                    .jsonObject
+            }
+                .getOrNull()
+                ?: return emptySet()
+        val messages =
+            requestObject[
+                "messages",
+            ] as?
+                JsonArray
+                ?: return emptySet()
         val observed =
             linkedSetOf<String>()
 
-        result.providerRequests.forEach {
-            request ->
-            val requestObject =
-                runCatching {
-                    Json.parseToJsonElement(
-                        request.requestBody,
-                    )
-                        .jsonObject
-                }
-                    .getOrNull()
-            val messages =
-                requestObject
-                    ?.get(
-                        "messages",
-                    ) as?
-                    JsonArray
-            messages
-                ?.forEach {
-                    element ->
-                    val message =
-                        element as?
-                            JsonObject
-                            ?: return@forEach
-                    val role =
-                        message[
-                            "role",
-                        ]
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                    if (
-                        role ==
-                        "tool"
-                    ) {
-                        val content =
-                            message[
-                                "content",
-                            ]
-                                ?.jsonPrimitive
-                                ?.contentOrNull
-                                ?: return@forEach
-                        val toolResult =
-                            runCatching {
-                                Json.parseToJsonElement(
-                                    content,
-                                )
-                                    .jsonObject
-                            }
-                                .getOrNull()
-                        val disposition =
-                            toolResult
-                                ?.get(
-                                    "metadata",
-                                )
-                                ?.jsonObject
-                                ?.get(
-                                    "disposition",
-                                )
-                                ?.jsonPrimitive
-                                ?.contentOrNull
-                        if (
-                            disposition in
-                            known
-                        ) {
-                            observed +=
-                                requireNotNull(
-                                    disposition,
-                                )
-                        }
-                    }
-                }
+        messages.forEachIndexed {
+            index,
+            element,
+            ->
+            val message =
+                element as?
+                    JsonObject
+                    ?: return@forEachIndexed
+            val role =
+                message[
+                    "role",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+            val content =
+                message[
+                    "content",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: return@forEachIndexed
 
-            known
-                .filter {
-                    request.requestBody.contains(
-                        it,
+            if (
+                role ==
+                    "tool"
+            ) {
+                val toolResult =
+                    runCatching {
+                        Json.parseToJsonElement(
+                            content,
+                        )
+                            .jsonObject
+                    }
+                        .getOrNull()
+                toolResult
+                    ?.get(
+                        "metadata",
                     )
-                }
-                .forEach(
+                    ?.jsonObject
+                    ?.get(
+                        "disposition",
+                    )
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.takeIf(
+                        KnownWorkspaceTestDispositions::contains,
+                    )
+                    ?.let(
+                        observed::add,
+                    )
+                return@forEachIndexed
+            }
+
+            if (
+                role !=
+                    "user" ||
+                index ==
+                    0
+            ) {
+                return@forEachIndexed
+            }
+
+            val prior =
+                messages[
+                    index -
+                        1
+                ] as?
+                    JsonObject
+                    ?: return@forEachIndexed
+            if (
+                prior[
+                    "role",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull !=
+                "assistant"
+            ) {
+                return@forEachIndexed
+            }
+            val priorContent =
+                prior[
+                    "content",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: return@forEachIndexed
+            val parsedRequest =
+                VexLifeCapabilityRequest.parseOrNull(
+                    priorContent,
+                ) as?
+                    VexLifeCapabilityRequest.Parsed.Request
+                    ?: return@forEachIndexed
+            if (
+                parsedRequest.call.capability !=
+                    VexLifeWorkspaceJavaTestDefinitions.Handle ||
+                parsedRequest.call.action !=
+                    "test"
+            ) {
+                return@forEachIndexed
+            }
+
+            canonicalCapabilityResultDisposition(
+                content,
+            )
+                ?.takeIf(
+                    KnownWorkspaceTestDispositions::contains,
+                )
+                ?.let(
                     observed::add,
                 )
         }
 
-        return observed.toList()
+        return observed
     }
+
+    private fun canonicalCapabilityResultDisposition(
+        content: String,
+    ): String? {
+        val lines =
+            content
+                .lineSequence()
+                .toList()
+        if (
+            lines.firstOrNull() !=
+            VexLifeCapabilityRequest.ResultHeader
+        ) {
+            return null
+        }
+        val metadata =
+            lines
+                .getOrNull(
+                    2,
+                )
+                ?.let {
+                    encoded ->
+                    runCatching {
+                        Json.parseToJsonElement(
+                            encoded,
+                        )
+                            .jsonObject
+                    }
+                        .getOrNull()
+                }
+                ?: return null
+        return metadata[
+            "disposition",
+        ]
+            ?.jsonPrimitive
+            ?.contentOrNull
+    }
+
+    private fun testDispositions(
+        result: DirectCompanionTurn.Result,
+    ): List<String> =
+        result.providerRequests
+            .flatMap {
+                request ->
+                testDispositionsFromProviderRequestBody(
+                    request.requestBody,
+                )
+            }
+            .distinct()
 
     private fun turnJson(
         record: TurnRecord,

@@ -1,0 +1,113 @@
+package vexlife.harness
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeWorkspaceJavaTest
+
+class FamilyBBuilderCanaryEvidenceTest {
+    @Test
+    fun ordinaryProviderVisibleTextCannotPromoteWorkspaceTestPass() {
+        val body =
+            providerBody(
+                "user" to
+                    "The words TEST_PASSED appear here, but this is ordinary Conversation text.",
+                "assistant" to
+                    "I can also say TEST_PASSED without machine evidence.",
+            )
+
+        assertFalse(
+            FamilyBBuilderCanary
+                .testDispositionsFromProviderRequestBody(
+                    body,
+                )
+                .contains(
+                    VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                ),
+        )
+    }
+
+    @Test
+    fun canonicalTextControlWorkspaceTestResultOwnsDispositionEvidence() {
+        val body =
+            providerBody(
+                "assistant" to
+                    (
+                        VexLifeCapabilityRequest.RequestHeader +
+                            "\n" +
+                            """{"capability":"workspace-test","action":"test","arguments":{"source":"source.vexlife-prod.folder.sha256.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sources":["Task.java","TaskTest.java"],"testClass":"TaskTest"}}"""
+                    ),
+                "user" to
+                    (
+                        VexLifeCapabilityRequest.ResultHeader +
+                            "\n" +
+                            "The host performed your request; this is what came back. It is not a message from the person.\n" +
+                            """{"request":"1","reachBoundary":"EXCHANGE_HEADROOM","state":"RETURNED","disposition":"TEST_PASSED"}""" +
+                            "\n<<<CONTENT\nThe bounded workspace Java test completed and passed.\nCONTENT>>>"
+                    ),
+            )
+
+        assertEquals(
+            setOf(
+                VexLifeWorkspaceJavaTest.DispositionTestPassed,
+            ),
+            FamilyBBuilderCanary
+                .testDispositionsFromProviderRequestBody(
+                    body,
+                ),
+        )
+    }
+
+    @Test
+    fun nativeToolMetadataDispositionRemainsMachineEvidence() {
+        val body =
+            providerBody(
+                "tool" to
+                    """{"metadata":{"disposition":"TEST_FAILED"}}""",
+            )
+
+        assertTrue(
+            FamilyBBuilderCanary
+                .testDispositionsFromProviderRequestBody(
+                    body,
+                )
+                .contains(
+                    VexLifeWorkspaceJavaTest.DispositionTestFailed,
+                ),
+        )
+    }
+
+    private fun providerBody(
+        vararg messages: Pair<String, String>,
+    ): String =
+        buildJsonObject {
+            put(
+                "messages",
+                buildJsonArray {
+                    messages.forEach {
+                        (role, content) ->
+                        add(
+                            buildJsonObject {
+                                put(
+                                    "role",
+                                    role,
+                                )
+                                put(
+                                    "content",
+                                    content,
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        }
+            .toString()
+}
+
+// [VXG RealForever]
