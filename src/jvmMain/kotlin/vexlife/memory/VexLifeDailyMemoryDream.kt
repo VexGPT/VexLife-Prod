@@ -25,6 +25,7 @@ import vexlife.contract.VexDurableContractFile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.filesystem.VexOwnedPath
 import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /** Deterministic manual G03 memory-only Daily Dream over a validated Product Memory frontier. */
 object VexLifeDailyMemoryDream {
@@ -99,22 +100,27 @@ object VexLifeDailyMemoryDream {
         val home: Path,
         val path: Path,
         val lease: WriterLease,
+        val ownerLease: VexExclusiveFileLease.Held,
     ) : AutoCloseable {
         override fun close() {
-            val current =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
-                        ownedRoot = home,
-                        path = path,
-                    ),
-                ) {
-                    "Daily Dream writer lease disappeared before release"
+            try {
+                val current =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = path,
+                        ),
+                    ) {
+                        "Daily Dream writer lease disappeared before release"
+                    }
+                require(current == lease && leaseSha256(current) == current.leaseSha256) {
+                    "Daily Dream writer lease changed before release"
                 }
-            require(current == lease && leaseSha256(current) == current.leaseSha256) {
-                "Daily Dream writer lease changed before release"
-            }
-            require(Files.deleteIfExists(path)) {
-                "Daily Dream writer lease could not be released"
+                require(Files.deleteIfExists(path)) {
+                    "Daily Dream writer lease could not be released"
+                }
+            } finally {
+                ownerLease.close()
             }
         }
     }
@@ -614,6 +620,26 @@ object VexLifeDailyMemoryDream {
         }
     }
 
+    internal fun retirementOwnerLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "Daily Memory Dream Vex Home",
+            )
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/daily-memory-dream-owner-locks/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                ".lock",
+        )
+    }
+
     internal fun retirementWriterLockPath(
         productHome: Path,
         lineageRef: String,
@@ -640,13 +666,28 @@ object VexLifeDailyMemoryDream {
         frontier: VexLifeCurrentMemoryReader.DreamSourceFrontier,
         invocation: Invocation,
     ): HeldWriter {
-        val lock = root.resolve("writer.lock")
-        VexLifeConversationRetirementFrontier.requireNotRetired(
-            productHome = home,
-            threadRef = frontier.threadRef,
+        val ownerLock =
+            retirementOwnerLockPath(
+                productHome = home,
+                lineageRef = frontier.companionLineageRef,
+                threadRef = frontier.threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
         )
-        VexOwnedPath.ensureParent(home, lock)
-        val core =
+        val ownerLease =
+            VexExclusiveFileLease.acquire(
+                ownerLock,
+            )
+        try {
+            VexLifeConversationRetirementFrontier.requireNotRetired(
+                productHome = home,
+                threadRef = frontier.threadRef,
+            )
+            val lock = root.resolve("writer.lock")
+            VexOwnedPath.ensureParent(home, lock)
+            val core =
             WriterLeaseCore(
                 schemaVersion = WriterSchema,
                 companionLineageRef = frontier.companionLineageRef,
@@ -694,7 +735,18 @@ object VexLifeDailyMemoryDream {
             }
             error("DREAM_WRITER_CONFLICT: another Daily Dream writer is active or unverifiable")
         }
-        return HeldWriter(home = home, path = lock, lease = lease)
+            return HeldWriter(
+                home = home,
+                path = lock,
+                lease = lease,
+                ownerLease = ownerLease,
+            )
+        } catch (
+            error: Exception,
+        ) {
+            ownerLease.close()
+            throw error
+        }
     }
 
     private fun requireExpectedSources(
