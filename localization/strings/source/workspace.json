@@ -36830,5 +36830,365 @@
       "workspace.browser",
       "workspace.conversation"
     ]
+  },
+  "workspace.label.context-source-another-conversation": {
+    "strings": {
+      "en": {
+        "text": "Another conversation"
+      },
+      "ar": {
+        "text": "محادثة أخرى"
+      },
+      "de": {
+        "text": "Andere Unterhaltung"
+      },
+      "es": {
+        "text": "Otra conversación"
+      },
+      "fr": {
+        "text": "Une autre conversation"
+      },
+      "hi": {
+        "text": "दूसरी बातचीत"
+      },
+      "ja": {
+        "text": "別の会話"
+      },
+      "ko": {
+        "text": "다른 대화"
+      },
+      "pt": {
+        "text": "Outra conversa"
+      },
+      "zh": {
+        "text": "其他对话"
+      },
+      "zh-Hant": {
+        "text": "其他對話"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-another-conversation-one": {
+    "strings": {
+      "en": {
+        "text": "Vex reopened 1 exact message from another conversation for this reply."
+      },
+      "ar": {
+        "text": "أعاد Vex فتح رسالة واحدة مطابقة من محادثة أخرى لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort 1 exakte Nachricht aus einer anderen Unterhaltung erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex volvió a abrir 1 mensaje exacto de otra conversación para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex a rouvert 1 message exact provenant d’une autre conversation pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए दूसरी बातचीत से 1 सटीक संदेश फिर से खोला।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために、別の会話から正確なメッセージを 1 件再び開きました。"
+      },
+      "ko": {
+        "text": "Vex가 이 답변을 위해 다른 대화에서 정확한 메시지 1개를 다시 열었습니다."
+      },
+      "pt": {
+        "text": "O Vex reabriu 1 mensagem exata de outra conversa para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 为此回复从其他对话中重新打开了 1 条确切消息。"
+      },
+      "zh-Hant": {
+        "text": "Vex 為此回覆從其他對話中重新開啟了 1 則確切訊息。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-another-conversation-many": {
+    "strings": {
+      "en": {
+        "text": "Vex reopened {count} exact messages from earlier conversations for this reply."
+      },
+      "ar": {
+        "text": "أعاد Vex فتح {count} رسائل مطابقة من محادثات سابقة لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort {count} exakte Nachrichten aus früheren Unterhaltungen erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex volvió a abrir {count} mensajes exactos de conversaciones anteriores para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex a rouvert {count} messages exacts provenant de conversations antérieures pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए पिछली बातचीत से {count} सटीक संदेश फिर से खोले।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために、以前の会話から正確なメッセージを {count} 件再び開きました。"
+      },
+      "ko": {
+        "text": "Vex가 이 답변을 위해 이전 대화에서 정확한 메시지 {count}개를 다시 열었습니다."
+      },
+      "pt": {
+        "text": "O Vex reabriu {count} mensagens exatas de conversas anteriores para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 为此回复从较早的对话中重新打开了 {count} 条确切消息。"
+      },
+      "zh-Hant": {
+        "text": "Vex 為此回覆從較早的對話中重新開啟了 {count} 則確切訊息。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.context-source-partial": {
+    "strings": {
+      "en": {
+        "text": "Historical source incomplete"
+      },
+      "ar": {
+        "text": "المصدر التاريخي غير مكتمل"
+      },
+      "de": {
+        "text": "Historische Quelle unvollständig"
+      },
+      "es": {
+        "text": "Fuente histórica incompleta"
+      },
+      "fr": {
+        "text": "Source historique incomplète"
+      },
+      "hi": {
+        "text": "ऐतिहासिक स्रोत अधूरा"
+      },
+      "ja": {
+        "text": "履歴ソースが不完全"
+      },
+      "ko": {
+        "text": "과거 소스가 불완전함"
+      },
+      "pt": {
+        "text": "Fonte histórica incompleta"
+      },
+      "zh": {
+        "text": "历史来源不完整"
+      },
+      "zh-Hant": {
+        "text": "歷史來源不完整"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-partial": {
+    "strings": {
+      "en": {
+        "text": "Vex used the exact source it could reopen, but additional conversation terrain remained unresolved. This was not treated as proof that nothing else exists."
+      },
+      "ar": {
+        "text": "استخدم Vex المصدر الدقيق الذي استطاع إعادة فتحه، لكن بقيت أجزاء إضافية من سجل المحادثات غير محسومة. ولم يُعامل ذلك كدليل على عدم وجود شيء آخر."
+      },
+      "de": {
+        "text": "Vex verwendete die exakte Quelle, die erneut geöffnet werden konnte, doch weitere Unterhaltungsteile blieben ungeklärt. Das wurde nicht als Beweis dafür behandelt, dass nichts Weiteres existiert."
+      },
+      "es": {
+        "text": "Vex usó la fuente exacta que pudo volver a abrir, pero quedó terreno adicional de conversaciones sin resolver. Esto no se trató como prueba de que no exista nada más."
+      },
+      "fr": {
+        "text": "Vex a utilisé la source exacte qu’il a pu rouvrir, mais d’autres éléments de conversation sont restés non résolus. Cela n’a pas été considéré comme la preuve qu’il n’existe rien d’autre."
+      },
+      "hi": {
+        "text": "Vex ने वह सटीक स्रोत उपयोग किया जिसे वह फिर से खोल सका, लेकिन अतिरिक्त बातचीत क्षेत्र अनसुलझा रहा। इसे इस बात का प्रमाण नहीं माना गया कि और कुछ मौजूद नहीं है।"
+      },
+      "ja": {
+        "text": "Vex は再び開けた正確なソースを使いましたが、追加の会話領域は未解決のままでした。それを「他には何もない」ことの証拠としては扱っていません。"
+      },
+      "ko": {
+        "text": "Vex는 다시 열 수 있었던 정확한 소스를 사용했지만 추가 대화 영역은 아직 해결되지 않았습니다. 이를 다른 것이 존재하지 않는다는 증거로 취급하지 않았습니다."
+      },
+      "pt": {
+        "text": "O Vex usou a fonte exata que conseguiu reabrir, mas partes adicionais das conversas permaneceram sem resolução. Isso não foi tratado como prova de que nada mais existe."
+      },
+      "zh": {
+        "text": "Vex 使用了能够重新打开的确切来源，但仍有其他对话区域尚未解析。这不会被当作“没有其他内容存在”的证明。"
+      },
+      "zh-Hant": {
+        "text": "Vex 使用了能夠重新開啟的確切來源，但仍有其他對話區域尚未解析。這不會被當作「沒有其他內容存在」的證明。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.context-source-not-found": {
+    "strings": {
+      "en": {
+        "text": "No other conversation source used"
+      },
+      "ar": {
+        "text": "لم يُستخدم مصدر من محادثة أخرى"
+      },
+      "de": {
+        "text": "Keine andere Unterhaltung als Quelle verwendet"
+      },
+      "es": {
+        "text": "No se usó otra conversación como fuente"
+      },
+      "fr": {
+        "text": "Aucune autre conversation utilisée comme source"
+      },
+      "hi": {
+        "text": "किसी अन्य बातचीत स्रोत का उपयोग नहीं हुआ"
+      },
+      "ja": {
+        "text": "他の会話ソースは使用されませんでした"
+      },
+      "ko": {
+        "text": "다른 대화 소스를 사용하지 않음"
+      },
+      "pt": {
+        "text": "Nenhuma outra conversa foi usada como fonte"
+      },
+      "zh": {
+        "text": "未使用其他对话来源"
+      },
+      "zh-Hant": {
+        "text": "未使用其他對話來源"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-not-found": {
+    "strings": {
+      "en": {
+        "text": "Vex did not reopen exact historical Conversation source for this reply."
+      },
+      "ar": {
+        "text": "لم يُعد Vex فتح مصدر تاريخي دقيق من Conversation لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort keine exakte historische Conversation-Quelle erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex no volvió a abrir una fuente histórica exacta de Conversation para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex n’a pas rouvert de source historique exacte de Conversation pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए कोई सटीक ऐतिहासिक Conversation स्रोत फिर से नहीं खोला।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために正確な履歴 Conversation ソースを再び開きませんでした。"
+      },
+      "ko": {
+        "text": "Vex는 이 답변을 위해 정확한 과거 Conversation 소스를 다시 열지 않았습니다."
+      },
+      "pt": {
+        "text": "O Vex não reabriu uma fonte histórica exata de Conversation para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 没有为此回复重新打开确切的历史 Conversation 来源。"
+      },
+      "zh-Hant": {
+        "text": "Vex 沒有為此回覆重新開啟確切的歷史 Conversation 來源。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-memory-cross-thread-one": {
+    "strings": {
+      "en": {
+        "text": "1 accepted Memory statement from another conversation contributed to this reply."
+      },
+      "ar": {
+        "text": "ساهمت عبارة Memory واحدة مقبولة من محادثة أخرى في هذا الرد."
+      },
+      "de": {
+        "text": "1 akzeptierte Memory-Aussage aus einer anderen Unterhaltung trug zu dieser Antwort bei."
+      },
+      "es": {
+        "text": "1 declaración de Memory aceptada de otra conversación contribuyó a esta respuesta."
+      },
+      "fr": {
+        "text": "1 déclaration de Memory acceptée provenant d’une autre conversation a contribué à cette réponse."
+      },
+      "hi": {
+        "text": "दूसरी बातचीत से 1 स्वीकृत Memory कथन ने इस जवाब में योगदान दिया।"
+      },
+      "ja": {
+        "text": "別の会話からの承認済み Memory 文 1 件がこの返信に寄与しました。"
+      },
+      "ko": {
+        "text": "다른 대화의 승인된 Memory 문장 1개가 이 답변에 기여했습니다."
+      },
+      "pt": {
+        "text": "1 afirmação de Memory aceita de outra conversa contribuiu para esta resposta."
+      },
+      "zh": {
+        "text": "来自其他对话的 1 条已接受 Memory 陈述参与了此回复。"
+      },
+      "zh-Hant": {
+        "text": "來自其他對話的 1 則已接受 Memory 陳述參與了此回覆。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-memory-cross-thread-many": {
+    "strings": {
+      "en": {
+        "text": "{count} accepted Memory statements from other conversations contributed to this reply."
+      },
+      "ar": {
+        "text": "ساهمت {count} عبارات Memory مقبولة من محادثات أخرى في هذا الرد."
+      },
+      "de": {
+        "text": "{count} akzeptierte Memory-Aussagen aus anderen Unterhaltungen trugen zu dieser Antwort bei."
+      },
+      "es": {
+        "text": "{count} declaraciones de Memory aceptadas de otras conversaciones contribuyeron a esta respuesta."
+      },
+      "fr": {
+        "text": "{count} déclarations de Memory acceptées provenant d’autres conversations ont contribué à cette réponse."
+      },
+      "hi": {
+        "text": "अन्य बातचीत से {count} स्वीकृत Memory कथनों ने इस जवाब में योगदान दिया।"
+      },
+      "ja": {
+        "text": "他の会話からの承認済み Memory 文 {count} 件がこの返信に寄与しました。"
+      },
+      "ko": {
+        "text": "다른 대화의 승인된 Memory 문장 {count}개가 이 답변에 기여했습니다."
+      },
+      "pt": {
+        "text": "{count} afirmações de Memory aceitas de outras conversas contribuíram para esta resposta."
+      },
+      "zh": {
+        "text": "来自其他对话的 {count} 条已接受 Memory 陈述参与了此回复。"
+      },
+      "zh-Hant": {
+        "text": "來自其他對話的 {count} 則已接受 Memory 陳述參與了此回覆。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
   }
 }
