@@ -3791,13 +3791,18 @@ class VexLifeProdLocalService private constructor(
                     control =
                         control,
                 )
-            promptPreparation
-                ?.refreshCurrent(
-                    runtime =
-                        currentQualifiedRuntimeEvidence(),
-                    reasonRef =
-                        "CONVERSATION_NAVIGATION",
-                )
+            // Conversation selection is already authoritative at this point. Prompt Preparation is
+            // best-effort acceleration only; a stale/slow/uncurrent preparation must never turn a
+            // realized navigation into an HTTP failure that leaves presentation behind Product truth.
+            runCatching {
+                promptPreparation
+                    ?.refreshCurrent(
+                        runtime =
+                            currentQualifiedRuntimeEvidence(),
+                        reasonRef =
+                            "CONVERSATION_NAVIGATION",
+                    )
+            }
             respondJson(
                 exchange = exchange,
                 status = 200,
