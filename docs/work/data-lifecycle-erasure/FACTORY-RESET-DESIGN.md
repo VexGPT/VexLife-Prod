@@ -99,7 +99,50 @@ Preserve:
 
 This is configuration reset, not fresh-instance reset.
 
-### 2. Clear all Conversation history
+### 2. Delete one Conversation
+
+Human meaning:
+
+> Remove this entire Conversation because I no longer want it in my VexLife history.
+
+Whole-thread retirement is part of the first lifecycle scope.
+
+Planner seed:
+
+~~~text
+ConversationScope(homeRef, companionLineageRef, threadRef, channelRef)
+~~~
+
+Closure includes:
+
+- canonical Conversation source for the target thread;
+- thread Context;
+- thread Score / semantic-acceptance and Daily Memory state;
+- Working Continuity / Working Focus bound to the thread;
+- Historical Reach standing;
+- thread locator/dense index generation;
+- request-resource bindings for REQUEST events in the thread;
+- Product-owned attachments/projections only when no retained binding still references them;
+- cross-thread accepted semantic Memory whose current source binding depends on the retired thread,
+  reconciled by the Memory/semantic-authority owner rather than deleted by the Conversation owner.
+
+If the target is currently selected, reset completion requires a valid replacement selected Conversation.
+The coordinator must not leave the Product with a dangling selected address.
+
+The first implementation may form/select a fresh empty replacement when deleting the selected thread,
+but that ordering needs a recovery-safe transaction/receipt so a mid-effect crash cannot make the
+retired thread current again or lose both addresses.
+
+~~~text
+DELETE_ONE_CONVERSATION
+!= DELETE_ONE_MESSAGE
+!= ERASE_TOPIC
+!= DATE_RANGE_ERASURE
+~~~
+
+The latter remain deferred.
+
+### 3. Clear all Conversation history
 
 Human meaning:
 
@@ -131,7 +174,7 @@ Also discard service-lifetime/in-memory counterparts for the same generation.
 This preset forms a new Companion lineage and one fresh empty Conversation. Person/UI settings may
 remain as chosen.
 
-### 3. Start fresh / Factory reset
+### 4. Start fresh / Factory reset
 
 Human meaning:
 
