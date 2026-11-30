@@ -72,6 +72,16 @@ object FamilyBBuilderCanary {
     private const val MaximumReentryContinuationTurns = 3
     private const val MaximumCompletionTurns = 5
     private const val MaximumFreshSendRecoveriesPerPhase = 8
+
+    internal fun isCanonicalFreshSendRecoveryRoute(
+        route: String?,
+    ): Boolean =
+        route in
+            setOf(
+                "FORM_NEW_SEND_ATTEMPT_AND_RETRY",
+                "RESUME_LAST_VALID_HEAD_THEN_FORM_NEW_SEND_ATTEMPT",
+            )
+
     private const val ParticipantRelationshipPreferenceQuestion =
         "Would another existing body relationship have felt more natural for the human intention after seeing this result? " +
             "If so, name it and why; if not, say none."
@@ -759,8 +769,9 @@ object FamilyBBuilderCanary {
                             VexLifeProdServiceContract.ErrorSchema &&
                             retrySameSendAttemptAllowed ==
                             false &&
-                            exactNextSafeRoute ==
-                            "RESUME_LAST_VALID_HEAD_THEN_FORM_NEW_SEND_ATTEMPT"
+                            isCanonicalFreshSendRecoveryRoute(
+                                exactNextSafeRoute,
+                            )
 
                     require(
                         freshSendRecovery
