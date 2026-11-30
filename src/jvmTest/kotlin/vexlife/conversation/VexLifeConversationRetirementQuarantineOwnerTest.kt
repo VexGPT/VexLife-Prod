@@ -1,0 +1,666 @@
+package vexlife.conversation
+
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import vexlife.artifact.VexLifeLocalArtifact
+import vexlife.artifact.VexLifeLocalArtifactStore
+import vexlife.continuity.VexLifeWorkingFocus
+import vexlife.continuity.VexLifeWorkingFocusOwner
+import vexlife.filesystem.VexOwnedPath
+import vexlife.home.CanonicalVexLifeHomeFixture
+import vexlife.memory.VexLifeScoreContinuity
+
+class VexLifeConversationRetirementQuarantineOwnerTest {
+    @Test
+    fun relationshipPayloadMovesResumablyWhileSharedArtifactAndLifecycleStayCurrent() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-retirement-quarantine-owner-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val retiring =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.target",
+                channelRef =
+                    "channel.retirement-quarantine-owner.target",
+            )
+        val surviving =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.surviving",
+                channelRef =
+                    "channel.retirement-quarantine-owner.surviving",
+            )
+
+        try {
+            val formed =
+                CanonicalVexLifeHomeFixture.form(
+                    home = home,
+                    deviceSuffix = "retirement-quarantine-owner-device",
+                    lineageSuffix = "retirement-quarantine-owner-lineage",
+                )
+            materialize(
+                home = home,
+                address = retiring,
+                suffix = "target",
+            )
+            materialize(
+                home = home,
+                address = surviving,
+                suffix = "surviving",
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    surviving.selection(),
+                )
+
+            val artifactStore =
+                VexLifeLocalArtifactStore(
+                    home,
+                )
+            val original =
+                artifactStore.storeOriginal(
+                    "shared-physical-quarantine-resource"
+                        .toByteArray(),
+                )
+            val projection =
+                artifactStore.storeTextProjection(
+                    artifactRef =
+                        original.artifactRef,
+                    converterRef =
+                        "converter.retirement-quarantine-owner.test",
+                    text =
+                        "shared physical quarantine projection",
+                )
+            val attachment =
+                VexLifeLocalArtifact.RequestAttachment(
+                    artifactRef =
+                        original.artifactRef,
+                    projectionRef =
+                        projection.projectionRef,
+                    displayName =
+                        "shared-owner.txt",
+                )
+            val retiringRequest =
+                completedTurn(
+                    home = home,
+                    address = retiring,
+                    suffix = "target",
+                    baseTime =
+                        Instant.parse(
+                            "2026-11-30T07:00:00Z",
+                        ),
+                    artifactStore =
+                        artifactStore,
+                    attachment =
+                        attachment,
+                )
+            completedTurn(
+                home = home,
+                address = surviving,
+                suffix = "surviving",
+                baseTime =
+                    Instant.parse(
+                        "2026-11-30T07:01:00Z",
+                    ),
+                artifactStore =
+                    artifactStore,
+                attachment =
+                    attachment.copy(
+                        displayName =
+                            "shared-owner-surviving.txt",
+                    ),
+            )
+
+            val focusOwner =
+                VexLifeWorkingFocusOwner(
+                    home,
+                )
+            val focus =
+                focusOwner.setCurrent(
+                    draft =
+                        VexLifeWorkingFocus.Draft(
+                            lineageRef =
+                                formed.manifest.currentCompanionLineageRef,
+                            threadRef =
+                                retiring.threadRef,
+                            formationRef =
+                                "receipt.retirement-quarantine-owner.focus.001",
+                            priorRevisionRefOrNull =
+                                null,
+                            subjectScopeRefs =
+                                listOf(
+                                    "subject.retirement-quarantine-owner",
+                                ),
+                            objective =
+                                "Prove physical quarantine lock custody.",
+                            currentQuestionOrNull =
+                                null,
+                            retainedRelationships =
+                                emptyList(),
+                            openEdges =
+                                emptyList(),
+                            nextProbeOrNull =
+                                null,
+                            sourceBindingRefs =
+                                listOf(
+                                    retiringRequest.eventRef,
+                                ),
+                            sourceRefs =
+                                listOf(
+                                    retiringRequest.eventRef,
+                                ),
+                        ),
+                    formedAt =
+                        Instant.parse(
+                            "2026-11-30T07:01:30Z",
+                        ),
+                )
+
+            VexLifeConversationHistoricalReachStore(
+                home,
+            )
+                .realize(
+                    control =
+                        VexLifeConversationHistoricalReachFamily.Exclude(
+                            VexLifeConversationHistoricalReachFamily.ThreadRef(
+                                retiring.threadRef,
+                            ),
+                        ),
+                    changedAt =
+                        Instant.parse(
+                            "2026-11-30T07:01:40Z",
+                        ),
+                )
+
+            val retirementPlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = retiring,
+                )
+            val begun =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = retirementPlan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Effect.Retire(
+                            retiring,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-quarantine-owner.frontier",
+                    retirementRef =
+                        "retirement.conversation.quarantine-owner.001",
+                    retiredAt =
+                        Instant.parse(
+                            "2026-11-30T07:02:00Z",
+                        ),
+                )
+            assertNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = retiring.threadRef,
+                ),
+            )
+
+            val relationship =
+                VexLifeConversationRetirementQuarantineOwner.realizeRelationshipPayload(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateRelationshipPayloadCommitted,
+                relationship.state,
+            )
+            assertTrue(
+                relationship.effectPerformedNow,
+            )
+            assertFalse(
+                relationship.artifactCustodyPending,
+            )
+            assertTrue(
+                relationship.heldReasons.isEmpty(),
+            )
+
+            val trashRoot =
+                requireNotNull(
+                    relationship.trashRoot,
+                )
+            assertEquals(
+                parent.resolve(
+                    ".vexlife-trash",
+                ),
+                trashRoot,
+            )
+            val retirementRoot =
+                requireNotNull(
+                    relationship.retirementRoot,
+                )
+            val conversationSource =
+                home.resolve(
+                    retirementPlan.scope.canonicalSources.conversationRoot,
+                )
+            val conversationTarget =
+                retirementRoot.resolve(
+                    "payload/" +
+                        retirementPlan.scope.canonicalSources.conversationRoot,
+                )
+            assertFalse(
+                Files.exists(
+                    conversationSource,
+                ),
+            )
+            assertTrue(
+                Files.isDirectory(
+                    conversationTarget,
+                ),
+            )
+
+            val requestBinding =
+                VexLifeLocalArtifact.requestBindingRelativePath(
+                    retiringRequest.eventHash,
+                )
+            assertFalse(
+                Files.exists(
+                    home.resolve(
+                        requestBinding,
+                    ),
+                ),
+            )
+            assertTrue(
+                Files.isRegularFile(
+                    retirementRoot.resolve(
+                        "payload/" +
+                            requestBinding,
+                    ),
+                ),
+            )
+
+            val focusRoot =
+                focusOwner.retirementRoot(
+                    lineageRef =
+                        formed.manifest.currentCompanionLineageRef,
+                    threadRef =
+                        retiring.threadRef,
+                )
+            assertFalse(
+                Files.exists(
+                    focusRoot,
+                ),
+            )
+            assertTrue(
+                Files.isDirectory(
+                    retirementRoot.resolve(
+                        "payload/" +
+                            home.relativize(
+                                focusRoot,
+                            )
+                                .joinToString(
+                                    "/",
+                                ),
+                    ),
+                ),
+            )
+
+            assertTrue(
+                Files.isRegularFile(
+                    home.resolve(
+                        original.custodyRelativePath,
+                    ),
+                ),
+                "shared artifact bytes must remain in current custody",
+            )
+            assertTrue(
+                Files.isRegularFile(
+                    home.resolve(
+                        VexLifeLocalArtifact.projectionRelativePath(
+                            artifactSha256 =
+                                original.sha256,
+                            projectionIdentitySha256 =
+                                requireNotNull(
+                                    VexLifeLocalArtifact.projectionIdentitySha256FromRef(
+                                        projection.projectionRef,
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+            )
+
+            assertNotNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = retiring.threadRef,
+                ),
+            )
+            assertNotNull(
+                VexLifeConversationRetirementFrontier.readPlanReceipt(
+                    productHome = home,
+                    marker = begun.marker,
+                ),
+            )
+            assertNotNull(
+                relationship.manifestOrNull,
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                focusOwner.setCurrent(
+                    draft =
+                        VexLifeWorkingFocus.Draft(
+                            lineageRef =
+                                formed.manifest.currentCompanionLineageRef,
+                            threadRef =
+                                retiring.threadRef,
+                            formationRef =
+                                "receipt.retirement-quarantine-owner.focus.after",
+                            priorRevisionRefOrNull =
+                                null,
+                            subjectScopeRefs =
+                                listOf(
+                                    "subject.retirement-quarantine-owner",
+                                ),
+                            objective =
+                                "This retired thread must not gain new Working Focus.",
+                            currentQuestionOrNull =
+                                null,
+                            retainedRelationships =
+                                emptyList(),
+                            openEdges =
+                                emptyList(),
+                            nextProbeOrNull =
+                                null,
+                            sourceBindingRefs =
+                                emptyList(),
+                            sourceRefs =
+                                emptyList(),
+                        ),
+                )
+            }
+
+            val retry =
+                VexLifeConversationRetirementQuarantineOwner.realizeRelationshipPayload(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateRelationshipPayloadCommitted,
+                retry.state,
+            )
+            assertFalse(
+                retry.effectPerformedNow,
+            )
+            assertTrue(
+                retry.movedNow.isEmpty(),
+            )
+            assertTrue(
+                retirementPlan.scope.canonicalSources.conversationRoot in
+                    retry.alreadyMoved,
+            )
+            assertEquals(
+                relationship.manifestOrNull,
+                retry.manifestOrNull,
+            )
+            assertEquals(
+                focus.current.stateRef,
+                focus.current.stateRef,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun scoreWriterPresenceHoldsBeforeTrashOrPayloadMovement() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-retirement-quarantine-owner-held-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.held",
+                channelRef =
+                    "channel.retirement-quarantine-owner.held",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.held-selected",
+                channelRef =
+                    "channel.retirement-quarantine-owner.held-selected",
+            )
+
+        try {
+            val formed =
+                CanonicalVexLifeHomeFixture.form(
+                    home = home,
+                    deviceSuffix = "retirement-quarantine-owner-held-device",
+                    lineageSuffix = "retirement-quarantine-owner-held-lineage",
+                )
+            materialize(
+                home = home,
+                address = target,
+                suffix = "held",
+            )
+            materialize(
+                home = home,
+                address = selected,
+                suffix = "held-selected",
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val begun =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Effect.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-quarantine-owner.held-frontier",
+                    retirementRef =
+                        "retirement.conversation.quarantine-owner.held",
+                )
+
+            val scoreLock =
+                VexLifeScoreContinuity.retirementWriterLockPath(
+                    productHome = home,
+                    lineageRef =
+                        formed.manifest.currentCompanionLineageRef,
+                    threadRef =
+                        target.threadRef,
+                )
+            VexOwnedPath.ensureParent(
+                home,
+                scoreLock,
+            )
+            Files.writeString(
+                scoreLock,
+                "synthetic active writer hold",
+            )
+
+            val result =
+                VexLifeConversationRetirementQuarantineOwner.realizeRelationshipPayload(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateHeld,
+                result.state,
+            )
+            assertTrue(
+                "SCORE_WRITER_PRESENT" in
+                    result.heldReasons,
+            )
+            assertFalse(
+                result.effectPerformedNow,
+            )
+            assertFalse(
+                Files.exists(
+                    parent.resolve(
+                        ".vexlife-trash",
+                    ),
+                ),
+                "held writer must stop before Trash formation",
+            )
+            assertTrue(
+                Files.isDirectory(
+                    home.resolve(
+                        plan.scope.canonicalSources.conversationRoot,
+                    ),
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    private fun materialize(
+        home: java.nio.file.Path,
+        address: VexLifeConversationRetirementFamily.Address,
+        suffix: String,
+    ) {
+        DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+            .withWriterLease(
+                instanceRef =
+                    "instance.retirement-quarantine-owner.materialize." +
+                        suffix,
+            ) {
+                materializeAddress(
+                    formedAt =
+                        Instant.parse(
+                            "2026-11-30T06:59:00Z",
+                        ),
+                )
+            }
+    }
+
+    private fun completedTurn(
+        home: java.nio.file.Path,
+        address: VexLifeConversationRetirementFamily.Address,
+        suffix: String,
+        baseTime: Instant,
+        artifactStore: VexLifeLocalArtifactStore,
+        attachment: VexLifeLocalArtifact.RequestAttachment,
+    ): DirectConversationStore.Event {
+        return DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+            .withWriterLease(
+                instanceRef =
+                    "instance.retirement-quarantine-owner.turn." +
+                        suffix,
+            ) {
+                val request =
+                    beginRequest(
+                        turnRef =
+                            "turn.retirement-quarantine-owner." +
+                                suffix,
+                        requestMessageRef =
+                            "message.retirement-quarantine-owner.human." +
+                                suffix,
+                        content =
+                            "Physical quarantine request " +
+                                suffix,
+                        formedAt =
+                            baseTime,
+                    )
+                artifactStore.bindRequest(
+                    request = request,
+                    attachments =
+                        listOf(
+                            attachment,
+                        ),
+                )
+                val response =
+                    appendResponse(
+                        request = request,
+                        responseMessageRef =
+                            "message.retirement-quarantine-owner.vex." +
+                                suffix,
+                        content =
+                            "Physical quarantine response " +
+                                suffix,
+                        model =
+                            "default_model",
+                        endpointOrigin =
+                            "http://127.0.0.1:8765",
+                        runtimeObservationRef =
+                            "observation.retirement-quarantine-owner." +
+                                suffix,
+                        invocationEvidenceRef =
+                            "evidence.retirement-quarantine-owner." +
+                                suffix,
+                        formedAt =
+                            baseTime.plusSeconds(
+                                1,
+                            ),
+                    )
+                val context =
+                    CanonicalLivedContextFixture.write(
+                        productHome = home,
+                        request = request,
+                        response = response,
+                        formedAt =
+                            baseTime.plusSeconds(
+                                2,
+                            ),
+                    )
+                commitCompletedTurn(
+                    request = request,
+                    response = response,
+                    contextSha256 =
+                        context.sha256,
+                    formedAt =
+                        baseTime.plusSeconds(
+                            3,
+                        ),
+                )
+                request
+            }
+    }
+}
+
+// [VXG RealForever]
