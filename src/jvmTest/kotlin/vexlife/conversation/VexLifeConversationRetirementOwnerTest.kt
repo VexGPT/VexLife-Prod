@@ -103,7 +103,7 @@ class VexLifeConversationRetirementOwnerTest {
             )
 
             val effect =
-                VexLifeConversationRetirementFamily.Retire(
+                VexLifeConversationRetirementFamily.Effect.Retire(
                     retiring,
                 )
             val first =
@@ -151,11 +151,11 @@ class VexLifeConversationRetirementOwnerTest {
             )
             assertEquals(
                 plan.scope.canonicalSources.conversationRoot,
-                first.planReceipt.canonicalSources.conversationRoot,
+                first.planReceipt.plan.scope.canonicalSources.conversationRoot,
             )
             assertEquals(
                 plan.requestResources.size,
-                first.planReceipt.requestResources.size,
+                first.planReceipt.plan.requestResources.size,
             )
             assertEquals(
                 first.planReceipt,
@@ -442,7 +442,7 @@ class VexLifeConversationRetirementOwnerTest {
                     productHome = home,
                     plan = selectedPlan,
                     effect =
-                        VexLifeConversationRetirementFamily.Retire(
+                        VexLifeConversationRetirementFamily.Effect.Retire(
                             target,
                         ),
                     runtimeTurnState =
@@ -496,7 +496,7 @@ class VexLifeConversationRetirementOwnerTest {
                     productHome = home,
                     plan = nonSelectedPlan,
                     effect =
-                        VexLifeConversationRetirementFamily.Retire(
+                        VexLifeConversationRetirementFamily.Effect.Retire(
                             target,
                         ),
                     runtimeTurnState =
@@ -603,7 +603,7 @@ class VexLifeConversationRetirementOwnerTest {
                     productHome = home,
                     plan = stale,
                     effect =
-                        VexLifeConversationRetirementFamily.Retire(
+                        VexLifeConversationRetirementFamily.Effect.Retire(
                             target,
                         ),
                     runtimeTurnState =
