@@ -575,6 +575,92 @@ must not make them appear active where their relationship is not lawful.
 If a proposed UX cannot be expressed without one of those changes, stop and split the semantic
 evolution from this refinement rather than hiding it inside presentation code.
 
+## Implementation checkpoint — U1 through U5 source candidate
+
+Current implementation head before executable/lived proof:
+
+~~~text
+090b038c6d9a6660eddc48fe8b82bd5c373cd820
+~~~
+
+The refinement has now crossed the planned presentation slices without moving semantic owners:
+
+- **U1 — keyed copy / accessible names:** dedicated New/Switch words and Control-bound data keys;
+- **U2 — selected / busy / fresh state:** Current Conversation labeling, Product-effect pending status,
+  and a bounded fresh-Conversation explanation;
+- **U3 — Archives / Historical Reach:** raw thread refs are secondary evidence, while ALLOW/EXCLUDE is
+  manifested as "Use in other conversations" with On/Off and an explicit non-delete explanation;
+- **U4 — Vex Context provenance:** current Conversation, exact historical Conversation source,
+  accepted cross-thread Memory, PARTIAL, and NOT_FOUND are human-first; exact refs remain available
+  under evidence disclosure;
+- **U5 — responsive/accessibility:** focus-visible navigation, minimum target floors, narrow
+  Companion-region layout, retained aria-busy/live status, and icon-only New keeps its keyed name.
+
+### VexArchitecture circuit crosswalk
+
+This implementation follows the current VexArchitecture owner questions rather than treating HTML/JS
+placement as authority:
+
+~~~text
+human intention
+-> ConversationNavigationFamily / ConversationHistoricalReachFamily Control
+-> rightful Product realization
+-> returned ConversationNavigation / Context projection
+-> VexWeb element identity
+-> browser manifestation
+-> exact evidence remains inspectable
+~~~
+
+The renderer carries only short-lived presentation facts required to manifest an admitted effect
+(e.g. switch/start/reach currently in flight). It does not persist selected Conversation truth,
+Historical Reach standing, Memory acceptance, source nomination, or Send custody.
+
+~~~text
+PRESENTATION_PENDING != PRODUCT_STATE
+DISPLAY_LABEL != SEMANTIC_IDENTITY
+ARCHIVES_ROW != CONVERSATION_OWNER
+VEX_CONTEXT_SUMMARY != SOURCE_OWNER
+
+Control
+-> rightful owner
+-> returned projection
+-> presentation
+
+never
+
+presentation
+-> direct foreign Effect / Store mutation
+~~~
+
+This is the same VexArchitecture relationship used by the stable body and live demonstration:
+presentation is a bounded UI membrane over already-owned truth, while Controls return through the
+rightful owner and exact evidence stays available without becoming the first human layer.
+
+### U6 disposition
+
+The optional read-only projection enrichment is **not currently earned**. The existing
+`ConversationAddressProjection` already carries enough lawful data for the first human identity
+pass (selected standing + formed time), and the renderer can demote raw refs without creating another
+title/activity store.
+
+Do not add last-activity, topic title, message count, or a persisted presentation identity merely to
+complete the numbered sequence. Reopen U6 only if lived comparison shows a concrete legibility gap
+that the existing projection cannot answer truthfully.
+
+### Current proof boundary
+
+The source candidate has static transformation/integrity checks and focused renderer regression
+coverage authored, but this checkpoint does **not** claim:
+
+- Gradle/JVM/browser proof passed;
+- generated-currentness passed;
+- SourceOwner PASS;
+- lived Product acceptance;
+- Independent Assurance;
+- READY or merge.
+
+Those remain the pre-merge proof path.
+
 ## Proof / acceptance plan
 
 ### Deterministic source floor
