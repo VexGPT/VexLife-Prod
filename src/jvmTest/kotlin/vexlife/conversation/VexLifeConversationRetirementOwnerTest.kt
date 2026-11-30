@@ -1,0 +1,565 @@
+package vexlife.conversation
+
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import vexlife.home.CanonicalVexLifeHomeFixture
+
+class VexLifeConversationRetirementOwnerTest {
+    @Test
+    fun nonSelectedReadyIdleConversationPublishesMonotonicFrontierBeforePayloadMovement() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-conversation-retirement-owner-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val retiring =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.target",
+                channelRef =
+                    "channel.retirement-owner.target",
+            )
+        val surviving =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.surviving",
+                channelRef =
+                    "channel.retirement-owner.surviving",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-owner-device",
+                lineageSuffix = "retirement-owner-lineage",
+            )
+            materialize(
+                home = home,
+                address = retiring,
+                instanceRef =
+                    "instance.retirement-owner.target.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:00:00Z",
+                    ),
+            )
+            materialize(
+                home = home,
+                address = surviving,
+                instanceRef =
+                    "instance.retirement-owner.surviving.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:00:01Z",
+                    ),
+            )
+            completeTurn(
+                home = home,
+                address = retiring,
+                suffix = "target",
+                baseTime =
+                    Instant.parse(
+                        "2026-11-30T05:01:00Z",
+                    ),
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    surviving.selection(),
+                )
+
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = retiring,
+                )
+            assertFalse(
+                plan.scope.selected,
+            )
+            assertEquals(
+                "IDLE",
+                plan.writerCustody.state,
+            )
+            val conversationRoot =
+                home.resolve(
+                    plan.scope.canonicalSources.conversationRoot,
+                )
+            assertTrue(
+                Files.isDirectory(
+                    conversationRoot,
+                ),
+            )
+
+            val effect =
+                VexLifeConversationRetirementFamily.Retire(
+                    retiring,
+                )
+            val first =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect = effect,
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-owner.frontier",
+                    retirementRef =
+                        "retirement.conversation.target.001",
+                    retiredAt =
+                        Instant.parse(
+                            "2026-11-30T05:02:00Z",
+                        ),
+                )
+
+            assertEquals(
+                VexLifeConversationRetirementOwner.StatePublished,
+                first.state,
+            )
+            assertTrue(
+                first.effectPerformedNow,
+            )
+            assertEquals(
+                VexLifeConversationRetirementFrontier.TruthClass,
+                first.marker.truthClass,
+            )
+            assertFalse(
+                first.marker.contentAvailable,
+            )
+            assertEquals(
+                plan.scope.currentConversationHeadSha256,
+                first.marker.sourceConversationHeadSha256,
+            )
+            assertTrue(
+                Files.isDirectory(
+                    conversationRoot,
+                ),
+                "frontier publication must not pretend quarantine payload movement already happened",
+            )
+            assertNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = retiring.threadRef,
+                ),
+            )
+            assertTrue(
+                DirectConversationAddressDirectory
+                    .list(
+                        home,
+                    )
+                    .none {
+                        it.threadRef ==
+                            retiring.threadRef
+                    },
+            )
+            assertNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = surviving.threadRef,
+                ),
+            )
+            assertFailsWith<IllegalArgumentException> {
+                DirectConversationStore(
+                    productHome = home,
+                    threadRef = retiring.threadRef,
+                    channelRef = retiring.channelRef,
+                )
+                    .current()
+            }
+
+            val second =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect = effect,
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Active(
+                            VexLifeConversationTurnFamily.Attempt(
+                                "attempt.unrelated.after-frontier",
+                            ),
+                        ),
+                    instanceRef =
+                        "instance.retirement-owner.retry",
+                    retirementRef =
+                        "retirement.conversation.target.001",
+                    retiredAt =
+                        Instant.parse(
+                            "2026-11-30T05:03:00Z",
+                        ),
+                )
+            assertEquals(
+                VexLifeConversationRetirementOwner.StateAlreadyPublished,
+                second.state,
+            )
+            assertFalse(
+                second.effectPerformedNow,
+            )
+            assertEquals(
+                first.marker,
+                second.marker,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun selectedOrRuntimeBusyConversationCannotPublishFrontier() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-conversation-retirement-owner-held-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.held",
+                channelRef =
+                    "channel.retirement-owner.held",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-owner-held-device",
+                lineageSuffix = "retirement-owner-held-lineage",
+            )
+            materialize(
+                home = home,
+                address = target,
+                instanceRef =
+                    "instance.retirement-owner.held.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:10:00Z",
+                    ),
+            )
+
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    target.selection(),
+                )
+            val selectedPlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            assertTrue(
+                selectedPlan.scope.selected,
+            )
+            assertFailsWith<IllegalArgumentException> {
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = selectedPlan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-owner.held.selected",
+                    retirementRef =
+                        "retirement.conversation.held.selected",
+                )
+            }
+            assertNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+
+            val other =
+                VexLifeConversationRetirementFamily.Address(
+                    threadRef =
+                        "thread.retirement-owner.other",
+                    channelRef =
+                        "channel.retirement-owner.other",
+                )
+            materialize(
+                home = home,
+                address = other,
+                instanceRef =
+                    "instance.retirement-owner.other.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:10:01Z",
+                    ),
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    other.selection(),
+                )
+            val nonSelectedPlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            assertFalse(
+                nonSelectedPlan.scope.selected,
+            )
+            assertFailsWith<IllegalArgumentException> {
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = nonSelectedPlan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Active(
+                            VexLifeConversationTurnFamily.Attempt(
+                                "attempt.retirement-owner.busy",
+                            ),
+                        ),
+                    instanceRef =
+                        "instance.retirement-owner.held.runtime",
+                    retirementRef =
+                        "retirement.conversation.held.runtime",
+                )
+            }
+            assertNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun stalePlanCannotPublishFrontier() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-conversation-retirement-owner-stale-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.stale",
+                channelRef =
+                    "channel.retirement-owner.stale",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.stale-selected",
+                channelRef =
+                    "channel.retirement-owner.stale-selected",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-owner-stale-device",
+                lineageSuffix = "retirement-owner-stale-lineage",
+            )
+            materialize(
+                home = home,
+                address = target,
+                instanceRef =
+                    "instance.retirement-owner.stale.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:20:00Z",
+                    ),
+            )
+            materialize(
+                home = home,
+                address = selected,
+                instanceRef =
+                    "instance.retirement-owner.stale-selected.materialize",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:20:01Z",
+                    ),
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+
+            val stale =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            completeTurn(
+                home = home,
+                address = target,
+                suffix = "stale-advance",
+                baseTime =
+                    Instant.parse(
+                        "2026-11-30T05:21:00Z",
+                    ),
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = stale,
+                    effect =
+                        VexLifeConversationRetirementFamily.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-owner.stale.frontier",
+                    retirementRef =
+                        "retirement.conversation.stale.001",
+                )
+            }
+            assertNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+            assertNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    private fun materialize(
+        home: java.nio.file.Path,
+        address: VexLifeConversationRetirementFamily.Address,
+        instanceRef: String,
+        formedAt: Instant,
+    ) {
+        DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+            .withWriterLease(
+                instanceRef =
+                    instanceRef,
+            ) {
+                materializeAddress(
+                    formedAt =
+                        formedAt,
+                )
+            }
+    }
+
+    private fun completeTurn(
+        home: java.nio.file.Path,
+        address: VexLifeConversationRetirementFamily.Address,
+        suffix: String,
+        baseTime: Instant,
+    ) {
+        DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+            .withWriterLease(
+                instanceRef =
+                    "instance.retirement-owner.turn." +
+                        suffix,
+            ) {
+                val request =
+                    beginRequest(
+                        turnRef =
+                            "turn.retirement-owner." +
+                                suffix,
+                        requestMessageRef =
+                            "message.retirement-owner.human." +
+                                suffix,
+                        content =
+                            "Retirement owner request " +
+                                suffix,
+                        formedAt =
+                            baseTime,
+                    )
+                val response =
+                    appendResponse(
+                        request = request,
+                        responseMessageRef =
+                            "message.retirement-owner.vex." +
+                                suffix,
+                        content =
+                            "Retirement owner response " +
+                                suffix,
+                        model =
+                            "default_model",
+                        endpointOrigin =
+                            "http://127.0.0.1:8765",
+                        runtimeObservationRef =
+                            "observation.vexlife-prod.retirement-owner." +
+                                suffix,
+                        invocationEvidenceRef =
+                            "evidence.vexlife-prod.retirement-owner." +
+                                suffix,
+                        formedAt =
+                            baseTime.plusSeconds(
+                                1,
+                            ),
+                    )
+                val context =
+                    CanonicalLivedContextFixture.write(
+                        productHome = home,
+                        request = request,
+                        response = response,
+                        formedAt =
+                            baseTime.plusSeconds(
+                                2,
+                            ),
+                    )
+                commitCompletedTurn(
+                    request = request,
+                    response = response,
+                    contextSha256 =
+                        context.sha256,
+                    formedAt =
+                        baseTime.plusSeconds(
+                            3,
+                        ),
+                )
+            }
+    }
+}
+
+// [VXG RealForever]
