@@ -37393,5 +37393,287 @@
     "surfaces": [
       "workspace.browser"
     ]
+  },
+  "workspace.button.conversation-options": {
+    "strings": {
+      "en": {
+        "text": "Conversation options"
+      },
+      "ar": {
+        "text": "خيارات المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltungsoptionen"
+      },
+      "es": {
+        "text": "Opciones de conversación"
+      },
+      "fr": {
+        "text": "Options de conversation"
+      },
+      "hi": {
+        "text": "बातचीत के विकल्प"
+      },
+      "ja": {
+        "text": "会話のオプション"
+      },
+      "ko": {
+        "text": "대화 옵션"
+      },
+      "pt": {
+        "text": "Opções da conversa"
+      },
+      "zh": {
+        "text": "对话选项"
+      },
+      "zh-Hant": {
+        "text": "對話選項"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-rename": {
+    "strings": {
+      "en": {
+        "text": "Rename conversation"
+      },
+      "ar": {
+        "text": "إعادة تسمية المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltung umbenennen"
+      },
+      "es": {
+        "text": "Cambiar nombre de la conversación"
+      },
+      "fr": {
+        "text": "Renommer la conversation"
+      },
+      "hi": {
+        "text": "बातचीत का नाम बदलें"
+      },
+      "ja": {
+        "text": "会話の名前を変更"
+      },
+      "ko": {
+        "text": "대화 이름 바꾸기"
+      },
+      "pt": {
+        "text": "Renomear conversa"
+      },
+      "zh": {
+        "text": "重命名对话"
+      },
+      "zh-Hant": {
+        "text": "重新命名對話"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-title:control:RENAME"
+  },
+  "workspace.button.conversation-title-clear": {
+    "strings": {
+      "en": {
+        "text": "Use date and time"
+      },
+      "ar": {
+        "text": "استخدام التاريخ والوقت"
+      },
+      "de": {
+        "text": "Datum und Uhrzeit verwenden"
+      },
+      "es": {
+        "text": "Usar fecha y hora"
+      },
+      "fr": {
+        "text": "Utiliser la date et l’heure"
+      },
+      "hi": {
+        "text": "तारीख और समय का उपयोग करें"
+      },
+      "ja": {
+        "text": "日時を使用"
+      },
+      "ko": {
+        "text": "날짜와 시간 사용"
+      },
+      "pt": {
+        "text": "Usar data e hora"
+      },
+      "zh": {
+        "text": "使用日期和时间"
+      },
+      "zh-Hant": {
+        "text": "使用日期和時間"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-title:control:CLEAR_TITLE"
+  },
+  "workspace.description.conversation-title-prompt": {
+    "strings": {
+      "en": {
+        "text": "Name this conversation"
+      },
+      "ar": {
+        "text": "سمِّ هذه المحادثة"
+      },
+      "de": {
+        "text": "Diese Unterhaltung benennen"
+      },
+      "es": {
+        "text": "Ponle un nombre a esta conversación"
+      },
+      "fr": {
+        "text": "Nommer cette conversation"
+      },
+      "hi": {
+        "text": "इस बातचीत को नाम दें"
+      },
+      "ja": {
+        "text": "この会話に名前を付ける"
+      },
+      "ko": {
+        "text": "이 대화에 이름 지정"
+      },
+      "pt": {
+        "text": "Dê um nome a esta conversa"
+      },
+      "zh": {
+        "text": "为此对话命名"
+      },
+      "zh-Hant": {
+        "text": "為此對話命名"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-updating": {
+    "strings": {
+      "en": {
+        "text": "Updating conversation title…"
+      },
+      "ar": {
+        "text": "جارٍ تحديث اسم المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltungstitel wird aktualisiert…"
+      },
+      "es": {
+        "text": "Actualizando el nombre de la conversación…"
+      },
+      "fr": {
+        "text": "Mise à jour du titre de la conversation…"
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट हो रहा है…"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新中…"
+      },
+      "ko": {
+        "text": "대화 제목 업데이트 중…"
+      },
+      "pt": {
+        "text": "Atualizando o título da conversa…"
+      },
+      "zh": {
+        "text": "正在更新对话标题…"
+      },
+      "zh-Hant": {
+        "text": "正在更新對話標題…"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-updated": {
+    "strings": {
+      "en": {
+        "text": "Conversation title updated."
+      },
+      "ar": {
+        "text": "تم تحديث اسم المحادثة."
+      },
+      "de": {
+        "text": "Unterhaltungstitel aktualisiert."
+      },
+      "es": {
+        "text": "Se actualizó el nombre de la conversación."
+      },
+      "fr": {
+        "text": "Titre de la conversation mis à jour."
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट किया गया।"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新しました。"
+      },
+      "ko": {
+        "text": "대화 제목이 업데이트되었습니다."
+      },
+      "pt": {
+        "text": "Título da conversa atualizado."
+      },
+      "zh": {
+        "text": "对话标题已更新。"
+      },
+      "zh-Hant": {
+        "text": "對話標題已更新。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-failed": {
+    "strings": {
+      "en": {
+        "text": "Couldn't update the conversation title. Try again."
+      },
+      "ar": {
+        "text": "تعذر تحديث اسم المحادثة. حاول مرة أخرى."
+      },
+      "de": {
+        "text": "Der Unterhaltungstitel konnte nicht aktualisiert werden. Versuche es erneut."
+      },
+      "es": {
+        "text": "No se pudo actualizar el nombre de la conversación. Inténtalo de nuevo."
+      },
+      "fr": {
+        "text": "Impossible de mettre à jour le titre de la conversation. Réessayez."
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट नहीं हो सका। फिर कोशिश करें।"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新できませんでした。もう一度お試しください。"
+      },
+      "ko": {
+        "text": "대화 제목을 업데이트할 수 없습니다. 다시 시도하세요."
+      },
+      "pt": {
+        "text": "Não foi possível atualizar o título da conversa. Tente novamente."
+      },
+      "zh": {
+        "text": "无法更新对话标题。请重试。"
+      },
+      "zh-Hant": {
+        "text": "無法更新對話標題。請再試一次。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
   }
 }

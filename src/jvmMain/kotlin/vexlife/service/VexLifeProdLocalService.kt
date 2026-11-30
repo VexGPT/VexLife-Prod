@@ -55,6 +55,8 @@ import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationRetirementExecution
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
+import vexlife.conversation.VexLifeConversationTitleStore
 import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
@@ -2535,6 +2537,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationTitleControlPath ->
+                    handleConversationTitleControl(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationRetirementControlPath ->
                     handleConversationRetirementControl(
                         exchange,
@@ -3578,6 +3585,10 @@ class VexLifeProdLocalService private constructor(
             DirectConversationAddressDirectory.list(
                 productHome,
             )
+        val titleStore =
+            VexLifeConversationTitleStore(
+                productHome,
+            )
 
         return VexLifeProdServiceContract.ConversationNavigationProjection(
             schemaVersion =
@@ -3612,6 +3623,17 @@ class VexLifeProdLocalService private constructor(
                             address.channelRef,
                         formedAt =
                             address.formedAt,
+                        title =
+                            titleStore
+                                .read(
+                                    VexLifeConversationTitleFamily.Address(
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                    ),
+                                )
+                                .titleOrNull,
                         addressSource =
                             address.source,
                         selected =
@@ -3790,6 +3812,86 @@ class VexLifeProdLocalService private constructor(
         } finally {
             executionLease.close()
         }
+    }
+
+    private fun handleConversationTitleControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationTitleControlRequest>(
+                exchange,
+            )
+        val address =
+            VexLifeConversationTitleFamily.Address(
+                threadRef = request.threadRef,
+                channelRef = request.channelRef,
+            )
+        val store =
+            VexLifeConversationTitleStore(
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            )
+        val before =
+            store.read(
+                address,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationTitleFamily.ControlRename ->
+                    VexLifeConversationTitleFamily.Rename(
+                        address = address,
+                        title =
+                            VexLifeConversationTitleFamily.Title(
+                                requireNotNull(
+                                    request.title,
+                                ),
+                            ),
+                    )
+
+                VexLifeConversationTitleFamily.ControlClear ->
+                    VexLifeConversationTitleFamily.Clear(
+                        address,
+                    )
+
+                else ->
+                    error(
+                        "unsupported Conversation title Control",
+                    )
+            }
+        val after =
+            store.realize(
+                control,
+            )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationTitleControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationTitleControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    threadRef =
+                        request.threadRef,
+                    title =
+                        after.titleOrNull,
+                    titleMutationPerformed =
+                        before.titleOrNull !=
+                        after.titleOrNull,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
     }
 
     private fun handleConversationRetirementControl(

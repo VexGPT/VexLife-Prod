@@ -18,6 +18,7 @@ import vexlife.person.VexLifePersonSettings
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.voiceinput.VexLifeVoiceInputFamily
@@ -337,6 +338,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
+                conversationTitleControlPath: ${jsString(VexLifeProdServiceContract.ConversationTitleControlPath)},
                 conversationRetirementControlPath: ${jsString(VexLifeProdServiceContract.ConversationRetirementControlPath)},
                 conversationHistoricalReachControlPath: ${jsString(VexLifeProdServiceContract.ConversationHistoricalReachControlPath)},
                 conversationResourceMetadataPath: ${jsString(VexLifeProdServiceContract.ConversationResourceMetadataPath)},
@@ -785,6 +787,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 // It never becomes Conversation or Historical Reach truth; returned projections do.
                 conversationNavigationPendingKind: null,
                 conversationNavigationPendingThreadRef: null,
+                conversationTitleRequestInFlight: false,
                 // Browser-session projection for the exact Product retirement request currently being
                 // presented. The retirementRef itself is re-formable from the portable threadRef, so
                 // presentation reload does not strand the durable RETIRED_BY_PERSON + prepared Plan.
@@ -4435,25 +4438,20 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationNavigation?.selectedChannelRef
                 );
 
-              const conversationOptionLabel = (entry) => {
-                const current =
-                  conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
-                  selectedConversationAddressKey();
+              const conversationTimeLabel = (entry) => {
                 const formedAt = String(entry?.formedAt ?? '');
                 if (!formedAt || Number.isNaN(Date.parse(formedAt))) {
-                  return workspaceText(
-                    current
-                      ? 'workspace.label.conversation-current'
-                      : 'workspace.label.companion-mode-conversation'
-                  );
+                  return workspaceText('workspace.label.companion-mode-conversation');
                 }
-                const time = new Date(formedAt).toLocaleString(
+                return new Date(formedAt).toLocaleString(
                   document.documentElement.lang || undefined,
                   { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
                 );
-                return current
-                  ? workspaceText('workspace.label.conversation-current-time').replace('{time}', time)
-                  : time;
+              };
+
+              const conversationOptionLabel = (entry) => {
+                const title = String(entry?.title ?? '').trim();
+                return title || conversationTimeLabel(entry);
               };
 
               const archiveDayKey = (date) =>
@@ -4481,6 +4479,7 @@ object VexLifeWebP1RuntimeArtifacts {
                       : null;
                   const disabled =
                     state.conversationNavigationInFlight ||
+                    state.conversationTitleRequestInFlight ||
                     state.sendInFlight ||
                     state.conversationTurn?.display?.active ||
                     state.privateInFlight ||
@@ -4489,12 +4488,10 @@ object VexLifeWebP1RuntimeArtifacts {
                   const threadItems = (navigation?.conversations ?? []).map((entry) => {
                     const item = document.createElement('li');
                     item.className = 'archives-thread';
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.dataset.threadRef = String(entry.threadRef ?? '');
-                    button.dataset.channelRef = String(entry.channelRef ?? '');
                     const current =
                       conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey;
+                    const title = String(entry?.title ?? '').trim();
+                    const timeLabel = conversationTimeLabel(entry);
                     const deleting =
                       Boolean(pendingRetirement) &&
                       conversationAddressKey(entry.threadRef, entry.channelRef) ===
@@ -4502,22 +4499,98 @@ object VexLifeWebP1RuntimeArtifacts {
                           pendingRetirement.threadRef,
                           pendingRetirement.channelRef
                         );
-                    button.setAttribute('aria-current', String(current));
-                    button.disabled = disabled;
-                    button.title = String(entry.threadRef ?? '');
                     item.dataset.current = String(current);
+
+                    const main = document.createElement('div');
+                    main.className = 'archives-thread-main';
+
+                    const select = document.createElement('button');
+                    select.type = 'button';
+                    select.className = 'archives-thread-select';
+                    select.dataset.threadRef = String(entry.threadRef ?? '');
+                    select.dataset.channelRef = String(entry.channelRef ?? '');
+                    select.setAttribute('aria-current', String(current));
+                    select.disabled = disabled || current;
+                    select.title = String(entry.threadRef ?? '');
+
                     const label = document.createElement('span');
                     label.className = 'archives-thread-label';
                     label.textContent = conversationOptionLabel(entry);
-                    button.append(label);
-                    button.addEventListener('click', () => {
-                      if (button.disabled) return;
+                    const meta = document.createElement('span');
+                    meta.className = 'archives-thread-meta';
+                    meta.textContent = current
+                      ? workspaceText('workspace.label.conversation-current') +
+                        (title && timeLabel ? ' · ' + timeLabel : '')
+                      : (title ? timeLabel : '');
+                    select.append(label, meta);
+                    select.addEventListener('click', () => {
+                      if (select.disabled) return;
                       void applyConversationNavigationControl({
                         controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
-                        threadRef: button.dataset.threadRef,
-                        channelRef: button.dataset.channelRef
+                        threadRef: select.dataset.threadRef,
+                        channelRef: select.dataset.channelRef
                       });
                     });
+
+                    const actions = document.createElement('details');
+                    actions.className = 'archives-thread-actions';
+                    const summary = document.createElement('summary');
+                    summary.className = 'archives-thread-actions-trigger';
+                    summary.textContent = '⋯';
+                    summary.setAttribute(
+                      'aria-label',
+                      workspaceText('workspace.button.conversation-options')
+                    );
+                    summary.title = workspaceText('workspace.button.conversation-options');
+                    summary.setAttribute('aria-disabled', String(disabled));
+                    summary.addEventListener('click', (event) => {
+                      if (disabled) event.preventDefault();
+                    });
+                    const menu = document.createElement('div');
+                    menu.className = 'archives-thread-actions-menu';
+
+                    const rename = document.createElement('button');
+                    rename.type = 'button';
+                    rename.className = 'archives-thread-action';
+                    rename.dataset.vexKey = 'workspace.button.conversation-rename';
+                    rename.textContent = workspaceText('workspace.button.conversation-rename');
+                    rename.disabled = disabled;
+                    rename.addEventListener('click', () => {
+                      if (rename.disabled) return;
+                      const proposed = window.prompt(
+                        workspaceText('workspace.description.conversation-title-prompt'),
+                        title
+                      );
+                      if (proposed === null) return;
+                      const nextTitle = String(proposed).trim();
+                      if (!nextTitle) return;
+                      actions.open = false;
+                      void applyConversationTitleControl(
+                        entry,
+                        ${jsString(VexLifeConversationTitleFamily.ControlRename)},
+                        nextTitle
+                      );
+                    });
+                    menu.append(rename);
+
+                    if (title) {
+                      const clearTitle = document.createElement('button');
+                      clearTitle.type = 'button';
+                      clearTitle.className = 'archives-thread-action';
+                      clearTitle.dataset.vexKey = 'workspace.button.conversation-title-clear';
+                      clearTitle.textContent = workspaceText('workspace.button.conversation-title-clear');
+                      clearTitle.disabled = disabled;
+                      clearTitle.addEventListener('click', () => {
+                        if (clearTitle.disabled) return;
+                        actions.open = false;
+                        void applyConversationTitleControl(
+                          entry,
+                          ${jsString(VexLifeConversationTitleFamily.ControlClear)},
+                          null
+                        );
+                      });
+                      menu.append(clearTitle);
+                    }
 
                     const reachAllowed = entry.historicalReachAllowed !== false;
                     const reachPending =
@@ -4563,16 +4636,18 @@ object VexLifeWebP1RuntimeArtifacts {
                     reach.replaceChildren(reachLabel, reachState, reachNote);
                     reach.addEventListener('click', () => {
                       if (reach.disabled) return;
+                      actions.open = false;
                       void applyConversationHistoricalReachControl(
                         String(entry.threadRef ?? ''),
                         !reachAllowed
                       );
                     });
+                    menu.append(reach);
 
                     if (!current) {
                       const remove = document.createElement('button');
                       remove.type = 'button';
-                      remove.className = 'archives-thread-delete';
+                      remove.className = 'archives-thread-action archives-thread-delete';
                       remove.dataset.vexRef =
                         ${jsString(VexLifeWebP1.ArchivesDeleteConversation.identity.ref)};
                       remove.dataset.vexKey = 'workspace.button.conversation-delete';
@@ -4585,6 +4660,7 @@ object VexLifeWebP1RuntimeArtifacts {
                       remove.disabled =
                         state.conversationRetirementRequestInFlight ||
                         state.conversationNavigationInFlight ||
+                        state.conversationTitleRequestInFlight ||
                         state.sendInFlight ||
                         state.conversationTurn?.display?.active ||
                         state.privateInFlight ||
@@ -4604,6 +4680,7 @@ object VexLifeWebP1RuntimeArtifacts {
                         ) {
                           return;
                         }
+                        actions.open = false;
                         void applyConversationRetirementControl(
                           {
                             threadRef: String(entry.threadRef ?? ''),
@@ -4612,10 +4689,12 @@ object VexLifeWebP1RuntimeArtifacts {
                           retirementRef
                         );
                       });
-                      item.append(button, reach, remove);
-                    } else {
-                      item.append(button, reach);
+                      menu.append(remove);
                     }
+
+                    actions.append(summary, menu);
+                    main.append(select, actions);
+                    item.append(main);
                     return item;
                   });
                   ui.archivesThreads.replaceChildren(...threadItems);
@@ -8412,6 +8491,78 @@ object VexLifeWebP1RuntimeArtifacts {
                     );
                   }
                   renderCompanionHead();
+                }
+              };
+
+              const applyConversationTitleControl = async (entry, controlRef, title) => {
+                if (
+                  state.conversationTitleRequestInFlight ||
+                  state.conversationNavigationInFlight ||
+                  state.conversationRetirementRequestInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight
+                ) {
+                  if (state.app === apps.archives) renderArchives();
+                  return;
+                }
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText('workspace.status.conversation-title-updating');
+                state.conversationTitleRequestInFlight = true;
+                setCompanionStatus(
+                  'Checking',
+                  pendingStatusText,
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
+                if (state.app === apps.archives) renderArchives();
+                let completed = false;
+                try {
+                  const response = await effectFetch(
+                    service.conversationTitleControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify({
+                        controlRef,
+                        threadRef: String(entry?.threadRef ?? ''),
+                        channelRef: String(entry?.channelRef ?? ''),
+                        title:
+                          controlRef === ${jsString(VexLifeConversationTitleFamily.ControlRename)}
+                            ? String(title ?? '')
+                            : null
+                      })
+                    }
+                  );
+                  const result = await readJson(response);
+                  state.conversationNavigation =
+                    result.navigation ?? state.conversationNavigation;
+                  completed = true;
+                  notify(workspaceText('workspace.status.conversation-title-updated'));
+                } catch (error) {
+                  notify(workspaceText('workspace.status.conversation-title-failed'));
+                  await loadConversationNavigation(false).catch(() => {});
+                } finally {
+                  state.conversationTitleRequestInFlight = false;
+                  if (
+                    completed &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (!completed) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
+                  }
+                  renderConversationNavigation();
+                  if (state.app === apps.archives) renderArchives();
                 }
               };
 

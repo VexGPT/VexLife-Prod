@@ -10,6 +10,7 @@ import vexlife.model.VexLifeModelsFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
@@ -2183,6 +2184,73 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
 
+
+    @Test
+    fun archivesConversationNodesAreVerticalAndTitlesStayProductOwned() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript =
+            bundle.javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationTitleControlPath: \"${VexLifeProdServiceContract.ConversationTitleControlPath}\"",
+            ),
+            "Rename must cross the Product title service boundary",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeConversationTitleFamily.ControlRename,
+            ) &&
+                javascript.contains(
+                    VexLifeConversationTitleFamily.ControlClear,
+                ) &&
+                javascript.contains(
+                    "result.navigation ?? state.conversationNavigation",
+                ),
+            "title Controls must return through authoritative Product navigation",
+        )
+        assertTrue(
+            javascript.contains(
+                "const title = String(entry?.title ?? '').trim();",
+            ) &&
+                javascript.contains(
+                    "return title || conversationTimeLabel(entry);",
+                ),
+            "a human title should lead while formed time remains the fallback",
+        )
+        assertTrue(
+            javascript.contains(
+                "actions.className = 'archives-thread-actions';",
+            ) &&
+                javascript.contains(
+                    "menu.append(remove);",
+                ) &&
+                javascript.contains(
+                    "if (!current) {",
+                ),
+            "per-Conversation actions should be nested while selected Delete remains held",
+        )
+        assertTrue(
+            bundle.css.contains(
+                ".archives-threads {",
+            ) &&
+                bundle.css.contains(
+                    "display: grid; gap: var(--space-2);",
+                ) &&
+                !bundle.css.contains(
+                    "display: flex; gap: var(--space-2); overflow-x: auto;",
+                ),
+            "Archives Threads should be a vertical node list rather than a horizontal card rail",
+        )
+        assertFalse(
+            javascript.contains(
+                "localStorage.setItem('conversation",
+            ),
+            "Conversation title truth must not become browser-local storage",
+        )
+    }
 
     @Test
     fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {

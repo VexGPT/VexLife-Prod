@@ -1184,6 +1184,10 @@ internal object VexLifeConversationRetirementQuarantineOwner {
             VexLifeConversationHistoricalReachStore(
                 home,
             )
+        val titleStore =
+            VexLifeConversationTitleStore(
+                home,
+            )
         val contextStore =
             DirectTurnContextStore(
                 productHome = home,
@@ -1225,6 +1229,10 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     ),
                 "HISTORICAL_REACH" to
                     historical.retirementLockPath(
+                        marker.threadRef,
+                    ),
+                "CONVERSATION_TITLE" to
+                    titleStore.retirementLockPath(
                         marker.threadRef,
                     ),
                 "CONTINUITY_LOCATOR" to

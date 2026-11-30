@@ -38,6 +38,7 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.CanonicalVexLifeHomeFixture
@@ -7085,6 +7086,159 @@ class VexLifeProdLocalServiceTest {
                 service
                     ?.close()
             }
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun conversationTitleServicePersistsHumanTitleAndReturnsAuthoritativeNavigation() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-conversation-title-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        try {
+            bootstrapHome(
+                root,
+            )
+            val address =
+                (
+                    VexLifeConversationNavigationOwner.realize(
+                        productHome = root,
+                        control =
+                            VexLifeConversationNavigationFamily.StartNewFresh(
+                                VexLifeConversationNavigationFamily.StartRequestRef(
+                                    "request.title-service.001",
+                                ),
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-11-30T20:10:00Z",
+                            ),
+                    )
+                        .currentState as
+                        VexLifeConversationNavigationFamily.Current
+                    )
+                    .address
+            var modelTurns = 0
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            modelTurns += 1
+                            error(
+                                "Conversation title service test must not run a model turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val renamed =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationTitleControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationTitleControlRequest(
+                                        controlRef =
+                                            VexLifeConversationTitleFamily.ControlRename,
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                        title =
+                                            "Weekend planning",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        renamed.statusCode(),
+                        renamed.body(),
+                    )
+                    val renamedResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTitleControlResult>(
+                            renamed.body(),
+                        )
+                    assertEquals(
+                        "Weekend planning",
+                        renamedResult.title,
+                    )
+                    assertTrue(
+                        renamedResult.titleMutationPerformed,
+                    )
+                    assertEquals(
+                        "Weekend planning",
+                        renamedResult.navigation.conversations
+                            .single {
+                                it.threadRef ==
+                                    address.threadRef
+                            }
+                            .title,
+                    )
+
+                    val cleared =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationTitleControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationTitleControlRequest(
+                                        controlRef =
+                                            VexLifeConversationTitleFamily.ControlClear,
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        cleared.statusCode(),
+                        cleared.body(),
+                    )
+                    val clearedResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTitleControlResult>(
+                            cleared.body(),
+                        )
+                    assertNull(
+                        clearedResult.title,
+                    )
+                    assertNull(
+                        clearedResult.navigation.conversations
+                            .single {
+                                it.threadRef ==
+                                    address.threadRef
+                            }
+                            .title,
+                    )
+                    assertEquals(
+                        0,
+                        modelTurns,
+                    )
+                }
+        } finally {
             parent
                 .toFile()
                 .deleteRecursively()
