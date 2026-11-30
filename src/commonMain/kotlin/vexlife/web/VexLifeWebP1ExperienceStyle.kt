@@ -480,7 +480,7 @@ svg { display: block; }
 .archives-thread-reach[aria-checked="false"] { color: var(--text-tertiary); }
 .archives-thread-reach-label { min-width: 0; }
 .archives-thread-reach-state {
-  justify-self: end; padding: 2px 7px; border-radius: var(--radius-full);
+  justify-self: end; padding: calc(var(--space-1) / 2) var(--space-2); border-radius: var(--radius-full);
   background: var(--bg-overlay); color: var(--text-primary); font-size: var(--step--2);
 }
 .archives-thread-reach[aria-busy="true"] .archives-thread-reach-state { color: var(--status-caution); }
