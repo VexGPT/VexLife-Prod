@@ -3791,7 +3791,13 @@ class VexLifeProdLocalService private constructor(
                     control =
                         control,
                 )
-            startPromptPreparation()
+            promptPreparation
+                ?.refreshCurrent(
+                    runtime =
+                        currentQualifiedRuntimeEvidence(),
+                    reasonRef =
+                        "CONVERSATION_NAVIGATION",
+                )
             respondJson(
                 exchange = exchange,
                 status = 200,
