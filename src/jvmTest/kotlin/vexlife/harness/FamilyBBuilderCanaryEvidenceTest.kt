@@ -117,6 +117,30 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun harmonyNativeToolResultWithoutNameStillOwnsWorkspaceTestDisposition() {
+        val body =
+            providerHarmonyToolBody(
+                name =
+                    ProviderCapabilityTools.functionName(
+                        "workspace-test",
+                        "test",
+                    ),
+                content =
+                    """{"metadata":{"state":"RETURNED","disposition":"TEST_PASSED"}}""",
+            )
+
+        assertEquals(
+            setOf(
+                VexLifeWorkspaceJavaTest.DispositionTestPassed,
+            ),
+            FamilyBBuilderCanary
+                .testDispositionsFromProviderRequestBody(
+                    body,
+                ),
+        )
+    }
+
+    @Test
     fun malformedControlDiagnosticPreservesParserReasonWithoutRawBody() {
         val control =
             VexLifeCapabilityRequest.RequestHeader +
@@ -739,6 +763,69 @@ class FamilyBBuilderCanaryEvidenceTest {
             ),
         )
     }
+
+    private fun providerHarmonyToolBody(
+        name: String,
+        content: String,
+    ): String =
+        buildJsonObject {
+            put(
+                "messages",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put(
+                                "role",
+                                "assistant",
+                            )
+                            put(
+                                "content",
+                                "",
+                            )
+                            put(
+                                "tool_calls",
+                                buildJsonArray {
+                                    add(
+                                        buildJsonObject {
+                                            put(
+                                                "type",
+                                                ProviderCapabilityTools.ProviderFunctionType,
+                                            )
+                                            put(
+                                                "function",
+                                                buildJsonObject {
+                                                    put(
+                                                        "name",
+                                                        name,
+                                                    )
+                                                    put(
+                                                        "arguments",
+                                                        "{}",
+                                                    )
+                                                },
+                                            )
+                                        },
+                                    )
+                                },
+                            )
+                        },
+                    )
+                    add(
+                        buildJsonObject {
+                            put(
+                                "role",
+                                "tool",
+                            )
+                            put(
+                                "content",
+                                content,
+                            )
+                        },
+                    )
+                },
+            )
+        }
+            .toString()
 
     private fun providerToolBody(
         name: String,
