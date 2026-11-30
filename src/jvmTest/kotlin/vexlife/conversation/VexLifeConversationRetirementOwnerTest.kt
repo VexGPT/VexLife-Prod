@@ -141,6 +141,29 @@ class VexLifeConversationRetirementOwnerTest {
                 plan.scope.currentConversationHeadSha256,
                 first.marker.sourceConversationHeadSha256,
             )
+            assertEquals(
+                first.planReceipt.planRef,
+                first.marker.planRef,
+            )
+            assertEquals(
+                first.planReceipt.planSha256,
+                first.marker.planSha256,
+            )
+            assertEquals(
+                plan.scope.canonicalSources.conversationRoot,
+                first.planReceipt.canonicalSources.conversationRoot,
+            )
+            assertEquals(
+                plan.requestResources.size,
+                first.planReceipt.requestResources.size,
+            )
+            assertEquals(
+                first.planReceipt,
+                VexLifeConversationRetirementFrontier.readPlanReceipt(
+                    productHome = home,
+                    marker = first.marker,
+                ),
+            )
             assertTrue(
                 Files.isDirectory(
                     conversationRoot,
@@ -208,6 +231,10 @@ class VexLifeConversationRetirementOwnerTest {
             assertEquals(
                 first.marker,
                 second.marker,
+            )
+            assertEquals(
+                first.planReceipt,
+                second.planReceipt,
             )
         } finally {
             parent

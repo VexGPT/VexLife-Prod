@@ -6,9 +6,9 @@ import java.time.Instant
 /**
  * First recovery-safe realization edge for whole-Conversation retirement.
  *
- * This owner publishes the content-free RETIRED_BY_PERSON frontier only. It deliberately does not
- * move payload bytes, mutate selection, clear Memory, touch Trash, or claim retirement completion.
- * Quarantine realization consumes the published frontier later.
+ * This owner prepares one content-free dependency receipt and then publishes RETIRED_BY_PERSON. It
+ * deliberately does not move payload bytes, mutate selection, clear Memory, touch Trash, or claim
+ * retirement completion. Quarantine realization later consumes the marker-bound prepared receipt.
  */
 internal object VexLifeConversationRetirementOwner {
     const val StatePublished =
@@ -20,6 +20,7 @@ internal object VexLifeConversationRetirementOwner {
         val state: String,
         val effectPerformedNow: Boolean,
         val marker: VexLifeConversationRetirementFrontier.Marker,
+        val planReceipt: VexLifeConversationRetirementFrontier.PlanReceipt,
     )
 
     fun beginNonSelected(
@@ -38,6 +39,10 @@ internal object VexLifeConversationRetirementOwner {
             "Conversation retirement Effect differs from the exact planned Conversation"
         }
 
+        val expectedReceipt =
+            VexLifeConversationRetirementFrontier.formPlanReceipt(
+                plan,
+            )
         val existing =
             VexLifeConversationRetirementFrontier.readCurrent(
                 productHome = productHome,
@@ -62,15 +67,35 @@ internal object VexLifeConversationRetirementOwner {
                     existing.channelRef ==
                     plan.scope.address.channelRef &&
                     existing.sourceConversationHeadSha256 ==
-                    plan.scope.currentConversationHeadSha256
+                    plan.scope.currentConversationHeadSha256 &&
+                    existing.planRef ==
+                    expectedReceipt.planRef &&
+                    existing.planSha256 ==
+                    expectedReceipt.planSha256
             ) {
                 "Conversation already has a different retirement frontier"
+            }
+            val persisted =
+                requireNotNull(
+                    VexLifeConversationRetirementFrontier.readPlanReceipt(
+                        productHome = productHome,
+                        marker = existing,
+                    ),
+                ) {
+                    "published Conversation retirement frontier lost its prepared plan receipt"
+                }
+            require(
+                persisted ==
+                    expectedReceipt
+            ) {
+                "published Conversation retirement frontier binds a different prepared closure"
             }
             return Result(
                 state =
                     StateAlreadyPublished,
                 effectPerformedNow = false,
                 marker = existing,
+                planReceipt = persisted,
             )
         }
 
@@ -137,9 +162,17 @@ internal object VexLifeConversationRetirementOwner {
                 "Conversation retirement plan changed before frontier publication"
             }
 
+            val prepared =
+                VexLifeConversationRetirementFrontier.preparePlanReceipt(
+                    productHome = productHome,
+                    receipt =
+                        expectedReceipt,
+                )
             val marker =
                 VexLifeConversationRetirementFrontier.form(
                     plan = plan,
+                    planReceipt =
+                        prepared,
                     retirementRef =
                         retirementRef,
                     retiredAt =
@@ -156,6 +189,7 @@ internal object VexLifeConversationRetirementOwner {
                     StatePublished,
                 effectPerformedNow = true,
                 marker = published,
+                planReceipt = prepared,
             )
         }
     }
