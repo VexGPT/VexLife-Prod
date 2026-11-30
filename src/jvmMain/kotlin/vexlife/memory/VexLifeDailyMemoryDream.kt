@@ -685,56 +685,91 @@ object VexLifeDailyMemoryDream {
                 productHome = home,
                 threadRef = frontier.threadRef,
             )
-            val lock = root.resolve("writer.lock")
-            VexOwnedPath.ensureParent(home, lock)
-            val core =
-            WriterLeaseCore(
-                schemaVersion = WriterSchema,
-                companionLineageRef = frontier.companionLineageRef,
-                threadRef = frontier.threadRef,
-                instanceRef = invocation.instanceRef,
-                pid = ProcessHandle.current().pid(),
-                lockToken = UUID.randomUUID().toString().lowercase(),
-                formedAt = Instant.now().toString(),
-            )
-        val lease =
-            WriterLease(
-                schemaVersion = core.schemaVersion,
-                companionLineageRef = core.companionLineageRef,
-                threadRef = core.threadRef,
-                instanceRef = core.instanceRef,
-                pid = core.pid,
-                lockToken = core.lockToken,
-                formedAt = core.formedAt,
-                leaseSha256 = sha256(VexContractJson.canonicalEncode(core)),
-            )
-        try {
-            Files.writeString(
+            val lock =
+                root.resolve(
+                    "writer.lock",
+                )
+            VexOwnedPath.ensureParent(
+                home,
                 lock,
-                VexContractJson.encode(lease) + "\n",
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
             )
-            VexDurableContractFile.secureFile(lock)
-        } catch (_: FileAlreadyExistsException) {
-            val observed =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
-                        ownedRoot = home,
-                        path = lock,
-                    ),
+            val core =
+                WriterLeaseCore(
+                    schemaVersion = WriterSchema,
+                    companionLineageRef = frontier.companionLineageRef,
+                    threadRef = frontier.threadRef,
+                    instanceRef = invocation.instanceRef,
+                    pid = ProcessHandle.current().pid(),
+                    lockToken =
+                        UUID.randomUUID()
+                            .toString()
+                            .lowercase(),
+                    formedAt = Instant.now().toString(),
+                )
+            val lease =
+                WriterLease(
+                    schemaVersion = core.schemaVersion,
+                    companionLineageRef = core.companionLineageRef,
+                    threadRef = core.threadRef,
+                    instanceRef = core.instanceRef,
+                    pid = core.pid,
+                    lockToken = core.lockToken,
+                    formedAt = core.formedAt,
+                    leaseSha256 =
+                        sha256(
+                            VexContractJson.canonicalEncode(
+                                core,
+                            ),
+                        ),
+                )
+            try {
+                Files.writeString(
+                    lock,
+                    VexContractJson.encode(
+                        lease,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE,
+                )
+                VexDurableContractFile.secureFile(
+                    lock,
+                )
+            } catch (
+                _: FileAlreadyExistsException,
+            ) {
+                val observed =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = lock,
+                        ),
+                    ) {
+                        "Daily Dream writer lease exists but is unreadable"
+                    }
+                require(
+                    leaseSha256(
+                        observed,
+                    ) ==
+                        observed.leaseSha256,
                 ) {
-                    "Daily Dream writer lease exists but is unreadable"
+                    "Daily Dream writer lease is invalid"
                 }
-            require(leaseSha256(observed) == observed.leaseSha256) {
-                "Daily Dream writer lease is invalid"
+                if (
+                    processState(
+                        observed.pid,
+                    ) ==
+                    "ABSENT"
+                ) {
+                    error(
+                        "DREAM_WRITER_RECOVERY_REQUIRED: prior Daily Dream writer is absent; explicit recovery is required",
+                    )
+                }
+                error(
+                    "DREAM_WRITER_CONFLICT: another Daily Dream writer is active or unverifiable",
+                )
             }
-            if (processState(observed.pid) == "ABSENT") {
-                error("DREAM_WRITER_RECOVERY_REQUIRED: prior Daily Dream writer is absent; explicit recovery is required")
-            }
-            error("DREAM_WRITER_CONFLICT: another Daily Dream writer is active or unverifiable")
-        }
             return HeldWriter(
                 home = home,
                 path = lock,
