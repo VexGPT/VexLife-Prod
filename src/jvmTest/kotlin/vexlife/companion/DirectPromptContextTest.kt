@@ -3899,6 +3899,18 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "One provider stage carries one bounded effect request.",
+                    )
+                    assertContains(
+                        current,
+                        "workspace.write can use only an already-existing parent",
+                    )
+                    assertContains(
+                        current,
+                        "workspace-test.test only after the source paths it names actually exist",
+                    )
+                    assertContains(
+                        current,
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
                     )
                     assertContains(
