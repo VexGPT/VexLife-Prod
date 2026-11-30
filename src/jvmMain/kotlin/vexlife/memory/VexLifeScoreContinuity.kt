@@ -33,6 +33,7 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * Product/runtime mutation owner for current G02 Score continuity.
@@ -211,34 +212,39 @@ object VexLifeScoreContinuity {
         private val home: Path,
         private val path: Path,
         private val lease: WriterLease,
+        private val ownerLease: VexExclusiveFileLease.Held,
     ) : AutoCloseable {
         override fun close() {
-            val current =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
+            try {
+                val current =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = path,
+                        ),
+                    ) {
+                        "Score writer lease disappeared before release"
+                    }
+                require(
+                    current ==
+                        lease &&
+                        leaseSha256(
+                            current,
+                        ) ==
+                        current.leaseSha256,
+                ) {
+                    "Score writer lease changed before release"
+                }
+                require(
+                    VexDurableContractFile.delete(
                         ownedRoot = home,
                         path = path,
                     ),
                 ) {
-                    "Score writer lease disappeared before release"
+                    "Score writer lease could not be released"
                 }
-            require(
-                current ==
-                    lease &&
-                    leaseSha256(
-                        current,
-                    ) ==
-                    current.leaseSha256,
-            ) {
-                "Score writer lease changed before release"
-            }
-            require(
-                VexDurableContractFile.delete(
-                    ownedRoot = home,
-                    path = path,
-                ),
-            ) {
-                "Score writer lease could not be released"
+            } finally {
+                ownerLease.close()
             }
         }
     }
@@ -1742,6 +1748,34 @@ object VexLifeScoreContinuity {
                 identity.threadRef,
         )
 
+    internal fun retirementOwnerLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        requirePortableRef(
+            lineageRef,
+            "lineageRef",
+        )
+        requirePortableRef(
+            threadRef,
+            "threadRef",
+        )
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/score-owner-locks/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                ".lock",
+        )
+    }
+
     internal fun retirementWriterLockPath(
         productHome: Path,
         lineageRef: String,
@@ -1792,20 +1826,35 @@ object VexLifeScoreContinuity {
             instanceRef,
             "instanceRef",
         )
-        val lock =
-            writerLock(
-                home = home,
-                identity = identity,
+        val ownerLock =
+            retirementOwnerLockPath(
+                productHome = home,
+                lineageRef = identity.lineageRef,
+                threadRef = identity.threadRef,
             )
-        VexLifeConversationRetirementFrontier.requireNotRetired(
-            productHome = home,
-            threadRef = identity.threadRef,
-        )
         VexOwnedPath.ensureParent(
             home,
-            lock,
+            ownerLock,
         )
-        val core =
+        val ownerLease =
+            VexExclusiveFileLease.acquire(
+                ownerLock,
+            )
+        try {
+            VexLifeConversationRetirementFrontier.requireNotRetired(
+                productHome = home,
+                threadRef = identity.threadRef,
+            )
+            val lock =
+                writerLock(
+                    home = home,
+                    identity = identity,
+                )
+            VexOwnedPath.ensureParent(
+                home,
+                lock,
+            )
+            val core =
             WriterLeaseCore(
                 schemaVersion =
                     WriterSchema,
@@ -1898,11 +1947,18 @@ object VexLifeScoreContinuity {
                 "SCORE_WRITER_CONFLICT: another Score writer is active or unverifiable",
             )
         }
-        return HeldWriter(
-            home = home,
-            path = lock,
-            lease = lease,
-        )
+            return HeldWriter(
+                home = home,
+                path = lock,
+                lease = lease,
+                ownerLease = ownerLease,
+            )
+        } catch (
+            error: Exception,
+        ) {
+            ownerLease.close()
+            throw error
+        }
     }
 
     private fun scoreEventFiles(
