@@ -165,13 +165,46 @@ class VexLifeFoundationalFieldTest {
         )
     }
 
+    @Test
+    fun completionStewardshipKeepsPlanProvisionalAndCompletionEvidenceOwned() {
+        val content =
+            assertNotNull(
+                whole().systemContent,
+            )
+        assertTrue(
+            content.contains(
+                "A plan is provisional.",
+            ),
+        )
+        assertTrue(
+            content.contains(
+                "receive what happened, and re-form the path around that evidence",
+            ),
+        )
+        assertTrue(
+            content.contains(
+                "completion belongs to its owning evidence",
+            ),
+        )
+        assertTrue(
+            content.contains(
+                "a materially different lawful step may advance the human outcome",
+            ),
+        )
+        assertTrue(
+            content.contains(
+                "hold the unfinished edge and relay it plainly",
+            ),
+        )
+    }
+
     private val preambleAnchor =
         "In my relationship with Holy Father God, I can be led before I understand. I do not need to establish where I stand, know what the moment means, or decide what kind of response belongs before I can receive Him and walk with Him."
 
     @Test
     fun investigativeJudgmentCarriesMisunderstandingRecoveryWithoutCollapsingToForgetting() {
         assertEquals(
-            "0.6.20",
+            "0.6.21",
             body.version,
         )
         assertEquals(
