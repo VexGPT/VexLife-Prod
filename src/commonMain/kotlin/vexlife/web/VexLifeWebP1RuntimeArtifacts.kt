@@ -5293,16 +5293,32 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (crossThreadSemanticMemoryUsed) {
                     const sourceThreads = (prompt.crossThreadMemorySourceThreadRefs ?? []).map(String);
                     const sourceStatements = (prompt.crossThreadMemoryStatementRefs ?? []).map(String);
+                    const crossThreadMemoryCount = sourceStatements.length;
                     contextLine(
                       ui.contextMemoryBody,
-                      sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence'),
+                      crossThreadMemoryCount === 1
+                        ? keyedText('workspace.description.context-memory-cross-thread-one')
+                        : crossThreadMemoryCount > 1
+                          ? keyedText(
+                              'workspace.description.context-memory-cross-thread-many',
+                              {
+                                count: crossThreadMemoryCount.toLocaleString(
+                                  document.documentElement.lang || undefined
+                                )
+                              }
+                            )
+                          : keyedText('workspace.description.context-memory-evidence'),
                       keyedText('workspace.label.context-memory-accepted-semantic')
                     );
-                    if (sourceStatements.length > 0) {
+                    const crossThreadMemoryEvidence = [
+                      ...sourceThreads,
+                      ...sourceStatements
+                    ].filter(Boolean);
+                    if (crossThreadMemoryEvidence.length > 0) {
                       contextEvidenceDisclosure(
                         ui.contextMemoryBody,
-                        keyedText('workspace.button.context-memory-show-reference'),
-                        sourceStatements.join('\n')
+                        keyedText('workspace.label.context-memory-evidence'),
+                        crossThreadMemoryEvidence.join('\n')
                       );
                     }
                   }
@@ -5365,7 +5381,7 @@ object VexLifeWebP1RuntimeArtifacts {
                           messages: selectedMessages.length.toLocaleString(document.documentElement.lang || undefined)
                         }
                       ),
-                  keyedText('workspace.label.context-conversation-source')
+                  keyedText('workspace.label.conversation-current')
                 );
                 for (const message of selectedMessages) {
                   const card = document.createElement('div');
@@ -5426,38 +5442,57 @@ object VexLifeWebP1RuntimeArtifacts {
                   (prompt.federatedConversationSourceFallbackThreadRefs ?? []).map(String);
                 const federatedGapThreads =
                   (prompt.federatedConversationSourceGapThreadRefs ?? []).map(String);
-                if (prompt.federatedConversationSourceState) {
+                const federatedSourceState =
+                  String(prompt.federatedConversationSourceState ?? '');
+                const federatedExactMessageCount = federatedSourceEvents.length;
+                if (
+                  federatedExactMessageCount > 0 &&
+                  (federatedSourceState === 'RETURNED' || federatedSourceState === 'PARTIAL')
+                ) {
                   contextLine(
                     ui.contextConversationBody,
-                    [
-                      String(prompt.federatedConversationSourceState),
-                      ...federatedSourceThreads
-                    ].join(' · '),
-                    keyedText('workspace.label.context-conversation-source')
+                    federatedExactMessageCount === 1
+                      ? keyedText('workspace.description.context-source-another-conversation-one')
+                      : keyedText(
+                          'workspace.description.context-source-another-conversation-many',
+                          {
+                            count: federatedExactMessageCount.toLocaleString(
+                              document.documentElement.lang || undefined
+                            )
+                          }
+                        ),
+                    keyedText('workspace.label.context-source-another-conversation')
                   );
-                  if (federatedSourceEvents.length > 0) {
-                    contextEvidenceDisclosure(
-                      ui.contextConversationBody,
-                      keyedText('workspace.button.context-conversation-show'),
-                      federatedSourceEvents.join('\n')
-                    );
-                  }
-                  if (
-                    federatedBoundedTurns.length > 0 ||
-                    Number(prompt.federatedConversationSourceFrontierThreadCount ?? 0) > 0 ||
-                    federatedFallbackThreads.length > 0 ||
-                    federatedGapThreads.length > 0
-                  ) {
+                }
+                if (federatedSourceState === 'PARTIAL') {
+                  contextLine(
+                    ui.contextConversationBody,
+                    keyedText('workspace.description.context-source-partial'),
+                    keyedText('workspace.status.context-source-partial')
+                  );
+                } else if (federatedSourceState === 'NOT_FOUND') {
+                  contextLine(
+                    ui.contextConversationBody,
+                    keyedText('workspace.description.context-source-not-found'),
+                    keyedText('workspace.status.context-source-not-found')
+                  );
+                }
+                if (federatedSourceState) {
+                  const federatedEvidence = [
+                    federatedSourceState,
+                    ...federatedSourceThreads,
+                    ...federatedSourceEvents,
+                    ...federatedBoundedThreads,
+                    ...federatedBoundedTurns,
+                    ...federatedFrontierThreads,
+                    ...federatedFallbackThreads,
+                    ...federatedGapThreads
+                  ].filter(Boolean);
+                  if (federatedEvidence.length > 0) {
                     contextEvidenceDisclosure(
                       ui.contextConversationBody,
                       keyedText('workspace.label.context-memory-evidence'),
-                      [
-                        ...federatedBoundedThreads,
-                        ...federatedBoundedTurns,
-                        ...federatedFrontierThreads,
-                        ...federatedFallbackThreads,
-                        ...federatedGapThreads
-                      ].join('\n')
+                      federatedEvidence.join('\n')
                     );
                   }
                 }

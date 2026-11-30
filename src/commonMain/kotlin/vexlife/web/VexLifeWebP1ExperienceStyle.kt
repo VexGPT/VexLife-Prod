@@ -702,7 +702,7 @@ svg { display: block; }
 }
 .conversation-navigation[hidden] { display: none; }
 .conversation-choice {
-  width: min(220px, 32vw); min-width: 120px; max-width: 100%;
+  width: min(220px, 32vw); min-width: 120px; min-height: 36px; max-width: 100%;
   padding: calc(var(--space-1) + var(--space-1) / 4) calc(var(--space-2) - var(--space-1) / 4);
   border: 1px solid var(--border-default); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary);
@@ -711,11 +711,17 @@ svg { display: block; }
 }
 .conversation-new {
   display: inline-flex; align-items: center; gap: calc(var(--space-1) / 2);
-  white-space: nowrap; min-width: 0;
+  min-height: 36px; white-space: nowrap; min-width: 0;
 }
 .conversation-new span:last-child {
-  max-width: 92px; overflow: hidden; text-overflow: ellipsis;
+  max-width: 110px; overflow: hidden; text-overflow: ellipsis;
 }
+.conversation-choice:focus-visible,
+.conversation-new:focus-visible {
+  outline: 2px solid var(--border-strong); outline-offset: 2px;
+}
+.conversation-choice[aria-busy="true"],
+.conversation-new[aria-busy="true"] { cursor: progress; }
 .region-companion[data-companion-mode="LAB"] .companion-head {
   background: color-mix(in oklch, var(--relation-runtime) 5%, var(--bg-surface));
 }
@@ -1398,6 +1404,14 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
       "mode"
       "status"
       "settings";
+  }
+  .conversation-navigation {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .conversation-choice { width: 100%; min-width: 0; }
+  .conversation-new {
+    min-width: 36px; justify-content: center;
+    padding-inline: var(--space-2);
   }
   .view-switch { justify-self: stretch; width: 100%; min-width: 0; }
 }

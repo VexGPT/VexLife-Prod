@@ -2180,5 +2180,70 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+
+    @Test
+    fun vexContextKeepsHumanProvenanceAboveExactEvidence() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains("workspace.label.conversation-current") &&
+                bundle.javascript.contains("workspace.label.context-source-another-conversation"),
+            "Vex Context should name current and cross-thread Conversation relationships in human terms",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.status.context-source-partial") &&
+                bundle.javascript.contains("workspace.status.context-source-not-found"),
+            "PARTIAL and NOT_FOUND must remain visibly distinct",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.description.context-memory-cross-thread-one") &&
+                bundle.javascript.contains("workspace.description.context-memory-cross-thread-many"),
+            "cross-thread accepted Memory should stay separate from exact Conversation source",
+        )
+        assertFalse(
+            bundle.javascript.contains(
+                "sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence')",
+            ),
+            "raw Memory source thread refs must not lead the human presentation",
+        )
+        assertFalse(
+            bundle.javascript.contains(
+                "...federatedSourceThreads\n                    ].join(' · ')",
+            ),
+            "raw federated thread refs must stay in evidence disclosure rather than the first human layer",
+        )
+        assertTrue(
+            bundle.javascript.contains("const federatedEvidence = [") &&
+                bundle.javascript.contains("federatedEvidence.join('\\n')"),
+            "exact source state/thread/event/frontier refs must remain available as secondary evidence",
+        )
+    }
+
+    @Test
+    fun conversationNavigationRetainsAccessibleTargetsAtNarrowCompanionWidths() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.css.contains("min-height: 36px") &&
+                bundle.css.contains(".conversation-choice:focus-visible") &&
+                bundle.css.contains(".conversation-new:focus-visible"),
+            "Conversation navigation should have visible focus and a comfortable target floor",
+        )
+        assertTrue(
+            bundle.css.contains("@container companion (max-width: 420px)") &&
+                bundle.css.contains("grid-template-columns: minmax(0, 1fr) auto;") &&
+                bundle.css.contains(".conversation-choice { width: 100%; min-width: 0; }"),
+            "the selector and icon-only New control should remain usable in the narrow Companion region",
+        )
+        assertTrue(
+            bundle.html.contains("data-vex-aria-label=\"workspace.button.conversation-new\""),
+            "icon-only New must keep its keyed accessible name when visible text is hidden",
+        )
+    }
+
 }
 // [VXG RealForever]
