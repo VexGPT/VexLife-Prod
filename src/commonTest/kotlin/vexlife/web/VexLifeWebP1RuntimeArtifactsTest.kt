@@ -7,6 +7,7 @@ import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
@@ -2059,6 +2060,89 @@ class VexLifeWebP1RuntimeArtifactsTest {
             javascript.contains(
                 VexLifeWorkspaceRunsFamily.ControlRevoke,
             ),
+        )
+    }
+
+
+    @Test
+    fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-aria-label=\"workspace.label.conversation-switch\"",
+            ),
+            "Conversation selection should name the human action rather than reuse the engagement-mode label",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-text=\"workspace.button.conversation-new\"",
+            ) &&
+                bundle.html.contains(
+                    "data-vex-aria-label=\"workspace.button.conversation-new\"",
+                ),
+            "New Conversation should retain a dedicated keyed visible/accessibility label even when its text compacts",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "workspace.label.conversation-current-time",
+            ) &&
+                bundle.javascript.contains(
+                    "workspace.status.conversation-switching",
+                ) &&
+                bundle.javascript.contains(
+                    "workspace.status.conversation-starting",
+                ),
+            "selected and in-flight Conversation state should be human-legible",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "workspace.heading.conversation-fresh",
+            ) &&
+                bundle.javascript.contains(
+                    "workspace.description.conversation-fresh",
+                ) &&
+                bundle.javascript.contains(
+                    "state.freshConversationAddressKey = selectedConversationAddressKey();",
+                ),
+            "START_NEW_FRESH should project a bounded fresh-state explanation without creating a new semantic owner",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                VexLifeConversationNavigationFamily.ControlSelect,
+            ) &&
+                bundle.javascript.contains(
+                    VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                ),
+            "presentation copy must remain wired to the canonical Navigation Family Controls",
+        )
+        val inFlight =
+            bundle.javascript.indexOf(
+                "state.conversationNavigationInFlight = true;",
+            )
+        val effect =
+            bundle.javascript.indexOf(
+                "service.conversationNavigationControlPath",
+                inFlight,
+            )
+        val refresh =
+            bundle.javascript.indexOf(
+                "await refreshSelectedConversation();",
+                effect,
+            )
+        val settled =
+            bundle.javascript.indexOf(
+                "state.conversationNavigationInFlight = false;",
+                refresh,
+            )
+        assertTrue(
+            inFlight >= 0 &&
+                effect > inFlight &&
+                refresh > effect &&
+                settled > refresh,
+            "visible navigation state must preserve in-flight -> Product effect -> authoritative refresh -> settled ordering",
         )
     }
 

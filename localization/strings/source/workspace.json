@@ -24,7 +24,8 @@
       "local-sources": "VexLifeLocalSourcesFamily (control refs)",
       "workspace-effects": "VexLifeWorkspaceEffectsFamily (explicit Allow/Revoke stronger change authority)",
       "attachment-draft": "VexLifeAttachmentDraftFamily (item-status and control refs)",
-      "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)"
+      "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)",
+      "conversation-navigation": "VexLifeConversationNavigationFamily (control refs)"
     }
   },
   "workspace.heading.diagnostics": {
@@ -36175,5 +36176,335 @@
     "surfaces": [
       "workspace.settings"
     ]
+  },
+  "workspace.button.conversation-new": {
+    "strings": {
+      "en": {
+        "text": "New conversation"
+      },
+      "ar": {
+        "text": "محادثة جديدة"
+      },
+      "de": {
+        "text": "Neue Unterhaltung"
+      },
+      "es": {
+        "text": "Nueva conversación"
+      },
+      "fr": {
+        "text": "Nouvelle conversation"
+      },
+      "hi": {
+        "text": "नई बातचीत"
+      },
+      "ja": {
+        "text": "新しい会話"
+      },
+      "ko": {
+        "text": "새 대화"
+      },
+      "pt": {
+        "text": "Nova conversa"
+      },
+      "zh": {
+        "text": "新对话"
+      },
+      "zh-Hant": {
+        "text": "新對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "dataKey": "conversation-navigation:control:START_NEW_FRESH",
+    "lens": "element.vexlife-workspace.companion.conversation-start-new"
+  },
+  "workspace.label.conversation-switch": {
+    "strings": {
+      "en": {
+        "text": "Switch conversation"
+      },
+      "ar": {
+        "text": "تبديل المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltung wechseln"
+      },
+      "es": {
+        "text": "Cambiar de conversación"
+      },
+      "fr": {
+        "text": "Changer de conversation"
+      },
+      "hi": {
+        "text": "बातचीत बदलें"
+      },
+      "ja": {
+        "text": "会話を切り替える"
+      },
+      "ko": {
+        "text": "대화 전환"
+      },
+      "pt": {
+        "text": "Mudar de conversa"
+      },
+      "zh": {
+        "text": "切换对话"
+      },
+      "zh-Hant": {
+        "text": "切換對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "dataKey": "conversation-navigation:control:SELECT",
+    "lens": "element.vexlife-workspace.companion.conversation-selection"
+  },
+  "workspace.label.conversation-current": {
+    "strings": {
+      "en": {
+        "text": "Current conversation"
+      },
+      "ar": {
+        "text": "المحادثة الحالية"
+      },
+      "de": {
+        "text": "Aktuelle Unterhaltung"
+      },
+      "es": {
+        "text": "Conversación actual"
+      },
+      "fr": {
+        "text": "Conversation actuelle"
+      },
+      "hi": {
+        "text": "वर्तमान बातचीत"
+      },
+      "ja": {
+        "text": "現在の会話"
+      },
+      "ko": {
+        "text": "현재 대화"
+      },
+      "pt": {
+        "text": "Conversa atual"
+      },
+      "zh": {
+        "text": "当前对话"
+      },
+      "zh-Hant": {
+        "text": "目前對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation",
+      "workspace.browser"
+    ]
+  },
+  "workspace.label.conversation-current-time": {
+    "strings": {
+      "en": {
+        "text": "Current · {time}"
+      },
+      "ar": {
+        "text": "الحالية · {time}"
+      },
+      "de": {
+        "text": "Aktuell · {time}"
+      },
+      "es": {
+        "text": "Actual · {time}"
+      },
+      "fr": {
+        "text": "Actuelle · {time}"
+      },
+      "hi": {
+        "text": "वर्तमान · {time}"
+      },
+      "ja": {
+        "text": "現在 · {time}"
+      },
+      "ko": {
+        "text": "현재 · {time}"
+      },
+      "pt": {
+        "text": "Atual · {time}"
+      },
+      "zh": {
+        "text": "当前 · {time}"
+      },
+      "zh-Hant": {
+        "text": "目前 · {time}"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation",
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-switching": {
+    "strings": {
+      "en": {
+        "text": "Switching conversation…"
+      },
+      "ar": {
+        "text": "جارٍ تبديل المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltung wird gewechselt…"
+      },
+      "es": {
+        "text": "Cambiando de conversación…"
+      },
+      "fr": {
+        "text": "Changement de conversation…"
+      },
+      "hi": {
+        "text": "बातचीत बदली जा रही है…"
+      },
+      "ja": {
+        "text": "会話を切り替えています…"
+      },
+      "ko": {
+        "text": "대화를 전환하는 중…"
+      },
+      "pt": {
+        "text": "Mudando de conversa…"
+      },
+      "zh": {
+        "text": "正在切换对话…"
+      },
+      "zh-Hant": {
+        "text": "正在切換對話…"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.companion-status"
+  },
+  "workspace.status.conversation-starting": {
+    "strings": {
+      "en": {
+        "text": "Starting conversation…"
+      },
+      "ar": {
+        "text": "جارٍ بدء محادثة…"
+      },
+      "de": {
+        "text": "Neue Unterhaltung wird gestartet…"
+      },
+      "es": {
+        "text": "Iniciando conversación…"
+      },
+      "fr": {
+        "text": "Démarrage d’une conversation…"
+      },
+      "hi": {
+        "text": "नई बातचीत शुरू की जा रही है…"
+      },
+      "ja": {
+        "text": "新しい会話を始めています…"
+      },
+      "ko": {
+        "text": "새 대화를 시작하는 중…"
+      },
+      "pt": {
+        "text": "Iniciando nova conversa…"
+      },
+      "zh": {
+        "text": "正在开始新对话…"
+      },
+      "zh-Hant": {
+        "text": "正在開始新對話…"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.companion-status"
+  },
+  "workspace.heading.conversation-fresh": {
+    "strings": {
+      "en": {
+        "text": "Fresh conversation"
+      },
+      "ar": {
+        "text": "محادثة جديدة"
+      },
+      "de": {
+        "text": "Neue Unterhaltung"
+      },
+      "es": {
+        "text": "Conversación nueva"
+      },
+      "fr": {
+        "text": "Nouvelle conversation"
+      },
+      "hi": {
+        "text": "नई बातचीत"
+      },
+      "ja": {
+        "text": "新しい会話"
+      },
+      "ko": {
+        "text": "새 대화"
+      },
+      "pt": {
+        "text": "Conversa nova"
+      },
+      "zh": {
+        "text": "新对话"
+      },
+      "zh-Hant": {
+        "text": "新對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.timeline"
+  },
+  "workspace.description.conversation-fresh": {
+    "strings": {
+      "en": {
+        "text": "Start here with an empty recent Conversation. Your other conversations remain in Archives. Starting fresh does not delete your existing Memory or other conversations."
+      },
+      "ar": {
+        "text": "ابدأ هنا بمحادثة حديثة فارغة. تبقى محادثاتك الأخرى في الأرشيف. البدء من جديد لا يحذف الذاكرة الموجودة لديك أو محادثاتك الأخرى."
+      },
+      "de": {
+        "text": "Beginne hier mit einer leeren aktuellen Unterhaltung. Deine anderen Unterhaltungen bleiben im Archiv. Ein neuer Anfang löscht weder deine bestehende Memory noch deine anderen Unterhaltungen."
+      },
+      "es": {
+        "text": "Empieza aquí con una conversación reciente vacía. Tus otras conversaciones permanecen en Archivos. Empezar de nuevo no elimina tu Memory existente ni tus otras conversaciones."
+      },
+      "fr": {
+        "text": "Commencez ici avec une conversation récente vide. Vos autres conversations restent dans les Archives. Recommencer ne supprime ni votre Memory existante ni vos autres conversations."
+      },
+      "hi": {
+        "text": "यहाँ एक खाली हाल की बातचीत से शुरू करें। आपकी दूसरी बातचीत Archives में बनी रहती हैं। नए सिरे से शुरू करना आपकी मौजूदा Memory या दूसरी बातचीत को नहीं हटाता।"
+      },
+      "ja": {
+        "text": "ここでは、最近の会話が空の状態から始めます。他の会話は Archives に残ります。新しく始めても、既存の Memory や他の会話は削除されません。"
+      },
+      "ko": {
+        "text": "여기에서 최근 대화가 비어 있는 상태로 시작하세요. 다른 대화는 Archives에 그대로 남습니다. 새로 시작해도 기존 Memory나 다른 대화는 삭제되지 않습니다."
+      },
+      "pt": {
+        "text": "Comece aqui com uma conversa recente vazia. Suas outras conversas permanecem nos Arquivos. Começar de novo não exclui sua Memory existente nem suas outras conversas."
+      },
+      "zh": {
+        "text": "从一个空的近期对话开始。你的其他对话仍保留在归档中。重新开始不会删除现有 Memory 或其他对话。"
+      },
+      "zh-Hant": {
+        "text": "從一個空的近期對話開始。你的其他對話仍保留在封存中。重新開始不會刪除現有 Memory 或其他對話。"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.timeline"
   }
 }

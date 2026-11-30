@@ -779,6 +779,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversation: null,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
+                freshConversationAddressKey: null,
                 conversationTurn: null,
                 attachmentDraft: null,
                 // Browser-only upload transport/progress. Semantic draft truth remains service-owned.
@@ -4102,10 +4103,15 @@ object VexLifeWebP1RuntimeArtifacts {
                     emptyNote: workspaceText('workspace.description.conversation-empty-private')
                   });
                 }
+                const canonicalMessages = state.conversation?.messages ?? [];
+                const freshSelected =
+                  canonicalMessages.length === 0 &&
+                  Boolean(state.freshConversationAddressKey) &&
+                  state.freshConversationAddressKey === selectedConversationAddressKey();
                 return {
                   kind: 'canonical',
                   reasoningPrefix: null,
-                  messages: state.conversation?.messages ?? [],
+                  messages: canonicalMessages,
                   pending: state.pending
                     ? {
                         content: state.pending.content,
@@ -4114,8 +4120,16 @@ object VexLifeWebP1RuntimeArtifacts {
                       }
                     : null,
                   failedAttempts: state.failedAttempts,
-                  emptyHeading: workspaceText('workspace.heading.conversation-empty'),
-                  emptyNote: workspaceText('workspace.description.conversation-empty')
+                  emptyHeading: workspaceText(
+                    freshSelected
+                      ? 'workspace.heading.conversation-fresh'
+                      : 'workspace.heading.conversation-empty'
+                  ),
+                  emptyNote: workspaceText(
+                    freshSelected
+                      ? 'workspace.description.conversation-fresh'
+                      : 'workspace.description.conversation-empty'
+                  )
                 };
               };
 
@@ -4393,14 +4407,22 @@ object VexLifeWebP1RuntimeArtifacts {
                 );
 
               const conversationOptionLabel = (entry) => {
-                const base = workspaceText('workspace.label.companion-mode-conversation');
+                const current = entry?.selected === true;
                 const formedAt = String(entry?.formedAt ?? '');
-                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
+                if (!formedAt || Number.isNaN(Date.parse(formedAt))) {
+                  return workspaceText(
+                    current
+                      ? 'workspace.label.conversation-current'
+                      : 'workspace.label.companion-mode-conversation'
+                  );
+                }
                 const time = new Date(formedAt).toLocaleString(
                   document.documentElement.lang || undefined,
                   { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
                 );
-                return base + ' · ' + time;
+                return current
+                  ? workspaceText('workspace.label.conversation-current-time').replace('{time}', time)
+                  : time;
               };
 
               const archiveDayKey = (date) =>
@@ -6750,10 +6772,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   held.value = selectedKey;
                   held.dataset.threadRef = String(projection.selectedThreadRef ?? '');
                   held.dataset.channelRef = String(projection.selectedChannelRef ?? '');
-                  const suffix = String(projection.selectedThreadRef ?? '').slice(-10);
-                  held.textContent =
-                    workspaceText('workspace.label.companion-mode-conversation') +
-                    (suffix ? ' · ' + suffix : '');
+                  held.textContent = workspaceText('workspace.label.conversation-current');
+                  held.title = String(projection.selectedThreadRef ?? '');
                   held.disabled = true;
                   options.unshift(held);
                 }
@@ -8173,8 +8193,20 @@ object VexLifeWebP1RuntimeArtifacts {
                   return;
                 }
 
+                const startingFresh =
+                  body?.controlRef === ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)};
                 state.conversationNavigationInFlight = true;
+                setCompanionStatus(
+                  'Checking',
+                  workspaceText(
+                    startingFresh
+                      ? 'workspace.status.conversation-starting'
+                      : 'workspace.status.conversation-switching'
+                  ),
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
                 renderCompanionHead();
+                let navigationCompleted = false;
                 try {
                   const response = await effectFetch(
                     service.conversationNavigationControlPath,
@@ -8186,7 +8218,11 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                   const result = await readJson(response);
                   state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  if (startingFresh) {
+                    state.freshConversationAddressKey = selectedConversationAddressKey();
+                  }
                   await refreshSelectedConversation();
+                  navigationCompleted = true;
                 } catch (error) {
                   renderCompanionHead();
                   notify(
@@ -8196,6 +8232,17 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                 } finally {
                   state.conversationNavigationInFlight = false;
+                  if (
+                    navigationCompleted &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  }
                   renderCompanionHead();
                 }
               };
@@ -8250,8 +8297,17 @@ object VexLifeWebP1RuntimeArtifacts {
                 const nextIdentity = conversationRenderIdentity(nextConversation);
                 state.conversation = nextConversation;
                 const messages = state.conversation?.messages ?? [];
+                if (
+                  messages.length > 0 &&
+                  state.freshConversationAddressKey === selectedConversationAddressKey()
+                ) {
+                  state.freshConversationAddressKey = null;
+                }
                 const latest = [...messages].reverse().find((message) => message.role === 'vex' && message.model);
-                if (!state.conversationTurn?.display?.active) {
+                if (
+                  !state.conversationTurn?.display?.active &&
+                  !state.conversationNavigationInFlight
+                ) {
                   setCompanionStatus(
                     'Ready',
                     workspaceText('workspace.status.conversation-ready'),

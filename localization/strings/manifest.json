@@ -3451,6 +3451,21 @@
         "zh-Hant"
       ]
     },
+    "workspace.button.conversation-new": {
+      "enHash": "5050a89e808a",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
     "workspace.button.conversation-retry": {
       "enHash": "44c1318461ef",
       "langs": [
@@ -5553,6 +5568,21 @@
     },
     "workspace.description.conversation-failure-stopped": {
       "enHash": "97f03afba010",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
+    "workspace.description.conversation-fresh": {
+      "enHash": "521e33e33dc8",
       "langs": [
         "ar",
         "de",
@@ -8281,6 +8311,21 @@
         "zh-Hant"
       ]
     },
+    "workspace.heading.conversation-fresh": {
+      "enHash": "5138e14ed518",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
     "workspace.heading.diagnostics": {
       "enHash": "d6991174308f",
       "langs": [
@@ -9751,6 +9796,36 @@
         "zh-Hant"
       ]
     },
+    "workspace.label.conversation-current": {
+      "enHash": "1ea3cf3f2e08",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
+    "workspace.label.conversation-current-time": {
+      "enHash": "a498cdcd4dc7",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
     "workspace.label.conversation-persistence": {
       "enHash": "b243468438d7",
       "langs": [
@@ -9783,6 +9858,21 @@
     },
     "workspace.label.conversation-role-you": {
       "enHash": "178aef682ef6",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
+    "workspace.label.conversation-switch": {
+      "enHash": "7ed28d68a587",
       "langs": [
         "ar",
         "de",
@@ -13576,6 +13666,21 @@
         "zh-Hant"
       ]
     },
+    "workspace.status.conversation-starting": {
+      "enHash": "c4e2557b2734",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
     "workspace.status.conversation-stopped": {
       "enHash": "0c7f78c3f5b1",
       "langs": [
@@ -13653,6 +13758,21 @@
     },
     "workspace.status.conversation-stream-invalid-json": {
       "enHash": "090fe4e25b6a",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
+    },
+    "workspace.status.conversation-switching": {
+      "enHash": "3fbde7a8c3a4",
       "langs": [
         "ar",
         "de",
