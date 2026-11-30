@@ -16,6 +16,8 @@ import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.memory.VexLifeScoreContinuity
+import vexlife.filesystem.VexExclusiveFileLease
+import vexlife.memory.VexLifeDailyMemoryDream
 
 class VexLifeConversationRetirementQuarantineOwnerTest {
     @Test
@@ -540,6 +542,191 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                     ),
                 ),
             )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun scoreAndDailyOwnerMutexesHoldBeforeTrashOrPayloadMovement() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-retirement-quarantine-owner-mutex-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.mutex",
+                channelRef =
+                    "channel.retirement-quarantine-owner.mutex",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.mutex-selected",
+                channelRef =
+                    "channel.retirement-quarantine-owner.mutex-selected",
+            )
+
+        try {
+            val formed =
+                CanonicalVexLifeHomeFixture.form(
+                    home = home,
+                    deviceSuffix = "retirement-quarantine-owner-mutex-device",
+                    lineageSuffix = "retirement-quarantine-owner-mutex-lineage",
+                )
+            materialize(
+                home = home,
+                address = target,
+                suffix = "mutex",
+            )
+            materialize(
+                home = home,
+                address = selected,
+                suffix = "mutex-selected",
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+
+            val coordinatePlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            VexOwnedPath.ensureDirectory(
+                home,
+                home.resolve(
+                    coordinatePlan.scope.canonicalSources.scoreRoot,
+                ),
+            )
+            VexOwnedPath.ensureDirectory(
+                home,
+                home.resolve(
+                    coordinatePlan.scope.canonicalSources.dailyMemoryRoot,
+                ),
+            )
+
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val begun =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Effect.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-quarantine-owner.mutex-frontier",
+                    retirementRef =
+                        "retirement.conversation.quarantine-owner.mutex",
+                )
+
+            val scoreOwnerLock =
+                VexLifeScoreContinuity.retirementOwnerLockPath(
+                    productHome = home,
+                    lineageRef =
+                        formed.manifest.currentCompanionLineageRef,
+                    threadRef =
+                        target.threadRef,
+                )
+            VexOwnedPath.ensureParent(
+                home,
+                scoreOwnerLock,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    scoreOwnerLock,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner
+                            .realizeRelationshipPayload(
+                                productHome = home,
+                                marker = begun.marker,
+                            )
+                    assertEquals(
+                        VexLifeConversationRetirementQuarantineOwner.StateHeld,
+                        held.state,
+                    )
+                    assertEquals(
+                        listOf(
+                            "SCORE_LOCK_BUSY_OR_INVALID",
+                        ),
+                        held.heldReasons,
+                    )
+                    assertFalse(
+                        held.effectPerformedNow,
+                    )
+                    assertFalse(
+                        Files.exists(
+                            parent.resolve(
+                                ".vexlife-trash",
+                            ),
+                        ),
+                    )
+                }
+
+            val dailyOwnerLock =
+                VexLifeDailyMemoryDream.retirementOwnerLockPath(
+                    productHome = home,
+                    lineageRef =
+                        formed.manifest.currentCompanionLineageRef,
+                    threadRef =
+                        target.threadRef,
+                )
+            VexOwnedPath.ensureParent(
+                home,
+                dailyOwnerLock,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    dailyOwnerLock,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner
+                            .realizeRelationshipPayload(
+                                productHome = home,
+                                marker = begun.marker,
+                            )
+                    assertEquals(
+                        VexLifeConversationRetirementQuarantineOwner.StateHeld,
+                        held.state,
+                    )
+                    assertEquals(
+                        listOf(
+                            "DAILY_MEMORY_LOCK_BUSY_OR_INVALID",
+                        ),
+                        held.heldReasons,
+                    )
+                    assertFalse(
+                        held.effectPerformedNow,
+                    )
+                    assertFalse(
+                        Files.exists(
+                            parent.resolve(
+                                ".vexlife-trash",
+                            ),
+                        ),
+                    )
+                }
         } finally {
             parent
                 .toFile()
