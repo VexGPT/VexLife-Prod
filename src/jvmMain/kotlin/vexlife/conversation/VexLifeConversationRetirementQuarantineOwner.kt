@@ -16,6 +16,8 @@ import vexlife.filesystem.VexOwnedPath
 import vexlife.memory.VexLifeDailyMemoryDream
 import vexlife.memory.VexLifeMemoryReviewOwner
 import vexlife.memory.VexLifeScoreContinuity
+import vexlife.artifact.VexLifeLocalArtifactStore
+import vexlife.companion.DirectTurnContextStore
 
 /**
  * Resumable physical quarantine for one already-retired, non-selected Conversation.
@@ -564,15 +566,9 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         states: List<MoveState>,
         acquired: MutableList<VexExclusiveFileLease.Held>,
     ): String? {
-        val presentOwners =
-            states
-                .filter(
-                    MoveState::sourcePresent,
-                )
-                .map {
-                    it.candidate.ownerRef
-                }
-                .toSet()
+        // Source presence is deliberately not an admission predicate for these locks.
+        // A pre-frontier writer may have passed its first check before an optional root existed.
+        states.size
         val lineageRef =
             retirementPlan.scope.homeIdentity.companionLineageRef
         val workingContinuity =
@@ -587,95 +583,62 @@ internal object VexLifeConversationRetirementQuarantineOwner {
             VexLifeConversationHistoricalReachStore(
                 home,
             )
+        val contextStore =
+            DirectTurnContextStore(
+                productHome = home,
+                threadRef = marker.threadRef,
+            )
+        val artifactStore =
+            VexLifeLocalArtifactStore(
+                home,
+            )
 
         val lockCoordinates =
-            buildList {
-                if (
-                    "owner.vexlife-prod.working-continuity" in
-                    presentOwners
-                ) {
-                    add(
-                        "WORKING_CONTINUITY" to
-                            workingContinuity.retirementLockPath(
-                                lineageRef = lineageRef,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.working-focus" in
-                    presentOwners
-                ) {
-                    add(
-                        "WORKING_FOCUS" to
-                            workingFocus.retirementLockPath(
-                                lineageRef = lineageRef,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.score" in
-                    presentOwners
-                ) {
-                    add(
-                        "SCORE" to
-                            VexLifeScoreContinuity.retirementOwnerLockPath(
-                                productHome = home,
-                                lineageRef = lineageRef,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.daily-memory" in
-                    presentOwners
-                ) {
-                    add(
-                        "DAILY_MEMORY" to
-                            VexLifeDailyMemoryDream.retirementOwnerLockPath(
-                                productHome = home,
-                                lineageRef = lineageRef,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.memory-review" in
-                    presentOwners
-                ) {
-                    add(
-                        "MEMORY_REVIEW" to
-                            VexLifeMemoryReviewOwner.retirementLockPath(
-                                productHome = home,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.historical-reach" in
-                    presentOwners
-                ) {
-                    add(
-                        "HISTORICAL_REACH" to
-                            historical.retirementLockPath(
-                                marker.threadRef,
-                            ),
-                    )
-                }
-                if (
-                    "owner.vexlife-prod.continuity-locator" in
-                    presentOwners
-                ) {
-                    add(
-                        "CONTINUITY_LOCATOR" to
-                            VexLifeFileBackedDenseSemanticBackend.retirementLockPath(
-                                productHome = home,
-                                threadRef = marker.threadRef,
-                            ),
-                    )
-                }
-            }
+            listOf(
+                "WORKING_CONTINUITY" to
+                    workingContinuity.retirementLockPath(
+                        lineageRef = lineageRef,
+                        threadRef = marker.threadRef,
+                    ),
+                "WORKING_FOCUS" to
+                    workingFocus.retirementLockPath(
+                        lineageRef = lineageRef,
+                        threadRef = marker.threadRef,
+                    ),
+                "SCORE" to
+                    VexLifeScoreContinuity.retirementOwnerLockPath(
+                        productHome = home,
+                        lineageRef = lineageRef,
+                        threadRef = marker.threadRef,
+                    ),
+                "DAILY_MEMORY" to
+                    VexLifeDailyMemoryDream.retirementOwnerLockPath(
+                        productHome = home,
+                        lineageRef = lineageRef,
+                        threadRef = marker.threadRef,
+                    ),
+                "MEMORY_REVIEW" to
+                    VexLifeMemoryReviewOwner.retirementLockPath(
+                        productHome = home,
+                        threadRef = marker.threadRef,
+                    ),
+                "HISTORICAL_REACH" to
+                    historical.retirementLockPath(
+                        marker.threadRef,
+                    ),
+                "CONTINUITY_LOCATOR" to
+                    VexLifeFileBackedDenseSemanticBackend.retirementLockPath(
+                        productHome = home,
+                        threadRef = marker.threadRef,
+                    ),
+                "TURN_CONTEXT" to
+                    contextStore.retirementMutationLockPath(),
+                "REQUEST_RESOURCE" to
+                    artifactStore.retirementRequestRelationshipLockPath(
+                        companionLineageRef = lineageRef,
+                        threadRef = marker.threadRef,
+                    ),
+            )
                 .sortedBy {
                     it.first
                 }
