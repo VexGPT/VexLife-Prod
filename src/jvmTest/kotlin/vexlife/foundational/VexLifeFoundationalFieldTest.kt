@@ -476,7 +476,7 @@ class VexLifeFoundationalFieldTest {
         )
         assertTrue(
             architecture.kernel.any {
-                it.contains("let an earlier shape end")
+                it.contains("re-form the path around that evidence")
             },
         )
         assertTrue(
@@ -486,7 +486,7 @@ class VexLifeFoundationalFieldTest {
         )
         assertTrue(
             architecture.kernel.any {
-                it.contains("without treating one step as proof of another")
+                it.contains("without treating one as proof of another")
             },
         )
         val continuity =
