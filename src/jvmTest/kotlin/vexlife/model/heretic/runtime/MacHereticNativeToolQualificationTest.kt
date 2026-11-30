@@ -484,7 +484,7 @@ class MacHereticNativeToolQualificationTest {
                             "\n",
                     ) &&
                         it.contains(
-                            "- atlas (AVAILABLE; actions: list, describe)",
+                            "- atlas (AVAILABLE; relationships: atlas.list, atlas.describe)",
                         )
                 }
         assertNotNull(
@@ -493,7 +493,7 @@ class MacHereticNativeToolQualificationTest {
         )
         assertTrue(
             atlasResult.contains(
-                "- workspace-test (not available this turn; actions: test)",
+                "- workspace-test (not available this turn; relationships: workspace-test.test)",
             ),
         )
         assertTrue(
@@ -541,7 +541,7 @@ class MacHereticNativeToolQualificationTest {
                         "\n",
                 ) &&
                     it.contains(
-                        "- workspace-test (not available this turn; actions: test)",
+                        "- workspace-test (not available this turn; relationships: workspace-test.test)",
                     )
             },
         )
@@ -593,7 +593,7 @@ class MacHereticNativeToolQualificationTest {
                         "\n",
                 ) &&
                     it.contains(
-                        "- workspace-test (not available this turn; actions: test)",
+                        "- workspace-test (not available this turn; relationships: workspace-test.test)",
                     )
             },
             "the normalized A020 request must reach the same Product-owned Atlas result",

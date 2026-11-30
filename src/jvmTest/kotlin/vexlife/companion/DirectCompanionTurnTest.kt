@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocus
@@ -782,7 +783,7 @@ class DirectCompanionTurnTest {
                                   "finish_reason": "stop",
                                   "message": {
                                     "role": "assistant",
-                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"self-context\",\"action\":\"inspect\",\"arguments\":{}}"
+                                    "content": "{\"VEXLIFE_CAPABILITY_REQUEST\":\"v1\",\"capability\":\"${VexLifeReachDefinitions.BodyState.Scope}\",\"action\":\"${VexLifeReachDefinitions.BodyState.Relationship}\",\"arguments\":{}}"
                                   }
                                 }
                               ],
@@ -828,7 +829,7 @@ class DirectCompanionTurnTest {
                         resultContent
                     assertTrue(
                         resultContent.contains(
-                            "Self context for this human turn",
+                            "Body state for this human turn",
                         ),
                     )
                     assertTrue(
@@ -911,7 +912,7 @@ class DirectCompanionTurnTest {
                     intent =
                         DirectCompanionTurn.Intent(
                             idempotencyKey =
-                                "send.self-development.self-context.current-turn.001",
+                                "send.self-development.body-state.current-turn.001",
                             content =
                                 "What are you holding right now, and what evidence tells you that?",
                         ),
@@ -944,9 +945,9 @@ class DirectCompanionTurnTest {
             assertTrue(
                 result.capabilityUses.any {
                     it.handle ==
-                        "self-context" &&
+                        VexLifeReachDefinitions.BodyState.Scope &&
                         it.action ==
-                        "inspect" &&
+                        VexLifeReachDefinitions.BodyState.Relationship &&
                         it.state ==
                         VexLifeCapabilityBridge.ResultState.RETURNED
                 },

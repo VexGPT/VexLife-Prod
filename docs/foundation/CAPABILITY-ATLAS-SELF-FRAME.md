@@ -210,6 +210,37 @@ These refs are context identity, not authority.
 
 ## Request/return reach — provider-native carriage
 
+### Canonical participant relationship
+
+Callable body language has one Vex-facing semantic identity:
+
+~~~text
+<scope>.<relationship>(semantic parameters)
+~~~
+
+The scope and relationship are each one undotted segment. Implementation owner, runtime, provider,
+format, version, resource class and source provenance are metadata around that relationship, not
+additional Vex-facing namespace depth. Host-side registry/resource refs may remain useful evidence,
+but Atlas list/describe and request admission do not teach or accept those refs as alternate Vex
+relationship names.
+
+For current-turn body truth:
+
+~~~text
+CURRENT STATE
+= map depth
+= facts already projected now
+= no owner call needed when sufficient
+
+body.state
+= check current-turn body truth the map does not establish
+~~~
+
+`body.state` is therefore the relationship itself. `state` is not an instruction to expose private
+reasoning. Vex asks to check its body; VexLife resolves the required current-turn evidence
+internally and returns prompt-receipt identity, Working Focus currentness and bounded provider
+token/cache/timing evidence without prompt/provider bodies, Memory bodies or raw reasoning.
+
 The Capability Atlas is the semantic tool contract. The selected model/provider relationship compiles
 that contract into the tool channel the model was trained to use.
 
@@ -225,9 +256,9 @@ one canonical VexLife capability request meaning
         ↓
 VexLifeCapabilityBridge
   current frame admission
-  + known action / required arguments
-  + request count (≤ 4)
-  + token room left
+  + known relationship / required semantic arguments
+  + request sequence evidence
+  + real exchange/context headroom
         ↓
 the capability's own owner performs one read
   atlas     list / describe                              VexLifeCapabilityAtlas (effect-free)
@@ -283,7 +314,7 @@ WIRE NORMALIZATION != ADMISSION
 WIRE NORMALIZATION != EFFECT AUTHORITY
 ~~~
 
-Text-control reach is intentionally **recoverable within the bounded request budget**. A reply that
+Text-control reach is intentionally **recoverable within the bounded exchange headroom**. A reply that
 contains the request header but has unreadable request form is not treated as if no reach was
 attempted and is not silently normalized into a different request:
 
@@ -365,11 +396,11 @@ template/config and records whether the native Qwen tool grammar is present. Nat
 use the provider tool field; imports without that grammar retain the text-control fallback. Both
 representations use this same Atlas and Bridge.
 
-The per-turn request bound is a safety/current-attention boundary, not a target and not a
-conversation-failure condition. A fresh human message may begin another bounded turn with a fresh
-request budget while canonical Conversation carries the prior human-visible response forward. If Vex
-ignores the returned limit truth and emits another machine-control request anyway, the existing
-fail-closed turn guard still applies.
+Reach is not governed by a small fixed request-count quota. Request number is sequence evidence.
+The turn continues while another owner result can materially change understanding, verification or
+truthful action and real exchange/context headroom remains. When the Bridge returns held resource
+headroom, further reach in that human turn is held; a fresh human message begins a new Send boundary
+under current continuity rather than replaying the failed request.
 
 Conversation Source Return keeps its own lived request form and once-per-turn law; the Atlas lists
 it as `conversation` so one `atlas list` names everything Vex can reach.
