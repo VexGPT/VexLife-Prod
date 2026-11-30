@@ -139,6 +139,7 @@ internal object VexLifeConversationRetirementPlan {
         val workingFocusOrNull: WorkingFocus?,
         val memoryFrontier: MemoryFrontier,
         val acceptedSemantic: AcceptedSemantic,
+        val turnRefs: List<String>,
         val requestResources: List<RequestResource>,
         val locatorInvalidation: LocatorInvalidation,
         val addressDirectoryCount: Int,
@@ -195,6 +196,11 @@ internal object VexLifeConversationRetirementPlan {
                 productHome = productHome,
                 address = address,
             )
+        val turnRefsBefore =
+            turnRefs(
+                productHome = productHome,
+                address = address,
+            )
         val requestResourcesBefore =
             requestResources(
                 productHome = productHome,
@@ -210,6 +216,11 @@ internal object VexLifeConversationRetirementPlan {
             DirectConversationAddressDirectory.list(
                 productHome = productHome,
                 limit = AddressDirectoryPlanningLimit,
+            )
+        val turnRefsAfter =
+            turnRefs(
+                productHome = productHome,
+                address = address,
             )
         val requestResourcesAfter =
             requestResources(
@@ -229,6 +240,12 @@ internal object VexLifeConversationRetirementPlan {
                 before
         ) {
             "Conversation retirement owner frontier changed during plan formation"
+        }
+        require(
+            turnRefsAfter ==
+                turnRefsBefore
+        ) {
+            "Conversation turn identities changed during retirement plan formation"
         }
         require(
             requestResourcesAfter ==
@@ -251,6 +268,8 @@ internal object VexLifeConversationRetirementPlan {
                 after.memoryFrontier,
             acceptedSemantic =
                 after.acceptedSemantic,
+            turnRefs =
+                turnRefsAfter,
             requestResources =
                 requestResourcesAfter,
             locatorInvalidation =
@@ -494,6 +513,23 @@ internal object VexLifeConversationRetirementPlan {
                 ),
         )
     }
+
+    private fun turnRefs(
+        productHome: Path,
+        address: VexLifeConversationRetirementFamily.Address,
+    ): List<String> =
+        DirectConversationStore(
+            productHome = productHome,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
+        )
+            .current()
+            .canonicalEvents
+            .map(
+                DirectConversationStore.Event::turnRef,
+            )
+            .distinct()
+            .sorted()
 
     private fun requestResources(
         productHome: Path,
