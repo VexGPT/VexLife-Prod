@@ -24,6 +24,7 @@ import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.filesystem.VexOwnedPath
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /** Deterministic manual G03 memory-only Daily Dream over a validated Product Memory frontier. */
 object VexLifeDailyMemoryDream {
@@ -164,6 +165,10 @@ object VexLifeDailyMemoryDream {
         val root = dreamRoot(home, initial)
 
         acquireWriter(home, root, initial, invocation).use {
+            VexLifeConversationRetirementFrontier.requireNotRetired(
+                productHome = home,
+                threadRef = initial.threadRef,
+            )
             val frontier = sourceProvider()
             require(frontier == initial) {
                 "DREAM_SOURCE_STALE: source frontier changed before Dream formation"
@@ -609,6 +614,26 @@ object VexLifeDailyMemoryDream {
         }
     }
 
+    internal fun retirementWriterLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "Daily Memory Dream Vex Home",
+            )
+        return VexOwnedPath.resolveInside(
+            home,
+            "daily-memory-dream/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                "/writer.lock",
+        )
+    }
+
     private fun acquireWriter(
         home: Path,
         root: Path,
@@ -616,6 +641,10 @@ object VexLifeDailyMemoryDream {
         invocation: Invocation,
     ): HeldWriter {
         val lock = root.resolve("writer.lock")
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = frontier.threadRef,
+        )
         VexOwnedPath.ensureParent(home, lock)
         val core =
             WriterLeaseCore(
