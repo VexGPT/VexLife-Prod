@@ -258,7 +258,7 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
               <summary><span data-vex-text="workspace.heading.context-input-continuity">workspace.heading.context-input-continuity</span><small id="context-continuity-status" data-vex-text="workspace.status.context-input-continuity-checking">workspace.status.context-input-continuity-checking</small></summary>
               <div class="context-section-body" id="context-continuity-body"></div>
             </details>
-            <details class="context-section context-conversation" data-vex-ref="${VexLifeWebP1.VexContextInputConversation.identity.ref}" data-context-kind="conversation" open>
+            <details class="context-section context-conversation" data-vex-ref="${VexLifeWebP1.VexContextInputConversation.identity.ref}" data-context-kind="conversation" hidden>
               <summary><span data-vex-text="workspace.heading.context-input-conversation">workspace.heading.context-input-conversation</span><small id="context-conversation-status" data-vex-text="workspace.status.context-input-conversation-checking">workspace.status.context-input-conversation-checking</small></summary>
               <div class="context-section-body" id="context-conversation-body"></div>
             </details>
