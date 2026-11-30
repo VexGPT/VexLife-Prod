@@ -3907,6 +3907,18 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "A Local Source grant admits an already-existing folder the person selected",
+                    )
+                    assertContains(
+                        current,
+                        "the grant does not create directories or projects",
+                    )
+                    assertContains(
+                        current,
+                        "the formation need stays held",
+                    )
+                    assertContains(
+                        current,
                         "workspace-test.test only after the source paths it names actually exist",
                     )
                     assertContains(

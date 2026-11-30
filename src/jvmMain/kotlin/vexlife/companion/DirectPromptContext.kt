@@ -4241,6 +4241,9 @@ object DirectPromptContext {
                             "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
                         )
                         appendLine(
+                            "A Local Source grant admits an already-existing folder the person selected; the grant does not create directories or projects. If desired structure is absent and no current directory-creation relationship is available, the formation need stays held or work must use an already-existing lawful shape.",
+                        )
+                        appendLine(
                             "Run workspace-test.test only after the source paths it names actually exist from returned workspace/source evidence; a test request cannot establish source that was never created.",
                         )
                     }
