@@ -67,6 +67,17 @@ class VexLifeConversationRetirementExecutionTest {
                 .select(
                     selected.selection(),
                 )
+            val expectedAddressDirectoryCount =
+                DirectConversationAddressDirectory
+                    .list(
+                        home,
+                    )
+                    .size
+            assertEquals(
+                3,
+                expectedAddressDirectoryCount,
+                "current fixture directory is legacy direct identity + target + selected survivor",
+            )
 
             val gate =
                 VexLifeConversationExecutionGate()
@@ -109,11 +120,12 @@ class VexLifeConversationRetirementExecutionTest {
                 first.completedPhase,
             )
             assertEquals(
-                2,
+                expectedAddressDirectoryCount,
                 assertNotNull(
                     first.workloadOrNull,
                 )
                     .addressDirectoryCount,
+                "execution workload must report the exact pre-retirement planning directory",
             )
             assertTrue(
                 first.timing.totalNanos >=
