@@ -661,6 +661,16 @@ class VexLifeWorkingFocusOwner(productHome: Path) {
     private fun focusRef(draft: VexLifeWorkingFocus.Draft): String =
         "focus.vexlife-prod." + sha256(draft.lineageRef + "|" + draft.threadRef + "|" + draft.formationRef).take(32)
 
+    internal fun retirementRoot(
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        paths(
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .root
+
     private fun paths(lineageRef: String, threadRef: String): Paths {
         requireRef(lineageRef, "lineageRef")
         requireRef(threadRef, "threadRef")

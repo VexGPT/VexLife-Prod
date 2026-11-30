@@ -44,6 +44,61 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         const val ThreadSnapshotRootRelativePath =
             "runtime/vexlife-prod/continuity/threads"
 
+        internal fun retirementSnapshotPath(
+            productHome: Path,
+            threadRef: String,
+        ): Path {
+            val home =
+                VexOwnedPath.requireRoot(
+                    productHome,
+                    "continuity file-derived store Home",
+                )
+            require(
+                threadRef.matches(
+                    Regex(
+                        "[a-z0-9](?:[a-z0-9._-]{0,220}[a-z0-9])?",
+                    ),
+                ),
+            ) {
+                "threadRef must be one lowercase portable ref"
+            }
+            val relative =
+                if (
+                    threadRef ==
+                    DirectConversationIdentity.ThreadRef
+                ) {
+                    SnapshotRelativePath
+                } else {
+                    ThreadSnapshotRootRelativePath +
+                        "/" +
+                        MessageDigest
+                            .getInstance(
+                                "SHA-256",
+                            )
+                            .digest(
+                                threadRef.toByteArray(
+                                    StandardCharsets.UTF_8,
+                                ),
+                            )
+                            .joinToString(
+                                "",
+                            ) {
+                                "%02x".format(
+                                    it.toInt() and
+                                        0xff,
+                                )
+                            }
+                            .take(
+                                32,
+                            ) +
+                        "/locator-derived-v1.json"
+                }
+            return VexOwnedPath.resolveInside(
+                home,
+                relative,
+            )
+        }
+
         private const val FingerprintBindingPrefix =
             "fingerprint.file-dense-v1."
     }

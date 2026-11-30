@@ -1126,6 +1126,16 @@ class VexLifeWorkingContinuityOwner(
             }
     }
 
+    internal fun retirementRoot(
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        paths(
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .root
+
     private fun paths(
         lineageRef: String,
         threadRef: String,

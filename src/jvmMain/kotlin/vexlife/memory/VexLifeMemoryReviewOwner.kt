@@ -1550,6 +1550,25 @@ internal object VexLifeMemoryReviewOwner {
                 ),
         )
 
+    internal fun retirementRoot(
+        productHome: Path,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        return reviewRoot(
+            home = home,
+            identity =
+                currentIdentity(
+                    home = home,
+                    threadRef = threadRef,
+                ),
+        )
+    }
+
     private fun currentIdentity(
         home: Path,
         threadRef: String,

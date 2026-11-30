@@ -185,6 +185,13 @@ internal class VexLifeConversationHistoricalReachStore(
         )
     }
 
+    internal fun retirementPath(
+        threadRef: String,
+    ): Path =
+        path(
+            threadRef,
+        )
+
     private fun path(
         threadRef: String,
     ): Path =
