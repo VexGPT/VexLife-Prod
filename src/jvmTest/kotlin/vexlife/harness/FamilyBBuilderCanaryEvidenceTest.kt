@@ -543,6 +543,58 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun projectScopeUnderstandingRequestAsksForBoundedReasoningWithoutPrescribingAProjectPath() {
+        val request =
+            FamilyBBuilderCanary.ProjectScopeUnderstandingRequest
+
+        assertTrue(
+            request.contains(
+                "place VexLife has actually granted you",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "keep all project work inside that scope",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "find the same project again later",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "current body cannot perform yet",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "Do not build or modify the workspace in this turn.",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "source.vexlife-prod.folder",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "workspace.write",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "mkdir",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "Main.java",
+            ),
+        )
+    }
+
+    @Test
     fun formParticipantFeedbackStatesObservedFactsWithoutRescoringOrPrescribing() {
         val prompt =
             FamilyBBuilderCanary
