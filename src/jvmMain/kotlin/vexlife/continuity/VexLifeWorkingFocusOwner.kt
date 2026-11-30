@@ -9,6 +9,7 @@ import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
 import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.filesystem.VexOwnedPath
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /**
  * Durable currentness owner for one lineage/thread Working Focus.
@@ -415,9 +416,15 @@ class VexLifeWorkingFocusOwner(productHome: Path) {
         successState: String,
         formationOrNull: FormationBinding? = null,
     ): MutationResult {
+        requireCurrentLifecycle(
+            state.threadRef,
+        )
         val paths = paths(state.lineageRef, state.threadRef)
         VexOwnedPath.ensureDirectory(home, paths.root)
         return VexExclusiveFileLease.acquire(paths.lock).use {
+            requireCurrentLifecycle(
+                state.threadRef,
+            )
             require(readCurrent(state.lineageRef, state.threadRef) == expectedBefore) {
                 "working focus currentness changed before commit"
             }
@@ -661,6 +668,16 @@ class VexLifeWorkingFocusOwner(productHome: Path) {
     private fun focusRef(draft: VexLifeWorkingFocus.Draft): String =
         "focus.vexlife-prod." + sha256(draft.lineageRef + "|" + draft.threadRef + "|" + draft.formationRef).take(32)
 
+    internal fun retirementLockPath(
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        paths(
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .lock
+
     internal fun retirementRoot(
         lineageRef: String,
         threadRef: String,
@@ -670,6 +687,15 @@ class VexLifeWorkingFocusOwner(productHome: Path) {
             threadRef = threadRef,
         )
             .root
+
+    private fun requireCurrentLifecycle(
+        threadRef: String,
+    ) {
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
+    }
 
     private fun paths(lineageRef: String, threadRef: String): Paths {
         requireRef(lineageRef, "lineageRef")
