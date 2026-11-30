@@ -246,15 +246,9 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                 mutableListOf<String>()
 
             reboundStates
-                .sortedBy(
-                    MoveState::candidate
-                        .let {
-                            {
-                                state: MoveState ->
-                                state.candidate.sourceRelativePath
-                            }
-                        },
-                )
+                .sortedBy {
+                    it.candidate.sourceRelativePath
+                }
                 .forEach {
                     state ->
                     when {
@@ -470,9 +464,9 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         } finally {
             locks
                 .asReversed()
-                .forEach(
-                    AutoCloseable::close,
-                )
+                .forEach {
+                    it.close()
+                }
         }
     }
 
@@ -656,9 +650,9 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     )
                 }
             }
-                .sortedBy(
-                    Pair<String, Path>::first,
-                )
+                .sortedBy {
+                    it.first
+                }
 
         for (
             (
