@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeWorkspaceJavaTest
+import vexlife.companion.ProviderCapabilityTools
 
 class FamilyBBuilderCanaryEvidenceTest {
     @Test
@@ -67,8 +68,13 @@ class FamilyBBuilderCanaryEvidenceTest {
     @Test
     fun nativeToolMetadataDispositionRemainsMachineEvidence() {
         val body =
-            providerBody(
-                "tool" to
+            providerToolBody(
+                name =
+                    ProviderCapabilityTools.functionName(
+                        "workspace-test",
+                        "test",
+                    ),
+                content =
                     """{"metadata":{"disposition":"TEST_FAILED"}}""",
             )
 
@@ -219,6 +225,35 @@ class FamilyBBuilderCanaryEvidenceTest {
             verification.projectTestPassedAfterLatestWrite,
         )
     }
+
+    private fun providerToolBody(
+        name: String,
+        content: String,
+    ): String =
+        buildJsonObject {
+            put(
+                "messages",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put(
+                                "role",
+                                "tool",
+                            )
+                            put(
+                                "name",
+                                name,
+                            )
+                            put(
+                                "content",
+                                content,
+                            )
+                        },
+                    )
+                },
+            )
+        }
+            .toString()
 
     private fun providerBody(
         vararg messages: Pair<String, String>,

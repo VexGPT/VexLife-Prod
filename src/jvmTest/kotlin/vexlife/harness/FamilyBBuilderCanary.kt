@@ -3664,6 +3664,21 @@ object FamilyBBuilderCanary {
                 role ==
                     "tool"
             ) {
+                val name =
+                    message[
+                        "name",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                if (
+                    name !=
+                    ProviderCapabilityTools.functionName(
+                        VexLifeWorkspaceJavaTestDefinitions.Handle,
+                        "test",
+                    )
+                ) {
+                    return@forEachIndexed
+                }
                 val toolResult =
                     runCatching {
                         Json.parseToJsonElement(
