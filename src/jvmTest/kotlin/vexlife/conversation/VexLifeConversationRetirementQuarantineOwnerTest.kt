@@ -441,6 +441,160 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
     }
 
     @Test
+    fun invalidExistingRetryTargetHoldsBeforeRecoveryCompletion() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-retirement-quarantine-owner-invalid-retry-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.invalid-retry",
+                channelRef =
+                    "channel.retirement-quarantine-owner.invalid-retry",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-quarantine-owner.invalid-retry-selected",
+                channelRef =
+                    "channel.retirement-quarantine-owner.invalid-retry-selected",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-quarantine-owner-invalid-retry-device",
+                lineageSuffix = "retirement-quarantine-owner-invalid-retry-lineage",
+            )
+            materialize(
+                home = home,
+                address = target,
+                suffix = "invalid-retry",
+            )
+            materialize(
+                home = home,
+                address = selected,
+                suffix = "invalid-retry-selected",
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val begun =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Effect.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef =
+                        "instance.retirement-quarantine-owner.invalid-retry-frontier",
+                    retirementRef =
+                        "retirement.conversation.quarantine-owner.invalid-retry",
+                )
+            val quarantinePlan =
+                VexLifeConversationRetirementQuarantinePlan.form(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            val retirementRoot =
+                parent.resolve(
+                    ".vexlife-trash",
+                )
+                    .resolve(
+                        quarantinePlan.trashDirectoryName,
+                    )
+            val conversationSource =
+                home.resolve(
+                    plan.scope.canonicalSources.conversationRoot,
+                )
+            val conversationTarget =
+                retirementRoot.resolve(
+                    "payload/" +
+                        plan.scope.canonicalSources.conversationRoot,
+                )
+            val outside =
+                parent.resolve(
+                    "invalid-retry-outside",
+                )
+
+            Files.createDirectories(
+                conversationTarget.parent,
+            )
+            Files.createDirectory(
+                outside,
+            )
+            conversationSource
+                .toFile()
+                .deleteRecursively()
+            Files.createSymbolicLink(
+                conversationTarget,
+                outside,
+            )
+
+            try {
+                assertTrue(
+                    Files.isSymbolicLink(
+                        conversationTarget,
+                    ),
+                )
+                val result =
+                    VexLifeConversationRetirementQuarantineOwner.realizeRelationshipPayload(
+                        productHome = home,
+                        marker = begun.marker,
+                    )
+                assertEquals(
+                    VexLifeConversationRetirementQuarantineOwner.StateHeld,
+                    result.state,
+                )
+                assertEquals(
+                    listOf(
+                        "INVALID_EXISTING_TARGET:" +
+                            plan.scope.canonicalSources.conversationRoot,
+                    ),
+                    result.heldReasons,
+                )
+                assertFalse(
+                    result.effectPerformedNow,
+                )
+                assertFalse(
+                    Files.exists(
+                        retirementRoot.resolve(
+                            "manifest.json",
+                        ),
+                    ),
+                    "invalid retry target must not become completed quarantine truth",
+                )
+            } finally {
+                Files.deleteIfExists(
+                    conversationTarget,
+                )
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun scoreWriterPresenceHoldsBeforeTrashOrPayloadMovement() {
         val parent =
             Files.createTempDirectory(

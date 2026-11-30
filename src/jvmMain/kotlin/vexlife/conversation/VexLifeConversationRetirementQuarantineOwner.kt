@@ -166,6 +166,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         val initialHeld =
             preflightHeldReasons(
                 home = home,
+                retirementRoot = retirementRoot,
                 marker = marker,
                 retirementPlan = retirementPlan,
                 states = initialStates,
@@ -216,6 +217,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
             val reboundHeld =
                 preflightHeldReasons(
                     home = home,
+                    retirementRoot = retirementRoot,
                     marker = marker,
                     retirementPlan = retirementPlan,
                     states = reboundStates,
@@ -299,9 +301,9 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                             state.source,
                             LinkOption.NOFOLLOW_LINKS,
                         ) &&
-                            Files.exists(
-                                state.target,
-                                LinkOption.NOFOLLOW_LINKS,
+                            isRealQuarantineTarget(
+                                retirementRoot = retirementRoot,
+                                target = state.target,
                             )
                     ) {
                         "Conversation quarantine move did not converge: " +
@@ -481,6 +483,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
 
     private fun preflightHeldReasons(
         home: Path,
+        retirementRoot: Path,
         marker: VexLifeConversationRetirementFrontier.Marker,
         retirementPlan: VexLifeConversationRetirementPlan.Plan,
         states: List<MoveState>,
@@ -506,6 +509,23 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                 .forEach {
                     add(
                         "REQUIRED_SOURCE_AND_TARGET_MISSING:" +
+                            it.candidate.sourceRelativePath,
+                    )
+                }
+            states
+                .filter {
+                    !it.sourcePresent &&
+                        it.targetPresent
+                }
+                .filterNot {
+                    isRealQuarantineTarget(
+                        retirementRoot = retirementRoot,
+                        target = it.target,
+                    )
+                }
+                .forEach {
+                    add(
+                        "INVALID_EXISTING_TARGET:" +
                             it.candidate.sourceRelativePath,
                     )
                 }
@@ -718,6 +738,58 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                         ),
                 )
             }
+
+    private fun isRealQuarantineTarget(
+        retirementRoot: Path,
+        target: Path,
+    ): Boolean =
+        runCatching {
+            val root =
+                VexOwnedPath.requireRoot(
+                    retirementRoot,
+                    "Conversation quarantine retirement root",
+                )
+            val normalized =
+                target.normalize()
+            require(
+                normalized.startsWith(
+                    root,
+                )
+            ) {
+                "Conversation quarantine target escaped retirement root"
+            }
+            val parent =
+                requireNotNull(
+                    normalized.parent,
+                ) {
+                    "Conversation quarantine target requires one parent"
+                }
+            require(
+                VexOwnedPath.observeDirectory(
+                    root = root,
+                    directory = parent,
+                ) ==
+                    VexOwnedPath.DirectoryState.Present
+            ) {
+                "Conversation quarantine target parent is not one real owned directory chain"
+            }
+            val attributes =
+                Files.readAttributes(
+                    normalized,
+                    BasicFileAttributes::class.java,
+                    LinkOption.NOFOLLOW_LINKS,
+                )
+            require(
+                !attributes.isSymbolicLink &&
+                    (
+                        attributes.isDirectory ||
+                            attributes.isRegularFile
+                    )
+            ) {
+                "Conversation quarantine target must be one real file or directory"
+            }
+        }
+            .isSuccess
 
     private fun requireNoNestedMoveCandidates(
         states: List<MoveState>,
