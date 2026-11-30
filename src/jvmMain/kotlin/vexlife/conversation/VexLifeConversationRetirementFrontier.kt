@@ -364,6 +364,22 @@ internal object VexLifeConversationRetirementFrontier {
         return marker
     }
 
+    internal fun requireNotRetired(
+        productHome: Path,
+        threadRef: String,
+    ) {
+        require(
+            readCurrent(
+                productHome = productHome,
+                threadRef = threadRef,
+            ) ==
+                null
+        ) {
+            "Conversation thread was retired by person: " +
+                threadRef
+        }
+    }
+
     fun readPlanReceipt(
         productHome: Path,
         marker: Marker,
