@@ -25,7 +25,8 @@
       "workspace-effects": "VexLifeWorkspaceEffectsFamily (explicit Allow/Revoke stronger change authority)",
       "attachment-draft": "VexLifeAttachmentDraftFamily (item-status and control refs)",
       "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)",
-      "conversation-navigation": "VexLifeConversationNavigationFamily (control refs)"
+      "conversation-navigation": "VexLifeConversationNavigationFamily (control refs)",
+      "conversation-historical-reach": "VexLifeConversationHistoricalReachFamily (control refs)"
     }
   },
   "workspace.heading.diagnostics": {
@@ -36506,5 +36507,328 @@
       "workspace.conversation"
     ],
     "lens": "element.vexlife-workspace.companion.conversation.timeline"
+  },
+  "workspace.label.conversation-reach": {
+    "strings": {
+      "en": {
+        "text": "Use in other conversations"
+      },
+      "ar": {
+        "text": "استخدامها في محادثات أخرى"
+      },
+      "de": {
+        "text": "In anderen Unterhaltungen verwenden"
+      },
+      "es": {
+        "text": "Usar en otras conversaciones"
+      },
+      "fr": {
+        "text": "Utiliser dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग करें"
+      },
+      "ja": {
+        "text": "他の会話で使う"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용"
+      },
+      "pt": {
+        "text": "Usar em outras conversas"
+      },
+      "zh": {
+        "text": "在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-reach-on": {
+    "strings": {
+      "en": {
+        "text": "On"
+      },
+      "ar": {
+        "text": "تشغيل"
+      },
+      "de": {
+        "text": "Ein"
+      },
+      "es": {
+        "text": "Activado"
+      },
+      "fr": {
+        "text": "Activé"
+      },
+      "hi": {
+        "text": "चालू"
+      },
+      "ja": {
+        "text": "オン"
+      },
+      "ko": {
+        "text": "켜짐"
+      },
+      "pt": {
+        "text": "Ativado"
+      },
+      "zh": {
+        "text": "开启"
+      },
+      "zh-Hant": {
+        "text": "開啟"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-reach-off": {
+    "strings": {
+      "en": {
+        "text": "Off"
+      },
+      "ar": {
+        "text": "إيقاف"
+      },
+      "de": {
+        "text": "Aus"
+      },
+      "es": {
+        "text": "Desactivado"
+      },
+      "fr": {
+        "text": "Désactivé"
+      },
+      "hi": {
+        "text": "बंद"
+      },
+      "ja": {
+        "text": "オフ"
+      },
+      "ko": {
+        "text": "꺼짐"
+      },
+      "pt": {
+        "text": "Desativado"
+      },
+      "zh": {
+        "text": "关闭"
+      },
+      "zh-Hant": {
+        "text": "關閉"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.conversation-reach-on": {
+    "strings": {
+      "en": {
+        "text": "When relevant, Vex may reopen exact parts of this conversation while answering in another conversation."
+      },
+      "ar": {
+        "text": "عند الحاجة، يمكن لـ Vex إعادة فتح أجزاء محددة من هذه المحادثة أثناء الإجابة في محادثة أخرى."
+      },
+      "de": {
+        "text": "Wenn relevant, kann Vex genaue Teile dieser Unterhaltung wieder öffnen, während es in einer anderen Unterhaltung antwortet."
+      },
+      "es": {
+        "text": "Cuando sea relevante, Vex puede volver a abrir partes exactas de esta conversación al responder en otra conversación."
+      },
+      "fr": {
+        "text": "Lorsque c’est pertinent, Vex peut rouvrir des parties exactes de cette conversation lorsqu’il répond dans une autre conversation."
+      },
+      "hi": {
+        "text": "प्रासंगिक होने पर, Vex किसी दूसरी बातचीत में जवाब देते समय इस बातचीत के सटीक हिस्से फिर से खोल सकता है।"
+      },
+      "ja": {
+        "text": "関連する場合、Vex は別の会話で回答するときに、この会話の正確な部分を再び開くことができます。"
+      },
+      "ko": {
+        "text": "관련이 있을 때 Vex는 다른 대화에서 답변하면서 이 대화의 정확한 부분을 다시 열 수 있습니다."
+      },
+      "pt": {
+        "text": "Quando for relevante, o Vex pode reabrir partes exatas desta conversa ao responder em outra conversa."
+      },
+      "zh": {
+        "text": "相关时，Vex 可以在其他对话中回答时重新打开此对话的确切部分。"
+      },
+      "zh-Hant": {
+        "text": "相關時，Vex 可以在其他對話中回答時重新開啟此對話的確切部分。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.conversation-reach-off": {
+    "strings": {
+      "en": {
+        "text": "This conversation remains here, but Vex will not automatically use it as historical source in other conversations."
+      },
+      "ar": {
+        "text": "تبقى هذه المحادثة هنا، لكن Vex لن يستخدمها تلقائيًا كمصدر تاريخي في محادثات أخرى."
+      },
+      "de": {
+        "text": "Diese Unterhaltung bleibt hier, aber Vex verwendet sie nicht automatisch als historische Quelle in anderen Unterhaltungen."
+      },
+      "es": {
+        "text": "Esta conversación permanece aquí, pero Vex no la usará automáticamente como fuente histórica en otras conversaciones."
+      },
+      "fr": {
+        "text": "Cette conversation reste ici, mais Vex ne l’utilisera pas automatiquement comme source historique dans d’autres conversations."
+      },
+      "hi": {
+        "text": "यह बातचीत यहीं रहती है, लेकिन Vex इसे दूसरी बातचीत में ऐतिहासिक स्रोत के रूप में अपने आप उपयोग नहीं करेगा।"
+      },
+      "ja": {
+        "text": "この会話はここに残りますが、Vex は他の会話で履歴ソースとして自動的に使用しません。"
+      },
+      "ko": {
+        "text": "이 대화는 그대로 남아 있지만, Vex는 다른 대화에서 이를 과거 소스로 자동 사용하지 않습니다."
+      },
+      "pt": {
+        "text": "Esta conversa permanece aqui, mas o Vex não a usará automaticamente como fonte histórica em outras conversas."
+      },
+      "zh": {
+        "text": "此对话仍保留在这里，但 Vex 不会在其他对话中自动将其作为历史来源使用。"
+      },
+      "zh-Hant": {
+        "text": "此對話仍保留在這裡，但 Vex 不會在其他對話中自動將其作為歷史來源使用。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-reach-enable": {
+    "strings": {
+      "en": {
+        "text": "Turn on use in other conversations"
+      },
+      "ar": {
+        "text": "تشغيل الاستخدام في محادثات أخرى"
+      },
+      "de": {
+        "text": "Verwendung in anderen Unterhaltungen einschalten"
+      },
+      "es": {
+        "text": "Activar el uso en otras conversaciones"
+      },
+      "fr": {
+        "text": "Activer l’utilisation dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग चालू करें"
+      },
+      "ja": {
+        "text": "他の会話での使用をオンにする"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용 켜기"
+      },
+      "pt": {
+        "text": "Ativar uso em outras conversas"
+      },
+      "zh": {
+        "text": "开启在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "開啟在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-historical-reach:control:ALLOW"
+  },
+  "workspace.button.conversation-reach-disable": {
+    "strings": {
+      "en": {
+        "text": "Turn off use in other conversations"
+      },
+      "ar": {
+        "text": "إيقاف الاستخدام في محادثات أخرى"
+      },
+      "de": {
+        "text": "Verwendung in anderen Unterhaltungen ausschalten"
+      },
+      "es": {
+        "text": "Desactivar el uso en otras conversaciones"
+      },
+      "fr": {
+        "text": "Désactiver l’utilisation dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग बंद करें"
+      },
+      "ja": {
+        "text": "他の会話での使用をオフにする"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용 끄기"
+      },
+      "pt": {
+        "text": "Desativar uso em outras conversas"
+      },
+      "zh": {
+        "text": "关闭在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "關閉在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-historical-reach:control:EXCLUDE"
+  },
+  "workspace.status.conversation-access-updating": {
+    "strings": {
+      "en": {
+        "text": "Updating conversation access…"
+      },
+      "ar": {
+        "text": "جارٍ تحديث الوصول إلى المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltungszugriff wird aktualisiert…"
+      },
+      "es": {
+        "text": "Actualizando el acceso a la conversación…"
+      },
+      "fr": {
+        "text": "Mise à jour de l’accès à la conversation…"
+      },
+      "hi": {
+        "text": "बातचीत की पहुँच अपडेट हो रही है…"
+      },
+      "ja": {
+        "text": "会話へのアクセスを更新しています…"
+      },
+      "ko": {
+        "text": "대화 접근을 업데이트하는 중…"
+      },
+      "pt": {
+        "text": "Atualizando o acesso à conversa…"
+      },
+      "zh": {
+        "text": "正在更新对话访问权限…"
+      },
+      "zh-Hant": {
+        "text": "正在更新對話存取權限…"
+      }
+    },
+    "surfaces": [
+      "workspace.browser",
+      "workspace.conversation"
+    ]
   }
 }
