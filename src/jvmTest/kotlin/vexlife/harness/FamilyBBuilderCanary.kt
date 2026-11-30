@@ -898,7 +898,11 @@ object FamilyBBuilderCanary {
                         put(
                             "turn",
                             turnJson(
-                                scopeTurn,
+                                turns.single {
+                                    record ->
+                                    record.phase ==
+                                        "PROJECT_SCOPE_UNDERSTANDING"
+                                },
                             ),
                         )
                         put(
