@@ -462,8 +462,17 @@ svg { display: block; }
 .archives-thread-reach-note {
   grid-column: 1 / -1; color: var(--text-tertiary); font-weight: 400; font-size: var(--step--2); line-height: 1.35;
 }
+.archives-thread-delete {
+  width: 100%; min-height: 36px; margin-top: calc(var(--space-1) / 2); padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent; border-radius: var(--radius-md); background: transparent;
+  color: var(--status-critical); font: 600 var(--step--1)/1.2 var(--font-sans); text-align: left;
+}
+.archives-thread-delete:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-subtle); }
+.archives-thread-delete[aria-busy="true"] { color: var(--status-caution); }
+.archives-thread-delete:disabled { color: var(--text-tertiary); }
 .archives-thread > button:first-child:focus-visible,
-.archives-thread-reach:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
+.archives-thread-reach:focus-visible,
+.archives-thread-delete:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
 .archives-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
 .archives-day h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); }
 .archives-day h3 span { margin-left: var(--space-2); color: var(--text-tertiary); font-weight: 500; font-size: var(--step--1); }

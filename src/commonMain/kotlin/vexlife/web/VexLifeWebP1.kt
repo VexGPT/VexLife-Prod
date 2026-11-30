@@ -149,6 +149,10 @@ object VexLifeWebP1 {
             VexWeb.CapabilityRef.of(
                 "conversation.start-new-fresh",
             )
+        val ConversationDeleteCapability =
+            VexWeb.CapabilityRef.of(
+                "conversation.delete",
+            )
 
         /** Persistent selected scope: choose one window (Engage) / release it (Stop). No capture. */
         val VisionSelectedScopeCapability =
@@ -517,9 +521,31 @@ object VexLifeWebP1 {
 
     val SourceTemplateFamily = blueprintSurface(VexLifeWorkspaceBlueprint.SourceTemplateFamily)
 
+    val ArchivesDeleteConversation =
+        VexWebAuthoring.element(
+            element =
+                VexLifeWorkspaceBlueprint.ArchivesDeleteConversation,
+            placement = VexWeb.Placement.InFlow,
+            depth = VexWeb.Depth.Content,
+            presentation = VexWeb.Presentation.Surface,
+            interactions =
+                setOf(
+                    VexWeb.Interaction.Activate,
+                ),
+            binding =
+                VexWebAuthoring.capability(
+                    Refs.ConversationDeleteCapability,
+                ),
+        )
+
     val ArchivesThreads =
         blueprintSurface(
-            VexLifeWorkspaceBlueprint.ArchivesThreads,
+            element =
+                VexLifeWorkspaceBlueprint.ArchivesThreads,
+            children =
+                listOf(
+                    ArchivesDeleteConversation,
+                ),
         )
 
     val ArchivesTimeline =
