@@ -1070,9 +1070,9 @@ class VexLifeCapabilityReachTest {
             )
         assertEquals(VexLifeCapabilityBridge.ResultState.RETURNED, described.entry.state)
         listOf(
-                "action describe",
-                "action tree",
-                "action read",
+                "relationship github.describe",
+                "relationship github.tree",
+                "relationship github.read",
                 "repository (string, required)",
                 """{"capability":"github","action":"read","arguments":""",
             )
@@ -1194,27 +1194,33 @@ class VexLifeCapabilityReachTest {
     }
 
     @Test
-    fun selfContextIsRegisteredAsTurnBoundReadAndDoesNotInventMissingTurnEvidence() =
+    fun bodyStateIsRegisteredAsTurnBoundOwnerReadAndDoesNotInventMissingTurnEvidence() =
         withHome {
             home ->
             val definition =
                 assertNotNull(
-                    VexLifeCapabilityAtlas.resolve(
-                        "self-context",
+                    VexLifeCapabilityAtlas.resolveHandle(
+                        VexLifeReachDefinitions.BodyState.Scope,
                     ),
                 )
             assertEquals(
-                VexLifeReachDefinitions.SelfContextRef,
+                VexLifeReachDefinitions.BodyState.Ref,
                 definition.capabilityRef,
+            )
+            assertNull(
+                VexLifeCapabilityAtlas.resolve(
+                    "capability.vexlife.self.context",
+                ),
             )
             assertEquals(
                 listOf(
-                    "inspect",
+                    VexLifeReachDefinitions.BodyState.Relationship,
                 ),
                 definition.actions.map {
                     it.action
                 },
             )
+            assertTrue(definition.actions.single().arguments.isEmpty())
             assertEquals(
                 "READ_ONLY_LOCAL",
                 definition.effectClass,
@@ -1223,7 +1229,7 @@ class VexLifeCapabilityReachTest {
             val exchange =
                 VexLifeCapabilityBridge.perform(
                     request(
-                        """{"capability":"self-context","action":"inspect","arguments":{}}""",
+                        """{"capability":"${VexLifeReachDefinitions.BodyState.Scope}","action":"${VexLifeReachDefinitions.BodyState.Relationship}","arguments":{}}""",
                     ),
                     admission(
                         home,
@@ -1238,7 +1244,7 @@ class VexLifeCapabilityReachTest {
             )
             assertTrue(
                 exchange.resultMessage.content.contains(
-                    "self context is not bound to this provider turn",
+                    "body state owner is not bound to this provider turn",
                 ),
             )
             assertFalse(
@@ -1247,6 +1253,34 @@ class VexLifeCapabilityReachTest {
             assertFalse(
                 exchange.entry.effectAuthorityGranted,
             )
+        }
+
+    @Test
+    fun internalRegistryRefIsNotAModelRequestAlias() =
+        withHome {
+            home ->
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    request(
+                        """{"capability":"capability.vexlife.web.read","action":"fetch","arguments":{"url":"https://example.com/"}}""",
+                    ),
+                    admission(
+                        home,
+                    ),
+                    estimateTokens =
+                        tokens,
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+                exchange.entry.state,
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    "No capability is named \"capability.vexlife.web.read\"",
+                ),
+            )
+            assertFalse(exchange.entry.externalEffectsExecuted)
         }
 
     @Test
