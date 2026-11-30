@@ -147,7 +147,7 @@ object FamilyBBuilderCanary {
             override val turnOrdinal: Int,
             override val messageIndex: Int,
             val state: VexLifeCapabilityBridge.ResultState,
-            val disposition: String,
+            val disposition: String?,
         ) : WorkspaceMachineEvent
     }
 
@@ -3485,25 +3485,24 @@ object FamilyBBuilderCanary {
                     ProviderCapabilityTools.functionName(
                         VexLifeWorkspaceJavaTestDefinitions.Handle,
                         "test",
-                    ) ->
-                        metadata[
-                            "disposition",
-                        ]
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                            ?.takeIf(
-                                KnownWorkspaceTestDispositions::contains,
+                    ) -> {
+                        val disposition =
+                            metadata[
+                                "disposition",
+                            ]
+                                ?.jsonPrimitive
+                                ?.contentOrNull
+                                ?.takeIf(
+                                    KnownWorkspaceTestDispositions::contains,
+                                )
+                        observed +=
+                            WorkspaceMachineEvent.TestResult(
+                                turnOrdinal = record.ordinal,
+                                messageIndex = index,
+                                state = state,
+                                disposition = disposition,
                             )
-                            ?.let {
-                                disposition ->
-                                observed +=
-                                    WorkspaceMachineEvent.TestResult(
-                                        turnOrdinal = record.ordinal,
-                                        messageIndex = index,
-                                        state = state,
-                                        disposition = disposition,
-                                    )
-                            }
+                    }
                 }
                 return@forEachIndexed
             }
@@ -3584,25 +3583,24 @@ object FamilyBBuilderCanary {
                 parsedRequest.call.capability ==
                     VexLifeWorkspaceJavaTestDefinitions.Handle &&
                     parsedRequest.call.action ==
-                    "test" ->
-                    metadata[
-                        "disposition",
-                    ]
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                        ?.takeIf(
-                            KnownWorkspaceTestDispositions::contains,
+                    "test" -> {
+                    val disposition =
+                        metadata[
+                            "disposition",
+                        ]
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.takeIf(
+                                KnownWorkspaceTestDispositions::contains,
+                            )
+                    observed +=
+                        WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = record.ordinal,
+                            messageIndex = index,
+                            state = state,
+                            disposition = disposition,
                         )
-                        ?.let {
-                            disposition ->
-                            observed +=
-                                WorkspaceMachineEvent.TestResult(
-                                    turnOrdinal = record.ordinal,
-                                    messageIndex = index,
-                                    state = state,
-                                    disposition = disposition,
-                                )
-                        }
+                }
             }
         }
 

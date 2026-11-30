@@ -151,6 +151,39 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun laterRefusedTestSupersedesEarlierPass() {
+        val verification =
+            FamilyBBuilderCanary
+                .finalWorkspaceVerificationFromEvents(
+                    listOf(
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.WriteReturned(
+                            turnOrdinal = 1,
+                            messageIndex = 2,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = 1,
+                            messageIndex = 4,
+                            state = VexLifeCapabilityBridge.ResultState.RETURNED,
+                            disposition = VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = 2,
+                            messageIndex = 2,
+                            state = VexLifeCapabilityBridge.ResultState.REFUSED,
+                            disposition = null,
+                        ),
+                    ),
+                )
+
+        assertFalse(
+            verification.workspaceTestReturnedAfterLatestWrite,
+        )
+        assertFalse(
+            verification.projectTestPassedAfterLatestWrite,
+        )
+    }
+
+    @Test
     fun retestAfterLatestWriteCanPassFinalGeneration() {
         val verification =
             FamilyBBuilderCanary
