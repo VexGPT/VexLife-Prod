@@ -183,17 +183,14 @@
 
       var next = byId('mac-next');
       next.textContent = '';
-      next.hidden = false;
-      next.append(text('p', 'After downloading', 'eyebrow'));
-      var steps = document.createElement('ol');
       if (mac.kind === 'dmg') {
-        var visualGuide = document.createElement('li');
-        visualGuide.append(document.createTextNode('Use the visual Mac guide below for the first open, including Privacy & Security and Open Anyway.'));
-        var visualGuideLink = text('a', ' Open the step-by-step guide');
-        visualGuideLink.href = '#mac-guide';
-        visualGuide.append(visualGuideLink, document.createTextNode('.'));
-        steps.append(visualGuide);
+        // The immediate "How to open" action beside Download owns the DMG guidance route.
+        // Do not make a short-attention visitor cross metadata and a second instruction box.
+        next.hidden = true;
       } else {
+        next.hidden = false;
+        next.append(text('p', 'After downloading', 'eyebrow'));
+        var steps = document.createElement('ol');
         steps.append(text('li', 'Open Terminal (Applications → Utilities).'));
         var run = document.createElement('li');
         run.append(document.createTextNode('Run this. It checks the exact build it downloads, then opens the VexLife setup window:'));
@@ -210,8 +207,8 @@
         run.append(row);
         steps.append(run);
         steps.append(text('li', 'This is a script while the signed VexLife app is prepared; macOS may not open it with a double-click because it is not yet notarized.'));
+        next.append(steps);
       }
-      next.append(steps);
     };
     select.addEventListener('change', show);
     show();

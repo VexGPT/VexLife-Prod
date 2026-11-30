@@ -29,6 +29,23 @@ class VexLifeMacFirstDownloadTest {
     }
 
     @Test
+    fun macPrimaryActionsKeepOpeningHelpBesideDownload() {
+        val download = page.indexOf("id=\"mac-download\"")
+        val howToOpen = page.indexOf("id=\"mac-open-guide\"")
+        val facts = page.indexOf("id=\"mac-facts\"")
+        val releaseNotes = page.indexOf("id=\"mac-notes\"")
+
+        assertTrue(download >= 0)
+        assertTrue(howToOpen > download)
+        assertTrue(facts > howToOpen)
+        assertTrue(releaseNotes > facts)
+        assertContains(page, ">How to open</a>")
+        assertContains(script, "next.hidden = true")
+        assertContains(css, ".mac-card-footer")
+        assertContains(css, ".mac-release-notes")
+    }
+
+    @Test
     fun macRouteKeepsSevenVisualStepsAndDefersScreenshots() {
         val stepIds =
             listOf(

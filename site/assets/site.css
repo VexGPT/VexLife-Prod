@@ -269,6 +269,20 @@ select.select { font: var(--text-body-sm); color: var(--text-primary); backgroun
 .next li { margin: 0.25em 0; }
 .command { display: flex; gap: var(--space-2); align-items: stretch; margin-top: var(--space-2); }
 .command code { flex: 1; font: var(--text-mono-sm); background: var(--bg-canvas); border: var(--border-w) solid var(--border-subtle); border-radius: var(--radius-sm); padding: 8px 10px; overflow-wrap: anywhere; }
+.mac-primary-actions { margin-top: var(--space-2); }
+.mac-card-footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: var(--border-w) solid var(--border-subtle);
+}
+.mac-release-notes {
+  color: var(--text-tertiary);
+  font: var(--text-body-sm);
+}
+.mac-release-notes[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
+}
 
 /* Walkthrough */
 .steps { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); counter-reset: step; list-style: none; margin: 0; padding: 0; }

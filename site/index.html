@@ -89,12 +89,15 @@
           <label for="mac-version">Version</label>
           <select class="select" id="mac-version" disabled><option>Loading versions…</option></select>
         </div>
-        <div class="actions">
+        <div class="actions mac-primary-actions">
           <a class="btn" id="mac-download" aria-disabled="true" href="#download">Download for Mac</a>
-          <a class="btn btn-outline" id="mac-notes" aria-disabled="true" href="#versions">Release notes</a>
+          <a class="btn btn-outline" id="mac-open-guide" href="#mac-guide">How to open</a>
         </div>
         <dl class="facts" id="mac-facts"></dl>
         <div class="next" id="mac-next" hidden></div>
+        <div class="mac-card-footer">
+          <a class="mac-release-notes" id="mac-notes" aria-disabled="true" href="#versions">Release notes</a>
+        </div>
       </article>
 
       <article class="card card--pending" id="platform-windows" data-platform="windows-x64">
