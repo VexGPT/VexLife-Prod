@@ -736,7 +736,8 @@ object FamilyBBuilderCanary {
                         finalWorkspaceVerification(
                             turns,
                         )
-                    return verification.projectTestPassedAfterLatestWrite &&
+                    return verification.writeReturned &&
+                        verification.projectTestPassedAfterLatestWrite &&
                         inventory(
                             workspace,
                         )
