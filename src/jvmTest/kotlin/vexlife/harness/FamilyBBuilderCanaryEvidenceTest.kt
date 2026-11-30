@@ -17,6 +17,30 @@ import vexlife.companion.ProviderCapabilityTools
 
 class FamilyBBuilderCanaryEvidenceTest {
     @Test
+    fun freshSendRecoveryAcceptsOnlyTheTwoCurrentCanonicalProductRoutes() {
+        assertTrue(
+            FamilyBBuilderCanary.isCanonicalFreshSendRecoveryRoute(
+                "FORM_NEW_SEND_ATTEMPT_AND_RETRY",
+            ),
+        )
+        assertTrue(
+            FamilyBBuilderCanary.isCanonicalFreshSendRecoveryRoute(
+                "RESUME_LAST_VALID_HEAD_THEN_FORM_NEW_SEND_ATTEMPT",
+            ),
+        )
+        assertFalse(
+            FamilyBBuilderCanary.isCanonicalFreshSendRecoveryRoute(
+                "RETRY_SAME_SEND_ATTEMPT",
+            ),
+        )
+        assertFalse(
+            FamilyBBuilderCanary.isCanonicalFreshSendRecoveryRoute(
+                null,
+            ),
+        )
+    }
+
+    @Test
     fun ordinaryProviderVisibleTextCannotPromoteWorkspaceTestPass() {
         val body =
             providerBody(
