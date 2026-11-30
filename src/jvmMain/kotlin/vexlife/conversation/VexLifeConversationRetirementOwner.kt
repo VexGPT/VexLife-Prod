@@ -26,7 +26,7 @@ internal object VexLifeConversationRetirementOwner {
     fun beginNonSelected(
         productHome: Path,
         plan: VexLifeConversationRetirementPlan.Plan,
-        effect: VexLifeConversationRetirementFamily.Retire,
+        effect: VexLifeConversationRetirementFamily.Effect.Retire,
         runtimeTurnState: VexLifeConversationTurnFamily.State,
         instanceRef: String,
         retirementRef: String,
