@@ -191,6 +191,138 @@ It must not move or delete the external files themselves.
 
 If the person reconnects that source later, that is a new human admission.
 
+## First usable reset presets
+
+The first Product implementation should prefer **whole, fixed scopes** over arbitrary range filters.
+
+### Reset factory settings
+
+Human meaning:
+
+> Put VexLife customization back to Product defaults. Keep my history.
+
+Initial closure:
+
+~~~text
+person settings
+-> VexLifePersonSettings.Default
+   reply language = en
+   screen language = follow reply language
+
+active Context Profile
+-> ProductDefaultRef / revision 0
+
+other user-authored customization
+-> each owner returns to its source-defined default
+~~~
+
+Preserve:
+
+- Conversations / Archives;
+- Context/Score/Daily-Memory history;
+- accepted long-term Memory;
+- downloaded model artifacts;
+- external Local Source files.
+
+The exact set of "other customization" remains owner-inventory work. A file is not admitted merely
+because it lives under `config/`; its source owner must define what "factory default" means.
+
+### Clear all Conversation history
+
+Human meaning:
+
+> Remove my Conversation history so VexLife has no old thread terrain to hunt through.
+
+This cannot mean only moving `conversations/`. Current source addresses Conversation, Context, Score,
+and Daily Memory by the same Companion lineage/thread coordinate.
+
+Therefore the first lawful version uses **dependency closure**:
+
+~~~text
+all Conversation threads
++ thread Context
++ thread Score / semantic-acceptance source depending on those threads
++ Daily Memory / Living Journal state derived from those threads
++ cross-thread / locator / dense / hot-path indexes over those sources
++ historical-reach state for those threads
++ working-continuity state referring into those threads
+-> retire as one Conversation-history generation
+~~~
+
+The Product then creates/selects one fresh empty Conversation.
+
+This is intentionally stronger than "delete the chat UI rows" because a surviving Memory/index owner
+must not silently reconstruct erased thread history.
+
+### Start fresh / Factory reset
+
+Human meaning:
+
+> Give me a clean VexLife instance for testing without making me redownload the model.
+
+First testing preset:
+
+~~~text
+RESET_FACTORY_SETTINGS
++
+CLEAR_ALL_CONVERSATION_HISTORY
++
+retire other Vex-owned personal/current-context state
+=
+FRESH_TEST_INSTANCE
+~~~
+
+Default preservation for this testing preset:
+
+- installed/downloaded model artifacts: **keep**;
+- application binaries: keep;
+- external Local Source files: keep;
+- user-created export ZIPs: keep.
+
+Credentials remain a separately named choice once their host owners are mapped; do not silently erase
+or silently preserve them under a generic reset label.
+
+This fixed preset is the fastest route to repeatable first-run/fresh-instance testing without inventing
+arbitrary partial-lattice surgery.
+
+## Lattice deletion model — do not rehook history
+
+For future scoped/range deletion, do **not** reconnect neighboring relational nodes as though the erased
+node never existed. That would rewrite causal history and can cause Vex to infer a false relationship.
+
+Instead, a retired source reference may terminate at a content-free lifecycle marker:
+
+~~~text
+originalRef
+-> RETIRED_BY_PERSON
+   retirementRef
+   retiredAt
+   sourceClass
+   scope
+   contentAvailable = false
+~~~
+
+Meaning:
+
+~~~text
+MISSING
+!= NEVER_EXISTED
+!= RETIRED_BY_PERSON
+!= CURRENT
+~~~
+
+A surviving edge can therefore say, in ordinary meaning:
+
+> There was source here, but the person erased its contents.
+
+The retired marker carries no Conversation/Memory text and cannot satisfy recall, prompt, source
+reopening, semantic acceptance, or locator search. It exists only so relationship history remains
+truthful.
+
+For the first fixed whole-generation resets, most internal graph surgery can be avoided entirely: move
+the complete admitted generation to quarantine, publish one retirement frontier, and start a new
+current generation.
+
 ## Settings target
 
 ~~~text
@@ -200,15 +332,22 @@ Settings
     Export your VexLife data
       [Export ZIP]
 
-    Memory
-      [Clear Memory…]
+    Testing & reset
 
-      Clears Vex's long-term Memory.
-      Keeps Conversations and Archives.
-      Earlier conversations will not silently rebuild erased Memory.
+      [Reset factory settings…]
+        Returns customization to Product defaults.
+        Keeps Conversation history and Memory.
+
+      [Clear all Conversation history…]
+        Retires all Conversation terrain plus dependent Context/Memory state.
+        Starts one fresh empty Conversation.
+
+      [Start fresh / Factory reset…]
+        Resets customization and retires all personal Conversation/context state.
+        Keeps installed model files by default.
 
     Factory Reset
-      [Erase VexLife data…]
+      [Start fresh / Factory reset…]
 
       Export first?
       [Export first] [Continue without export] [Cancel]
