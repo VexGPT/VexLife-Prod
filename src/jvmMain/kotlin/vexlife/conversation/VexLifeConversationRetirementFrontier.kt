@@ -368,9 +368,22 @@ internal object VexLifeConversationRetirementFrontier {
         productHome: Path,
         threadRef: String,
     ) {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        if (
+            VexLifeProdHomeFiles.observeExisting(
+                home,
+            ) ==
+            null
+        ) {
+            return
+        }
         require(
             readCurrent(
-                productHome = productHome,
+                productHome = home,
                 threadRef = threadRef,
             ) ==
                 null
