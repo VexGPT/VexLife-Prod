@@ -4234,6 +4234,15 @@ object DirectPromptContext {
                         appendLine(
                             "Use sources, not workspace, for list/find/read. These handles stay separate because reading, changing, checking, and executing have different rightful owners.",
                         )
+                        appendLine(
+                            "One provider stage carries one bounded effect request. Wait for its returned owner evidence before forming the next request.",
+                        )
+                        appendLine(
+                            "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
+                        )
+                        appendLine(
+                            "Run workspace-test.test only after the source paths it names actually exist from returned workspace/source evidence; a test request cannot establish source that was never created.",
+                        )
                     }
                     appendLine(
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
