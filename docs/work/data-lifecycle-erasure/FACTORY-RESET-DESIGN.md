@@ -206,6 +206,139 @@ Removing only `conversations/` would leave multiple owners describing old terrai
 The first reset avoids rehooking individual nodes. It retires the whole old personal generation and
 starts a new one.
 
+## Reusable Conversation lifecycle map
+
+Do not implement single-Conversation retirement, clear-all-history, and Factory Reset as separate
+filesystem deletion routines.
+
+The current source already has two useful maps:
+
+~~~text
+DirectConversationAddressDirectory.list(productHome)
+-> verified current Conversation addresses
+
+VexLifeContinuity.coordinates(homeIdentity, threadRef)
+-> canonical Conversation / Context / Score / Daily Memory coordinates
+~~~
+
+Build the data-lifecycle closure **on top of those**, not beside them.
+
+Candidate source shape:
+
+~~~text
+ConversationScope
+  homeRef
+  companionLineageRef
+  threadRef
+  channelRef
+
+ConversationLifecyclePlan
+  scope
+  canonicalRoots
+  dependentOwnerEntries
+  sharedResourceEntries
+  derivedEntries
+  runtimeEntries
+  retirementOrder
+~~~
+
+Each dependent owner should expose a read-only coordinate/planning function for the state it owns.
+The lifecycle planner composes those functions; it must not duplicate private path formulas.
+
+Examples:
+
+~~~text
+VexLifeContinuity.coordinates(...)
+  -> Conversation / Context / Score / Daily Memory
+
+VexLifeConversationHistoricalReachStore.retirementCoordinates(threadRef)
+  -> historical-reach standing for that thread
+
+VexLifeWorkingContinuityOwner.retirementCoordinates(lineageRef, threadRef)
+  -> checkpoints / receipts / claims / current-cycle / head
+
+VexLifeWorkingFocusOwner.retirementCoordinates(lineageRef, threadRef)
+  -> formations / revisions / states / head
+
+VexLifeFileBackedDenseSemanticBackend.retirementCoordinates(threadRef)
+  -> persisted locator generation
+
+VexLifeLocalArtifactStore.retirementBindings(requestEventHashes)
+  -> request-resource bindings and referenced Product-owned artifacts/projections
+~~~
+
+Names above are design vocabulary, not an implementation claim.
+
+### One engine, multiple scopes
+
+~~~text
+DELETE_ONE_CONVERSATION(threadRef)
+  -> plan one verified Conversation closure
+
+CLEAR_ALL_CONVERSATION_HISTORY
+  -> list verified Conversations
+  -> union every per-thread closure
+  -> de-duplicate shared resources
+
+FACTORY_RESET
+  -> clear-all closure
+  + reset settings/connections
+  + rotate Companion lineage
+  + recycle runtime/session
+~~~
+
+This is preferable to recursive filesystem walking:
+
+~~~text
+filesystem recursion
+!= semantic dependency discovery
+~~~
+
+The filesystem can realize an already-proved plan, but directory membership alone does not grant
+authority to move or delete a path.
+
+### Shared artifact rule
+
+Product-owned attachment bytes/projections are content-addressed and may be referenced by more than one
+Conversation REQUEST.
+
+Therefore a one-Conversation retirement may always retire that Conversation's request-resource
+binding, but it may retire the underlying artifact/projection bytes only when no retained current
+request binding references them.
+
+~~~text
+retire request binding
+-> recompute retained references
+-> artifact refcount == 0
+     -> artifact/projection eligible for retirement
+   else
+     -> preserve shared artifact custody
+~~~
+
+For whole-generation clear/factory-reset, all old-generation request bindings leave current custody
+together, so the entire old-generation Product-owned attachment set can be moved to quarantine after
+the closure proves no retained generation references it.
+
+### Recursive closure without recursive deletion
+
+The reusable operation should recurse through **semantic dependencies**, not directories:
+
+~~~text
+seed Conversation scope
+-> ask owner A for dependencies
+-> ask owner B for dependencies
+-> expand until fixed point
+-> validate no unresolved current dependency
+-> freeze immutable RetirementPlan
+-> realize plan in owner-defined order
+~~~
+
+The plan carries stable owner/type/ref identities plus exact currentness fingerprints/hashes where
+available. Realization re-observes those predicates before moving anything.
+
+This gives future scoped erase features one reusable foundation while preserving VexArchitecture's
+"one question, one rightful owner" rule.
+
 ## Memory rebuild behavior after reset
 
 Current Memory preservation is source-addressed:
