@@ -120,13 +120,36 @@ object FamilyBBuilderCanary {
         val files: JsonArray,
     )
 
-    private data class TurnRecord(
+    internal data class TurnRecord(
         val phase: String,
         val ordinal: Int,
         val intent: String,
         val result: DirectCompanionTurn.Result,
         val testDispositions: List<String>,
     )
+
+    internal data class WorkspaceVerification(
+        val writeReturned: Boolean,
+        val workspaceTestReturnedAfterLatestWrite: Boolean,
+        val projectTestPassedAfterLatestWrite: Boolean,
+    )
+
+    internal sealed interface WorkspaceMachineEvent {
+        val turnOrdinal: Int
+        val messageIndex: Int
+
+        data class WriteReturned(
+            override val turnOrdinal: Int,
+            override val messageIndex: Int,
+        ) : WorkspaceMachineEvent
+
+        data class TestResult(
+            override val turnOrdinal: Int,
+            override val messageIndex: Int,
+            val state: VexLifeCapabilityBridge.ResultState,
+            val disposition: String,
+        ) : WorkspaceMachineEvent
+    }
 
     private data class BodyStateEvidence(
         val promptReceiptRef: String,
@@ -708,14 +731,12 @@ object FamilyBBuilderCanary {
                     text = HumanOutcome,
                 )
 
-                fun formOutcomeComplete(): Boolean =
-                    turns
-                        .flatMap(
-                            TurnRecord::testDispositions,
+                fun formOutcomeComplete(): Boolean {
+                    val verification =
+                        finalWorkspaceVerification(
+                            turns,
                         )
-                        .contains(
-                            VexLifeWorkspaceJavaTest.DispositionTestPassed,
-                        ) &&
+                    return verification.projectTestPassedAfterLatestWrite &&
                         inventory(
                             workspace,
                         )
@@ -737,6 +758,7 @@ object FamilyBBuilderCanary {
                                         "readme",
                                     )
                             }
+                }
 
                 var formContinuation =
                     0
@@ -768,38 +790,16 @@ object FamilyBBuilderCanary {
                         workspace,
                         includeContent = true,
                     )
+                val finalVerification =
+                    finalWorkspaceVerification(
+                        turns,
+                    )
                 val writeReturned =
-                    turns.any {
-                        record ->
-                        record.result.capabilityUses.any {
-                            use ->
-                            use.handle ==
-                                VexLifeWorkspaceEffectDefinitions.Handle &&
-                                use.action ==
-                                "write" &&
-                                use.state ==
-                                VexLifeCapabilityBridge.ResultState.RETURNED
-                        }
-                    }
+                    finalVerification.writeReturned
                 val workspaceTestReturned =
-                    turns.any {
-                        record ->
-                        record.result.capabilityUses.any {
-                            use ->
-                            use.handle ==
-                                VexLifeWorkspaceJavaTestDefinitions.Handle &&
-                                use.state ==
-                                VexLifeCapabilityBridge.ResultState.RETURNED
-                        }
-                    }
+                    finalVerification.workspaceTestReturnedAfterLatestWrite
                 val testPassed =
-                    turns
-                        .flatMap(
-                            TurnRecord::testDispositions,
-                        )
-                        .contains(
-                            VexLifeWorkspaceJavaTest.DispositionTestPassed,
-                        )
+                    finalVerification.projectTestPassedAfterLatestWrite
                 val readmePresent =
                     finalInventory.files.any {
                         element ->
@@ -3311,6 +3311,303 @@ object FamilyBBuilderCanary {
             }
     }
 
+    internal fun finalWorkspaceVerification(
+        turns: List<TurnRecord>,
+    ): WorkspaceVerification =
+        finalWorkspaceVerificationFromEvents(
+            turns
+                .flatMap(
+                    ::workspaceMachineEvents,
+                ),
+        )
+
+    internal fun finalWorkspaceVerificationFromEvents(
+        candidateEvents: List<WorkspaceMachineEvent>,
+    ): WorkspaceVerification {
+        val events =
+            candidateEvents
+                .sortedWith(
+                    compareBy<WorkspaceMachineEvent>(
+                        WorkspaceMachineEvent::turnOrdinal,
+                    )
+                        .thenBy(
+                            WorkspaceMachineEvent::messageIndex,
+                        ),
+                )
+        val latestWrite =
+            events
+                .filterIsInstance<
+                    WorkspaceMachineEvent.WriteReturned
+                >()
+                .lastOrNull()
+        val latestTestAfterWrite =
+            events
+                .filterIsInstance<
+                    WorkspaceMachineEvent.TestResult
+                >()
+                .filter {
+                    test ->
+                    latestWrite ==
+                        null ||
+                        test.turnOrdinal >
+                        latestWrite.turnOrdinal ||
+                        (
+                            test.turnOrdinal ==
+                                latestWrite.turnOrdinal &&
+                                test.messageIndex >
+                                latestWrite.messageIndex
+                        )
+                }
+                .lastOrNull()
+        return WorkspaceVerification(
+            writeReturned =
+                latestWrite !=
+                    null,
+            workspaceTestReturnedAfterLatestWrite =
+                latestTestAfterWrite
+                    ?.state ==
+                    VexLifeCapabilityBridge.ResultState.RETURNED,
+            projectTestPassedAfterLatestWrite =
+                latestTestAfterWrite
+                    ?.state ==
+                    VexLifeCapabilityBridge.ResultState.RETURNED &&
+                    latestTestAfterWrite.disposition ==
+                    VexLifeWorkspaceJavaTest.DispositionTestPassed,
+        )
+    }
+
+    private fun workspaceMachineEvents(
+        record: TurnRecord,
+    ): List<WorkspaceMachineEvent> {
+        val requestBody =
+            record.result.providerRequests
+                .lastOrNull()
+                ?.requestBody
+                ?: return emptyList()
+        val requestObject =
+            runCatching {
+                Json.parseToJsonElement(
+                    requestBody,
+                )
+                    .jsonObject
+            }
+                .getOrNull()
+                ?: return emptyList()
+        val messages =
+            requestObject[
+                "messages",
+            ] as?
+                JsonArray
+                ?: return emptyList()
+        val observed =
+            mutableListOf<WorkspaceMachineEvent>()
+
+        messages.forEachIndexed {
+            index,
+            element,
+            ->
+            val message =
+                element as?
+                    JsonObject
+                    ?: return@forEachIndexed
+            val role =
+                message[
+                    "role",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+            val content =
+                message[
+                    "content",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: return@forEachIndexed
+
+            if (
+                role ==
+                    "tool"
+            ) {
+                val name =
+                    message[
+                        "name",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: return@forEachIndexed
+                val metadata =
+                    runCatching {
+                        Json.parseToJsonElement(
+                            content,
+                        )
+                            .jsonObject[
+                                "metadata",
+                            ]
+                            ?.jsonObject
+                    }
+                        .getOrNull()
+                        ?: return@forEachIndexed
+                val state =
+                    metadata[
+                        "state",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.let {
+                            raw ->
+                            runCatching {
+                                VexLifeCapabilityBridge.ResultState.valueOf(
+                                    raw,
+                                )
+                            }
+                                .getOrNull()
+                        }
+                        ?: return@forEachIndexed
+                when (
+                    name
+                ) {
+                    ProviderCapabilityTools.functionName(
+                        VexLifeWorkspaceEffectDefinitions.Handle,
+                        "write",
+                    ) ->
+                        if (
+                            state ==
+                            VexLifeCapabilityBridge.ResultState.RETURNED
+                        ) {
+                            observed +=
+                                WorkspaceMachineEvent.WriteReturned(
+                                    turnOrdinal = record.ordinal,
+                                    messageIndex = index,
+                                )
+                        }
+
+                    ProviderCapabilityTools.functionName(
+                        VexLifeWorkspaceJavaTestDefinitions.Handle,
+                        "test",
+                    ) ->
+                        metadata[
+                            "disposition",
+                        ]
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.takeIf(
+                                KnownWorkspaceTestDispositions::contains,
+                            )
+                            ?.let {
+                                disposition ->
+                                observed +=
+                                    WorkspaceMachineEvent.TestResult(
+                                        turnOrdinal = record.ordinal,
+                                        messageIndex = index,
+                                        state = state,
+                                        disposition = disposition,
+                                    )
+                            }
+                }
+                return@forEachIndexed
+            }
+
+            if (
+                role !=
+                    "user" ||
+                index ==
+                    0
+            ) {
+                return@forEachIndexed
+            }
+            val prior =
+                messages[
+                    index -
+                        1
+                ] as?
+                    JsonObject
+                    ?: return@forEachIndexed
+            if (
+                prior[
+                    "role",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull !=
+                "assistant"
+            ) {
+                return@forEachIndexed
+            }
+            val priorContent =
+                prior[
+                    "content",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: return@forEachIndexed
+            val parsedRequest =
+                VexLifeCapabilityRequest.parseOrNull(
+                    priorContent,
+                ) as?
+                    VexLifeCapabilityRequest.Parsed.Request
+                    ?: return@forEachIndexed
+            val metadata =
+                canonicalCapabilityResultMetadata(
+                    content,
+                )
+                    ?: return@forEachIndexed
+            val state =
+                metadata[
+                    "state",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.let {
+                        raw ->
+                        runCatching {
+                            VexLifeCapabilityBridge.ResultState.valueOf(
+                                raw,
+                            )
+                        }
+                            .getOrNull()
+                    }
+                    ?: return@forEachIndexed
+
+            when {
+                parsedRequest.call.capability ==
+                    VexLifeWorkspaceEffectDefinitions.Handle &&
+                    parsedRequest.call.action ==
+                    "write" &&
+                    state ==
+                    VexLifeCapabilityBridge.ResultState.RETURNED ->
+                    observed +=
+                        WorkspaceMachineEvent.WriteReturned(
+                            turnOrdinal = record.ordinal,
+                            messageIndex = index,
+                        )
+
+                parsedRequest.call.capability ==
+                    VexLifeWorkspaceJavaTestDefinitions.Handle &&
+                    parsedRequest.call.action ==
+                    "test" ->
+                    metadata[
+                        "disposition",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.takeIf(
+                            KnownWorkspaceTestDispositions::contains,
+                        )
+                        ?.let {
+                            disposition ->
+                            observed +=
+                                WorkspaceMachineEvent.TestResult(
+                                    turnOrdinal = record.ordinal,
+                                    messageIndex = index,
+                                    state = state,
+                                    disposition = disposition,
+                                )
+                        }
+            }
+        }
+
+        return observed
+    }
+
     private val KnownWorkspaceTestDispositions =
         setOf(
             VexLifeWorkspaceJavaTest.DispositionTestPassed,
@@ -3457,9 +3754,9 @@ object FamilyBBuilderCanary {
         return observed
     }
 
-    private fun canonicalCapabilityResultDisposition(
+    private fun canonicalCapabilityResultMetadata(
         content: String,
-    ): String? {
+    ): JsonObject? {
         val lines =
             content
                 .lineSequence()
@@ -3470,28 +3767,33 @@ object FamilyBBuilderCanary {
         ) {
             return null
         }
-        val metadata =
-            lines
-                .getOrNull(
-                    2,
-                )
-                ?.let {
-                    encoded ->
-                    runCatching {
-                        Json.parseToJsonElement(
-                            encoded,
-                        )
-                            .jsonObject
-                    }
-                        .getOrNull()
+        return lines
+            .getOrNull(
+                2,
+            )
+            ?.let {
+                encoded ->
+                runCatching {
+                    Json.parseToJsonElement(
+                        encoded,
+                    )
+                        .jsonObject
                 }
-                ?: return null
-        return metadata[
-            "disposition",
-        ]
+                    .getOrNull()
+            }
+    }
+
+    private fun canonicalCapabilityResultDisposition(
+        content: String,
+    ): String? =
+        canonicalCapabilityResultMetadata(
+            content,
+        )
+            ?.get(
+                "disposition",
+            )
             ?.jsonPrimitive
             ?.contentOrNull
-    }
 
     private fun testDispositions(
         result: DirectCompanionTurn.Result,
