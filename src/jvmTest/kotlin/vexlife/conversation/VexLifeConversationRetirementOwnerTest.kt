@@ -244,6 +244,150 @@ class VexLifeConversationRetirementOwnerTest {
     }
 
     @Test
+    fun preparedReceiptCanBeReplacedAfterPreFrontierCrashAndSourceAdvance() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-conversation-retirement-owner-prepare-recovery-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.prepare-recovery",
+                channelRef =
+                    "channel.retirement-owner.prepare-recovery",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef =
+                    "thread.retirement-owner.prepare-recovery-selected",
+                channelRef =
+                    "channel.retirement-owner.prepare-recovery-selected",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-owner-prepare-device",
+                lineageSuffix = "retirement-owner-prepare-lineage",
+            )
+            materialize(
+                home = home,
+                address = target,
+                instanceRef =
+                    "instance.retirement-owner.prepare.target",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:05:00Z",
+                    ),
+            )
+            materialize(
+                home = home,
+                address = selected,
+                instanceRef =
+                    "instance.retirement-owner.prepare.selected",
+                formedAt =
+                    Instant.parse(
+                        "2026-11-30T05:05:01Z",
+                    ),
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+
+            val firstPlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val firstReceipt =
+                VexLifeConversationRetirementFrontier.formPlanReceipt(
+                    firstPlan,
+                )
+            assertEquals(
+                firstReceipt,
+                VexLifeConversationRetirementFrontier.preparePlanReceipt(
+                    productHome = home,
+                    receipt = firstReceipt,
+                ),
+            )
+            assertNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+                "prepared closure alone must not retire current source",
+            )
+            assertNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+
+            completeTurn(
+                home = home,
+                address = target,
+                suffix = "prepare-recovery-advance",
+                baseTime =
+                    Instant.parse(
+                        "2026-11-30T05:06:00Z",
+                    ),
+            )
+            val secondPlan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val secondReceipt =
+                VexLifeConversationRetirementFrontier.formPlanReceipt(
+                    secondPlan,
+                )
+            assertTrue(
+                firstReceipt.planSha256 !=
+                    secondReceipt.planSha256,
+            )
+            assertEquals(
+                secondReceipt,
+                VexLifeConversationRetirementFrontier.preparePlanReceipt(
+                    productHome = home,
+                    receipt = secondReceipt,
+                ),
+            )
+            assertEquals(
+                secondReceipt,
+                VexLifeConversationRetirementFrontier.readPreparedPlanReceipt(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+            assertNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+            assertNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun selectedOrRuntimeBusyConversationCannotPublishFrontier() {
         val parent =
             Files.createTempDirectory(
