@@ -377,13 +377,15 @@ object DirectWorkingContinuity {
             promptContext.memoryContextRef ==
                 validatedMemory.memoryContextRef &&
                 promptContext.memoryContextFingerprint ==
-                validatedMemory.semanticFingerprint &&
+                    validatedMemory.semanticFingerprint &&
                 promptContext.memorySourceRefs ==
-                validatedMemory.sourceRefs &&
-                promptContext.memoryIncluded ==
-                validatedMemory.included &&
+                    validatedMemory.sourceRefs &&
+                (
+                    !validatedMemory.included ||
+                        promptContext.memoryIncluded
+                ) &&
                 promptContext.memorySelectionPerformed ==
-                validatedMemory.included,
+                    promptContext.memoryIncluded,
         ) {
             "direct working continuity Memory does not match the exact prompt materialization"
         }

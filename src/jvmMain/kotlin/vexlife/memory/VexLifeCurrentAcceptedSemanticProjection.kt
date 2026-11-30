@@ -5,6 +5,7 @@ import java.nio.file.Path
 import java.security.MessageDigest
 import kotlinx.serialization.Serializable
 import vexlife.contract.VexContractJson
+import vexlife.conversation.DirectConversationIdentity
 
 /**
  * Read-only Product projection of accepted semantic continuity that is current by Score membership
@@ -75,11 +76,14 @@ internal object VexLifeCurrentAcceptedSemanticProjection {
 
     fun read(
         productHome: Path,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): Projection {
         val snapshot =
             VexLifeCurrentMemoryReader
                 .readCurrentAcceptedSemanticSnapshot(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
                 )
         val statements =
             snapshot.statements.map {

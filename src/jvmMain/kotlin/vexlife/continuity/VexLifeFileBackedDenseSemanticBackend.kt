@@ -10,6 +10,7 @@ import java.util.Base64
 import kotlinx.serialization.Serializable
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexOwnedPath
 
@@ -25,6 +26,8 @@ import vexlife.filesystem.VexOwnedPath
 internal class VexLifeFileBackedDenseSemanticBackend(
     productHome: Path,
     private val encoder: VexLifeVolatileDenseSemanticBackend.Encoder,
+    private val threadRef: String =
+        DirectConversationIdentity.ThreadRef,
     secretSource: () -> ByteArray = {
         SecureRandom().generateSeed(
             32,
@@ -37,6 +40,9 @@ internal class VexLifeFileBackedDenseSemanticBackend(
 
         const val SnapshotRelativePath =
             "runtime/vexlife-prod/continuity/locator-derived-v1.json"
+
+        const val ThreadSnapshotRootRelativePath =
+            "runtime/vexlife-prod/continuity/threads"
 
         private const val FingerprintBindingPrefix =
             "fingerprint.file-dense-v1."
@@ -58,6 +64,7 @@ internal class VexLifeFileBackedDenseSemanticBackend(
     @Serializable
     private data class GenerationRecord(
         val schemaVersion: String,
+        val threadRef: String = DirectConversationIdentity.ThreadRef,
         val sourceConversationHeadSha256: String?,
         val sourceConversationSequence: Long?,
         val fingerprintBindingRef: String,
@@ -72,6 +79,7 @@ internal class VexLifeFileBackedDenseSemanticBackend(
     private data class EntryRecord(
         val turnRef: String,
         val canonicalOrdinal: Int,
+        val completedHeadSha256: String,
         val request: AddressRecord,
         val response: AddressRecord,
         val requestFingerprints: List<String>,
@@ -99,10 +107,29 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             "continuity file-derived store Home",
         )
 
+    init {
+        requirePortableRef(
+            threadRef,
+            "threadRef",
+        )
+    }
+
     private val snapshotPath =
         VexOwnedPath.resolveInside(
             home,
-            SnapshotRelativePath,
+            if (
+                threadRef ==
+                    DirectConversationIdentity.ThreadRef
+            ) {
+                SnapshotRelativePath
+            } else {
+                ThreadSnapshotRootRelativePath +
+                    "/" +
+                    threadKey(
+                        threadRef,
+                    ) +
+                    "/locator-derived-v1.json"
+            },
         )
 
     private val loaded =
@@ -170,6 +197,9 @@ internal class VexLifeFileBackedDenseSemanticBackend(
     override fun replace(
         generation: VexLifeContinuitySourceLocator.Generation,
     ) {
+        requireThreadGeneration(
+            generation,
+        )
         delegate.replace(
             generation,
         )
@@ -204,6 +234,12 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         generation: VexLifeContinuitySourceLocator.Generation,
         appendedEntry: VexLifeContinuitySourceLocator.Entry,
     ) {
+        requireThreadGeneration(
+            priorGeneration,
+        )
+        requireThreadGeneration(
+            generation,
+        )
         delegate.replaceAfterAppend(
             priorGeneration = priorGeneration,
             generation = generation,
@@ -216,6 +252,9 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         generation: VexLifeContinuitySourceLocator.Generation,
         sourceContents: List<VexLifeContinuitySourceLocator.SemanticSourceContent>,
     ) {
+        requireThreadGeneration(
+            generation,
+        )
         delegate.replaceWithSemanticSources(
             generation = generation,
             sourceContents = sourceContents,
@@ -231,6 +270,12 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         appendedEntry: VexLifeContinuitySourceLocator.Entry,
         appendedSource: VexLifeContinuitySourceLocator.SemanticSourceContent,
     ) {
+        requireThreadGeneration(
+            priorGeneration,
+        )
+        requireThreadGeneration(
+            generation,
+        )
         delegate.replaceAfterAppendWithSemanticSource(
             priorGeneration = priorGeneration,
             generation = generation,
@@ -356,6 +401,12 @@ internal class VexLifeFileBackedDenseSemanticBackend(
                     SnapshotSchema
             ) {
                 "snapshot schema is unsupported"
+            }
+            require(
+                record.generation.threadRef ==
+                    threadRef
+            ) {
+                "snapshot Conversation thread identity changed"
             }
             val secret =
                 Base64
@@ -593,6 +644,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         VexLifeContinuitySourceLocator.Generation =
         VexLifeContinuitySourceLocator.Generation(
             schemaVersion = schemaVersion,
+            threadRef =
+                threadRef,
             sourceConversationHeadSha256 =
                 sourceConversationHeadSha256,
             sourceConversationSequence =
@@ -619,6 +672,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             turnRef = turnRef,
             canonicalOrdinal =
                 canonicalOrdinal,
+            completedHeadSha256 =
+                completedHeadSha256,
             coordinates =
                 VexLifeContinuitySourceLocator.SourceCoordinates(
                     request =
@@ -652,6 +707,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         GenerationRecord =
         GenerationRecord(
             schemaVersion = schemaVersion,
+            threadRef =
+                threadRef,
             sourceConversationHeadSha256 =
                 sourceConversationHeadSha256,
             sourceConversationSequence =
@@ -678,6 +735,8 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             turnRef = turnRef,
             canonicalOrdinal =
                 canonicalOrdinal,
+            completedHeadSha256 =
+                completedHeadSha256,
             request =
                 coordinates.request
                     .toRecord(),
@@ -705,6 +764,44 @@ internal class VexLifeFileBackedDenseSemanticBackend(
             eventRef = eventRef,
             eventHash = eventHash,
         )
+
+    private fun requireThreadGeneration(
+        generation: VexLifeContinuitySourceLocator.Generation,
+    ) {
+        require(
+            generation.threadRef ==
+                threadRef
+        ) {
+            "file-backed Locator generation belongs to another Conversation thread"
+        }
+    }
+
+    private fun threadKey(
+        value: String,
+    ): String =
+        sha256(
+            value.toByteArray(
+                StandardCharsets.UTF_8,
+            ),
+        )
+            .take(
+                32,
+            )
+
+    private fun requirePortableRef(
+        value: String,
+        label: String,
+    ) {
+        require(
+            value.matches(
+                Regex(
+                    "[a-z0-9](?:[a-z0-9._-]{0,126}[a-z0-9])?",
+                ),
+            ),
+        ) {
+            "$label must be one lowercase portable canonical ref"
+        }
+    }
 
     private fun generationDigest(
         generation: GenerationRecord,
