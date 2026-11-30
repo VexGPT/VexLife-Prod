@@ -32,6 +32,7 @@ import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /**
  * Product/runtime mutation owner for current G02 Score continuity.
@@ -473,6 +474,10 @@ object VexLifeScoreContinuity {
                 home = home,
                 threadRef = threadRef,
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
 
         return acquireWriter(
             home = home,
@@ -480,6 +485,10 @@ object VexLifeScoreContinuity {
             instanceRef = invocation.instanceRef,
         )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val state =
                     loadState(
                         home = home,
@@ -638,6 +647,10 @@ object VexLifeScoreContinuity {
                 home = home,
                 threadRef = threadRef,
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
 
         return acquireWriter(
             home = home,
@@ -645,6 +658,10 @@ object VexLifeScoreContinuity {
             instanceRef = invocation.instanceRef,
         )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val state =
                     loadState(
                         home = home,
@@ -1725,6 +1742,34 @@ object VexLifeScoreContinuity {
                 identity.threadRef,
         )
 
+    internal fun retirementWriterLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        requirePortableRef(
+            lineageRef,
+            "lineageRef",
+        )
+        requirePortableRef(
+            threadRef,
+            "threadRef",
+        )
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/score-writer-locks/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                ".lock",
+        )
+    }
+
     private fun writerLock(
         home: Path,
         identity: Identity,
@@ -1752,6 +1797,10 @@ object VexLifeScoreContinuity {
                 home = home,
                 identity = identity,
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = identity.threadRef,
+        )
         VexOwnedPath.ensureParent(
             home,
             lock,
