@@ -46,6 +46,7 @@ import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationExecutionGate
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
@@ -273,6 +274,9 @@ class VexLifeProdLocalService private constructor(
         AtomicReference<ActiveTurn?>(
             null,
         )
+
+    private val conversationExecutionGate =
+        VexLifeConversationExecutionGate()
 
     /**
      * One-way presentation history only. Prompt Preparation may re-arm for every future local
@@ -7223,6 +7227,24 @@ class VexLifeProdLocalService private constructor(
         val request =
             decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
 
+        val executionLease =
+            conversationExecutionGate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.SEND,
+                executionRef =
+                    request.idempotencyKey,
+            )
+                ?: run {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
+                        message = "Another Conversation effect is already active.",
+                    )
+                    return
+                }
+
+        try {
         val conversationAddress =
             when (
                 val navigation =
@@ -7511,6 +7533,9 @@ class VexLifeProdLocalService private constructor(
         } finally {
             partnerConnectionLease
                 ?.close()
+        }
+        } finally {
+            executionLease.close()
         }
     }
 

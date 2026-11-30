@@ -634,6 +634,147 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun nonStreamingSendSharesOneExecutionLeaseAndRejectsOverlap() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-send-execution-gate-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val entered =
+            CountDownLatch(
+                1,
+            )
+        val release =
+            CountDownLatch(
+                1,
+            )
+        var turnCalls =
+            0
+        var service: VexLifeProdLocalService? =
+            null
+        var firstThread: Thread? =
+            null
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            service =
+                VexLifeProdLocalService.startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            turnCalls +=
+                                1
+                            entered.countDown()
+                            check(
+                                release.await(
+                                    10,
+                                    TimeUnit.SECONDS,
+                                ),
+                            )
+                            error(
+                                "execution-gate test intentionally ends the first Send",
+                            )
+                        },
+                )
+            val current =
+                requireNotNull(
+                    service,
+                )
+            firstThread =
+                Thread(
+                    {
+                        runCatching {
+                            postJson(
+                                origin = current.origin,
+                                path =
+                                    VexLifeProdServiceContract.ConversationSendPath,
+                                body =
+                                    json.encodeToString(
+                                        VexLifeProdServiceContract.SendRequest(
+                                            idempotencyKey =
+                                                "send.vexlife-prod.execution-gate.first",
+                                            content =
+                                                "Hold the first Send.",
+                                        ),
+                                    ),
+                            )
+                        }
+                    },
+                    "vexlife-prod-send-execution-gate-first",
+                )
+                    .also(
+                        Thread::start,
+                    )
+            assertTrue(
+                entered.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+                "first Send never acquired execution custody",
+            )
+
+            val second =
+                postJson(
+                    origin = current.origin,
+                    path =
+                        VexLifeProdServiceContract.ConversationSendPath,
+                    body =
+                        json.encodeToString(
+                            VexLifeProdServiceContract.SendRequest(
+                                idempotencyKey =
+                                    "send.vexlife-prod.execution-gate.second",
+                                content =
+                                    "This Send must not overlap.",
+                            ),
+                        ),
+                )
+            assertEquals(
+                409,
+                second.statusCode(),
+            )
+            assertTrue(
+                second.body()
+                    .contains(
+                        "CONVERSATION_SEND_NOT_LAWFUL_NOW",
+                    ),
+            )
+            assertEquals(
+                1,
+                turnCalls,
+            )
+        } finally {
+            release.countDown()
+            firstThread
+                ?.join(
+                    10_000L,
+                )
+            runCatching {
+                service
+                    ?.close()
+            }
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun serviceCloseNeverRelinquishesRuntimeWhileAHumanTurnIsActive() {
         val parent =
             Files.createTempDirectory(
