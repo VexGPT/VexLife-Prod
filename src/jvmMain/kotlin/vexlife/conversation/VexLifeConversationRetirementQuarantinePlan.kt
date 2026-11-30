@@ -175,15 +175,24 @@ internal object VexLifeConversationRetirementQuarantinePlan {
                         )
                     }
                 if (
-                    artifactRuntimeRetentionOrNull ==
-                    null
+                    decisions.any {
+                        it.artifactDisposition ==
+                            ArtifactHeldRuntimeUnknown ||
+                            it.projectionDisposition ==
+                            ArtifactHeldRuntimeUnknown
+                    }
                 ) {
                     add(
                         "ARTIFACT_RUNTIME_RETENTION_UNKNOWN",
                     )
-                } else if (
-                    artifactRuntimeRetentionOrNull.stagingInFlight ||
-                    artifactRuntimeRetentionOrNull.sendLeased
+                }
+                if (
+                    decisions.any {
+                        it.artifactDisposition ==
+                            ArtifactHeldRuntimeBusy ||
+                            it.projectionDisposition ==
+                            ArtifactHeldRuntimeBusy
+                    }
                 ) {
                     add(
                         "ARTIFACT_RUNTIME_NOT_QUIESCENT",
@@ -479,7 +488,7 @@ internal object VexLifeConversationRetirementQuarantinePlan {
                             artifactRefs
                                 .getOrPut(
                                     attachment.artifactRef,
-                                    ::linkedSetOf,
+                                    { linkedSetOf() },
                                 )
                                 .add(
                                     event.eventHash,
@@ -489,7 +498,7 @@ internal object VexLifeConversationRetirementQuarantinePlan {
                                     attachment.artifactRef +
                                         "|" +
                                         attachment.projectionRef,
-                                    ::linkedSetOf,
+                                    { linkedSetOf() },
                                 )
                                 .add(
                                     event.eventHash,
@@ -649,6 +658,9 @@ internal object VexLifeConversationRetirementQuarantinePlan {
         retainedBySurvivingRequest: Boolean,
     ): String =
         when {
+            retainedBySurvivingRequest ->
+                ArtifactRetainSurvivingRequest
+
             runtimeRetentionOrNull ==
                 null ->
                 ArtifactHeldRuntimeUnknown
@@ -659,9 +671,6 @@ internal object VexLifeConversationRetirementQuarantinePlan {
 
             retainedByRuntime ->
                 ArtifactRetainDraft
-
-            retainedBySurvivingRequest ->
-                ArtifactRetainSurvivingRequest
 
             else ->
                 ArtifactMoveEligible

@@ -160,6 +160,24 @@ class VexLifeConversationRetirementQuarantinePlanTest {
                 ),
             )
 
+            val withoutRuntimeObservation =
+                VexLifeConversationRetirementQuarantinePlan.form(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantinePlan.StateReady,
+                withoutRuntimeObservation.state,
+                "surviving request custody already proves shared artifact/projection retention",
+            )
+            assertTrue(
+                withoutRuntimeObservation.heldReasons.isEmpty(),
+            )
+            assertEquals(
+                VexLifeConversationRetirementQuarantinePlan.ArtifactRetainSurvivingRequest,
+                withoutRuntimeObservation.artifactDecisions.single().artifactDisposition,
+            )
+
             val quarantine =
                 VexLifeConversationRetirementQuarantinePlan.form(
                     productHome = home,
