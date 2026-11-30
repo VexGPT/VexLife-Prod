@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import vexlife.contract.VexContractJson
 
@@ -36,7 +37,7 @@ class VexLifeCapabilityAtlasTest {
             "capability.vexlife.local-sources.read",
             "capability.vexlife.memory.recall",
             "capability.vexlife.repository.read",
-            "capability.vexlife.self.context",
+            VexLifeReachDefinitions.BodyState.Ref,
             "capability.vexlife.web.read",
         )
 
@@ -260,6 +261,52 @@ class VexLifeCapabilityAtlasTest {
                 )
             },
         )
+        val bodyState =
+            assertNotNull(
+                VexLifeCapabilityAtlas.resolveHandle(
+                    VexLifeReachDefinitions.BodyState.Scope,
+                ),
+            )
+        assertEquals(
+            VexLifeReachDefinitions.BodyState.Ref,
+            bodyState.capabilityRef,
+        )
+        assertEquals(
+            listOf(
+                VexLifeReachDefinitions.BodyState.Relationship,
+            ),
+            bodyState.actions.map {
+                it.action
+            },
+        )
+        assertEquals(
+            VexLifeReachDefinitions.BodyState.Ref,
+            bodyState.relationships.single().ref,
+        )
+
+        registry.definitions
+            .filter {
+                it.actions.isNotEmpty()
+            }
+            .forEach {
+                definition ->
+                assertFalse(
+                    "." in definition.handle,
+                    "callable Vex-facing scope must stay one segment: ${definition.handle}",
+                )
+                definition.actions.forEach {
+                    action ->
+                    val relationship =
+                        definition.relationship(
+                            action,
+                        )
+                    assertEquals(
+                        2,
+                        relationship.ref.split(".").size,
+                        "callable Vex-facing relationship must stay exactly scope.relationship: ${relationship.ref}",
+                    )
+                }
+            }
     }
 
     @Test

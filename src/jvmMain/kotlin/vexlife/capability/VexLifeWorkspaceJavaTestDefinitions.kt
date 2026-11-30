@@ -211,7 +211,7 @@ object VexLifeWorkspaceJavaTestDefinitions {
                                     ),
                                 ),
                             exampleArguments =
-                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["src/Calculator.java","test/CalculatorTest.java"],"testClass":"CalculatorTest"}""",
+                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["Main.java","MainTest.java"],"testClass":"MainTest"}""",
                             returns =
                                 "Typed compile/test receipt with source digests, bounded compiler diagnostics and bounded test output. Workspace source bodies are never returned by the runner.",
                         ),
