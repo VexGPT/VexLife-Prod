@@ -542,6 +542,76 @@ class FamilyBBuilderCanaryEvidenceTest {
         )
     }
 
+    @Test
+    fun formParticipantFeedbackStatesObservedFactsWithoutRescoringOrPrescribing() {
+        val prompt =
+            FamilyBBuilderCanary
+                .formParticipantFeedbackPrompt(
+                    FamilyBBuilderCanary.FormParticipantFeedbackFacts(
+                        workspaceWriteReturned = false,
+                        workspaceTestReturned = false,
+                        projectTestPassed = false,
+                        readmePresent = false,
+                        javaSourcePresent = false,
+                        finalPaths = emptyList(),
+                        controlAttempts = 24,
+                        malformedControls = 18,
+                        parsedRequests = 6,
+                    ),
+                )
+
+        assertTrue(
+            prompt.contains(
+                "Your answer cannot change whether that attempt passed or held.",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "final workspace paths: <none>",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "machine-control attempts observed: 24",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "malformed controls: 18",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "parsed requests: 6",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "smallest change, if any",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "What should we leave alone?",
+            ),
+        )
+        assertTrue(
+            prompt.contains(
+                "Do not change the workspace in this turn.",
+            ),
+        )
+        assertFalse(
+            prompt.contains(
+                "use workspace.write",
+            ),
+        )
+        assertFalse(
+            prompt.contains(
+                "create Main.java",
+            ),
+        )
+    }
+
     private fun providerToolBody(
         name: String,
         content: String,
