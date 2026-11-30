@@ -24,26 +24,18 @@ internal class VexLifeConversationExecutionGate {
         val executionRef: String,
     )
 
-    private data class Token(
-        val active: Active,
-    )
-
     private val active =
-        AtomicReference<Token?>(
+        AtomicReference<Lease?>(
             null,
         )
 
     inner class Lease internal constructor(
-        private val token: Token,
+        val observed: Active,
     ) : AutoCloseable {
         private val closed =
             AtomicBoolean(
                 false,
             )
-
-        val observed: Active
-            get() =
-                token.active
 
         override fun close() {
             if (
@@ -56,7 +48,7 @@ internal class VexLifeConversationExecutionGate {
             }
             check(
                 active.compareAndSet(
-                    token,
+                    this,
                     null,
                 ),
             ) {
@@ -74,8 +66,8 @@ internal class VexLifeConversationExecutionGate {
         ) {
             "Conversation execution requires one non-blank execution ref"
         }
-        val token =
-            Token(
+        val lease =
+            Lease(
                 Active(
                     kind = kind,
                     executionRef = executionRef,
@@ -84,12 +76,10 @@ internal class VexLifeConversationExecutionGate {
         return if (
             active.compareAndSet(
                 null,
-                token,
+                lease,
             )
         ) {
-            Lease(
-                token,
-            )
+            lease
         } else {
             null
         }
@@ -97,7 +87,7 @@ internal class VexLifeConversationExecutionGate {
 
     fun observe(): Active? =
         active.get()
-            ?.active
+            ?.observed
 }
 
 // [VXG RealForever]
