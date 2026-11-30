@@ -543,6 +543,58 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun projectScopeIdentityUnderstandingRequestSeparatesGrantFromProjectWithoutPrescribingImplementation() {
+        val request =
+            FamilyBBuilderCanary.ProjectScopeIdentityUnderstandingRequest
+
+        assertTrue(
+            request.contains(
+                "what identifies the granted place itself versus a project inside it",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "find the same project again later without exploring outside the grant",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "what a new grant would actually mean",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "no movement that can form that missing structure",
+            ),
+        )
+        assertTrue(
+            request.contains(
+                "Do not build, create folders, request a grant, or modify the workspace in this turn.",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "sourceRef",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "workspace.write",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "mkdir",
+            ),
+        )
+        assertFalse(
+            request.contains(
+                "Projects/",
+            ),
+        )
+    }
+
+    @Test
     fun projectScopeUnderstandingRequestAsksForBoundedReasoningWithoutPrescribingAProjectPath() {
         val request =
             FamilyBBuilderCanary.ProjectScopeUnderstandingRequest
