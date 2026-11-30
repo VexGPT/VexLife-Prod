@@ -7,6 +7,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.serialization.Serializable
+import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.continuity.VexLifeFileBackedDenseSemanticBackend
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocusOwner
@@ -22,9 +23,9 @@ import vexlife.companion.DirectTurnContextStore
 /**
  * Resumable physical quarantine for one already-retired, non-selected Conversation.
  *
- * This owner moves only [VexLifeConversationRetirementQuarantinePlan.Plan.payloadMoves]. Underlying
- * content-addressed artifact/projection custody is intentionally left current until live attachment
- * draft/send custody is held by the service. The marker and prepared Plan remain in canonical Home.
+ * Relationship/source payload moves first. Content-addressed artifact/projection custody is a
+ * separate second stage that may run only through the live attachment draft's quiescent retention
+ * lease. Both stages preserve the marker and prepared Plan in canonical Home.
  */
 internal object VexLifeConversationRetirementQuarantineOwner {
     const val StateHeld =
@@ -35,6 +36,12 @@ internal object VexLifeConversationRetirementQuarantineOwner {
 
     const val StateArtifactCustodyPending =
         "RELATIONSHIP_PAYLOAD_QUARANTINED_ARTIFACT_CUSTODY_PENDING"
+
+    const val StateArtifactCustodyHeld =
+        "ARTIFACT_CUSTODY_HELD"
+
+    const val StateArtifactCustodyCommitted =
+        "ARTIFACT_CUSTODY_QUARANTINED"
 
     @Serializable
     data class ArtifactStatus(
@@ -75,6 +82,34 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         val heldReasons: List<String>,
         val artifactCustodyPending: Boolean,
         val manifestOrNull: Manifest?,
+    )
+
+    @Serializable
+    data class ArtifactCustodyManifest(
+        val schemaVersion: String =
+            "vexlife-prod.conversation-retirement-artifact-custody-manifest/v1",
+        val retirementRef: String,
+        val retirementSha256: String,
+        val preparedPlanRef: String,
+        val preparedPlanSha256: String,
+        val sourceHomeRef: String,
+        val companionLineageRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val artifactPayloadRelativePaths: List<String>,
+        val artifactStatuses: List<ArtifactStatus>,
+        val artifactCustodyComplete: Boolean,
+    )
+
+    data class ArtifactCustodyResult(
+        val state: String,
+        val effectPerformedNow: Boolean,
+        val trashRoot: Path?,
+        val retirementRoot: Path?,
+        val movedNow: List<String>,
+        val alreadyMoved: List<String>,
+        val heldReasons: List<String>,
+        val manifestOrNull: ArtifactCustodyManifest?,
     )
 
     private data class MoveState(
@@ -481,6 +516,370 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         }
     }
 
+    fun realizeArtifactCustody(
+        productHome: Path,
+        marker: VexLifeConversationRetirementFrontier.Marker,
+        attachmentDraft: VexLifeAttachmentDraftRuntime,
+    ): ArtifactCustodyResult =
+        attachmentDraft.withArtifactRetirementLease {
+            retention ->
+            realizeArtifactCustody(
+                productHome = productHome,
+                marker = marker,
+                artifactRuntimeRetention =
+                    VexLifeConversationRetirementQuarantinePlan.ArtifactRuntimeRetention(
+                        stagingInFlight = false,
+                        sendLeased = false,
+                        resources =
+                            retention.resources.map {
+                                resource ->
+                                VexLifeConversationRetirementQuarantinePlan.RuntimeResource(
+                                    artifactRef = resource.artifactRef,
+                                    projectionRefOrNull = resource.projectionRefOrNull,
+                                )
+                            },
+                    ),
+            )
+        }
+            ?: artifactHeld(
+                listOf(
+                    "ARTIFACT_RUNTIME_NOT_QUIESCENT",
+                ),
+            )
+
+    private fun realizeArtifactCustody(
+        productHome: Path,
+        marker: VexLifeConversationRetirementFrontier.Marker,
+        artifactRuntimeRetention:
+            VexLifeConversationRetirementQuarantinePlan.ArtifactRuntimeRetention,
+    ): ArtifactCustodyResult {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        val currentMarker =
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = marker.threadRef,
+                ),
+            ) {
+                "artifact custody requires one current retirement frontier"
+            }
+        require(
+            currentMarker ==
+                marker,
+        ) {
+            "artifact custody marker is not the exact current frontier"
+        }
+        val receipt =
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readPlanReceipt(
+                    productHome = home,
+                    marker = marker,
+                ),
+            ) {
+                "artifact custody requires one exact prepared retirement receipt"
+            }
+        val retirementPlan =
+            receipt.plan
+        val trashRoot =
+            trashRoot(
+                home,
+            )
+        val retirementRoot =
+            trashRoot.resolve(
+                "retire." +
+                    marker.retirementSha256.take(
+                        24,
+                    ),
+            )
+                .normalize()
+        if (
+            !Files.exists(
+                retirementRoot,
+                LinkOption.NOFOLLOW_LINKS,
+            )
+        ) {
+            return artifactHeld(
+                listOf(
+                    "RELATIONSHIP_PAYLOAD_NOT_QUARANTINED",
+                ),
+            )
+        }
+        requireRealDirectory(
+            retirementRoot,
+            "Conversation retirement root",
+        )
+        val relationshipManifest =
+            VexDurableContractFile.read<Manifest>(
+                ownedRoot = retirementRoot,
+                path =
+                    retirementRoot.resolve(
+                        "manifest.json",
+                    ),
+            )
+                ?: return artifactHeld(
+                    listOf(
+                        "RELATIONSHIP_PAYLOAD_NOT_QUARANTINED",
+                    ),
+                )
+        require(
+            relationshipManifest.retirementRef ==
+                marker.retirementRef &&
+                relationshipManifest.retirementSha256 ==
+                    marker.retirementSha256 &&
+                relationshipManifest.preparedPlanRef ==
+                    receipt.planRef &&
+                relationshipManifest.preparedPlanSha256 ==
+                    receipt.planSha256 &&
+                relationshipManifest.relationshipPayloadComplete,
+        ) {
+            "artifact custody relationship manifest is not the exact completed retirement"
+        }
+
+        val artifactStore =
+            VexLifeLocalArtifactStore(
+                home,
+            )
+        val locks =
+            mutableListOf<VexExclusiveFileLease.Held>()
+        try {
+            val lockFailure =
+                acquireArtifactCustodyLocks(
+                    home = home,
+                    artifactStore = artifactStore,
+                    artifactRefs =
+                        retirementPlan.requestResources
+                            .map(
+                                VexLifeConversationRetirementPlan.RequestResource::artifactRef,
+                            )
+                            .distinct()
+                            .sorted(),
+                    acquired = locks,
+                )
+            if (
+                lockFailure !=
+                null
+            ) {
+                return artifactHeld(
+                    listOf(
+                        lockFailure,
+                    ),
+                )
+            }
+            val plan =
+                VexLifeConversationRetirementQuarantinePlan.formArtifactCustody(
+                    productHome = home,
+                    marker = marker,
+                    artifactRuntimeRetention = artifactRuntimeRetention,
+                )
+            if (
+                plan.heldReasons.isNotEmpty()
+            ) {
+                return artifactHeld(
+                    plan.heldReasons,
+                )
+            }
+
+            val candidates =
+                artifactMoveCandidates(
+                    home = home,
+                    plan = plan,
+                )
+            val states =
+                moveStates(
+                    home = home,
+                    retirementRoot = retirementRoot,
+                    candidates = candidates,
+                )
+            val heldReasons =
+                artifactPreflightHeldReasons(
+                    retirementRoot = retirementRoot,
+                    states = states,
+                )
+            if (
+                heldReasons.isNotEmpty()
+            ) {
+                return artifactHeld(
+                    heldReasons,
+                )
+            }
+            requireNoNestedMoveCandidates(
+                states,
+            )
+            VexOwnedPath.ensureDirectory(
+                retirementRoot,
+                retirementRoot.resolve(
+                    "artifact-payload",
+                ),
+            )
+
+            val movedNow =
+                mutableListOf<String>()
+            val alreadyMoved =
+                mutableListOf<String>()
+            states
+                .sortedBy {
+                    it.candidate.sourceRelativePath
+                }
+                .forEach {
+                    state ->
+                    when {
+                        state.sourcePresent &&
+                            !state.targetPresent -> {
+                            moveAtomic(
+                                retirementRoot = retirementRoot,
+                                source = state.source,
+                                target = state.target,
+                            )
+                            movedNow +=
+                                state.candidate.sourceRelativePath
+                        }
+                        !state.sourcePresent &&
+                            state.targetPresent ->
+                            alreadyMoved +=
+                                state.candidate.sourceRelativePath
+                        else ->
+                            error(
+                                "artifact custody preflight changed during atomic move: " +
+                                    state.candidate.sourceRelativePath,
+                            )
+                    }
+                }
+            states.forEach {
+                state ->
+                require(
+                    !Files.exists(
+                        state.source,
+                        LinkOption.NOFOLLOW_LINKS,
+                    ) &&
+                        isRealQuarantineTarget(
+                            retirementRoot = retirementRoot,
+                            target = state.target,
+                        ),
+                ) {
+                    "artifact custody move did not converge: " +
+                        state.candidate.sourceRelativePath
+                }
+            }
+
+            val manifest =
+                ArtifactCustodyManifest(
+                    retirementRef = marker.retirementRef,
+                    retirementSha256 = marker.retirementSha256,
+                    preparedPlanRef = receipt.planRef,
+                    preparedPlanSha256 = receipt.planSha256,
+                    sourceHomeRef = retirementPlan.scope.homeIdentity.homeRef,
+                    companionLineageRef =
+                        retirementPlan.scope.homeIdentity.companionLineageRef,
+                    threadRef = marker.threadRef,
+                    channelRef = marker.channelRef,
+                    artifactPayloadRelativePaths =
+                        candidates
+                            .map(
+                                VexLifeConversationRetirementQuarantinePlan.MoveCandidate::payloadRelativePath,
+                            )
+                            .sorted(),
+                    artifactStatuses =
+                        plan.artifactDecisions
+                            .map {
+                                ArtifactStatus(
+                                    artifactRef = it.artifactRef,
+                                    projectionRef = it.projectionRef,
+                                    artifactDisposition = it.artifactDisposition,
+                                    projectionDisposition = it.projectionDisposition,
+                                )
+                            }
+                            .sortedWith(
+                                compareBy<ArtifactStatus>(
+                                    ArtifactStatus::artifactRef,
+                                    ArtifactStatus::projectionRef,
+                                ),
+                            ),
+                    artifactCustodyComplete = true,
+                )
+            val manifestPath =
+                retirementRoot.resolve(
+                    "artifact-custody-manifest.json",
+                )
+            val manifestBefore =
+                VexDurableContractFile.read<ArtifactCustodyManifest>(
+                    ownedRoot = retirementRoot,
+                    path = manifestPath,
+                )
+            if (
+                manifestBefore !=
+                null
+            ) {
+                require(
+                    manifestBefore ==
+                        manifest,
+                ) {
+                    "artifact custody manifest already contains different truth"
+                }
+            } else {
+                VexDurableContractFile.write(
+                    ownedRoot = retirementRoot,
+                    path = manifestPath,
+                    value = manifest,
+                )
+            }
+            val readback =
+                requireNotNull(
+                    VexDurableContractFile.read<ArtifactCustodyManifest>(
+                        ownedRoot = retirementRoot,
+                        path = manifestPath,
+                    ),
+                ) {
+                    "artifact custody manifest did not persist"
+                }
+            require(
+                readback ==
+                    manifest,
+            ) {
+                "artifact custody manifest readback differs from formed truth"
+            }
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = marker.threadRef,
+                ),
+            ) {
+                "artifact custody must preserve the canonical lifecycle frontier"
+            }
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readPlanReceipt(
+                    productHome = home,
+                    marker = marker,
+                ),
+            ) {
+                "artifact custody must preserve the canonical prepared Plan receipt"
+            }
+
+            return ArtifactCustodyResult(
+                state = StateArtifactCustodyCommitted,
+                effectPerformedNow =
+                    movedNow.isNotEmpty() ||
+                        manifestBefore ==
+                            null,
+                trashRoot = trashRoot,
+                retirementRoot = retirementRoot,
+                movedNow = movedNow.sorted(),
+                alreadyMoved = alreadyMoved.sorted(),
+                heldReasons = emptyList(),
+                manifestOrNull = manifest,
+            )
+        } finally {
+            locks
+                .asReversed()
+                .forEach {
+                    it.close()
+                }
+        }
+    }
+
     private fun preflightHeldReasons(
         home: Path,
         retirementRoot: Path,
@@ -694,12 +1093,162 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         return null
     }
 
+    private fun acquireArtifactCustodyLocks(
+        home: Path,
+        artifactStore: VexLifeLocalArtifactStore,
+        artifactRefs: List<String>,
+        acquired: MutableList<VexExclusiveFileLease.Held>,
+    ): String? {
+        artifactRefs.forEach {
+            artifactRef ->
+            try {
+                val lockPath =
+                    artifactStore.retirementArtifactCustodyLockPath(
+                        artifactRef,
+                    )
+                VexOwnedPath.ensureParent(
+                    home,
+                    lockPath,
+                )
+                acquired +=
+                    VexExclusiveFileLease.acquire(
+                        lockPath,
+                    )
+            } catch (
+                _: RuntimeException,
+            ) {
+                return "ARTIFACT_CUSTODY_LOCK_BUSY_OR_INVALID:" +
+                    artifactRef
+            }
+        }
+        return null
+    }
+
+    private fun artifactMoveCandidates(
+        home: Path,
+        plan: VexLifeConversationRetirementQuarantinePlan.ArtifactCustodyPlan,
+    ): List<VexLifeConversationRetirementQuarantinePlan.MoveCandidate> {
+        val relativePaths =
+            linkedMapOf<String, String>()
+        plan.artifactDecisions.forEach {
+            decision ->
+            if (
+                decision.artifactDisposition ==
+                VexLifeConversationRetirementQuarantinePlan.ArtifactMoveEligible
+            ) {
+                relativePaths[
+                    decision.artifactByteRelativePath
+                ] =
+                    "owner.vexlife-prod.artifact-bytes"
+                relativePaths[
+                    decision.artifactMetadataRelativePath
+                ] =
+                    "owner.vexlife-prod.artifact-metadata"
+            }
+            if (
+                decision.projectionDisposition ==
+                VexLifeConversationRetirementQuarantinePlan.ArtifactMoveEligible
+            ) {
+                relativePaths[
+                    decision.projectionRelativePath
+                ] =
+                    "owner.vexlife-prod.artifact-projection"
+            }
+        }
+
+        return relativePaths
+            .map {
+                (
+                    relativePath,
+                    ownerRef,
+                    ) ->
+                VexLifeConversationRetirementQuarantinePlan.MoveCandidate(
+                    ownerRef = ownerRef,
+                    sourceRelativePath = relativePath,
+                    payloadRelativePath =
+                        "artifact-payload/" +
+                            relativePath,
+                    required = true,
+                    presentNow =
+                        Files.exists(
+                            VexOwnedPath.resolveInside(
+                                home,
+                                relativePath,
+                            ),
+                            LinkOption.NOFOLLOW_LINKS,
+                        ),
+                )
+            }
+            .sortedBy(
+                VexLifeConversationRetirementQuarantinePlan.MoveCandidate::sourceRelativePath,
+            )
+    }
+
+    private fun artifactPreflightHeldReasons(
+        retirementRoot: Path,
+        states: List<MoveState>,
+    ): List<String> =
+        buildList {
+            states
+                .filter {
+                    it.sourcePresent &&
+                        it.targetPresent
+                }
+                .forEach {
+                    add(
+                        "ARTIFACT_SOURCE_AND_TARGET_BOTH_PRESENT:" +
+                            it.candidate.sourceRelativePath,
+                    )
+                }
+            states
+                .filter {
+                    !it.sourcePresent &&
+                        !it.targetPresent
+                }
+                .forEach {
+                    add(
+                        "ARTIFACT_SOURCE_AND_TARGET_MISSING:" +
+                            it.candidate.sourceRelativePath,
+                    )
+                }
+            states
+                .filter {
+                    !it.sourcePresent &&
+                        it.targetPresent
+                }
+                .filterNot {
+                    isRealQuarantineTarget(
+                        retirementRoot = retirementRoot,
+                        target = it.target,
+                    )
+                }
+                .forEach {
+                    add(
+                        "INVALID_EXISTING_ARTIFACT_TARGET:" +
+                            it.candidate.sourceRelativePath,
+                    )
+                }
+        }
+            .distinct()
+            .sorted()
+
     private fun moveStates(
         home: Path,
         retirementRoot: Path,
         plan: VexLifeConversationRetirementQuarantinePlan.Plan,
     ): List<MoveState> =
-        plan.payloadMoves
+        moveStates(
+            home = home,
+            retirementRoot = retirementRoot,
+            candidates = plan.payloadMoves,
+        )
+
+    private fun moveStates(
+        home: Path,
+        retirementRoot: Path,
+        candidates: List<VexLifeConversationRetirementQuarantinePlan.MoveCandidate>,
+    ): List<MoveState> =
+        candidates
             .map {
                 candidate ->
                 val source =
@@ -943,6 +1492,23 @@ internal object VexLifeConversationRetirementQuarantineOwner {
             "$label must be one real non-symlink directory"
         }
     }
+
+    private fun artifactHeld(
+        heldReasons: List<String>,
+    ): ArtifactCustodyResult =
+        ArtifactCustodyResult(
+            state = StateArtifactCustodyHeld,
+            effectPerformedNow = false,
+            trashRoot = null,
+            retirementRoot = null,
+            movedNow = emptyList(),
+            alreadyMoved = emptyList(),
+            heldReasons =
+                heldReasons
+                    .distinct()
+                    .sorted(),
+            manifestOrNull = null,
+        )
 
     private fun held(
         heldReasons: List<String>,

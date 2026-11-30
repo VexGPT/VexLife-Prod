@@ -69,6 +69,25 @@ class VexLifeLocalArtifactStore(
                 ".lock",
         )
 
+    internal fun retirementArtifactCustodyLockPath(
+        artifactRef: String,
+    ): Path {
+        val artifactSha256 =
+            requireNotNull(
+                VexLifeLocalArtifact.sha256FromArtifactRef(
+                    artifactRef,
+                ),
+            ) {
+                "artifact custody lock requires one canonical artifact ref"
+            }
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/vexlife-prod/artifact-custody-owner-locks/" +
+                artifactSha256 +
+                ".lock",
+        )
+    }
+
     fun storeOriginal(
         bytes: ByteArray,
     ): VexLifeLocalArtifact.OriginalArtifact {
@@ -94,22 +113,26 @@ class VexLifeLocalArtifactStore(
                     ),
             )
 
-        writeImmutableBytes(
-            relativePath = artifact.custodyRelativePath,
-            bytes = bytes,
-        )
-
-        writeImmutableContract(
-            relativePath =
-                VexLifeLocalArtifact.artifactMetadataRelativePath(
-                    sha256,
-                ),
-            value = artifact,
-        )
-
-        return requireOriginal(
-            artifact.artifactRef,
-        )
+        return withArtifactCustodyLocks(
+            listOf(
+                artifact.artifactRef,
+            ),
+        ) {
+            writeImmutableBytes(
+                relativePath = artifact.custodyRelativePath,
+                bytes = bytes,
+            )
+            writeImmutableContract(
+                relativePath =
+                    VexLifeLocalArtifact.artifactMetadataRelativePath(
+                        sha256,
+                    ),
+                value = artifact,
+            )
+            requireOriginal(
+                artifact.artifactRef,
+            )
+        }
     }
 
     fun original(
@@ -213,7 +236,12 @@ class VexLifeLocalArtifactStore(
         artifactRef: String,
         converterRef: String,
         text: String,
-    ): VexLifeLocalArtifact.DerivedProjection {
+    ): VexLifeLocalArtifact.DerivedProjection =
+        withArtifactCustodyLocks(
+            listOf(
+                artifactRef,
+            ),
+        ) {
         val original =
             requireOriginal(
                 artifactRef,
@@ -270,11 +298,11 @@ class VexLifeLocalArtifactStore(
             value = projection,
         )
 
-        return requireTextProjection(
+        requireTextProjection(
             artifactRef = artifactRef,
             projectionRef = projection.projectionRef,
         )
-    }
+        }
 
     fun storeStaticImageProjection(
         artifactRef: String,
@@ -282,7 +310,12 @@ class VexLifeLocalArtifactStore(
         mediaType: String,
         widthPixels: Int,
         heightPixels: Int,
-    ): VexLifeLocalArtifact.StaticImageProjection {
+    ): VexLifeLocalArtifact.StaticImageProjection =
+        withArtifactCustodyLocks(
+            listOf(
+                artifactRef,
+            ),
+        ) {
         val original =
             requireOriginal(
                 artifactRef,
@@ -316,11 +349,11 @@ class VexLifeLocalArtifactStore(
             value = projection,
         )
 
-        return requireStaticImageProjection(
+        requireStaticImageProjection(
             artifactRef = artifactRef,
             projectionRef = projection.projectionRef,
         )
-    }
+        }
 
     fun projection(
         artifactRef: String,
@@ -831,6 +864,11 @@ class VexLifeLocalArtifactStore(
                     threadRef = request.threadRef,
                 )
 
+                withArtifactCustodyLocks(
+                    attachments.map(
+                        VexLifeLocalArtifact.RequestAttachment::artifactRef,
+                    ),
+                ) {
         require(
             request.eventKind ==
                 VexLifeConversationContract.RequestKind,
@@ -873,13 +911,14 @@ class VexLifeLocalArtifactStore(
             value = binding,
         )
 
-        return requireNotNull(
+        requireNotNull(
             bindingFor(
                 request.eventHash,
             ),
         ) {
             "request artifact binding did not re-observe"
         }
+                }
             }
     }
 
@@ -940,6 +979,41 @@ class VexLifeLocalArtifactStore(
             )
         }
         return binding
+    }
+
+    private inline fun <T> withArtifactCustodyLocks(
+        artifactRefs: Collection<String>,
+        realization: () -> T,
+    ): T {
+        val locks =
+            mutableListOf<VexExclusiveFileLease.Held>()
+        try {
+            artifactRefs
+                .distinct()
+                .sorted()
+                .forEach {
+                    artifactRef ->
+                    val lockPath =
+                        retirementArtifactCustodyLockPath(
+                            artifactRef,
+                        )
+                    VexOwnedPath.ensureParent(
+                        home,
+                        lockPath,
+                    )
+                    locks +=
+                        VexExclusiveFileLease.acquire(
+                            lockPath,
+                        )
+                }
+            return realization()
+        } finally {
+            locks
+                .asReversed()
+                .forEach {
+                    it.close()
+                }
+        }
     }
 
     private fun requireOriginal(

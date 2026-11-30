@@ -20,6 +20,15 @@ class VexLifeAttachmentDraftRuntime {
         var cancellationRequested: Boolean = false,
     )
 
+    data class ArtifactRetentionResource(
+        val artifactRef: String,
+        val projectionRefOrNull: String?,
+    )
+
+    data class ArtifactRetention(
+        val resources: List<ArtifactRetentionResource>,
+    )
+
     private val lock =
         Any()
 
@@ -34,6 +43,83 @@ class VexLifeAttachmentDraftRuntime {
      */
     private var sendLeased =
         false
+
+    /**
+     * True while storage lifecycle owns one quiescent snapshot of current draft artifact custody.
+     *
+     * The lease does not own artifact meaning or filesystem effects. It only prevents Add/Remove/Send
+     * from changing the live draft while a rightful storage owner realizes an already-authorized
+     * retirement decision.
+     */
+    private var artifactRetirementLeased =
+        false
+
+    internal fun <T : Any> withArtifactRetirementLease(
+        realization: (ArtifactRetention) -> T,
+    ): T? {
+        val retention =
+            synchronized(
+                lock,
+            ) {
+                if (
+                    artifactRetirementLeased ||
+                    sendLeased ||
+                    entries.values.any {
+                        it.item.status ==
+                            VexLifeAttachmentDraftFamily.ItemStatus.STAGING
+                    }
+                ) {
+                    return null
+                }
+
+                artifactRetirementLeased =
+                    true
+                ArtifactRetention(
+                    resources =
+                        entries.values
+                            .mapNotNull {
+                                entry ->
+                                entry.item.artifactRef?.let {
+                                    artifactRef ->
+                                    ArtifactRetentionResource(
+                                        artifactRef = artifactRef,
+                                        projectionRefOrNull = entry.item.projectionRef,
+                                    )
+                                }
+                            }
+                            .distinctBy {
+                                it.artifactRef to
+                                    it.projectionRefOrNull
+                            }
+                            .sortedBy {
+                                it.artifactRef +
+                                    "|" +
+                                    (
+                                        it.projectionRefOrNull
+                                            ?: ""
+                                    )
+                            },
+                )
+            }
+
+        return try {
+            realization(
+                retention,
+            )
+        } finally {
+            synchronized(
+                lock,
+            ) {
+                check(
+                    artifactRetirementLeased,
+                ) {
+                    "attachment artifact-retirement lease disappeared before release"
+                }
+                artifactRetirementLeased =
+                    false
+            }
+        }
+    }
 
     fun sendLeased(): Boolean =
         synchronized(
@@ -58,7 +144,8 @@ class VexLifeAttachmentDraftRuntime {
             lock,
         ) {
             if (
-                sendLeased
+                sendLeased ||
+                    artifactRetirementLeased
             ) {
                 return@synchronized null
             }
@@ -123,6 +210,11 @@ class VexLifeAttachmentDraftRuntime {
         synchronized(
             lock,
         ) {
+            require(
+                !artifactRetirementLeased,
+            ) {
+                "attachment artifact-retirement lease owns the quiescent draft"
+            }
             val entry =
                 requireNotNull(
                     entries[
@@ -167,7 +259,8 @@ class VexLifeAttachmentDraftRuntime {
             lock,
         ) {
             if (
-                sendLeased
+                sendLeased ||
+                    artifactRetirementLeased
             ) {
                 return@synchronized false
             }
@@ -206,6 +299,11 @@ class VexLifeAttachmentDraftRuntime {
         synchronized(
             lock,
         ) {
+            if (
+                artifactRetirementLeased
+            ) {
+                return@synchronized false
+            }
             val entry =
                 entries[
                     draftRef
@@ -304,7 +402,8 @@ class VexLifeAttachmentDraftRuntime {
             lock,
         ) {
             if (
-                sendLeased
+                sendLeased ||
+                    artifactRetirementLeased
             ) {
                 return@synchronized false
             }
@@ -335,7 +434,8 @@ class VexLifeAttachmentDraftRuntime {
             lock,
         ) {
             if (
-                sendLeased
+                sendLeased ||
+                    artifactRetirementLeased
             ) {
                 return@synchronized null
             }
@@ -398,9 +498,10 @@ class VexLifeAttachmentDraftRuntime {
         draftRef: String,
     ): Entry {
         require(
-            !sendLeased,
+            !sendLeased &&
+                !artifactRetirementLeased,
         ) {
-            "attachment draft is leased by one canonical Send"
+            "attachment draft is leased by one canonical Send or artifact retirement"
         }
         val entry =
             requireNotNull(

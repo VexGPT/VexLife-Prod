@@ -11,6 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
+import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.continuity.VexLifeWorkingFocus
 import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.filesystem.VexOwnedPath
@@ -587,6 +588,242 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                     conversationTarget,
                 )
             }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun targetOnlyArtifactCustodyMovesAfterRelationshipPayloadAndRetriesIdempotently() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-retirement-artifact-custody-owner-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        val target =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef = "thread.retirement-artifact-custody.target",
+                channelRef = "channel.retirement-artifact-custody.target",
+            )
+        val selected =
+            VexLifeConversationRetirementFamily.Address(
+                threadRef = "thread.retirement-artifact-custody.selected",
+                channelRef = "channel.retirement-artifact-custody.selected",
+            )
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "retirement-artifact-custody-device",
+                lineageSuffix = "retirement-artifact-custody-lineage",
+            )
+            materialize(
+                home = home,
+                address = target,
+                suffix = "artifact-custody-target",
+            )
+            materialize(
+                home = home,
+                address = selected,
+                suffix = "artifact-custody-selected",
+            )
+            VexLifeConversationSelectionStore(
+                home,
+            )
+                .select(
+                    selected.selection(),
+                )
+            val store =
+                VexLifeLocalArtifactStore(
+                    home,
+                )
+            val original =
+                store.storeOriginal(
+                    "target-only artifact custody"
+                        .toByteArray(),
+                )
+            val projection =
+                store.storeTextProjection(
+                    artifactRef = original.artifactRef,
+                    converterRef = "converter.retirement-artifact-custody.test",
+                    text = "target-only artifact custody",
+                )
+            val attachment =
+                VexLifeLocalArtifact.RequestAttachment(
+                    artifactRef = original.artifactRef,
+                    projectionRef = projection.projectionRef,
+                    displayName = "target-only.txt",
+                )
+            completedTurn(
+                home = home,
+                address = target,
+                suffix = "artifact-custody-target",
+                baseTime =
+                    Instant.parse(
+                        "2026-11-30T08:10:00Z",
+                    ),
+                artifactStore = store,
+                attachment = attachment,
+            )
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = target,
+                )
+            val begun =
+                VexLifeConversationRetirementOwner.beginNonSelected(
+                    productHome = home,
+                    plan = plan,
+                    effect =
+                        VexLifeConversationRetirementFamily.Effect.Retire(
+                            target,
+                        ),
+                    runtimeTurnState =
+                        VexLifeConversationTurnFamily.Ready,
+                    instanceRef = "instance.retirement-artifact-custody.frontier",
+                    retirementRef = "retirement.conversation.artifact-custody.001",
+                )
+            val relationship =
+                VexLifeConversationRetirementQuarantineOwner.realizeRelationshipPayload(
+                    productHome = home,
+                    marker = begun.marker,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyPending,
+                relationship.state,
+            )
+            val artifactPaths =
+                listOf(
+                    original.custodyRelativePath,
+                    VexLifeLocalArtifact.artifactMetadataRelativePath(
+                        original.sha256,
+                    ),
+                    VexLifeLocalArtifact.projectionRelativePath(
+                        artifactSha256 = original.sha256,
+                        projectionIdentitySha256 =
+                            requireNotNull(
+                                VexLifeLocalArtifact.projectionIdentitySha256FromRef(
+                                    projection.projectionRef,
+                                ),
+                            ),
+                    ),
+                )
+                    .sorted()
+            artifactPaths.forEach {
+                assertTrue(
+                    Files.isRegularFile(
+                        home.resolve(
+                            it,
+                        ),
+                    ),
+                )
+            }
+
+            val draft =
+                VexLifeAttachmentDraftRuntime()
+            val lockPath =
+                store.retirementArtifactCustodyLockPath(
+                    original.artifactRef,
+                )
+            VexExclusiveFileLease
+                .acquire(
+                    lockPath,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                            productHome = home,
+                            marker = begun.marker,
+                            attachmentDraft = draft,
+                        )
+                    assertEquals(
+                        VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyHeld,
+                        held.state,
+                    )
+                    assertEquals(
+                        listOf(
+                            "ARTIFACT_CUSTODY_LOCK_BUSY_OR_INVALID:" +
+                                original.artifactRef,
+                        ),
+                        held.heldReasons,
+                    )
+                }
+
+            val artifactCustody =
+                VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                    productHome = home,
+                    marker = begun.marker,
+                    attachmentDraft = draft,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyCommitted,
+                artifactCustody.state,
+            )
+            assertTrue(
+                artifactCustody.effectPerformedNow,
+            )
+            assertEquals(
+                artifactPaths,
+                artifactCustody.movedNow,
+            )
+            val retirementRoot =
+                requireNotNull(
+                    artifactCustody.retirementRoot,
+                )
+            artifactPaths.forEach {
+                relativePath ->
+                assertFalse(
+                    Files.exists(
+                        home.resolve(
+                            relativePath,
+                        ),
+                    ),
+                )
+                assertTrue(
+                    Files.isRegularFile(
+                        retirementRoot.resolve(
+                            "artifact-payload/" +
+                                relativePath,
+                        ),
+                    ),
+                )
+            }
+            assertTrue(
+                requireNotNull(
+                    artifactCustody.manifestOrNull,
+                )
+                    .artifactCustodyComplete,
+            )
+
+            val retry =
+                VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                    productHome = home,
+                    marker = begun.marker,
+                    attachmentDraft = draft,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyCommitted,
+                retry.state,
+            )
+            assertFalse(
+                retry.effectPerformedNow,
+            )
+            assertTrue(
+                retry.movedNow.isEmpty(),
+            )
+            assertEquals(
+                artifactPaths,
+                retry.alreadyMoved,
+            )
+            assertEquals(
+                artifactCustody.manifestOrNull,
+                retry.manifestOrNull,
+            )
         } finally {
             parent
                 .toFile()

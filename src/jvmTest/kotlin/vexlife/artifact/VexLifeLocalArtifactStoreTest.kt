@@ -12,6 +12,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import vexlife.conversation.DirectConversationStore
+import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.model.VexLifeVisualInputQualification
 import vexlife.model.heretic.HereticModelCatalog
@@ -745,6 +746,103 @@ class VexLifeLocalArtifactStoreTest {
                     projectionRef = projection.projectionRef,
                 )
             }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun artifactCustodyMutexSerializesImmutableWritersAndNewRequestBindings() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-local-artifact-custody-lock-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "artifact-custody-lock",
+                lineageSuffix = "artifact-custody-lock",
+            )
+            val store =
+                VexLifeLocalArtifactStore(
+                    home,
+                )
+            val original =
+                store.storeOriginal(
+                    "artifact custody lock"
+                        .toByteArray(
+                            StandardCharsets.UTF_8,
+                        ),
+                )
+            val projection =
+                store.storeTextProjection(
+                    artifactRef = original.artifactRef,
+                    converterRef = "converter.vexlife-prod.artifact-custody-lock.v1",
+                    text = "artifact custody lock",
+                )
+            val request =
+                DirectConversationStore(
+                    home,
+                )
+                    .withWriterLease {
+                        beginRequest(
+                            turnRef = "turn.local-artifact.custody-lock.001",
+                            requestMessageRef = "message.local-artifact.custody-lock.001",
+                            content = "Bind this exact artifact.",
+                            formedAt =
+                                Instant.parse(
+                                    "2026-11-30T08:00:00Z",
+                                ),
+                        )
+                    }
+            val attachment =
+                VexLifeLocalArtifact.RequestAttachment(
+                    artifactRef = original.artifactRef,
+                    projectionRef = projection.projectionRef,
+                    displayName = "custody-lock.txt",
+                )
+            val lockPath =
+                store.retirementArtifactCustodyLockPath(
+                    original.artifactRef,
+                )
+            VexExclusiveFileLease
+                .acquire(
+                    lockPath,
+                )
+                .use {
+                    assertFailsWith<IllegalArgumentException> {
+                        store.storeTextProjection(
+                            artifactRef = original.artifactRef,
+                            converterRef = "converter.vexlife-prod.artifact-custody-lock.v2",
+                            text = "a concurrent immutable writer must not cross retirement custody",
+                        )
+                    }
+                    assertFailsWith<IllegalArgumentException> {
+                        store.bindRequest(
+                            request = request,
+                            attachments =
+                                listOf(
+                                    attachment,
+                                ),
+                        )
+                    }
+                }
+            assertNotNull(
+                store.bindRequest(
+                    request = request,
+                    attachments =
+                        listOf(
+                            attachment,
+                        ),
+                ),
+            )
         } finally {
             parent
                 .toFile()

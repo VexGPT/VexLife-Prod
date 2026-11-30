@@ -80,6 +80,18 @@ internal object VexLifeConversationRetirementQuarantinePlan {
         val effectsPerformed: Boolean = false,
     )
 
+    data class ArtifactCustodyPlan(
+        val state: String,
+        val retirementRef: String,
+        val retirementSha256: String,
+        val preparedPlanRef: String,
+        val preparedPlanSha256: String,
+        val trashDirectoryName: String,
+        val artifactDecisions: List<ArtifactDecision>,
+        val heldReasons: List<String>,
+        val effectsPerformed: Boolean = false,
+    )
+
     private data class SurvivingResources(
         val addressThreadRefs: List<String>,
         val artifactRequestHashes: Map<String, List<String>>,
@@ -231,6 +243,112 @@ internal object VexLifeConversationRetirementQuarantinePlan {
                 decisions,
             heldReasons =
                 held,
+        )
+    }
+
+    fun formArtifactCustody(
+        productHome: Path,
+        marker: VexLifeConversationRetirementFrontier.Marker,
+        artifactRuntimeRetention: ArtifactRuntimeRetention,
+    ): ArtifactCustodyPlan {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        val currentMarker =
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = home,
+                    threadRef = marker.threadRef,
+                ),
+            ) {
+                "artifact custody planning requires one current retirement frontier"
+            }
+        require(
+            currentMarker ==
+                marker,
+        ) {
+            "artifact custody planning marker is not the exact current frontier"
+        }
+        val receipt =
+            requireNotNull(
+                VexLifeConversationRetirementFrontier.readPlanReceipt(
+                    productHome = home,
+                    marker = marker,
+                ),
+            ) {
+                "artifact custody planning requires the exact prepared retirement receipt"
+            }
+        val retirementPlan =
+            receipt.plan
+        require(
+            retirementPlan.scope.address.threadRef ==
+                marker.threadRef &&
+                retirementPlan.scope.address.channelRef ==
+                    marker.channelRef &&
+                retirementPlan.scope.currentConversationHeadSha256 ==
+                    marker.sourceConversationHeadSha256,
+        ) {
+            "artifact custody planning receipt differs from the current retirement frontier"
+        }
+
+        val survivingBefore =
+            observeSurvivingResources(
+                home,
+            )
+        val decisions =
+            artifactDecisions(
+                retirementPlan = retirementPlan,
+                surviving = survivingBefore,
+                runtimeRetentionOrNull = artifactRuntimeRetention,
+            )
+        val survivingAfter =
+            observeSurvivingResources(
+                home,
+            )
+        require(
+            survivingAfter ==
+                survivingBefore,
+        ) {
+            "surviving Conversation resource relationships changed during artifact custody planning"
+        }
+        val held =
+            buildList {
+                if (
+                    decisions.any {
+                        it.artifactDisposition ==
+                            ArtifactHeldRuntimeBusy ||
+                            it.projectionDisposition ==
+                                ArtifactHeldRuntimeBusy
+                    }
+                ) {
+                    add(
+                        "ARTIFACT_RUNTIME_NOT_QUIESCENT",
+                    )
+                }
+            }
+
+        return ArtifactCustodyPlan(
+            state =
+                if (
+                    held.isEmpty()
+                ) {
+                    StateReady
+                } else {
+                    StateHeld
+                },
+            retirementRef = marker.retirementRef,
+            retirementSha256 = marker.retirementSha256,
+            preparedPlanRef = receipt.planRef,
+            preparedPlanSha256 = receipt.planSha256,
+            trashDirectoryName =
+                "retire." +
+                    marker.retirementSha256.take(
+                        24,
+                    ),
+            artifactDecisions = decisions,
+            heldReasons = held,
         )
     }
 
