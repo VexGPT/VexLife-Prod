@@ -800,6 +800,121 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                     .artifactCustodyComplete,
             )
 
+            val preparationPath =
+                retirementRoot.resolve(
+                    "artifact-custody-preparation.json",
+                )
+            val preparationBytes =
+                Files.readAllBytes(
+                    preparationPath,
+                )
+            val rawTarget =
+                retirementRoot.resolve(
+                    "artifact-payload/" +
+                        original.custodyRelativePath,
+                )
+            val rawTargetBytes =
+                Files.readAllBytes(
+                    rawTarget,
+                )
+            val projectionRelativePath =
+                artifactPaths.single {
+                    it.startsWith(
+                        "attachments/projections/",
+                    )
+                }
+            val projectionTarget =
+                retirementRoot.resolve(
+                    "artifact-payload/" +
+                        projectionRelativePath,
+                )
+            val projectionTargetBytes =
+                Files.readAllBytes(
+                    projectionTarget,
+                )
+
+            Files.delete(
+                preparationPath,
+            )
+            val missingPreparation =
+                VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                    productHome = home,
+                    marker = begun.marker,
+                    attachmentDraft = draft,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyHeld,
+                missingPreparation.state,
+            )
+            assertEquals(
+                listOf(
+                    "ARTIFACT_CUSTODY_PREPARATION_MISSING_FOR_EXISTING_TARGET",
+                ),
+                missingPreparation.heldReasons,
+            )
+            Files.write(
+                preparationPath,
+                preparationBytes,
+            )
+
+            Files.write(
+                rawTarget,
+                "corrupt artifact custody retry"
+                    .toByteArray(),
+            )
+            val corruptedRetry =
+                VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                    productHome = home,
+                    marker = begun.marker,
+                    attachmentDraft = draft,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyHeld,
+                corruptedRetry.state,
+            )
+            assertEquals(
+                listOf(
+                    "INVALID_EXISTING_ARTIFACT_TARGET:" +
+                        original.custodyRelativePath,
+                ),
+                corruptedRetry.heldReasons,
+            )
+            Files.write(
+                rawTarget,
+                rawTargetBytes,
+            )
+
+            Files.delete(
+                projectionTarget,
+            )
+            Files.createDirectory(
+                projectionTarget,
+            )
+            val wrongKindRetry =
+                VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
+                    productHome = home,
+                    marker = begun.marker,
+                    attachmentDraft = draft,
+                )
+            assertEquals(
+                VexLifeConversationRetirementQuarantineOwner.StateArtifactCustodyHeld,
+                wrongKindRetry.state,
+            )
+            assertEquals(
+                listOf(
+                    "INVALID_EXISTING_ARTIFACT_TARGET:" +
+                        projectionRelativePath,
+                ),
+                wrongKindRetry.heldReasons,
+            )
+            Files.delete(
+                projectionTarget,
+            )
+            Files.write(
+                projectionTarget,
+                projectionTargetBytes,
+            )
+
             val retry =
                 VexLifeConversationRetirementQuarantineOwner.realizeArtifactCustody(
                     productHome = home,

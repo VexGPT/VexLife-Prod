@@ -6,6 +6,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import kotlinx.serialization.Serializable
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.continuity.VexLifeFileBackedDenseSemanticBackend
@@ -85,6 +86,24 @@ internal object VexLifeConversationRetirementQuarantineOwner {
     )
 
     @Serializable
+    data class ArtifactCustodyPreparationEntry(
+        val sourceRelativePath: String,
+        val payloadRelativePath: String,
+        val sha256: String,
+    )
+
+    @Serializable
+    data class ArtifactCustodyPreparation(
+        val schemaVersion: String =
+            "vexlife-prod.conversation-retirement-artifact-custody-preparation/v1",
+        val retirementRef: String,
+        val retirementSha256: String,
+        val preparedPlanRef: String,
+        val preparedPlanSha256: String,
+        val entries: List<ArtifactCustodyPreparationEntry>,
+    )
+
+    @Serializable
     data class ArtifactCustodyManifest(
         val schemaVersion: String =
             "vexlife-prod.conversation-retirement-artifact-custody-manifest/v1",
@@ -96,6 +115,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         val companionLineageRef: String,
         val threadRef: String,
         val channelRef: String,
+        val preparationSha256: String,
         val artifactPayloadRelativePaths: List<String>,
         val artifactStatuses: List<ArtifactStatus>,
         val artifactCustodyComplete: Boolean,
@@ -694,10 +714,147 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     retirementRoot = retirementRoot,
                     candidates = candidates,
                 )
+            val presenceHeldReasons =
+                artifactPresenceHeldReasons(
+                    states,
+                )
+            if (
+                presenceHeldReasons.isNotEmpty()
+            ) {
+                return artifactHeld(
+                    presenceHeldReasons,
+                )
+            }
+
+            val preparationPath =
+                retirementRoot.resolve(
+                    "artifact-custody-preparation.json",
+                )
+            val preparationBefore =
+                VexDurableContractFile.read<ArtifactCustodyPreparation>(
+                    ownedRoot = retirementRoot,
+                    path = preparationPath,
+                )
+            val preparation =
+                when {
+                    preparationBefore !=
+                        null ->
+                        preparationBefore
+
+                    states.any {
+                        it.targetPresent
+                    } ->
+                        return artifactHeld(
+                            listOf(
+                                "ARTIFACT_CUSTODY_PREPARATION_MISSING_FOR_EXISTING_TARGET",
+                            ),
+                        )
+
+                    else -> {
+                        val invalidSource =
+                            states.firstOrNull {
+                                !isRealRegularFile(
+                                    it.source,
+                                )
+                            }
+                        if (
+                            invalidSource !=
+                            null
+                        ) {
+                            return artifactHeld(
+                                listOf(
+                                    "INVALID_ARTIFACT_SOURCE:" +
+                                        invalidSource.candidate.sourceRelativePath,
+                                ),
+                            )
+                        }
+
+                        val formed =
+                            ArtifactCustodyPreparation(
+                                retirementRef = marker.retirementRef,
+                                retirementSha256 = marker.retirementSha256,
+                                preparedPlanRef = receipt.planRef,
+                                preparedPlanSha256 = receipt.planSha256,
+                                entries =
+                                    states
+                                        .sortedBy {
+                                            it.candidate.sourceRelativePath
+                                        }
+                                        .map {
+                                            state ->
+                                            ArtifactCustodyPreparationEntry(
+                                                sourceRelativePath =
+                                                    state.candidate.sourceRelativePath,
+                                                payloadRelativePath =
+                                                    state.candidate.payloadRelativePath,
+                                                sha256 =
+                                                    sha256File(
+                                                        state.source,
+                                                    ),
+                                            )
+                                        },
+                            )
+                        VexDurableContractFile.write(
+                            ownedRoot = retirementRoot,
+                            path = preparationPath,
+                            value = formed,
+                        )
+                        requireNotNull(
+                            VexDurableContractFile.read<ArtifactCustodyPreparation>(
+                                ownedRoot = retirementRoot,
+                                path = preparationPath,
+                            ),
+                        ) {
+                            "artifact custody preparation did not persist"
+                        }
+                    }
+                }
+
+            val expectedPreparation =
+                ArtifactCustodyPreparation(
+                    retirementRef = marker.retirementRef,
+                    retirementSha256 = marker.retirementSha256,
+                    preparedPlanRef = receipt.planRef,
+                    preparedPlanSha256 = receipt.planSha256,
+                    entries =
+                        preparation.entries
+                            .sortedBy(
+                                ArtifactCustodyPreparationEntry::sourceRelativePath,
+                            ),
+                )
+            val expectedPaths =
+                states
+                    .sortedBy {
+                        it.candidate.sourceRelativePath
+                    }
+                    .map {
+                        it.candidate.sourceRelativePath to
+                            it.candidate.payloadRelativePath
+                    }
+            val preparedPaths =
+                expectedPreparation.entries
+                    .map {
+                        it.sourceRelativePath to
+                            it.payloadRelativePath
+                    }
+            if (
+                preparation !=
+                    expectedPreparation ||
+                preparedPaths !=
+                    expectedPaths
+            ) {
+                return artifactHeld(
+                    listOf(
+                        "ARTIFACT_CUSTODY_PREPARATION_DRIFT",
+                    ),
+                )
+            }
+
             val heldReasons =
                 artifactPreflightHeldReasons(
                     retirementRoot = retirementRoot,
                     states = states,
+                    preparation = preparation,
                 )
             if (
                 heldReasons.isNotEmpty()
@@ -748,22 +905,41 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                             )
                     }
                 }
+            val preparedBySource =
+                preparation.entries
+                    .associateBy(
+                        ArtifactCustodyPreparationEntry::sourceRelativePath,
+                    )
             states.forEach {
                 state ->
+                val prepared =
+                    requireNotNull(
+                        preparedBySource[
+                            state.candidate.sourceRelativePath
+                        ],
+                    ) {
+                        "artifact custody preparation lost one move candidate"
+                    }
                 require(
                     !Files.exists(
                         state.source,
                         LinkOption.NOFOLLOW_LINKS,
                     ) &&
-                        isRealQuarantineTarget(
+                        isExactPreparedArtifactTarget(
                             retirementRoot = retirementRoot,
                             target = state.target,
+                            expectedSha256 = prepared.sha256,
                         ),
                 ) {
                     "artifact custody move did not converge: " +
                         state.candidate.sourceRelativePath
                 }
             }
+
+            val preparationSha256 =
+                sha256File(
+                    preparationPath,
+                )
 
             val manifest =
                 ArtifactCustodyManifest(
@@ -776,6 +952,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                         retirementPlan.scope.homeIdentity.companionLineageRef,
                     threadRef = marker.threadRef,
                     channelRef = marker.channelRef,
+                    preparationSha256 = preparationSha256,
                     artifactPayloadRelativePaths =
                         candidates
                             .map(
@@ -1184,8 +1361,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
             )
     }
 
-    private fun artifactPreflightHeldReasons(
-        retirementRoot: Path,
+    private fun artifactPresenceHeldReasons(
         states: List<MoveState>,
     ): List<String> =
         buildList {
@@ -1211,26 +1387,194 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                             it.candidate.sourceRelativePath,
                     )
                 }
-            states
-                .filter {
-                    !it.sourcePresent &&
-                        it.targetPresent
-                }
-                .filterNot {
-                    isRealQuarantineTarget(
-                        retirementRoot = retirementRoot,
-                        target = it.target,
-                    )
-                }
-                .forEach {
-                    add(
-                        "INVALID_EXISTING_ARTIFACT_TARGET:" +
-                            it.candidate.sourceRelativePath,
-                    )
-                }
         }
             .distinct()
             .sorted()
+
+    private fun artifactPreflightHeldReasons(
+        retirementRoot: Path,
+        states: List<MoveState>,
+        preparation: ArtifactCustodyPreparation,
+    ): List<String> {
+        val preparedBySource =
+            preparation.entries
+                .associateBy(
+                    ArtifactCustodyPreparationEntry::sourceRelativePath,
+                )
+        return buildList {
+            states.forEach {
+                state ->
+                val prepared =
+                    preparedBySource[
+                        state.candidate.sourceRelativePath
+                    ]
+                if (
+                    prepared ==
+                        null
+                ) {
+                    add(
+                        "ARTIFACT_CUSTODY_PREPARATION_DRIFT",
+                    )
+                    return@forEach
+                }
+
+                when {
+                    state.sourcePresent &&
+                        !state.targetPresent &&
+                        !isExactRegularFile(
+                            path = state.source,
+                            expectedSha256 = prepared.sha256,
+                        ) ->
+                        add(
+                            "INVALID_ARTIFACT_SOURCE:" +
+                                state.candidate.sourceRelativePath,
+                        )
+
+                    !state.sourcePresent &&
+                        state.targetPresent &&
+                        !isExactPreparedArtifactTarget(
+                            retirementRoot = retirementRoot,
+                            target = state.target,
+                            expectedSha256 = prepared.sha256,
+                        ) ->
+                        add(
+                            "INVALID_EXISTING_ARTIFACT_TARGET:" +
+                                state.candidate.sourceRelativePath,
+                        )
+                }
+            }
+        }
+            .distinct()
+            .sorted()
+    }
+
+    private fun isRealRegularFile(
+        path: Path,
+    ): Boolean =
+        runCatching {
+            val attributes =
+                Files.readAttributes(
+                    path,
+                    BasicFileAttributes::class.java,
+                    LinkOption.NOFOLLOW_LINKS,
+                )
+            attributes.isRegularFile &&
+                !attributes.isSymbolicLink
+        }
+            .getOrDefault(
+                false,
+            )
+
+    private fun isExactRegularFile(
+        path: Path,
+        expectedSha256: String,
+    ): Boolean =
+        isRealRegularFile(
+            path,
+        ) &&
+            runCatching {
+                sha256File(
+                    path,
+                ) ==
+                    expectedSha256
+            }
+                .getOrDefault(
+                    false,
+                )
+
+    private fun isExactPreparedArtifactTarget(
+        retirementRoot: Path,
+        target: Path,
+        expectedSha256: String,
+    ): Boolean =
+        runCatching {
+            val root =
+                VexOwnedPath.requireRoot(
+                    retirementRoot,
+                    "Conversation quarantine retirement root",
+                )
+            val normalized =
+                target.normalize()
+            require(
+                normalized.startsWith(
+                    root,
+                )
+            ) {
+                "artifact custody target escaped retirement root"
+            }
+            val parent =
+                requireNotNull(
+                    normalized.parent,
+                ) {
+                    "artifact custody target requires one parent"
+                }
+            require(
+                VexOwnedPath.observeDirectory(
+                    root = root,
+                    directory = parent,
+                ) ==
+                    VexOwnedPath.DirectoryState.Present,
+            ) {
+                "artifact custody target parent is not one real owned directory chain"
+            }
+            require(
+                isExactRegularFile(
+                    path = normalized,
+                    expectedSha256 = expectedSha256,
+                ),
+            ) {
+                "artifact custody target is not the exact prepared regular file"
+            }
+        }
+            .isSuccess
+
+    private fun sha256File(
+        path: Path,
+    ): String {
+        val digest =
+            MessageDigest.getInstance(
+                "SHA-256",
+            )
+        Files.newInputStream(
+            path,
+        )
+            .use {
+                input ->
+                val buffer =
+                    ByteArray(
+                        64 * 1024,
+                    )
+                while (
+                    true
+                ) {
+                    val read =
+                        input.read(
+                            buffer,
+                        )
+                    if (
+                        read <
+                        0
+                    ) {
+                        break
+                    }
+                    digest.update(
+                        buffer,
+                        0,
+                        read,
+                    )
+                }
+            }
+        return digest.digest()
+            .joinToString(
+                "",
+            ) {
+                byte ->
+                "%02x".format(
+                    byte.toInt() and
+                        0xff,
+                )
+            }
+    }
 
     private fun moveStates(
         home: Path,
