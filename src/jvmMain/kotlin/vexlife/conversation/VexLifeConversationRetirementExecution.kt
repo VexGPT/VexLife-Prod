@@ -149,12 +149,18 @@ internal class VexLifeConversationRetirementExecution(
                             )
                         }
                     }
-                        .onSuccess(
-                            completion::complete,
-                        )
-                        .onFailure(
-                            completion::completeExceptionally,
-                        )
+                        .onSuccess {
+                            result ->
+                            completion.complete(
+                                result,
+                            )
+                        }
+                        .onFailure {
+                            failure ->
+                            completion.completeExceptionally(
+                                failure,
+                            )
+                        }
                 },
                 "vexlife-conversation-retirement-" +
                     retirementRef.takeLast(
