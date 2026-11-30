@@ -7,6 +7,7 @@ import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
@@ -2143,6 +2144,39 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 refresh > effect &&
                 settled > refresh,
             "visible navigation state must preserve in-flight -> Product effect -> authoritative refresh -> settled ordering",
+        )
+    }
+
+
+    @Test
+    fun archivesHistoricalReachStaysASeparateFamilyControlAndReadableSwitch() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains("workspace.label.conversation-reach") &&
+                bundle.javascript.contains("workspace.status.conversation-reach-on") &&
+                bundle.javascript.contains("workspace.status.conversation-reach-off"),
+            "Archives should explain historical Conversation reach as its own human relationship",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.button.conversation-reach-enable") &&
+                bundle.javascript.contains("workspace.button.conversation-reach-disable") &&
+                bundle.javascript.contains(VexLifeConversationHistoricalReachFamily.ControlAllow) &&
+                bundle.javascript.contains(VexLifeConversationHistoricalReachFamily.ControlExclude),
+            "the switch words must remain tied to the Historical Reach Family controls",
+        )
+        assertTrue(
+            bundle.javascript.contains("state.conversationNavigationPendingKind = 'reach';") &&
+                bundle.javascript.contains("workspace.status.conversation-access-updating") &&
+                bundle.javascript.contains("reach.setAttribute('aria-busy', String(reachPending));"),
+            "the renderer should expose the in-flight effect without claiming returned reach truth early",
+        )
+        assertTrue(
+            bundle.javascript.contains("button.title = String(entry.threadRef ?? '');") &&
+                !bundle.javascript.contains("meta.textContent = String(entry.threadRef ?? '');"),
+            "raw thread identity should remain secondary evidence rather than the primary Archives label",
         )
     }
 

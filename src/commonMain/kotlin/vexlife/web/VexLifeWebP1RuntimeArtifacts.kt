@@ -779,6 +779,10 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversation: null,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
+                // Browser-session manifestation of the one Product Control currently in flight.
+                // It never becomes Conversation or Historical Reach truth; returned projections do.
+                conversationNavigationPendingKind: null,
+                conversationNavigationPendingThreadRef: null,
                 freshConversationAddressKey: null,
                 conversationTurn: null,
                 attachmentDraft: null,
@@ -4450,20 +4454,16 @@ object VexLifeWebP1RuntimeArtifacts {
                     button.type = 'button';
                     button.dataset.threadRef = String(entry.threadRef ?? '');
                     button.dataset.channelRef = String(entry.channelRef ?? '');
-                    button.setAttribute(
-                      'aria-current',
-                      String(
-                        conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey
-                      )
-                    );
+                    const current =
+                      conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey;
+                    button.setAttribute('aria-current', String(current));
                     button.disabled = disabled;
+                    button.title = String(entry.threadRef ?? '');
+                    item.dataset.current = String(current);
                     const label = document.createElement('span');
                     label.className = 'archives-thread-label';
                     label.textContent = conversationOptionLabel(entry);
-                    const meta = document.createElement('span');
-                    meta.className = 'archives-thread-meta';
-                    meta.textContent = String(entry.threadRef ?? '');
-                    button.append(label, meta);
+                    button.append(label);
                     button.addEventListener('click', () => {
                       if (button.disabled) return;
                       void applyConversationNavigationControl({
@@ -4473,25 +4473,53 @@ object VexLifeWebP1RuntimeArtifacts {
                       });
                     });
 
+                    const reachAllowed = entry.historicalReachAllowed !== false;
+                    const reachPending =
+                      state.conversationNavigationPendingKind === 'reach' &&
+                      state.conversationNavigationPendingThreadRef === String(entry.threadRef ?? '');
                     const reach = document.createElement('button');
                     reach.type = 'button';
                     reach.className = 'archives-thread-reach';
                     reach.setAttribute('role', 'switch');
-                    reach.setAttribute('aria-checked', String(entry.historicalReachAllowed !== false));
+                    reach.setAttribute('aria-checked', String(reachAllowed));
+                    reach.setAttribute('aria-busy', String(reachPending));
+                    reach.disabled = disabled;
+                    reach.dataset.vexKey = reachAllowed
+                      ? 'workspace.button.conversation-reach-disable'
+                      : 'workspace.button.conversation-reach-enable';
+                    const reachLabel = document.createElement('span');
+                    reachLabel.className = 'archives-thread-reach-label';
+                    reachLabel.textContent = workspaceText('workspace.label.conversation-reach');
+                    const reachState = document.createElement('span');
+                    reachState.className = 'archives-thread-reach-state';
+                    reachState.textContent = reachPending
+                      ? workspaceText('workspace.status.conversation-access-updating')
+                      : workspaceText(reachAllowed
+                          ? 'workspace.status.conversation-reach-on'
+                          : 'workspace.status.conversation-reach-off');
+                    const reachNote = document.createElement('span');
+                    reachNote.className = 'archives-thread-reach-note';
+                    reachNote.textContent = workspaceText(reachAllowed
+                      ? 'workspace.description.conversation-reach-on'
+                      : 'workspace.description.conversation-reach-off');
+                    const reachAction = workspaceText(reachAllowed
+                      ? 'workspace.button.conversation-reach-disable'
+                      : 'workspace.button.conversation-reach-enable');
                     reach.setAttribute(
                       'aria-label',
-                      workspaceText('workspace.label.context-conversation-source')
+                      workspaceText('workspace.label.conversation-reach') + ': ' +
+                        workspaceText(reachAllowed
+                          ? 'workspace.status.conversation-reach-on'
+                          : 'workspace.status.conversation-reach-off') +
+                        '. ' + reachAction
                     );
-                    reach.title = workspaceText('workspace.label.context-conversation-source');
-                    reach.disabled = disabled;
-                    reach.textContent =
-                      (entry.historicalReachAllowed !== false ? '✓ ' : '○ ') +
-                      workspaceText('workspace.label.context-conversation-source');
+                    reach.title = reachAction;
+                    reach.replaceChildren(reachLabel, reachState, reachNote);
                     reach.addEventListener('click', () => {
                       if (reach.disabled) return;
                       void applyConversationHistoricalReachControl(
                         String(entry.threadRef ?? ''),
-                        entry.historicalReachAllowed === false
+                        !reachAllowed
                       );
                     });
 
@@ -8196,6 +8224,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 const startingFresh =
                   body?.controlRef === ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)};
                 state.conversationNavigationInFlight = true;
+                state.conversationNavigationPendingKind = startingFresh ? 'start' : 'switch';
+                state.conversationNavigationPendingThreadRef =
+                  startingFresh ? null : String(body?.threadRef ?? '');
                 setCompanionStatus(
                   'Checking',
                   workspaceText(
@@ -8232,6 +8263,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                 } finally {
                   state.conversationNavigationInFlight = false;
+                  state.conversationNavigationPendingKind = null;
+                  state.conversationNavigationPendingThreadRef = null;
                   if (
                     navigationCompleted &&
                     !state.sendInFlight &&
@@ -8259,8 +8292,16 @@ object VexLifeWebP1RuntimeArtifacts {
                   return;
                 }
                 state.conversationNavigationInFlight = true;
+                state.conversationNavigationPendingKind = 'reach';
+                state.conversationNavigationPendingThreadRef = String(threadRef);
+                setCompanionStatus(
+                  'Checking',
+                  workspaceText('workspace.status.conversation-access-updating'),
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
                 renderConversationNavigation();
                 if (state.app === apps.archives) renderArchives();
+                let reachCompleted = false;
                 try {
                   const response = await effectFetch(
                     service.conversationHistoricalReachControlPath,
@@ -8277,6 +8318,7 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                   const result = await readJson(response);
                   state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  reachCompleted = true;
                 } catch (error) {
                   notify(
                     error instanceof Error
@@ -8285,6 +8327,19 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                 } finally {
                   state.conversationNavigationInFlight = false;
+                  state.conversationNavigationPendingKind = null;
+                  state.conversationNavigationPendingThreadRef = null;
+                  if (
+                    reachCompleted &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  }
                   renderConversationNavigation();
                   if (state.app === apps.archives) renderArchives();
                 }

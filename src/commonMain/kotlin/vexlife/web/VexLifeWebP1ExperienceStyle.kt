@@ -433,26 +433,37 @@ svg { display: block; }
   display: flex; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain;
   scrollbar-gutter: stable;
 }
-.archives-thread { flex: 0 0 min(260px, 72vw); }
-.archives-thread button {
+.archives-thread { flex: 0 0 min(300px, 78vw); }
+.archives-thread > button:first-child {
   width: 100%; min-height: 56px; display: grid; gap: calc(var(--space-1) * 0.75); text-align: left;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
   background: var(--bg-surface); color: var(--text-primary);
 }
-.archives-thread button:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-default); }
-.archives-thread button[aria-current="true"] { border-color: var(--border-default); box-shadow: inset 3px 0 0 var(--text-secondary); }
-.archives-thread button:disabled { color: var(--text-tertiary); }
+.archives-thread > button:first-child:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-default); }
+.archives-thread > button:first-child[aria-current="true"] { border-color: var(--border-default); box-shadow: inset 3px 0 0 var(--text-secondary); }
+.archives-thread > button:first-child:disabled { color: var(--text-tertiary); }
 .archives-thread-label { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.archives-thread-meta { color: var(--text-tertiary); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .archives-thread-reach {
-  margin-top: var(--space-1); padding: calc(var(--space-1) / 2) var(--space-2);
-  border: 0; border-radius: var(--radius-md); background: transparent;
+  width: 100%; min-height: 44px; margin-top: var(--space-1); padding: var(--space-2) var(--space-3);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(var(--space-1) / 2) var(--space-2);
+  border: 1px solid transparent; border-radius: var(--radius-md); background: transparent;
   color: var(--text-secondary); font: 600 var(--step--1)/1.2 var(--font-sans);
   text-align: left;
 }
-.archives-thread-reach:hover:not(:disabled) { background: var(--bg-overlay); color: var(--text-primary); }
+.archives-thread-reach:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-subtle); color: var(--text-primary); }
 .archives-thread-reach[aria-checked="false"] { color: var(--text-tertiary); }
+.archives-thread-reach-label { min-width: 0; }
+.archives-thread-reach-state {
+  justify-self: end; padding: 2px 7px; border-radius: var(--radius-full);
+  background: var(--bg-overlay); color: var(--text-primary); font-size: var(--step--2);
+}
+.archives-thread-reach[aria-busy="true"] .archives-thread-reach-state { color: var(--status-caution); }
+.archives-thread-reach-note {
+  grid-column: 1 / -1; color: var(--text-tertiary); font-weight: 400; font-size: var(--step--2); line-height: 1.35;
+}
+.archives-thread > button:first-child:focus-visible,
+.archives-thread-reach:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
 .archives-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
 .archives-day h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); }
 .archives-day h3 span { margin-left: var(--space-2); color: var(--text-tertiary); font-weight: 500; font-size: var(--step--1); }
