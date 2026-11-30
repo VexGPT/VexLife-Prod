@@ -10,6 +10,7 @@ import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationRetirementFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
@@ -44,6 +45,15 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationControlResultSchema =
         "vexlife-prod.local-service-conversation-navigation-control/v1"
+
+    const val ConversationRetirementControlResultSchema =
+        "vexlife-prod.local-service-conversation-retirement-control/v1"
+
+    const val ConversationRetirementStateInProgress =
+        "IN_PROGRESS"
+
+    const val ConversationRetirementStateCompleted =
+        "COMPLETED"
 
     const val ConversationHistoricalReachControlResultSchema =
         "vexlife-prod.local-service-conversation-historical-reach-control/v1"
@@ -240,6 +250,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
+
+    const val ConversationRetirementControlPath =
+        "/api/v1/conversation-retirement/control"
 
     const val ConversationHistoricalReachControlPath =
         "/api/v1/conversation-historical-reach/control"
@@ -1113,6 +1126,156 @@ object VexLifeProdServiceContract {
                         null
                 ) {
                     "Start New Fresh Control does not take a target address"
+                }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val retirementRef: String,
+    ) {
+        init {
+            require(
+                controlRef ==
+                    VexLifeConversationRetirementFamily.ControlDelete
+            ) {
+                "Conversation retirement Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            requirePortableRef(
+                retirementRef,
+                "retirementRef",
+            )
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementWorkloadProjection(
+        val addressDirectoryCount: Int,
+        val targetTurnCount: Int,
+        val targetRequestResourceCount: Int,
+    ) {
+        init {
+            require(
+                addressDirectoryCount >=
+                    1 &&
+                    targetTurnCount >=
+                    0 &&
+                    targetRequestResourceCount >=
+                    0
+            ) {
+                "Conversation retirement workload projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementTimingProjection(
+        val planningNanos: Long,
+        val frontierNanos: Long,
+        val relationshipQuarantineNanos: Long,
+        val artifactCustodyNanos: Long,
+        val totalNanos: Long,
+    ) {
+        init {
+            require(
+                planningNanos >=
+                    0 &&
+                    frontierNanos >=
+                    0 &&
+                    relationshipQuarantineNanos >=
+                    0 &&
+                    artifactCustodyNanos >=
+                    0 &&
+                    totalNanos >=
+                    planningNanos &&
+                    totalNanos >=
+                    frontierNanos &&
+                    totalNanos >=
+                    relationshipQuarantineNanos &&
+                    totalNanos >=
+                    artifactCustodyNanos
+            ) {
+                "Conversation retirement timing projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val retirementRef: String,
+        val state: String,
+        val completedPhase: String? = null,
+        val resumedFromFrontier: Boolean? = null,
+        val workload: ConversationRetirementWorkloadProjection? = null,
+        val timing: ConversationRetirementTimingProjection? = null,
+        val effectsPerformedNow: Boolean? = null,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationRetirementControlResultSchema &&
+                    controlRef ==
+                    VexLifeConversationRetirementFamily.ControlDelete &&
+                    state in
+                    setOf(
+                        ConversationRetirementStateInProgress,
+                        ConversationRetirementStateCompleted,
+                    )
+            ) {
+                "Conversation retirement Control result is invalid"
+            }
+            requirePortableRef(
+                retirementRef,
+                "retirementRef",
+            )
+
+            if (
+                state ==
+                ConversationRetirementStateCompleted
+            ) {
+                require(
+                    completedPhase !=
+                        null &&
+                        resumedFromFrontier !=
+                        null &&
+                        workload !=
+                        null &&
+                        timing !=
+                        null &&
+                        effectsPerformedNow !=
+                        null
+                ) {
+                    "completed Conversation retirement requires exact execution evidence"
+                }
+            } else {
+                require(
+                    completedPhase ==
+                        null &&
+                        resumedFromFrontier ==
+                        null &&
+                        workload ==
+                        null &&
+                        timing ==
+                        null &&
+                        effectsPerformedNow ==
+                        null
+                ) {
+                    "in-progress Conversation retirement cannot claim terminal execution evidence"
                 }
             }
         }

@@ -7,6 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
+import vexlife.conversation.VexLifeConversationRetirementFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
@@ -59,6 +60,10 @@ class VexLifeProdServiceContractTest {
         assertEquals(
             "/api/v1/conversation/turn",
             VexLifeProdServiceContract.ConversationTurnPath,
+        )
+        assertEquals(
+            "/api/v1/conversation-retirement/control",
+            VexLifeProdServiceContract.ConversationRetirementControlPath,
         )
         assertEquals(
             "/api/v1/conversation/cancel",
@@ -878,6 +883,111 @@ class VexLifeProdServiceContractTest {
                     VexLifeWorkspaceChecksFamily.ControlAllow,
                 sourceRef =
                     sourceRef,
+            )
+        }
+    }
+
+    @Test
+    fun conversationRetirementWireProjectsOnlyBoundedExecutionEvidence() {
+        val request =
+            VexLifeProdServiceContract.ConversationRetirementControlRequest(
+                controlRef =
+                    VexLifeConversationRetirementFamily.ControlDelete,
+                threadRef =
+                    "thread.retirement.contract.target",
+                channelRef =
+                    "channel.retirement.contract.target",
+                retirementRef =
+                    "retirement.contract.target.001",
+            )
+        val navigation =
+            VexLifeProdServiceContract.ConversationNavigationProjection(
+                schemaVersion =
+                    VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
+                state = "CURRENT",
+                selectedThreadRef =
+                    "thread.retirement.contract.selected",
+                selectedChannelRef =
+                    "channel.retirement.contract.selected",
+                conversations =
+                    listOf(
+                        VexLifeProdServiceContract.ConversationAddressProjection(
+                            threadRef =
+                                "thread.retirement.contract.selected",
+                            channelRef =
+                                "channel.retirement.contract.selected",
+                            formedAt = null,
+                            addressSource = "MATERIALIZED_ADDRESS",
+                            selected = true,
+                        ),
+                    ),
+                effectsPerformed = false,
+            )
+        val completed =
+            VexLifeProdServiceContract.ConversationRetirementControlResult(
+                schemaVersion =
+                    VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+                controlRef = request.controlRef,
+                retirementRef = request.retirementRef,
+                state =
+                    VexLifeProdServiceContract.ConversationRetirementStateCompleted,
+                completedPhase = "RELATIONSHIP_QUARANTINED",
+                resumedFromFrontier = false,
+                workload =
+                    VexLifeProdServiceContract.ConversationRetirementWorkloadProjection(
+                        addressDirectoryCount = 3,
+                        targetTurnCount = 0,
+                        targetRequestResourceCount = 0,
+                    ),
+                timing =
+                    VexLifeProdServiceContract.ConversationRetirementTimingProjection(
+                        planningNanos = 10,
+                        frontierNanos = 20,
+                        relationshipQuarantineNanos = 30,
+                        artifactCustodyNanos = 0,
+                        totalNanos = 80,
+                    ),
+                effectsPerformedNow = true,
+                navigation = navigation,
+            )
+        assertEquals(
+            3,
+            completed.workload
+                ?.addressDirectoryCount,
+        )
+        assertTrue(
+            completed.effectsPerformedNow ==
+                true,
+        )
+
+        val inProgress =
+            VexLifeProdServiceContract.ConversationRetirementControlResult(
+                schemaVersion =
+                    VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+                controlRef = request.controlRef,
+                retirementRef = request.retirementRef,
+                state =
+                    VexLifeProdServiceContract.ConversationRetirementStateInProgress,
+                navigation = navigation,
+            )
+        assertNull(
+            inProgress.timing,
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            request.copy(
+                controlRef =
+                    VexLifeConversationTurnFamily.ControlSend,
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            completed.copy(
+                workload = null,
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            inProgress.copy(
+                effectsPerformedNow = false,
             )
         }
     }

@@ -34,6 +34,10 @@ import vexlife.contract.VexContractJson
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.local.VexLifeProdLocalSetup
@@ -6926,6 +6930,231 @@ class VexLifeProdLocalServiceTest {
                 .deleteRecursively()
         }
     }
+    @Test
+    fun nonSelectedConversationRetirementServiceConvergesAndProjectsWorkloadTiming() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-conversation-retirement-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val target =
+                (
+                    VexLifeConversationNavigationOwner.realize(
+                        productHome = root,
+                        control =
+                            VexLifeConversationNavigationFamily.StartNewFresh(
+                                VexLifeConversationNavigationFamily.StartRequestRef(
+                                    "request.retirement-service.target.001",
+                                ),
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-11-30T10:00:00Z",
+                            ),
+                    )
+                        .currentState as
+                        VexLifeConversationNavigationFamily.Current
+                    )
+                    .address
+            val survivor =
+                (
+                    VexLifeConversationNavigationOwner.realize(
+                        productHome = root,
+                        control =
+                            VexLifeConversationNavigationFamily.StartNewFresh(
+                                VexLifeConversationNavigationFamily.StartRequestRef(
+                                    "request.retirement-service.survivor.001",
+                                ),
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-11-30T10:00:01Z",
+                            ),
+                    )
+                        .currentState as
+                        VexLifeConversationNavigationFamily.Current
+                    )
+                    .address
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "Conversation retirement service test must not run a model turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val request =
+                        VexLifeProdServiceContract.ConversationRetirementControlRequest(
+                            controlRef =
+                                VexLifeConversationRetirementFamily.ControlDelete,
+                            threadRef =
+                                target.threadRef,
+                            channelRef =
+                                target.channelRef,
+                            retirementRef =
+                                "retirement.service.target.001",
+                        )
+                    val response =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationRetirementControlPath,
+                            body =
+                                json.encodeToString(
+                                    request,
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        response.statusCode(),
+                        response.body(),
+                    )
+                    val completed =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationRetirementControlResult>(
+                            response.body(),
+                        )
+                    assertEquals(
+                        VexLifeProdServiceContract.ConversationRetirementStateCompleted,
+                        completed.state,
+                    )
+                    assertEquals(
+                        "RELATIONSHIP_QUARANTINED",
+                        completed.completedPhase,
+                    )
+                    assertEquals(
+                        3,
+                        completed.workload
+                            ?.addressDirectoryCount,
+                        "legacy direct identity + retirement target + selected survivor",
+                    )
+                    assertEquals(
+                        0,
+                        completed.workload
+                            ?.targetTurnCount,
+                    )
+                    assertEquals(
+                        0,
+                        completed.workload
+                            ?.targetRequestResourceCount,
+                    )
+                    assertTrue(
+                        requireNotNull(
+                            completed.timing,
+                        )
+                            .totalNanos >=
+                            0,
+                    )
+                    assertTrue(
+                        completed.effectsPerformedNow ==
+                            true,
+                    )
+                    assertTrue(
+                        completed.navigation.conversations.none {
+                            it.threadRef ==
+                                target.threadRef
+                        },
+                    )
+                    assertEquals(
+                        survivor.threadRef,
+                        completed.navigation.selectedThreadRef,
+                    )
+
+                    val retry =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationRetirementControlPath,
+                            body =
+                                json.encodeToString(
+                                    request,
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        retry.statusCode(),
+                        retry.body(),
+                    )
+                    val retried =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationRetirementControlResult>(
+                            retry.body(),
+                        )
+                    assertTrue(
+                        retried.resumedFromFrontier ==
+                            true,
+                    )
+                    assertTrue(
+                        retried.effectsPerformedNow ==
+                            false,
+                    )
+
+                    val selectedDelete =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationRetirementControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationRetirementControlRequest(
+                                        controlRef =
+                                            VexLifeConversationRetirementFamily.ControlDelete,
+                                        threadRef =
+                                            survivor.threadRef,
+                                        channelRef =
+                                            survivor.channelRef,
+                                        retirementRef =
+                                            "retirement.service.selected.001",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        409,
+                        selectedDelete.statusCode(),
+                        selectedDelete.body(),
+                    )
+                    assertTrue(
+                        selectedDelete.body()
+                            .contains(
+                                "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
+                            ),
+                    )
+                    assertNull(
+                        VexLifeConversationRetirementFrontier.readCurrent(
+                            productHome = root,
+                            threadRef = survivor.threadRef,
+                        ),
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
 }
 
 // [VXG RealForever]

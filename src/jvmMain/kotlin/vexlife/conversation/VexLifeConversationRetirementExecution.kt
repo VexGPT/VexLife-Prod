@@ -63,6 +63,7 @@ internal class VexLifeConversationRetirementExecution(
         val failureMessageOrNull: String?,
         val workloadOrNull: Workload?,
         val timing: Timing,
+        val effectsPerformedNow: Boolean,
     )
 
     sealed interface Admission {
@@ -221,6 +222,8 @@ internal class VexLifeConversationRetirementExecution(
             null
         var artifactState: String? =
             null
+        var effectsPerformedNow =
+            false
 
         fun cancelled(): Boolean =
             cancellationRequested.get()
@@ -261,6 +264,7 @@ internal class VexLifeConversationRetirementExecution(
                         ?.message,
                 workloadOrNull = workload,
                 timing = timing(),
+                effectsPerformedNow = effectsPerformedNow,
             )
 
         try {
@@ -343,6 +347,35 @@ internal class VexLifeConversationRetirementExecution(
                 )
 
             if (
+                !resumed &&
+                plan.scope.selected
+            ) {
+                return result(
+                    state = State.HELD,
+                    heldReasons =
+                        listOf(
+                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
+                        ),
+                )
+            }
+            if (
+                !resumed &&
+                (
+                    plan.writerCustody.state !=
+                        "IDLE" ||
+                        plan.writerCustody.recoveryRequired
+                    )
+            ) {
+                return result(
+                    state = State.HELD,
+                    heldReasons =
+                        listOf(
+                            "CONVERSATION_WRITER_NOT_IDLE",
+                        ),
+                )
+            }
+
+            if (
                 cancelled()
             ) {
                 return result(
@@ -394,6 +427,9 @@ internal class VexLifeConversationRetirementExecution(
                         phaseStarted
                 marker =
                     begun.marker
+                effectsPerformedNow =
+                    effectsPerformedNow ||
+                        begun.effectPerformedNow
                 completedPhase =
                     CompletedPhase.FRONTIER_PUBLISHED
             }
@@ -422,6 +458,9 @@ internal class VexLifeConversationRetirementExecution(
                     relationshipStarted
             relationshipState =
                 relationship.state
+            effectsPerformedNow =
+                effectsPerformedNow ||
+                    relationship.effectPerformedNow
             if (
                 relationship.heldReasons.isNotEmpty()
             ) {
@@ -466,6 +505,9 @@ internal class VexLifeConversationRetirementExecution(
                         artifactStarted
                 artifactState =
                     artifact.state
+                effectsPerformedNow =
+                    effectsPerformedNow ||
+                        artifact.effectPerformedNow
                 if (
                     artifact.heldReasons.isNotEmpty()
                 ) {

@@ -15,8 +15,10 @@ import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -51,6 +53,9 @@ import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationRetirementExecution
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.foundational.VexLifeFoundationalField
@@ -309,6 +314,16 @@ class VexLifeProdLocalService private constructor(
 
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
+
+    private val conversationRetirementExecution =
+        VexLifeConversationRetirementExecution(
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            attachmentDraft = attachmentDraft,
+            executionGate = conversationExecutionGate,
+        )
 
     private val localSources =
         VexLifeLocalSourceStore(
@@ -920,6 +935,9 @@ class VexLifeProdLocalService private constructor(
         // ~2.5 minutes of 48 kHz mono 16-bit PCM WAV; raw audio remains request-scoped in memory.
         private const val MaxLocalAsrRequestBytes =
             16 * 1024 * 1024
+
+        private const val ConversationRetirementAwaitSeconds =
+            120L
 
         private val SourceShaPattern =
             Regex(
@@ -2517,6 +2535,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationRetirementControlPath ->
+                    handleConversationRetirementControl(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationHistoricalReachControlPath ->
                     handleConversationHistoricalReachControl(
                         exchange,
@@ -3743,6 +3766,299 @@ class VexLifeProdLocalService private constructor(
                     navigation =
                         conversationNavigationProjection(),
                 ),
+        )
+    }
+
+    private fun handleConversationRetirementControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationRetirementControlRequest>(
+                exchange,
+            )
+        val home =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val frontier =
+            VexLifeConversationRetirementFrontier.readCurrent(
+                productHome = home,
+                threadRef = request.threadRef,
+            )
+
+        if (
+            frontier ==
+            null
+        ) {
+            val source =
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+            if (
+                source ==
+                null
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 404,
+                    code = "CONVERSATION_RETIREMENT_TARGET_NOT_FOUND",
+                    message = "The requested Conversation is not present in the current Home.",
+                )
+                return
+            }
+            if (
+                source.channelRef !=
+                request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
+                    message = "The requested Conversation channel differs from current source truth.",
+                )
+                return
+            }
+
+            val selected =
+                VexLifeConversationNavigationOwner.observe(
+                    home,
+                )
+                    .address
+            if (
+                selected.threadRef ==
+                    request.threadRef &&
+                selected.channelRef ==
+                    request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
+                    message = "Select or create a replacement Conversation before deleting the current Conversation.",
+                )
+                return
+            }
+        } else {
+            if (
+                frontier.channelRef !=
+                request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
+                    message = "The retirement frontier belongs to another Conversation channel.",
+                )
+                return
+            }
+            if (
+                frontier.retirementRef !=
+                request.retirementRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT",
+                    message = "This Conversation already has a different retirement operation.",
+                )
+                return
+            }
+        }
+
+        val admission =
+            conversationRetirementExecution.submitNonSelected(
+                address =
+                    VexLifeConversationRetirementFamily.Address(
+                        threadRef = request.threadRef,
+                        channelRef = request.channelRef,
+                    ),
+                instanceRef =
+                    "instance.vexlife-prod.conversation-retirement." +
+                        ProcessHandle.current()
+                            .pid(),
+                retirementRef = request.retirementRef,
+            )
+        val accepted =
+            admission as?
+                VexLifeConversationRetirementExecution.Admission.Accepted
+        if (
+            accepted ==
+            null
+        ) {
+            respondError(
+                exchange = exchange,
+                status = 409,
+                code = "CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW",
+                message = "Another Conversation effect is active; retry this exact retirement operation.",
+            )
+            return
+        }
+
+        val result =
+            try {
+                accepted.handle.await(
+                    ConversationRetirementAwaitSeconds,
+                    TimeUnit.SECONDS,
+                )
+            } catch (
+                _: TimeoutException,
+            ) {
+                respondJson(
+                    exchange = exchange,
+                    status = 202,
+                    value =
+                        VexLifeProdServiceContract.ConversationRetirementControlResult(
+                            schemaVersion =
+                                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+                            controlRef = request.controlRef,
+                            retirementRef = request.retirementRef,
+                            state =
+                                VexLifeProdServiceContract.ConversationRetirementStateInProgress,
+                            navigation =
+                                conversationNavigationProjection(),
+                        ),
+                )
+                return
+            } catch (
+                _: InterruptedException,
+            ) {
+                Thread.currentThread()
+                    .interrupt()
+                return
+            } catch (
+                failure: ExecutionException,
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 500,
+                    code = "CONVERSATION_RETIREMENT_EXECUTION_FAILED",
+                    message =
+                        "Conversation retirement execution failed outside its recovery-safe result boundary (" +
+                            (
+                                failure.cause
+                                    ?.javaClass
+                                    ?.simpleName
+                                    ?: "UNKNOWN"
+                                ) +
+                            ").",
+                )
+                return
+            }
+
+        when (
+            result.state
+        ) {
+            VexLifeConversationRetirementExecution.State.COMPLETED ->
+                respondJson(
+                    exchange = exchange,
+                    status = 200,
+                    value =
+                        conversationRetirementResult(
+                            request = request,
+                            result = result,
+                        ),
+                )
+
+            VexLifeConversationRetirementExecution.State.HELD ->
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code =
+                        if (
+                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT" in
+                            result.heldReasons
+                        ) {
+                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT"
+                        } else {
+                            "CONVERSATION_RETIREMENT_HELD"
+                        },
+                    message =
+                        "Conversation retirement is held (" +
+                            result.heldReasons.joinToString(
+                                ",",
+                            ) +
+                            ").",
+                )
+
+            VexLifeConversationRetirementExecution.State.CANCELLED ->
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_CANCELLED",
+                    message = "Conversation retirement stopped at a recovery-safe boundary; retry the exact retirement operation to continue.",
+                )
+
+            VexLifeConversationRetirementExecution.State.FAILED ->
+                respondError(
+                    exchange = exchange,
+                    status = 500,
+                    code = "CONVERSATION_RETIREMENT_FAILED",
+                    message =
+                        "Conversation retirement failed without a terminal completion result (" +
+                            (
+                                result.failureClassOrNull
+                                    ?: "UNKNOWN"
+                                ) +
+                            ").",
+                )
+        }
+    }
+
+    private fun conversationRetirementResult(
+        request: VexLifeProdServiceContract.ConversationRetirementControlRequest,
+        result: VexLifeConversationRetirementExecution.Result,
+    ): VexLifeProdServiceContract.ConversationRetirementControlResult {
+        val workload =
+            requireNotNull(
+                result.workloadOrNull,
+            ) {
+                "completed Conversation retirement lost its workload observation"
+            }
+        return VexLifeProdServiceContract.ConversationRetirementControlResult(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+            controlRef = request.controlRef,
+            retirementRef = request.retirementRef,
+            state =
+                VexLifeProdServiceContract.ConversationRetirementStateCompleted,
+            completedPhase =
+                result.completedPhase.name,
+            resumedFromFrontier =
+                result.resumedFromFrontier,
+            workload =
+                VexLifeProdServiceContract.ConversationRetirementWorkloadProjection(
+                    addressDirectoryCount =
+                        workload.addressDirectoryCount,
+                    targetTurnCount =
+                        workload.targetTurnCount,
+                    targetRequestResourceCount =
+                        workload.targetRequestResourceCount,
+                ),
+            timing =
+                VexLifeProdServiceContract.ConversationRetirementTimingProjection(
+                    planningNanos =
+                        result.timing.planningNanos,
+                    frontierNanos =
+                        result.timing.frontierNanos,
+                    relationshipQuarantineNanos =
+                        result.timing.relationshipQuarantineNanos,
+                    artifactCustodyNanos =
+                        result.timing.artifactCustodyNanos,
+                    totalNanos =
+                        result.timing.totalNanos,
+                ),
+            effectsPerformedNow =
+                result.effectsPerformedNow,
+            navigation =
+                conversationNavigationProjection(),
         )
     }
 
