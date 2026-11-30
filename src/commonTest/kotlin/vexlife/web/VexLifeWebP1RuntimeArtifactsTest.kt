@@ -2212,12 +2212,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
-                "'retirement.presentation.' + crypto.randomUUID().toLowerCase()",
+                "'retirement.presentation.' + String(entry.threadRef ?? '')",
             ) &&
                 javascript.contains(
                     "? pendingRetirement.retirementRef",
                 ),
-            "one human Delete owns one presentation-local retirementRef and exact retry reuses it",
+            "one exact Conversation reforms the same portable retirementRef across presentation reload and in-flight retry",
+        )
+        assertFalse(
+            javascript.contains(
+                "'retirement.presentation.' + crypto.randomUUID().toLowerCase()",
+            ),
+            "durable retirement recovery must not depend on a browser-session random identity",
         )
         assertTrue(
             javascript.contains("result.navigation ?? state.conversationNavigation") &&

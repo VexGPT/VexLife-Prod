@@ -785,8 +785,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 // It never becomes Conversation or Historical Reach truth; returned projections do.
                 conversationNavigationPendingKind: null,
                 conversationNavigationPendingThreadRef: null,
-                // Browser-session carriage for the exact Product retirement request currently being
-                // presented. Durable retry truth remains RETIRED_BY_PERSON + the prepared Plan.
+                // Browser-session projection for the exact Product retirement request currently being
+                // presented. The retirementRef itself is re-formable from the portable threadRef, so
+                // presentation reload does not strand the durable RETIRED_BY_PERSON + prepared Plan.
                 conversationRetirementPending: null,
                 conversationRetirementRequestInFlight: false,
                 freshConversationAddressKey: null,
@@ -4594,7 +4595,7 @@ object VexLifeWebP1RuntimeArtifacts {
                         const retirementRef =
                           deleting
                             ? pendingRetirement.retirementRef
-                            : 'retirement.presentation.' + crypto.randomUUID().toLowerCase();
+                            : 'retirement.presentation.' + String(entry.threadRef ?? '');
                         if (
                           !deleting &&
                           !window.confirm(
