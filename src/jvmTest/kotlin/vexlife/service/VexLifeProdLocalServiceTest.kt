@@ -32,6 +32,7 @@ import vexlife.companion.DirectTurnContextStore
 import vexlife.companion.VexLifePromptPreparation
 import vexlife.contract.VexContractJson
 import vexlife.conversation.CanonicalLivedContextFixture
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
 import vexlife.conversation.VexLifeConversationNavigationFamily
@@ -6930,6 +6931,166 @@ class VexLifeProdLocalServiceTest {
                 .deleteRecursively()
         }
     }
+    @Test
+    fun conversationNavigationCannotRaceOneActiveSendIntoAnotherConversationCoordinate() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-navigation-execution-gate-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val entered =
+            CountDownLatch(
+                1,
+            )
+        val release =
+            CountDownLatch(
+                1,
+            )
+        var service: VexLifeProdLocalService? =
+            null
+        var sendThread: Thread? =
+            null
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val selectedBefore =
+                VexLifeConversationNavigationOwner.observe(
+                    root,
+                )
+                    .address
+
+            service =
+                VexLifeProdLocalService.startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            entered.countDown()
+                            check(
+                                release.await(
+                                    10,
+                                    TimeUnit.SECONDS,
+                                ),
+                            ) {
+                                "navigation execution-gate test was not released"
+                            }
+                            error(
+                                "navigation execution-gate test intentionally ends the active Send",
+                            )
+                        },
+                )
+            val current =
+                requireNotNull(
+                    service,
+                )
+            sendThread =
+                Thread(
+                    {
+                        runCatching {
+                            postJson(
+                                origin = current.origin,
+                                path =
+                                    VexLifeProdServiceContract.ConversationSendPath,
+                                body =
+                                    json.encodeToString(
+                                        VexLifeProdServiceContract.SendRequest(
+                                            idempotencyKey =
+                                                "send.vexlife-prod.navigation-gate.001",
+                                            content =
+                                                "Hold this Send while navigation is attempted.",
+                                        ),
+                                    ),
+                            )
+                        }
+                    },
+                    "vexlife-prod-navigation-gate-send",
+                )
+                    .also(
+                        Thread::start,
+                    )
+
+            assertTrue(
+                entered.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+                "active Send never acquired Conversation execution custody",
+            )
+
+            val navigation =
+                postJson(
+                    origin = current.origin,
+                    path =
+                        VexLifeProdServiceContract.ConversationNavigationControlPath,
+                    body =
+                        json.encodeToString(
+                            VexLifeProdServiceContract.ConversationNavigationControlRequest(
+                                controlRef =
+                                    VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                                requestRef =
+                                    "request.navigation-gate.start-new.001",
+                            ),
+                        ),
+                )
+            assertEquals(
+                409,
+                navigation.statusCode(),
+                navigation.body(),
+            )
+            assertTrue(
+                navigation.body()
+                    .contains(
+                        "CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW",
+                    ),
+            )
+            assertEquals(
+                selectedBefore,
+                VexLifeConversationNavigationOwner.observe(
+                    root,
+                )
+                    .address,
+                "blocked navigation must not mutate selected Conversation",
+            )
+            assertEquals(
+                1,
+                DirectConversationAddressDirectory
+                    .list(
+                        root,
+                    )
+                    .size,
+                "blocked Start New must not materialize another Conversation",
+            )
+        } finally {
+            release.countDown()
+            sendThread
+                ?.join(
+                    10_000L,
+                )
+            runCatching {
+                service
+                    ?.close()
+            }
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
     @Test
     fun nonSelectedConversationRetirementServiceConvergesAndProjectsWorkloadTiming() {
         val parent =

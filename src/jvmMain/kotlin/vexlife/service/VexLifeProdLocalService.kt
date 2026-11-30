@@ -3708,65 +3708,88 @@ class VexLifeProdLocalService private constructor(
             decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
                 exchange,
             )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeConversationNavigationFamily.ControlSelect ->
-                    VexLifeConversationNavigationFamily.Select(
-                        VexLifeConversationNavigationFamily.Address(
-                            threadRef =
-                                requireNotNull(
-                                    request.threadRef,
-                                ),
-                            channelRef =
-                                requireNotNull(
-                                    request.channelRef,
-                                ),
-                        ),
-                    )
-
-                VexLifeConversationNavigationFamily.ControlStartNewFresh ->
-                    VexLifeConversationNavigationFamily.StartNewFresh(
-                        VexLifeConversationNavigationFamily.StartRequestRef(
-                            requireNotNull(
-                                request.requestRef,
-                            ),
-                        ),
-                    )
-
-                else ->
-                    error(
-                        "unsupported Conversation navigation Control",
-                    )
-            }
-        val result =
-            VexLifeConversationNavigationOwner.realize(
-                productHome =
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                control =
-                    control,
+        val executionLease =
+            conversationExecutionGate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.NAVIGATION,
+                executionRef =
+                    request.requestRef
+                        ?: request.threadRef
+                        ?: request.controlRef,
             )
-        startPromptPreparation()
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationNavigationControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
-                    controlRef =
-                        request.controlRef,
-                    sourceMutationPerformed =
-                        result.sourceMutationPerformed,
-                    selectionMutationPerformed =
-                        result.selectionMutationPerformed,
-                    navigation =
-                        conversationNavigationProjection(),
-                ),
-        )
+                ?: run {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code = "CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW",
+                        message = "Another Conversation effect is active; retry this exact navigation control.",
+                    )
+                    return
+                }
+
+        try {
+            val control =
+                when (
+                    request.controlRef
+                ) {
+                    VexLifeConversationNavigationFamily.ControlSelect ->
+                        VexLifeConversationNavigationFamily.Select(
+                            VexLifeConversationNavigationFamily.Address(
+                                threadRef =
+                                    requireNotNull(
+                                        request.threadRef,
+                                    ),
+                                channelRef =
+                                    requireNotNull(
+                                        request.channelRef,
+                                    ),
+                            ),
+                        )
+
+                    VexLifeConversationNavigationFamily.ControlStartNewFresh ->
+                        VexLifeConversationNavigationFamily.StartNewFresh(
+                            VexLifeConversationNavigationFamily.StartRequestRef(
+                                requireNotNull(
+                                    request.requestRef,
+                                ),
+                            ),
+                        )
+
+                    else ->
+                        error(
+                            "unsupported Conversation navigation Control",
+                        )
+                }
+            val result =
+                VexLifeConversationNavigationOwner.realize(
+                    productHome =
+                        Path.of(
+                            startupSetup.productHome,
+                        ),
+                    control =
+                        control,
+                )
+            startPromptPreparation()
+            respondJson(
+                exchange = exchange,
+                status = 200,
+                value =
+                    VexLifeProdServiceContract.ConversationNavigationControlResult(
+                        schemaVersion =
+                            VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
+                        controlRef =
+                            request.controlRef,
+                        sourceMutationPerformed =
+                            result.sourceMutationPerformed,
+                        selectionMutationPerformed =
+                            result.selectionMutationPerformed,
+                        navigation =
+                            conversationNavigationProjection(),
+                    ),
+            )
+        } finally {
+            executionLease.close()
+        }
     }
 
     private fun handleConversationRetirementControl(

@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal class VexLifeConversationExecutionGate {
     enum class Kind {
         SEND,
+        NAVIGATION,
         RETIREMENT,
     }
 

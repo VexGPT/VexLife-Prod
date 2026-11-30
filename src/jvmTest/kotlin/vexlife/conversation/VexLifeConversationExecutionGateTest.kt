@@ -36,6 +36,14 @@ class VexLifeConversationExecutionGateTest {
                     "send.execution-gate.001",
             ),
         )
+        assertNull(
+            gate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.NAVIGATION,
+                executionRef =
+                    "navigation.execution-gate.001",
+            ),
+        )
 
         val releaser =
             Thread(
@@ -101,6 +109,14 @@ class VexLifeConversationExecutionGateTest {
                     VexLifeConversationExecutionGate.Kind.RETIREMENT,
                 executionRef =
                     "retirement.execution-gate.close.001",
+            ),
+        )
+        assertNull(
+            gate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.NAVIGATION,
+                executionRef =
+                    "navigation.execution-gate.close.001",
             ),
         )
     }
