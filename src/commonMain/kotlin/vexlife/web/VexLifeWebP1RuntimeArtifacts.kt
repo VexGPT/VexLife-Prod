@@ -2909,6 +2909,24 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.companionStatusModel.textContent = model;
               };
 
+              const companionStatusSnapshot = () =>
+                Object.freeze({
+                  state: String(ui.companionStatus?.dataset.state ?? ''),
+                  text: String(ui.companionStatusText?.textContent ?? ''),
+                  model: String(ui.companionStatusModel?.textContent ?? '')
+                });
+
+              const restoreCompanionStatusIfPending = (snapshot, pendingText) => {
+                if (
+                  !snapshot ||
+                  ui.companionStatus?.dataset.state !== 'Checking' ||
+                  String(ui.companionStatusText?.textContent ?? '') !== pendingText
+                ) {
+                  return;
+                }
+                setCompanionStatus(snapshot.state, snapshot.text, snapshot.model);
+              };
+
               const contextFrameUrlFor = (pageUrl) => {
                 const page = new URL(pageUrl);
                 if (page.protocol !== 'https:' || page.port || !browser.admittedHosts.includes(page.hostname)) return null;
@@ -4411,7 +4429,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 );
 
               const conversationOptionLabel = (entry) => {
-                const current = entry?.selected === true;
+                const current =
+                  conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
+                  selectedConversationAddressKey();
                 const formedAt = String(entry?.formedAt ?? '');
                 if (!formedAt || Number.isNaN(Date.parse(formedAt))) {
                   return workspaceText(
@@ -8258,17 +8278,20 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 const startingFresh =
                   body?.controlRef === ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)};
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText(
+                    startingFresh
+                      ? 'workspace.status.conversation-starting'
+                      : 'workspace.status.conversation-switching'
+                  );
                 state.conversationNavigationInFlight = true;
                 state.conversationNavigationPendingKind = startingFresh ? 'start' : 'switch';
                 state.conversationNavigationPendingThreadRef =
                   startingFresh ? null : String(body?.threadRef ?? '');
                 setCompanionStatus(
                   'Checking',
-                  workspaceText(
-                    startingFresh
-                      ? 'workspace.status.conversation-starting'
-                      : 'workspace.status.conversation-switching'
-                  ),
+                  pendingStatusText,
                   servingModelLabel() || ui.companionStatusModel.textContent
                 );
                 renderCompanionHead();
@@ -8310,6 +8333,11 @@ object VexLifeWebP1RuntimeArtifacts {
                       workspaceText('workspace.status.conversation-ready'),
                       servingModelLabel() || ui.companionStatusModel.textContent
                     );
+                  } else if (!navigationCompleted) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
                   }
                   renderCompanionHead();
                 }
@@ -8326,12 +8354,15 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (state.app === apps.archives) renderArchives();
                   return;
                 }
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText('workspace.status.conversation-access-updating');
                 state.conversationNavigationInFlight = true;
                 state.conversationNavigationPendingKind = 'reach';
                 state.conversationNavigationPendingThreadRef = String(threadRef);
                 setCompanionStatus(
                   'Checking',
-                  workspaceText('workspace.status.conversation-access-updating'),
+                  pendingStatusText,
                   servingModelLabel() || ui.companionStatusModel.textContent
                 );
                 renderConversationNavigation();
@@ -8373,6 +8404,11 @@ object VexLifeWebP1RuntimeArtifacts {
                       'Ready',
                       workspaceText('workspace.status.conversation-ready'),
                       servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (!reachCompleted) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
                     );
                   }
                   renderConversationNavigation();

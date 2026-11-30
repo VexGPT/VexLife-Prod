@@ -2222,6 +2222,45 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun conversationUxAuditUsesAuthoritativeSelectionRestoresFailureStatusAndCompactsContext() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains(
+                "conversationAddressKey(entry?.threadRef, entry?.channelRef) ===",
+            ) &&
+                bundle.javascript.contains(
+                    "selectedConversationAddressKey();",
+                ),
+            "Current Conversation labels should derive from the authoritative selected address, not an optional row flag",
+        )
+        assertTrue(
+            bundle.javascript.contains("const companionStatusSnapshot = () =>") &&
+                bundle.javascript.contains("restoreCompanionStatusIfPending(") &&
+                bundle.javascript.contains("else if (!navigationCompleted)") &&
+                bundle.javascript.contains("else if (!reachCompleted)"),
+            "failed Conversation transitions should restore the last visible status instead of leaving stale pending copy",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "class=\"context-section context-conversation\"",
+            ) &&
+                bundle.html.contains(
+                    "data-context-kind=\"conversation\" hidden",
+                ),
+            "selected current Conversation evidence should remain addressable but not occupy a redundant primary Vex Context card",
+        )
+        assertTrue(
+            bundle.css.contains(
+                "grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));",
+            ),
+            "Vex Context relationship cards should form responsive rows instead of one endless single column",
+        )
+    }
+
+    @Test
     fun conversationNavigationRetainsAccessibleTargetsAtNarrowCompanionWidths() {
         val bundle =
             VexLifeWebP1RuntimeArtifacts

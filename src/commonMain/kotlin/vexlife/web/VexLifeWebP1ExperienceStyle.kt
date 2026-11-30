@@ -534,7 +534,12 @@ svg { display: block; }
 .context-change strong { color: var(--text-primary); }
 .context-empty { margin: var(--space-2) 0 0; color: var(--text-tertiary); font-size: var(--step--1); }
 
-.context-stack { display: grid; gap: 7px; }
+.context-stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 7px;
+}
 .context-labs-stack { margin-bottom: 7px; }
 .context-section {
   border: 1px solid var(--border-subtle); border-left-width: 4px; border-radius: var(--radius-md);
