@@ -625,6 +625,13 @@ class VexLifeLocalArtifactStoreTest {
                 observed,
             )
             assertEquals(
+                first,
+                store.historicalVisualInterpretationFor(
+                    requestEventHash = request.eventHash,
+                    projectionRef = projection.projectionRef,
+                ),
+            )
+            assertEquals(
                 interpreterRef,
                 observed.interpreterRef,
             )
@@ -704,6 +711,33 @@ class VexLifeLocalArtifactStoreTest {
                 StandardCharsets.UTF_8,
                 StandardOpenOption.TRUNCATE_EXISTING,
                 StandardOpenOption.WRITE,
+            )
+            assertFailsWith<IllegalArgumentException> {
+                store.visualInterpretationFor(
+                    requestEventHash = request.eventHash,
+                    projectionRef = projection.projectionRef,
+                )
+            }
+
+            Files.writeString(
+                interpretationPath,
+                originalContract,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE,
+            )
+            Files.delete(
+                home.resolve(
+                    original.custodyRelativePath,
+                ),
+            )
+            assertEquals(
+                first,
+                store.historicalVisualInterpretationFor(
+                    requestEventHash = request.eventHash,
+                    projectionRef = projection.projectionRef,
+                ),
+                "historical visual relationship must survive later raw-artifact custody loss",
             )
             assertFailsWith<IllegalArgumentException> {
                 store.visualInterpretationFor(

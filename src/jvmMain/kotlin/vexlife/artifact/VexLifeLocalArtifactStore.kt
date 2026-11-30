@@ -545,14 +545,69 @@ class VexLifeLocalArtifactStore(
         }
     }
 
+    /**
+     * Read one immutable historical REQUEST + projection -> visual interpretation relationship
+     * without requiring that the original/projection bytes remain in current Product custody.
+     *
+     * Storage-lifecycle planning uses this weaker observation so request-local derived content does
+     * not disappear from retirement accounting merely because shared/raw custody changed later.
+     */
+    fun historicalVisualInterpretationFor(
+        requestEventHash: String,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestVisualInterpretation? {
+        val binding =
+            historicalBindingFor(
+                requestEventHash,
+            )
+                ?: return null
+        val attachment =
+            visualInterpretationAttachment(
+                binding = binding,
+                projectionRef = projectionRef,
+            )
+                ?: return null
+        return readVisualInterpretation(
+            binding = binding,
+            attachment = attachment,
+            projectionRef = projectionRef,
+        )
+    }
+
     fun visualInterpretationFor(
         requestEventHash: String,
         projectionRef: String,
     ): VexLifeLocalArtifact.RequestVisualInterpretation? {
-        val binding = bindingFor(requestEventHash) ?: return null
+        val binding =
+            bindingFor(
+                requestEventHash,
+            )
+                ?: return null
+        val attachment =
+            visualInterpretationAttachment(
+                binding = binding,
+                projectionRef = projectionRef,
+            )
+                ?: return null
+        requireStaticImageProjection(
+            artifactRef = attachment.artifactRef,
+            projectionRef = projectionRef,
+        )
+        return readVisualInterpretation(
+            binding = binding,
+            attachment = attachment,
+            projectionRef = projectionRef,
+        )
+    }
+
+    private fun visualInterpretationAttachment(
+        binding: VexLifeLocalArtifact.RequestBinding,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestAttachment? {
         val matchingAttachments =
             binding.attachments.filter {
-                it.projectionRef == projectionRef
+                it.projectionRef ==
+                    projectionRef
             }
         if (
             matchingAttachments.isEmpty()
@@ -569,10 +624,14 @@ class VexLifeLocalArtifactStore(
         ) {
             "duplicate request image projections disagree on exact artifact identity"
         }
-        requireStaticImageProjection(
-            artifactRef = attachment.artifactRef,
-            projectionRef = projectionRef,
-        )
+        return attachment
+    }
+
+    private fun readVisualInterpretation(
+        binding: VexLifeLocalArtifact.RequestBinding,
+        attachment: VexLifeLocalArtifact.RequestAttachment,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestVisualInterpretation? {
         val interpretation =
             VexDurableContractFile.read<VexLifeLocalArtifact.RequestVisualInterpretation>(
                 ownedRoot = home,
@@ -580,20 +639,29 @@ class VexLifeLocalArtifactStore(
                     VexOwnedPath.resolveInside(
                         home,
                         VexLifeLocalArtifact.requestVisualInterpretationRelativePath(
-                            requestEventHash = requestEventHash,
-                            projectionRef = projectionRef,
+                            requestEventHash =
+                                binding.requestEventHash,
+                            projectionRef =
+                                projectionRef,
                         ),
                     ),
             ) ?: return null
-        val bytes = interpretation.text.toByteArray(StandardCharsets.UTF_8)
+        val bytes =
+            interpretation.text.toByteArray(
+                StandardCharsets.UTF_8,
+            )
         VexLifeVisualInputQualification.validate(
             VexLifeVisualInputQualification.QualifiedRuntimeEvidence(
                 schemaVersion =
                     interpretation.visualRuntimeEvidenceSchemaVersion,
-                evidenceRef = interpretation.visualEvidenceRef,
-                realizationRef = interpretation.visualRealizationRef,
-                modelRef = interpretation.visualModelRef,
-                artifactRef = interpretation.visualArtifactRef,
+                evidenceRef =
+                    interpretation.visualEvidenceRef,
+                realizationRef =
+                    interpretation.visualRealizationRef,
+                modelRef =
+                    interpretation.visualModelRef,
+                artifactRef =
+                    interpretation.visualArtifactRef,
                 artifactContentSetSha256 =
                     interpretation.visualArtifactContentSetSha256,
                 runtimeFamilyRef =
@@ -616,16 +684,24 @@ class VexLifeLocalArtifactStore(
         )
         val expectedIdentity =
             visualInterpretationIdentitySha256(
-                requestEventHash = interpretation.requestEventHash,
-                artifactRef = interpretation.artifactRef,
-                projectionRef = interpretation.projectionRef,
-                interpreterRef = interpretation.interpreterRef,
+                requestEventHash =
+                    interpretation.requestEventHash,
+                artifactRef =
+                    interpretation.artifactRef,
+                projectionRef =
+                    interpretation.projectionRef,
+                interpreterRef =
+                    interpretation.interpreterRef,
                 visualRuntimeEvidenceSchemaVersion =
                     interpretation.visualRuntimeEvidenceSchemaVersion,
-                visualEvidenceRef = interpretation.visualEvidenceRef,
-                visualRealizationRef = interpretation.visualRealizationRef,
-                visualModelRef = interpretation.visualModelRef,
-                visualArtifactRef = interpretation.visualArtifactRef,
+                visualEvidenceRef =
+                    interpretation.visualEvidenceRef,
+                visualRealizationRef =
+                    interpretation.visualRealizationRef,
+                visualModelRef =
+                    interpretation.visualModelRef,
+                visualArtifactRef =
+                    interpretation.visualArtifactRef,
                 visualArtifactContentSetSha256 =
                     interpretation.visualArtifactContentSetSha256,
                 visualRuntimeFamilyRef =
@@ -648,18 +724,33 @@ class VexLifeLocalArtifactStore(
                     interpretation.interpretationSha256,
             )
         require(
-            interpretation.requestEventRef == binding.requestEventRef &&
-                interpretation.requestEventHash == binding.requestEventHash &&
-                interpretation.requestContentHash == binding.requestContentHash &&
-                interpretation.turnRef == binding.turnRef &&
-                interpretation.requestMessageRef == binding.requestMessageRef &&
-                interpretation.artifactRef == attachment.artifactRef &&
-                interpretation.projectionRef == attachment.projectionRef &&
+            interpretation.requestEventRef ==
+                binding.requestEventRef &&
+                interpretation.requestEventHash ==
+                    binding.requestEventHash &&
+                interpretation.requestContentHash ==
+                    binding.requestContentHash &&
+                interpretation.turnRef ==
+                    binding.turnRef &&
+                interpretation.requestMessageRef ==
+                    binding.requestMessageRef &&
+                interpretation.artifactRef ==
+                    attachment.artifactRef &&
+                interpretation.projectionRef ==
+                    attachment.projectionRef &&
                 interpretation.interpretationRef ==
-                    VexLifeLocalArtifact.VisualInterpretationRefPrefix + expectedIdentity &&
-                interpretation.interpretationSha256 == sha256(bytes) &&
-                interpretation.byteCount == bytes.size.toLong() &&
-                interpretation.lineCount == lineCount(interpretation.text)
+                    VexLifeLocalArtifact.VisualInterpretationRefPrefix +
+                    expectedIdentity &&
+                interpretation.interpretationSha256 ==
+                    sha256(
+                        bytes,
+                    ) &&
+                interpretation.byteCount ==
+                    bytes.size.toLong() &&
+                interpretation.lineCount ==
+                    lineCount(
+                        interpretation.text,
+                    )
         ) {
             "request visual interpretation identity/content mismatch"
         }

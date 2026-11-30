@@ -13,6 +13,8 @@ import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.continuity.VexLifeWorkingFocus
 import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.home.CanonicalVexLifeHomeFixture
+import vexlife.model.VexLifeVisualInputQualification
+import vexlife.model.heretic.HereticModelCatalog
 
 class VexLifeConversationRetirementPlanTest {
     @Test
@@ -142,13 +144,17 @@ class VexLifeConversationRetirementPlanTest {
                     "shared retirement resource".toByteArray(),
                 )
             val projection =
-                artifactStore.storeTextProjection(
+                artifactStore.storeStaticImageProjection(
                     artifactRef =
                         original.artifactRef,
-                    converterRef =
-                        "converter.retirement-plan.test",
-                    text =
-                        "Shared readable projection.",
+                    adapterRef =
+                        "adapter.vexlife-prod.static-image.retirement-plan.v1",
+                    mediaType =
+                        "image/png",
+                    widthPixels =
+                        512,
+                    heightPixels =
+                        512,
                 )
 
             val retiringRequest =
@@ -183,6 +189,39 @@ class VexLifeConversationRetirementPlanTest {
                                 "retiring.txt",
                         ),
                 )
+            val visualInterpretation =
+                artifactStore.storeVisualInterpretation(
+                    request = retiringRequest,
+                    attachment =
+                        VexLifeLocalArtifact.RequestAttachment(
+                            artifactRef =
+                                original.artifactRef,
+                            projectionRef =
+                                projection.projectionRef,
+                            displayName =
+                                "retiring.txt",
+                        ),
+                    interpreterRef =
+                        "interpreter.vexlife-prod.retirement-plan.v1",
+                    evidence =
+                        VexLifeVisualInputQualification.QualifiedRuntimeEvidence(
+                            evidenceRef =
+                                "evidence.vexlife-prod.visual.retirement-plan.001",
+                            modelRef =
+                                HereticModelCatalog.Models.Qwen4B.modelRef,
+                            artifactRef =
+                                HereticModelCatalog.Models.Qwen4B.identity.artifactSetRef,
+                            artifactContentSetSha256 =
+                                HereticModelCatalog.Models.Qwen4B.identity.artifactContentSetSha256,
+                            environmentFingerprintSha256 =
+                                "b".repeat(
+                                    64,
+                                ),
+                        ),
+                    text =
+                        "A shared retirement-plan image.",
+                )
+
             val survivingRequest =
                 completedTurn(
                     productHome = productHome,
@@ -300,6 +339,14 @@ class VexLifeConversationRetirementPlanTest {
             assertEquals(
                 projection.projectionRef,
                 resource.projectionRef,
+            )
+            assertEquals(
+                visualInterpretation.interpretationRef,
+                resource.visualInterpretationRefOrNull,
+            )
+            assertEquals(
+                visualInterpretation.interpretationSha256,
+                resource.visualInterpretationSha256OrNull,
             )
             assertEquals(
                 listOf(

@@ -85,6 +85,8 @@ internal object VexLifeConversationRetirementPlan {
         val requestResourceRef: String,
         val artifactRef: String,
         val projectionRef: String,
+        val visualInterpretationRefOrNull: String?,
+        val visualInterpretationSha256OrNull: String?,
         val survivingArtifactRequestEventHashes: List<String>,
         val survivingProjectionRequestEventHashes: List<String>,
     ) {
@@ -166,7 +168,13 @@ internal object VexLifeConversationRetirementPlan {
                 productHome = productHome,
                 address = address,
             )
-        val requestResources =
+        val requestResourcesBefore =
+            requestResources(
+                productHome = productHome,
+                retiringThreadRef = address.threadRef,
+                addresses = addressesBefore,
+            )
+        val requestResourcesAfter =
             requestResources(
                 productHome = productHome,
                 retiringThreadRef = address.threadRef,
@@ -195,6 +203,12 @@ internal object VexLifeConversationRetirementPlan {
         ) {
             "Conversation retirement owner frontier changed during plan formation"
         }
+        require(
+            requestResourcesAfter ==
+                requestResourcesBefore
+        ) {
+            "Conversation request-resource sharing changed during retirement plan formation"
+        }
 
         return Plan(
             scope = after.scope,
@@ -209,7 +223,7 @@ internal object VexLifeConversationRetirementPlan {
             acceptedSemantic =
                 after.acceptedSemantic,
             requestResources =
-                requestResources,
+                requestResourcesAfter,
             locatorInvalidation =
                 LocatorInvalidation(
                     threadRef = address.threadRef,
@@ -496,6 +510,14 @@ internal object VexLifeConversationRetirementPlan {
                             .distinct()
                             .sorted()
 
+                    val visualInterpretation =
+                        artifactStore.historicalVisualInterpretationFor(
+                            requestEventHash =
+                                target.requestEventHash,
+                            projectionRef =
+                                attachment.projectionRef,
+                        )
+
                     RequestResource(
                         requestEventRef =
                             target.requestEventRef,
@@ -513,6 +535,12 @@ internal object VexLifeConversationRetirementPlan {
                             attachment.artifactRef,
                         projectionRef =
                             attachment.projectionRef,
+                        visualInterpretationRefOrNull =
+                            visualInterpretation
+                                ?.interpretationRef,
+                        visualInterpretationSha256OrNull =
+                            visualInterpretation
+                                ?.interpretationSha256,
                         survivingArtifactRequestEventHashes =
                             survivingArtifact,
                         survivingProjectionRequestEventHashes =
