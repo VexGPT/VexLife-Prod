@@ -615,6 +615,32 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     )
                 }
                 if (
+                    "owner.vexlife-prod.score" in
+                    presentOwners
+                ) {
+                    add(
+                        "SCORE" to
+                            VexLifeScoreContinuity.retirementOwnerLockPath(
+                                productHome = home,
+                                lineageRef = lineageRef,
+                                threadRef = marker.threadRef,
+                            ),
+                    )
+                }
+                if (
+                    "owner.vexlife-prod.daily-memory" in
+                    presentOwners
+                ) {
+                    add(
+                        "DAILY_MEMORY" to
+                            VexLifeDailyMemoryDream.retirementOwnerLockPath(
+                                productHome = home,
+                                lineageRef = lineageRef,
+                                threadRef = marker.threadRef,
+                            ),
+                    )
+                }
+                if (
                     "owner.vexlife-prod.memory-review" in
                     presentOwners
                 ) {
