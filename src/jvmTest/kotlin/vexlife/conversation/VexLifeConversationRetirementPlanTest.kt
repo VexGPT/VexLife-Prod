@@ -339,6 +339,13 @@ class VexLifeConversationRetirementPlanTest {
                 "retiring even an EMPTY semantic thread changes cross-thread thread-source observation",
             )
 
+            assertEquals(
+                listOf(
+                    "turn.retirement-plan.001",
+                ),
+                plan.turnRefs,
+            )
+
             val resource =
                 plan.requestResources.single()
             assertEquals(
