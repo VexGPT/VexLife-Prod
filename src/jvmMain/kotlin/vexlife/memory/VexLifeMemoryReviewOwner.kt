@@ -1602,7 +1602,7 @@ internal object VexLifeMemoryReviewOwner {
         return VexOwnedPath.resolveInside(
             home,
             "runtime/vexlife-prod/memory-review-owner-locks/" +
-                identity.companionLineageRef +
+                identity.lineageRef +
                 "/" +
                 identity.threadRef +
                 ".lock",
