@@ -415,10 +415,6 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                 relationship.manifestOrNull,
                 retry.manifestOrNull,
             )
-            assertEquals(
-                focus.current.stateRef,
-                focus.current.stateRef,
-            )
         } finally {
             parent
                 .toFile()
