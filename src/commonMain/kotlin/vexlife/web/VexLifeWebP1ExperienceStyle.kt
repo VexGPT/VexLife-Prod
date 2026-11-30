@@ -461,7 +461,7 @@ svg { display: block; }
   position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; width: min(320px, 70vw);
   padding: var(--space-1); display: grid; gap: 2px;
   border: 1px solid var(--border-default); border-radius: var(--radius-md);
-  background: var(--bg-surface); box-shadow: var(--shadow-menu);
+  background: var(--bg-surface);
 }
 .archives-thread-action {
   width: 100%; min-height: 38px; padding: var(--space-1) var(--space-2);
