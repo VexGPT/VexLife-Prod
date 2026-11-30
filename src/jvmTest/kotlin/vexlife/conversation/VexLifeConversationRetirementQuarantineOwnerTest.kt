@@ -18,6 +18,7 @@ import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.memory.VexLifeScoreContinuity
 import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.memory.VexLifeDailyMemoryDream
+import vexlife.companion.DirectTurnContextStore
 
 class VexLifeConversationRetirementQuarantineOwnerTest {
     @Test
@@ -356,8 +357,23 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                     marker = begun.marker,
                 ),
             )
-            assertNotNull(
-                relationship.manifestOrNull,
+            val manifest =
+                assertNotNull(
+                    relationship.manifestOrNull,
+                )
+            val absentRuntimeEvidence =
+                "runtime/vexlife-prod/turn-evidence/turn.retirement-quarantine-owner.target.json"
+            assertTrue(
+                absentRuntimeEvidence in
+                    manifest.absentOptionalSourceRelativePaths,
+            )
+            assertTrue(
+                manifest.payloadRelativePaths.none {
+                    it.endsWith(
+                        "turn.retirement-quarantine-owner.target.json",
+                    )
+                },
+                "optional absent turn evidence must not be claimed as Trash payload",
             )
 
             assertFailsWith<IllegalArgumentException> {
@@ -726,6 +742,127 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                             ),
                         ),
                     )
+
+            val focusOwnerLock =
+                VexLifeWorkingFocusOwner(
+                    home,
+                )
+                    .retirementLockPath(
+                        lineageRef =
+                            formed.manifest.currentCompanionLineageRef,
+                        threadRef =
+                            target.threadRef,
+                    )
+            VexOwnedPath.ensureParent(
+                home,
+                focusOwnerLock,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    focusOwnerLock,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner
+                            .realizeRelationshipPayload(
+                                productHome = home,
+                                marker = begun.marker,
+                            )
+                    assertEquals(
+                        VexLifeConversationRetirementQuarantineOwner.StateHeld,
+                        held.state,
+                    )
+                    assertEquals(
+                        listOf(
+                            "WORKING_FOCUS_LOCK_BUSY_OR_INVALID",
+                        ),
+                        held.heldReasons,
+                    )
+                    assertFalse(
+                        Files.exists(
+                            parent.resolve(
+                                ".vexlife-trash",
+                            ),
+                        ),
+                        "absent optional Working Focus root must still be synchronized",
+                    )
+                }
+
+            val contextOwnerLock =
+                DirectTurnContextStore(
+                    productHome = home,
+                    threadRef = target.threadRef,
+                )
+                    .retirementMutationLockPath()
+            VexOwnedPath.ensureParent(
+                home,
+                contextOwnerLock,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    contextOwnerLock,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner
+                            .realizeRelationshipPayload(
+                                productHome = home,
+                                marker = begun.marker,
+                            )
+                    assertEquals(
+                        listOf(
+                            "TURN_CONTEXT_LOCK_BUSY_OR_INVALID",
+                        ),
+                        held.heldReasons,
+                    )
+                    assertFalse(
+                        Files.exists(
+                            parent.resolve(
+                                ".vexlife-trash",
+                            ),
+                        ),
+                    )
+                }
+
+            val requestResourceOwnerLock =
+                VexLifeLocalArtifactStore(
+                    home,
+                )
+                    .retirementRequestRelationshipLockPath(
+                        companionLineageRef =
+                            formed.manifest.currentCompanionLineageRef,
+                        threadRef =
+                            target.threadRef,
+                    )
+            VexOwnedPath.ensureParent(
+                home,
+                requestResourceOwnerLock,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    requestResourceOwnerLock,
+                )
+                .use {
+                    val held =
+                        VexLifeConversationRetirementQuarantineOwner
+                            .realizeRelationshipPayload(
+                                productHome = home,
+                                marker = begun.marker,
+                            )
+                    assertEquals(
+                        listOf(
+                            "REQUEST_RESOURCE_LOCK_BUSY_OR_INVALID",
+                        ),
+                        held.heldReasons,
+                    )
+                    assertFalse(
+                        Files.exists(
+                            parent.resolve(
+                                ".vexlife-trash",
+                            ),
+                        ),
+                    )
+                }
                 }
         } finally {
             parent
