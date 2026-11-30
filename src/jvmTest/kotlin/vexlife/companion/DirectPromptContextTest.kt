@@ -3978,6 +3978,25 @@ class DirectPromptContextTest {
                             .single()
                             .exampleArguments,
                     )
+                    assertEquals(
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["Main.java","MainTest.java"],"testClass":"MainTest"}""",
+                        VexLifeWorkspaceJavaTestDefinitions
+                            .Definitions
+                            .single()
+                            .actions
+                            .single()
+                            .exampleArguments,
+                    )
+                    assertFalse(
+                        current.contains(
+                            "src/Calculator.java",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "test/CalculatorTest.java",
+                        ),
+                    )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
