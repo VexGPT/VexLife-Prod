@@ -58,6 +58,7 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         val channelRef: String,
         val retiredAt: String,
         val payloadRelativePaths: List<String>,
+        val absentOptionalSourceRelativePaths: List<String>,
         val artifactStatuses: List<ArtifactStatus>,
         val relationshipPayloadComplete: Boolean,
         val artifactCustodyPending: Boolean,
@@ -185,7 +186,6 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     home = home,
                     marker = marker,
                     retirementPlan = retirementPlan,
-                    states = initialStates,
                     acquired = locks,
                 )
             if (
@@ -344,10 +344,17 @@ internal object VexLifeConversationRetirementQuarantineOwner {
                     retiredAt =
                         marker.retiredAt,
                     payloadRelativePaths =
-                        rebound.payloadMoves
-                            .map {
-                                it.payloadRelativePath
+                        reboundStates
+                            .filter {
+                                it.sourcePresent ||
+                                    it.targetPresent
                             }
+                            .map {
+                                it.candidate.payloadRelativePath
+                            }
+                            .sorted(),
+                    absentOptionalSourceRelativePaths =
+                        absentOptional
                             .sorted(),
                     artifactStatuses =
                         rebound.artifactDecisions
@@ -563,12 +570,10 @@ internal object VexLifeConversationRetirementQuarantineOwner {
         home: Path,
         marker: VexLifeConversationRetirementFrontier.Marker,
         retirementPlan: VexLifeConversationRetirementPlan.Plan,
-        states: List<MoveState>,
         acquired: MutableList<VexExclusiveFileLease.Held>,
     ): String? {
         // Source presence is deliberately not an admission predicate for these locks.
         // A pre-frontier writer may have passed its first check before an optional root existed.
-        states.size
         val lineageRef =
             retirementPlan.scope.homeIdentity.companionLineageRef
         val workingContinuity =
