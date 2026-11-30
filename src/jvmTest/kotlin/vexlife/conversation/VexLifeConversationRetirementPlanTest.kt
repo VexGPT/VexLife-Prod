@@ -303,14 +303,40 @@ class VexLifeConversationRetirementPlanTest {
             )
 
             assertEquals(
+                plan.scope.currentConversationHeadSha256,
+                plan.memoryFrontier.conversationHeadSha256,
+            )
+            assertEquals(
+                plan.scope.priorConversationHeadSha256,
+                plan.memoryFrontier.priorConversationHeadSha256,
+            )
+            assertEquals(
+                plan.scope.conversationSequence,
+                plan.memoryFrontier.conversationSequence,
+            )
+            assertNull(
+                plan.memoryFrontier.dailyDreamHeadSha256,
+            )
+            assertNull(
+                plan.memoryFrontier.dailySourceConversationHeadSha256,
+            )
+            assertNull(
+                plan.memoryFrontier.dailySourceScoreHeadSha256,
+            )
+            assertNull(
+                plan.memoryFrontier.dailySourceSemanticAuthorityHeadSha256,
+            )
+
+            assertEquals(
                 "EMPTY",
                 plan.acceptedSemantic.state,
             )
             assertTrue(
                 plan.acceptedSemantic.statementRefs.isEmpty(),
             )
-            assertFalse(
+            assertTrue(
                 plan.acceptedSemantic.crossThreadObservationMustReobserve,
+                "retiring even an EMPTY semantic thread changes cross-thread thread-source observation",
             )
 
             val resource =

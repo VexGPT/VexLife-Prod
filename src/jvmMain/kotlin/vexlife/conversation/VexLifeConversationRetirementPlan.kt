@@ -6,6 +6,7 @@ import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.memory.VexLifeCurrentAcceptedSemanticProjection
+import vexlife.memory.VexLifeCurrentMemoryReader
 
 /**
  * Read-only composition of the current owner relationships implicated by retiring one whole direct
@@ -67,6 +68,19 @@ internal object VexLifeConversationRetirementPlan {
         val headFingerprint: String,
     )
 
+    data class MemoryFrontier(
+        val conversationHeadSha256: String?,
+        val priorConversationHeadSha256: String?,
+        val conversationSequence: Long?,
+        val scoreHeadSha256: String?,
+        val scoreSourceConversationHeadSha256: String?,
+        val semanticAuthorityHeadSha256: String?,
+        val dailyDreamHeadSha256: String?,
+        val dailySourceConversationHeadSha256: String?,
+        val dailySourceScoreHeadSha256: String?,
+        val dailySourceSemanticAuthorityHeadSha256: String?,
+    )
+
     data class AcceptedSemantic(
         val state: String,
         val projectionRef: String,
@@ -112,6 +126,7 @@ internal object VexLifeConversationRetirementPlan {
         val workingContinuityOrNull: WorkingContinuity?,
         val workingCycleOrNull: WorkingCycle?,
         val workingFocusOrNull: WorkingFocus?,
+        val memoryFrontier: MemoryFrontier,
         val acceptedSemantic: AcceptedSemantic,
         val requestResources: List<RequestResource>,
         val locatorInvalidation: LocatorInvalidation,
@@ -137,6 +152,7 @@ internal object VexLifeConversationRetirementPlan {
         val workingContinuityOrNull: WorkingContinuity?,
         val workingCycleOrNull: WorkingCycle?,
         val workingFocusOrNull: WorkingFocus?,
+        val memoryFrontier: MemoryFrontier,
         val acceptedSemantic: AcceptedSemantic,
     )
 
@@ -174,12 +190,6 @@ internal object VexLifeConversationRetirementPlan {
                 retiringThreadRef = address.threadRef,
                 addresses = addressesBefore,
             )
-        val requestResourcesAfter =
-            requestResources(
-                productHome = productHome,
-                retiringThreadRef = address.threadRef,
-                addresses = addressesBefore,
-            )
         val after =
             observeFrontier(
                 productHome = productHome,
@@ -189,6 +199,12 @@ internal object VexLifeConversationRetirementPlan {
             DirectConversationAddressDirectory.list(
                 productHome = productHome,
                 limit = AddressDirectoryPlanningLimit,
+            )
+        val requestResourcesAfter =
+            requestResources(
+                productHome = productHome,
+                retiringThreadRef = address.threadRef,
+                addresses = addressesAfter,
             )
 
         require(
@@ -220,6 +236,8 @@ internal object VexLifeConversationRetirementPlan {
                 after.workingCycleOrNull,
             workingFocusOrNull =
                 after.workingFocusOrNull,
+            memoryFrontier =
+                after.memoryFrontier,
             acceptedSemantic =
                 after.acceptedSemantic,
             requestResources =
@@ -288,6 +306,42 @@ internal object VexLifeConversationRetirementPlan {
                 productHome = productHome,
                 threadRef = address.threadRef,
             )
+        val memory =
+            VexLifeCurrentMemoryReader.readCurrentMemoryHotPathFrontier(
+                productHome = productHome,
+                threadRef = address.threadRef,
+            )
+
+        require(
+            memory.homeRef ==
+                scope.homeIdentity.homeRef &&
+                memory.deviceRef ==
+                    scope.homeIdentity.deviceRef &&
+                memory.companionLineageRef ==
+                    scope.homeIdentity.companionLineageRef &&
+                memory.threadRef ==
+                    address.threadRef
+        ) {
+            "Conversation retirement Memory frontier belongs to another Home/lineage/thread"
+        }
+        require(
+            memory.conversationHeadSha256 ==
+                scope.currentConversationHeadSha256 &&
+                memory.priorConversationHeadSha256 ==
+                    scope.priorConversationHeadSha256 &&
+                memory.conversationSequence ==
+                    scope.conversationSequence
+        ) {
+            "Conversation retirement Memory frontier differs from the exact Conversation scope"
+        }
+        require(
+            memory.scoreHeadSha256 ==
+                semantic.scoreHeadSha256 &&
+                memory.semanticAuthorityHeadSha256 ==
+                    semantic.semanticAuthorityHeadSha256
+        ) {
+            "Conversation retirement Memory frontier differs from current accepted semantic authority"
+        }
 
         return Frontier(
             scope = scope,
@@ -369,6 +423,29 @@ internal object VexLifeConversationRetirementPlan {
                                 current.head.stateFingerprint,
                         )
                     },
+            memoryFrontier =
+                MemoryFrontier(
+                    conversationHeadSha256 =
+                        memory.conversationHeadSha256,
+                    priorConversationHeadSha256 =
+                        memory.priorConversationHeadSha256,
+                    conversationSequence =
+                        memory.conversationSequence,
+                    scoreHeadSha256 =
+                        memory.scoreHeadSha256,
+                    scoreSourceConversationHeadSha256 =
+                        memory.scoreSourceConversationHeadSha256,
+                    semanticAuthorityHeadSha256 =
+                        memory.semanticAuthorityHeadSha256,
+                    dailyDreamHeadSha256 =
+                        memory.dailyDreamHeadSha256,
+                    dailySourceConversationHeadSha256 =
+                        memory.dailySourceConversationHeadSha256,
+                    dailySourceScoreHeadSha256 =
+                        memory.dailySourceScoreHeadSha256,
+                    dailySourceSemanticAuthorityHeadSha256 =
+                        memory.dailySourceSemanticAuthorityHeadSha256,
+                ),
             acceptedSemantic =
                 AcceptedSemantic(
                     state = semantic.state,
@@ -402,7 +479,7 @@ internal object VexLifeConversationRetirementPlan {
                             .distinct()
                             .sorted(),
                     crossThreadObservationMustReobserve =
-                        semantic.statements.isNotEmpty(),
+                        true,
                 ),
         )
     }
