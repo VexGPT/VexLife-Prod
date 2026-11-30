@@ -413,9 +413,9 @@ class VexLifeWorkingContinuityOwner(
                 validated.lineageRef,
                 validated.threadRef,
             )
-        VexOwnedPath.ensureDirectory(
+        VexOwnedPath.ensureParent(
             home,
-            paths.root,
+            paths.lock,
         )
         return VexExclusiveFileLease
             .acquire(
@@ -424,6 +424,10 @@ class VexLifeWorkingContinuityOwner(
             .use {
                 requireCurrentLifecycle(
                     validated.threadRef,
+                )
+                VexOwnedPath.ensureDirectory(
+                    home,
+                    paths.root,
                 )
                 val existing =
                     readCurrentCycle(
@@ -630,11 +634,18 @@ class VexLifeWorkingContinuityOwner(
         requireExactPlan(plan, pressureInput, workingSet, before)
 
         val paths = paths(plan.lineageRef, plan.threadRef)
-        VexOwnedPath.ensureDirectory(home, paths.root)
+        VexOwnedPath.ensureParent(
+            home,
+            paths.lock,
+        )
 
         return VexExclusiveFileLease.acquire(paths.lock).use {
             requireCurrentLifecycle(
                 plan.threadRef,
+            )
+            VexOwnedPath.ensureDirectory(
+                home,
+                paths.root,
             )
             val rebound = readCurrent(plan.lineageRef, plan.threadRef)
 
@@ -1198,6 +1209,13 @@ class VexLifeWorkingContinuityOwner(
                 home,
                 "working-continuity/" + key,
             )
+        val lock =
+            VexOwnedPath.resolveInside(
+                home,
+                "runtime/vexlife-prod/working-continuity-owner-locks/" +
+                    key +
+                    ".lock",
+            )
         return Paths(
             root = root,
             checkpoints = root.resolve("checkpoints"),
@@ -1206,7 +1224,7 @@ class VexLifeWorkingContinuityOwner(
             successorContexts = root.resolve("successor-contexts"),
             currentCycle = root.resolve("current-cycle.json"),
             head = root.resolve("head.json"),
-            lock = root.resolve("owner.lock"),
+            lock = lock,
         )
     }
 
