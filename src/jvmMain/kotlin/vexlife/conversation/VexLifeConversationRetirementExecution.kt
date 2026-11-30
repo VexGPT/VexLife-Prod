@@ -429,6 +429,14 @@ internal class VexLifeConversationRetirementExecution(
                 CompletedPhase.RELATIONSHIP_QUARANTINED
 
             if (
+                !relationship.artifactCustodyPending
+            ) {
+                return result(
+                    State.COMPLETED,
+                )
+            }
+
+            if (
                 cancelled()
             ) {
                 return result(
