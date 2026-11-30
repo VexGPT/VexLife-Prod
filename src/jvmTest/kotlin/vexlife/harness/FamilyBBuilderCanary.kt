@@ -968,6 +968,18 @@ object FamilyBBuilderCanary {
                             finalInventory.files,
                         )
                         put(
+                            "controlDiagnostics",
+                            buildJsonArray {
+                                turns
+                                    .flatMap(
+                                        ::capabilityControlDiagnostics,
+                                    )
+                                    .forEach(
+                                        ::add,
+                                    )
+                            },
+                        )
+                        put(
                             "semanticReviewRequired",
                             buildJsonArray {
                                 add(
@@ -3881,6 +3893,207 @@ object FamilyBBuilderCanary {
             )
             ?.jsonPrimitive
             ?.contentOrNull
+
+    internal fun capabilityControlDiagnosticsFromProviderRequestBody(
+        requestBody: String,
+        turnOrdinal: Int,
+    ): List<JsonObject> {
+        val requestObject =
+            runCatching {
+                Json.parseToJsonElement(
+                    requestBody,
+                )
+                    .jsonObject
+            }
+                .getOrNull()
+                ?: return emptyList()
+        val messages =
+            requestObject[
+                "messages",
+            ] as?
+                JsonArray
+                ?: return emptyList()
+
+        return buildList {
+            messages.forEachIndexed {
+                index,
+                element,
+                ->
+                val message =
+                    element as?
+                        JsonObject
+                        ?: return@forEachIndexed
+                if (
+                    message[
+                        "role",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull !=
+                    "assistant"
+                ) {
+                    return@forEachIndexed
+                }
+                val content =
+                    message[
+                        "content",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?: return@forEachIndexed
+                val parsed =
+                    VexLifeCapabilityRequest.parseOrNull(
+                        content,
+                    )
+                        ?: return@forEachIndexed
+                val resultMetadata =
+                    messages
+                        .getOrNull(
+                            index +
+                                1,
+                        )
+                        ?.jsonObject
+                        ?.takeIf {
+                            next ->
+                            next[
+                                "role",
+                            ]
+                                ?.jsonPrimitive
+                                ?.contentOrNull ==
+                                "user"
+                        }
+                        ?.get(
+                            "content",
+                        )
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.let(
+                            ::canonicalCapabilityResultMetadata,
+                        )
+
+                add(
+                    buildJsonObject {
+                        put(
+                            "turnOrdinal",
+                            turnOrdinal,
+                        )
+                        put(
+                            "messageIndex",
+                            index,
+                        )
+                        put(
+                            "controlSha256",
+                            parsed.controlSha256,
+                        )
+                        put(
+                            "controlCharacters",
+                            parsed.controlContent.length,
+                        )
+                        put(
+                            "headerAtCanonicalPrefix",
+                            VexLifeCapabilityRequest
+                                .controlHeaderIndexOrNull(
+                                    content,
+                                ) !=
+                                null,
+                        )
+                        when (
+                            parsed
+                        ) {
+                            is VexLifeCapabilityRequest.Parsed.Malformed -> {
+                                put(
+                                    "classification",
+                                    "MALFORMED",
+                                )
+                                put(
+                                    "malformedReason",
+                                    parsed.reason,
+                                )
+                            }
+
+                            is VexLifeCapabilityRequest.Parsed.Request -> {
+                                put(
+                                    "classification",
+                                    "REQUEST",
+                                )
+                                put(
+                                    "capability",
+                                    parsed.call.capability,
+                                )
+                                put(
+                                    "action",
+                                    parsed.call.action,
+                                )
+                                put(
+                                    "argumentKeys",
+                                    buildJsonArray {
+                                        parsed.call.arguments.keys
+                                            .sorted()
+                                            .forEach {
+                                                add(
+                                                    JsonPrimitive(
+                                                        it,
+                                                    ),
+                                                )
+                                            }
+                                    },
+                                )
+                            }
+                        }
+                        resultMetadata
+                            ?.get(
+                                "state",
+                            )
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.let {
+                                put(
+                                    "resultState",
+                                    it,
+                                )
+                            }
+                        resultMetadata
+                            ?.get(
+                                "reason",
+                            )
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.let {
+                                put(
+                                    "resultReason",
+                                    it,
+                                )
+                            }
+                        resultMetadata
+                            ?.get(
+                                "disposition",
+                            )
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.let {
+                                put(
+                                    "resultDisposition",
+                                    it,
+                                )
+                            }
+                    },
+                )
+            }
+        }
+    }
+
+    private fun capabilityControlDiagnostics(
+        record: TurnRecord,
+    ): List<JsonObject> =
+        record.result.providerRequests
+            .lastOrNull()
+            ?.requestBody
+            ?.let {
+                capabilityControlDiagnosticsFromProviderRequestBody(
+                    requestBody = it,
+                    turnOrdinal = record.ordinal,
+                )
+            }
+            .orEmpty()
 
     private fun testDispositions(
         result: DirectCompanionTurn.Result,
