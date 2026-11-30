@@ -10,8 +10,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VexLife — a companion that lives on your Mac</title>
-<meta name="description" content="Download VexLife: Vex, a personal companion that runs on your own Mac with a local model, your own Home, and nothing sent away.">
+<title>VexLife — Vex, on your own machine</title>
+<meta name="description" content="Download VexLife: Vex, a personal companion that runs locally with a model you choose, your own Vex Home, and clear visibility into what it reaches for.">
 <link rel="icon" href="assets/vexlife-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,13 +60,18 @@
 
 <main id="main" class="shell">
   <section class="section" aria-labelledby="hero-title">
-    <p class="eyebrow">A companion that lives on your Mac</p>
+    <p class="eyebrow">A companion that lives with you</p>
     <h1 class="display" id="hero-title">Vex, on your own machine.</h1>
-    <p class="lede">VexLife runs Vex on your Mac with a local model you choose. Your conversation, Memory and settings live in your own Vex Home. Vex can look things up when you ask, and you can watch what it reaches for.</p>
+    <p class="lede">VexLife runs Vex locally with a model you choose. Your conversation, Memory and settings live in your own Vex Home. Vex can look things up when you ask, and you can see what it reaches for.</p>
     <div class="actions">
       <a class="btn" href="#download">Download for Mac</a>
-      <a class="btn btn-outline" href="#walkthrough">See the first run</a>
+      <a class="btn btn-outline" href="#mac-guide">See how setup works</a>
     </div>
+    <ul class="availability-strip" aria-label="VexLife availability">
+      <li class="availability-item availability-now"><span class="availability-name">Mac</span><span>Available now</span></li>
+      <li class="availability-item"><span class="availability-name">Windows</span><span>In progress</span></li>
+      <li class="availability-item"><span class="availability-name">Mobile connectivity</span><span>In progress</span></li>
+    </ul>
   </section>
 
   <section class="section" id="download" aria-labelledby="download-title">
@@ -97,12 +102,26 @@
           <h3 class="card-title">Windows</h3>
           <span class="badge badge-pending">In preparation</span>
         </div>
-        <p class="card-body">Not available yet. VexLife's local model runtime is built on Apple's MLX, which runs only on Apple silicon. A Windows realization needs its own model runtime and is being prepared; nothing is offered here until it exists and has been run on a real Windows PC.</p>
+        <p class="card-body">In progress. A Windows realization is being prepared and will appear here when it has been run on a real Windows PC.</p>
         <div class="actions">
           <span class="btn btn-outline" aria-disabled="true" role="link">Download for Windows</span>
         </div>
       </article>
     </div>
+  </section>
+
+
+  <section class="section" id="mac-guide" aria-labelledby="mac-guide-title">
+    <p class="eyebrow">Mac · available now</p>
+    <h2 class="h2" id="mac-guide-title">From download to VexLife Setup</h2>
+    <p class="lede">Follow the pictures from left to right. Select any step to enlarge it and move through the guide one step at a time.</p>
+    <ol class="guide-steps" id="mac-guide-steps"></ol>
+    <aside class="trust-note" aria-labelledby="trust-note-title">
+      <p class="eyebrow" id="trust-note-title">Why did macOS ask this?</p>
+      <p>This open-source VexLife build is not signed with an Apple Developer ID or notarized by Apple yet, so macOS may show <strong>“VexLife Not Opened”</strong> the first time you open it. The steps above let you explicitly allow VexLife through macOS; VexLife does not bypass that security decision.</p>
+      <p class="trust-ready"><strong>VexLife can now open.</strong> VexLife Setup takes over from here.</p>
+      <a href="#walkthrough">Continue to the VexLife Setup guide →</a>
+    </aside>
   </section>
 
   <section class="section" id="walkthrough" aria-labelledby="walkthrough-title">
@@ -115,8 +134,8 @@
 
   <section class="section" id="requirements" aria-labelledby="requirements-title">
     <p class="eyebrow">Requirements</p>
-    <h2 class="h2" id="requirements-title">What your Mac needs</h2>
-    <p class="lede" id="requirements-lede">A Mac with Apple silicon. Each model wants a different amount of memory; setup suggests the largest one that fits.</p>
+    <h2 class="h2" id="requirements-title">What VexLife needs</h2>
+    <p class="lede" id="requirements-lede">The Mac build available today requires Apple silicon. Each model wants a different amount of memory; setup suggests the largest one that fits.</p>
     <table class="table" id="models-table" hidden>
       <thead><tr><th scope="col">Model</th><th scope="col">Download</th><th scope="col">Memory it wants</th><th scope="col">Standing</th></tr></thead>
       <tbody></tbody>
@@ -158,6 +177,27 @@
     </nav>
   </div>
 </footer>
+
+
+<dialog class="guide-dialog" id="guide-dialog" aria-labelledby="guide-dialog-title">
+  <div class="guide-dialog-shell">
+    <div class="guide-dialog-head">
+      <div>
+        <p class="guide-dialog-step" id="guide-dialog-step"></p>
+        <h2 class="guide-dialog-title" id="guide-dialog-title"></h2>
+      </div>
+      <button class="guide-dialog-close" id="guide-dialog-close" type="button" aria-label="Close enlarged guide">×</button>
+    </div>
+    <div class="guide-dialog-visual" id="guide-dialog-visual"></div>
+    <p class="guide-dialog-copy" id="guide-dialog-copy"></p>
+    <div class="guide-dialog-actions" id="guide-dialog-action"></div>
+    <div class="guide-dialog-nav">
+      <button class="btn btn-outline" id="guide-dialog-prev" type="button">← Previous</button>
+      <span class="guide-dialog-position" id="guide-dialog-position" aria-live="polite"></span>
+      <button class="btn btn-outline" id="guide-dialog-next" type="button">Next →</button>
+    </div>
+  </div>
+</dialog>
 
 <script src="assets/site.js"></script>
 <script>

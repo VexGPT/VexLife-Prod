@@ -303,3 +303,222 @@ select.select { font: var(--text-body-sm); color: var(--text-primary); backgroun
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+
+/* Current availability ------------------------------------------------------ */
+.availability-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.availability-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  border: var(--border-w) solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  color: var(--text-tertiary);
+  font: var(--text-mono-xs);
+  letter-spacing: var(--tracking-mono);
+}
+.availability-item::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--status-caution);
+}
+.availability-item.availability-now::before { background: var(--status-success); }
+.availability-name { color: var(--text-primary); font-weight: 600; }
+
+/* Mac first-open visual guide ---------------------------------------------- */
+.guide-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-step {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.guide-step-open,
+.walkthrough-shot-open {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: zoom-in;
+}
+.guide-step-open {
+  overflow: hidden;
+  border: var(--border-w) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.guide-step-open:hover,
+.walkthrough-shot-open:hover .shot {
+  border-color: var(--border-strong);
+}
+.guide-placeholder,
+.guide-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  padding: var(--space-5);
+  border-bottom: var(--border-w) solid var(--border-subtle);
+  background:
+    linear-gradient(135deg, transparent 0 49%, var(--border-subtle) 49% 51%, transparent 51% 100%),
+    var(--bg-canvas);
+  color: var(--text-tertiary);
+  text-align: center;
+}
+.guide-placeholder {
+  align-content: center;
+  gap: var(--space-2);
+}
+.guide-placeholder-label {
+  font: var(--text-mono-xs);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+}
+.guide-placeholder-title {
+  max-width: 18rem;
+  color: var(--text-secondary);
+  font: 500 1rem/1.35 var(--font-serif);
+}
+.guide-image { padding: 0; background: var(--bg-canvas); }
+.guide-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.guide-step-caption {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.guide-step-number { color: var(--text-tertiary); font: var(--text-mono-xs); }
+.guide-step-title { color: var(--text-primary); font: 600 0.95rem/1.35 var(--font-sans); }
+.guide-step-copy { color: var(--text-secondary); font: var(--text-body-sm); }
+.guide-step-enlarge { color: var(--text-tertiary); font: var(--text-mono-xs); }
+.guide-step-action { justify-self: start; }
+.trust-note {
+  max-width: 50rem;
+  margin-top: var(--space-6);
+  padding: var(--space-5);
+  border: var(--border-w) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+.trust-note p { margin: 0 0 var(--space-3); }
+.trust-ready {
+  padding-top: var(--space-3);
+  border-top: var(--border-w) solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+/* Enlarged step gallery ----------------------------------------------------- */
+.guide-dialog {
+  width: min(1040px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: var(--border-w) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+.guide-dialog::backdrop { background: rgba(0, 0, 0, 0.76); }
+.guide-dialog-shell {
+  display: grid;
+  gap: var(--space-4);
+  max-height: calc(100vh - 34px);
+  padding: clamp(18px, 3vw, 32px);
+  overflow: auto;
+}
+.guide-dialog-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.guide-dialog-step {
+  margin: 0 0 var(--space-2);
+  color: var(--text-tertiary);
+  font: var(--text-mono-sm);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+}
+.guide-dialog-title {
+  margin: 0;
+  font: var(--text-h2);
+}
+.guide-dialog-close {
+  min-width: 48px;
+  min-height: 48px;
+  border: var(--border-w) solid var(--border-default);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-primary);
+  font: 400 2rem/1 var(--font-sans);
+  cursor: pointer;
+}
+.guide-dialog-visual {
+  display: grid;
+  place-items: center;
+  min-height: min(58vh, 540px);
+}
+.guide-placeholder--large,
+.guide-image--large {
+  width: 100%;
+  min-height: min(58vh, 540px);
+  border: var(--border-w) solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.guide-image--large img { max-height: min(70vh, 680px); }
+.guide-dialog-copy {
+  max-width: 65ch;
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--text-body-lg);
+}
+.guide-dialog-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.guide-dialog-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-w) solid var(--border-subtle);
+}
+.guide-dialog-position {
+  color: var(--text-tertiary);
+  font: var(--text-mono-sm);
+  text-align: center;
+}
+.guide-dialog-nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+.walkthrough-shot-open { display: block; margin-bottom: var(--space-4); }
+.walkthrough-shot-open .shot { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+  .availability-strip { display: grid; }
+  .guide-steps { grid-template-columns: 1fr; }
+  .guide-dialog { width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+  .guide-dialog-shell { max-height: calc(100vh - 18px); padding: var(--space-4); }
+  .guide-dialog-nav { grid-template-columns: 1fr 1fr; }
+  .guide-dialog-position { grid-column: 1 / -1; grid-row: 1; }
+}
