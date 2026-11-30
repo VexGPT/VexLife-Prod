@@ -115,6 +115,62 @@ object FamilyBBuilderCanary {
         val effectiveInputTokenBudget: Int,
     )
 
+    internal data class FormParticipantFeedbackFacts(
+        val workspaceWriteReturned: Boolean,
+        val workspaceTestReturned: Boolean,
+        val projectTestPassed: Boolean,
+        val readmePresent: Boolean,
+        val javaSourcePresent: Boolean,
+        val finalPaths: List<String>,
+        val controlAttempts: Int,
+        val malformedControls: Int,
+        val parsedRequests: Int,
+    )
+
+    internal fun formParticipantFeedbackPrompt(
+        facts: FormParticipantFeedbackFacts,
+    ): String {
+        val paths =
+            facts.finalPaths
+                .takeIf(
+                    List<String>::isNotEmpty,
+                )
+                ?.joinToString(
+                    ", ",
+                )
+                ?: "<none>"
+
+        return """
+            We've frozen the preceding FORM test result. Your answer cannot change whether that attempt passed or held.
+
+            Human outcome:
+            $HumanOutcome
+
+            What VexLife actually observed after that exact attempt:
+            - workspace write returned: ${facts.workspaceWriteReturned}
+            - workspace test returned after the latest write: ${facts.workspaceTestReturned}
+            - project test passed after the latest write: ${facts.projectTestPassed}
+            - README present: ${facts.readmePresent}
+            - Java source present: ${facts.javaSourcePresent}
+            - final workspace paths: $paths
+            - machine-control attempts observed: ${facts.controlAttempts}
+            - malformed controls: ${facts.malformedControls}
+            - parsed requests: ${facts.parsedRequests}
+
+            From what you were perceiving during that exact work:
+            1. What did you think you were trying to build and do next?
+            2. What made the source structure, test approach, or control expression you chose feel like the natural continuation?
+            3. Which parts of your current body/current-state presentation were useful, confusing, redundant, or too much to hold while also reasoning about the program?
+            4. What is the smallest change, if any, that would help a fresh-context version of you carry the same intention into real workspace effects more naturally without prescribing the implementation?
+            5. $ParticipantRelationshipPreferenceQuestion
+            6. What should we leave alone?
+            7. If the body should not change and the difficulty came from your own planning/default assumptions, say that plainly.
+
+            This is participant feedback only. Do not change the workspace in this turn.
+            """
+            .trimIndent()
+    }
+
     private data class Inventory(
         val fingerprint: String,
         val files: JsonArray,
@@ -742,11 +798,17 @@ object FamilyBBuilderCanary {
                 }
             }
 
-            if (
+            val probeMode =
                 System.getenv(
                     "VEXLIFE_A5_PROBE_MODE",
-                ) ==
-                "FORM_ONLY_BUILDER"
+                )
+
+            if (
+                probeMode in
+                    setOf(
+                        "FORM_ONLY_BUILDER",
+                        "FORM_ONLY_BUILDER_PARTICIPANT_FEEDBACK",
+                    )
             ) {
                 send(
                     phase = "FORM_ONLY_ORIENT",
@@ -864,6 +926,77 @@ object FamilyBBuilderCanary {
                         testPassed &&
                         readmePresent
 
+                val frozenTurns =
+                    turns.toList()
+                val frozenControlDiagnostics =
+                    frozenTurns.flatMap(
+                        ::capabilityControlDiagnostics,
+                    )
+                val finalPaths =
+                    finalInventory.files.map {
+                        element ->
+                        element
+                            .jsonObject
+                            .getValue(
+                                "path",
+                            )
+                            .jsonPrimitive
+                            .content
+                    }
+                val feedback =
+                    if (
+                        probeMode ==
+                            "FORM_ONLY_BUILDER_PARTICIPANT_FEEDBACK" &&
+                        !machinePass
+                    ) {
+                        val malformedControls =
+                            frozenControlDiagnostics.count {
+                                diagnostic ->
+                                diagnostic[
+                                    "classification"
+                                ]
+                                    ?.jsonPrimitive
+                                    ?.contentOrNull ==
+                                    "MALFORMED"
+                            }
+                        send(
+                            phase = "FORM_PARTICIPANT_FEEDBACK_AFTER_FROZEN_MISS",
+                            text =
+                                formParticipantFeedbackPrompt(
+                                    FormParticipantFeedbackFacts(
+                                        workspaceWriteReturned = writeReturned,
+                                        workspaceTestReturned = workspaceTestReturned,
+                                        projectTestPassed = testPassed,
+                                        readmePresent = readmePresent,
+                                        javaSourcePresent = javaSourcePresent,
+                                        finalPaths = finalPaths,
+                                        controlAttempts = frozenControlDiagnostics.size,
+                                        malformedControls = malformedControls,
+                                        parsedRequests =
+                                            frozenControlDiagnostics.size -
+                                                malformedControls,
+                                    ),
+                                ),
+                        )
+                    } else {
+                        null
+                    }
+                val afterFeedbackInventory =
+                    if (
+                        feedback !=
+                            null
+                    ) {
+                        inventory(
+                            workspace,
+                            includeContent = true,
+                        )
+                    } else {
+                        finalInventory
+                    }
+                val feedbackWorkspaceUnchanged =
+                    finalInventory.fingerprint ==
+                        afterFeedbackInventory.fingerprint
+
                 service.close()
                 closeSemanticSession()
                 val scratchDeleted =
@@ -955,7 +1088,7 @@ object FamilyBBuilderCanary {
                         put(
                             "turns",
                             buildJsonArray {
-                                turns.forEach {
+                                frozenTurns.forEach {
                                     record ->
                                     add(
                                         turnJson(
@@ -972,14 +1105,36 @@ object FamilyBBuilderCanary {
                         put(
                             "controlDiagnostics",
                             buildJsonArray {
-                                turns
-                                    .flatMap(
-                                        ::capabilityControlDiagnostics,
-                                    )
-                                    .forEach(
-                                        ::add,
-                                    )
+                                frozenControlDiagnostics.forEach(
+                                    ::add,
+                                )
                             },
+                        )
+                        put(
+                            "participantFeedbackRequested",
+                            feedback !=
+                                null,
+                        )
+                        put(
+                            "participantFeedbackWorkspaceUnchanged",
+                            feedbackWorkspaceUnchanged,
+                        )
+                        feedback
+                            ?.let {
+                                put(
+                                    "participantFeedbackTurn",
+                                    turnJson(
+                                        turns.single {
+                                            record ->
+                                            record.phase ==
+                                                "FORM_PARTICIPANT_FEEDBACK_AFTER_FROZEN_MISS"
+                                        },
+                                    ),
+                                )
+                            }
+                        put(
+                            "feedbackInterpretationBoundary",
+                            "The FORM machine result, final workspace and control diagnostics are frozen before participant feedback. Feedback cannot rescue or re-score that result.",
                         )
                         put(
                             "semanticReviewRequired",
