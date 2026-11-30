@@ -733,23 +733,23 @@ class VexLifePromptPreparationTest {
             )
         val executor =
             Executors.newCachedThreadPool()
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        current,
+                        _,
+                        _,
+                        ->
+                        calls.incrementAndGet()
+                        performed(
+                            runtime = current,
+                            prefix = currentPrefix.get(),
+                        )
+                    },
+            )
 
         try {
-            val preparation =
-                VexLifePromptPreparation(
-                    providerPrefill =
-                        VexLifePromptPreparation.ProviderPrefill {
-                            current,
-                            _,
-                            _,
-                            ->
-                            calls.incrementAndGet()
-                            performed(
-                                runtime = current,
-                                prefix = currentPrefix.get(),
-                            )
-                        },
-                )
             preparation.attach(
                 executor = executor,
                 prefixProvider =
