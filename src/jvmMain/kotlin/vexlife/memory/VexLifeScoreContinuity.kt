@@ -1855,98 +1855,98 @@ object VexLifeScoreContinuity {
                 lock,
             )
             val core =
-            WriterLeaseCore(
-                schemaVersion =
-                    WriterSchema,
-                companionLineageRef =
-                    identity.lineageRef,
-                threadRef =
-                    identity.threadRef,
-                instanceRef =
-                    instanceRef,
-                pid =
-                    ProcessHandle.current()
-                        .pid(),
-                lockToken =
-                    UUID.randomUUID()
-                        .toString()
-                        .lowercase(),
-                formedAt =
-                    canonicalUtc(
-                        Instant.now(),
-                    ),
-            )
-        val lease =
-            WriterLease(
-                schemaVersion =
-                    core.schemaVersion,
-                companionLineageRef =
-                    core.companionLineageRef,
-                threadRef =
-                    core.threadRef,
-                instanceRef =
-                    core.instanceRef,
-                pid =
-                    core.pid,
-                lockToken =
-                    core.lockToken,
-                formedAt =
-                    core.formedAt,
-                leaseSha256 =
-                    sha256(
-                        VexContractJson.canonicalEncode(
-                            core,
+                WriterLeaseCore(
+                    schemaVersion =
+                        WriterSchema,
+                    companionLineageRef =
+                        identity.lineageRef,
+                    threadRef =
+                        identity.threadRef,
+                    instanceRef =
+                        instanceRef,
+                    pid =
+                        ProcessHandle.current()
+                            .pid(),
+                    lockToken =
+                        UUID.randomUUID()
+                            .toString()
+                            .lowercase(),
+                    formedAt =
+                        canonicalUtc(
+                            Instant.now(),
                         ),
-                    ),
-            )
-        try {
-            Files.writeString(
-                lock,
-                VexContractJson.encode(
-                    lease,
-                ) +
-                    "\n",
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
-            )
-            VexDurableContractFile.secureFile(
-                lock,
-            )
-        } catch (
-            _: FileAlreadyExistsException,
-        ) {
-            val observed =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
-                        ownedRoot = home,
-                        path = lock,
-                    ),
+                )
+            val lease =
+                WriterLease(
+                    schemaVersion =
+                        core.schemaVersion,
+                    companionLineageRef =
+                        core.companionLineageRef,
+                    threadRef =
+                        core.threadRef,
+                    instanceRef =
+                        core.instanceRef,
+                    pid =
+                        core.pid,
+                    lockToken =
+                        core.lockToken,
+                    formedAt =
+                        core.formedAt,
+                    leaseSha256 =
+                        sha256(
+                            VexContractJson.canonicalEncode(
+                                core,
+                            ),
+                        ),
+                )
+            try {
+                Files.writeString(
+                    lock,
+                    VexContractJson.encode(
+                        lease,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE,
+                )
+                VexDurableContractFile.secureFile(
+                    lock,
+                )
+            } catch (
+                _: FileAlreadyExistsException,
+            ) {
+                val observed =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = lock,
+                        ),
+                    ) {
+                        "Score writer lease exists but is unreadable"
+                    }
+                require(
+                    leaseSha256(
+                        observed,
+                    ) ==
+                        observed.leaseSha256,
                 ) {
-                    "Score writer lease exists but is unreadable"
+                    "Score writer lease is invalid"
                 }
-            require(
-                leaseSha256(
-                    observed,
-                ) ==
-                    observed.leaseSha256,
-            ) {
-                "Score writer lease is invalid"
-            }
-            if (
-                processState(
-                    observed.pid,
-                ) ==
-                "ABSENT"
-            ) {
+                if (
+                    processState(
+                        observed.pid,
+                    ) ==
+                    "ABSENT"
+                ) {
+                    error(
+                        "SCORE_WRITER_RECOVERY_REQUIRED: prior Score writer is absent; source-managed recovery is required",
+                    )
+                }
                 error(
-                    "SCORE_WRITER_RECOVERY_REQUIRED: prior Score writer is absent; source-managed recovery is required",
+                    "SCORE_WRITER_CONFLICT: another Score writer is active or unverifiable",
                 )
             }
-            error(
-                "SCORE_WRITER_CONFLICT: another Score writer is active or unverifiable",
-            )
-        }
             return HeldWriter(
                 home = home,
                 path = lock,
