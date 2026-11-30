@@ -11,6 +11,7 @@ import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.filesystem.VexOwnedPath
 import vexlife.memory.VexLifeMemoryReviewOwner
 import vexlife.memory.VexLifeSemanticAcceptanceWriter
+import vexlife.companion.DirectTurnContextStore
 
 /**
  * No-effect physical-retirement plan formed only after RETIRED_BY_PERSON is current.
@@ -255,6 +256,11 @@ internal object VexLifeConversationRetirementQuarantinePlan {
             VexLifeConversationHistoricalReachStore(
                 home,
             )
+        val contextStore =
+            DirectTurnContextStore(
+                productHome = home,
+                threadRef = threadRef,
+            )
 
         val candidates =
             mutableListOf<Pair<String, Pair<String, Boolean>>>()
@@ -357,6 +363,20 @@ internal object VexLifeConversationRetirementQuarantinePlan {
             ),
             false,
         )
+        retirementPlan.turnRefs
+            .forEach {
+                turnRef ->
+                add(
+                    "owner.vexlife-prod.turn-context-runtime-evidence",
+                    relative(
+                        home,
+                        contextStore.retirementRuntimeEvidencePath(
+                            turnRef,
+                        ),
+                    ),
+                    false,
+                )
+            }
 
         retirementPlan.requestResources
             .map(
