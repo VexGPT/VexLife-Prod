@@ -202,6 +202,80 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun failedSendAttemptInvalidatesEarlierPassUntilFreshVerification() {
+        val verification =
+            FamilyBBuilderCanary
+                .finalWorkspaceVerificationFromEvents(
+                    listOf(
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.WriteReturned(
+                            turnOrdinal = 1,
+                            messageIndex = 2,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = 1,
+                            messageIndex = 4,
+                            state = VexLifeCapabilityBridge.ResultState.RETURNED,
+                            disposition = VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.AttemptUncertain(
+                            turnOrdinal = 2,
+                            messageIndex = Int.MAX_VALUE,
+                        ),
+                    ),
+                )
+
+        assertTrue(
+            verification.writeReturned,
+        )
+        assertFalse(
+            verification.workspaceTestReturnedAfterLatestWrite,
+        )
+        assertFalse(
+            verification.projectTestPassedAfterLatestWrite,
+        )
+    }
+
+    @Test
+    fun freshPassingTestAfterFailedSendCanReestablishCurrentVerification() {
+        val verification =
+            FamilyBBuilderCanary
+                .finalWorkspaceVerificationFromEvents(
+                    listOf(
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.WriteReturned(
+                            turnOrdinal = 1,
+                            messageIndex = 2,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = 1,
+                            messageIndex = 4,
+                            state = VexLifeCapabilityBridge.ResultState.RETURNED,
+                            disposition = VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.AttemptUncertain(
+                            turnOrdinal = 2,
+                            messageIndex = Int.MAX_VALUE,
+                        ),
+                        FamilyBBuilderCanary.WorkspaceMachineEvent.TestResult(
+                            turnOrdinal = 3,
+                            messageIndex = 2,
+                            state = VexLifeCapabilityBridge.ResultState.RETURNED,
+                            disposition = VexLifeWorkspaceJavaTest.DispositionTestPassed,
+                        ),
+                    ),
+                )
+
+        assertTrue(
+            verification.writeReturned,
+        )
+        assertTrue(
+            verification.workspaceTestReturnedAfterLatestWrite,
+        )
+        assertTrue(
+            verification.projectTestPassedAfterLatestWrite,
+        )
+    }
+
+    @Test
     fun laterFailingTestSupersedesEarlierPass() {
         val verification =
             FamilyBBuilderCanary
