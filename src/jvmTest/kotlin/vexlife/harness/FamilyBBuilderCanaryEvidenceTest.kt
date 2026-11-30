@@ -90,6 +90,167 @@ class FamilyBBuilderCanaryEvidenceTest {
     }
 
     @Test
+    fun malformedControlDiagnosticPreservesParserReasonWithoutRawBody() {
+        val control =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"workspace","action":"write","arguments":"""
+        val body =
+            providerBody(
+                "assistant" to
+                    control,
+                "user" to
+                    (
+                        VexLifeCapabilityRequest.ResultHeader +
+                            "\n" +
+                            "The host performed your request; this is what came back. It is not a message from the person.\n" +
+                            """{"request":"1","reachBoundary":"EXCHANGE_HEADROOM","state":"INVALID_REQUEST","reason":"malformed"}""" +
+                            "\n<<<CONTENT\nUnreadable request.\nCONTENT>>>"
+                    ),
+            )
+
+        val diagnostic =
+            FamilyBBuilderCanary
+                .capabilityControlDiagnosticsFromProviderRequestBody(
+                    requestBody = body,
+                    turnOrdinal = 7,
+                )
+                .single()
+
+        assertEquals(
+            "MALFORMED",
+            diagnostic
+                .getValue(
+                    "classification",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertTrue(
+            diagnostic
+                .getValue(
+                    "malformedReason",
+                )
+                .jsonPrimitive
+                .content
+                .isNotBlank(),
+        )
+        assertEquals(
+            "INVALID_REQUEST",
+            diagnostic
+                .getValue(
+                    "resultState",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertEquals(
+            7,
+            diagnostic
+                .getValue(
+                    "turnOrdinal",
+                )
+                .jsonPrimitive
+                .int,
+        )
+        assertFalse(
+            diagnostic.containsKey(
+                "rawControl",
+            ),
+        )
+    }
+
+    @Test
+    fun requestControlDiagnosticPreservesShapeAndMachineResultOnly() {
+        val body =
+            providerBody(
+                "assistant" to
+                    (
+                        VexLifeCapabilityRequest.RequestHeader +
+                            "\n" +
+                            """{"capability":"workspace-test","action":"test","arguments":{"source":"source.vexlife-prod.folder.sha256.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sources":["Task.java"],"testClass":"TaskTest"}}"""
+                    ),
+                "user" to
+                    (
+                        VexLifeCapabilityRequest.ResultHeader +
+                            "\n" +
+                            "The host performed your request; this is what came back. It is not a message from the person.\n" +
+                            """{"request":"1","reachBoundary":"EXCHANGE_HEADROOM","state":"REFUSED","reason":"WORKSPACE_RUN_SOURCE_NOT_CURRENT"}""" +
+                            "\n<<<CONTENT\nRefused.\nCONTENT>>>"
+                    ),
+            )
+
+        val diagnostic =
+            FamilyBBuilderCanary
+                .capabilityControlDiagnosticsFromProviderRequestBody(
+                    requestBody = body,
+                    turnOrdinal = 3,
+                )
+                .single()
+
+        assertEquals(
+            "REQUEST",
+            diagnostic
+                .getValue(
+                    "classification",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertEquals(
+            "workspace-test",
+            diagnostic
+                .getValue(
+                    "capability",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertEquals(
+            "test",
+            diagnostic
+                .getValue(
+                    "action",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertEquals(
+            listOf(
+                "source",
+                "sources",
+                "testClass",
+            ),
+            diagnostic
+                .getValue(
+                    "argumentKeys",
+                )
+                .jsonArray
+                .map {
+                    it.jsonPrimitive.content
+                },
+        )
+        assertEquals(
+            "REFUSED",
+            diagnostic
+                .getValue(
+                    "resultState",
+                )
+                .jsonPrimitive
+                .content,
+        )
+        assertEquals(
+            "WORKSPACE_RUN_SOURCE_NOT_CURRENT",
+            diagnostic
+                .getValue(
+                    "resultReason",
+                )
+                .jsonPrimitive
+                .content,
+        )
+    }
+
+    @Test
     fun laterWriteInvalidatesEarlierPassUntilRetested() {
         val verification =
             FamilyBBuilderCanary
