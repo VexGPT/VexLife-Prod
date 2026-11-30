@@ -578,7 +578,7 @@ class DirectTurnContextStore(
             ),
         )
             }
-}
+    }
 
     fun recordPartnerText(
         request: DirectConversationStore.Event,
@@ -725,7 +725,7 @@ class DirectTurnContextStore(
             ),
         )
             }
-}
+    }
 
     fun read(
         turnRef: String,
