@@ -17,6 +17,8 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.model.VexLifeVisualInputQualification
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * Product-owned local custody for immutable human-supplied artifacts and their derived projections.
@@ -43,6 +45,29 @@ class VexLifeLocalArtifactStore(
             "local artifact custody requires one canonical VexLife Home"
         }
     }
+
+    internal fun retirementRequestRelationshipLockPath(
+        companionLineageRef: String,
+        threadRef: String,
+    ): Path =
+        VexOwnedPath.resolveInside(
+            home,
+            "runtime/vexlife-prod/request-resource-owner-locks/" +
+                sha256(
+                    (
+                        companionLineageRef +
+                            "|" +
+                            threadRef
+                    )
+                        .toByteArray(
+                            StandardCharsets.UTF_8,
+                        ),
+                )
+                    .take(
+                        32,
+                    ) +
+                ".lock",
+        )
 
     fun storeOriginal(
         bytes: ByteArray,
@@ -430,6 +455,25 @@ class VexLifeLocalArtifactStore(
         evidence: VexLifeVisualInputQualification.QualifiedRuntimeEvidence,
         text: String,
     ): VexLifeLocalArtifact.RequestVisualInterpretation {
+        val ownerLock =
+            retirementRequestRelationshipLockPath(
+                companionLineageRef = request.companionLineageRef,
+                threadRef = request.threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                ownerLock,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+
         require(request.eventKind == VexLifeConversationContract.RequestKind) {
             "visual interpretation may bind only to a canonical Conversation REQUEST"
         }
@@ -543,6 +587,7 @@ class VexLifeLocalArtifactStore(
         ) {
             "request visual interpretation did not re-observe"
         }
+            }
     }
 
     /**
@@ -767,6 +812,25 @@ class VexLifeLocalArtifactStore(
         request: DirectConversationStore.Event,
         attachments: List<VexLifeLocalArtifact.RequestAttachment>,
     ): VexLifeLocalArtifact.RequestBinding {
+        val ownerLock =
+            retirementRequestRelationshipLockPath(
+                companionLineageRef = request.companionLineageRef,
+                threadRef = request.threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                ownerLock,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+
         require(
             request.eventKind ==
                 VexLifeConversationContract.RequestKind,
@@ -816,6 +880,7 @@ class VexLifeLocalArtifactStore(
         ) {
             "request artifact binding did not re-observe"
         }
+            }
     }
 
     /**
