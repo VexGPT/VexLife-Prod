@@ -29,6 +29,7 @@ import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /**
  * Durable owner for one human-correction Memory review.
@@ -202,6 +203,10 @@ internal object VexLifeMemoryReviewOwner {
                 productHome,
                 "canonical VexLife Home",
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
         val identity =
             currentIdentity(
                 home = home,
@@ -224,6 +229,10 @@ internal object VexLifeMemoryReviewOwner {
                 ),
             )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val semanticCandidate =
                     VexLifeScoreContinuity.formCandidate(
                         productHome = home,
@@ -436,6 +445,10 @@ internal object VexLifeMemoryReviewOwner {
                 productHome,
                 "canonical VexLife Home",
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
         val identity =
             currentIdentity(
                 home = home,
@@ -463,6 +476,10 @@ internal object VexLifeMemoryReviewOwner {
                 ),
             )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val state =
                     requireNotNull(
                         readState(
@@ -1549,6 +1566,18 @@ internal object VexLifeMemoryReviewOwner {
                     ),
                 ),
         )
+
+    internal fun retirementLockPath(
+        productHome: Path,
+        threadRef: String,
+    ): Path =
+        retirementRoot(
+            productHome = productHome,
+            threadRef = threadRef,
+        )
+            .resolve(
+                ".review.lock",
+            )
 
     internal fun retirementRoot(
         productHome: Path,
