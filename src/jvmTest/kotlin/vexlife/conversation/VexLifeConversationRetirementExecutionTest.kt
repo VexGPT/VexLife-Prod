@@ -104,7 +104,7 @@ class VexLifeConversationRetirementExecutionTest {
                 ) as
                     VexLifeConversationRetirementExecution.Admission.Accepted
             val first =
-                admitted.handle.future.get(
+                admitted.handle.await(
                     20,
                     TimeUnit.SECONDS,
                 )
@@ -161,7 +161,7 @@ class VexLifeConversationRetirementExecutionTest {
                 ) as
                     VexLifeConversationRetirementExecution.Admission.Accepted
             val resumed =
-                resumedAdmission.handle.future.get(
+                resumedAdmission.handle.await(
                     20,
                     TimeUnit.SECONDS,
                 )
@@ -314,7 +314,7 @@ class VexLifeConversationRetirementExecutionTest {
             )
             workerRelease.countDown()
             val cancelled =
-                accepted.handle.future.get(
+                accepted.handle.await(
                     20,
                     TimeUnit.SECONDS,
                 )

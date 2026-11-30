@@ -5,6 +5,7 @@ import java.time.Instant
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 
@@ -81,7 +82,7 @@ internal class VexLifeConversationRetirementExecution(
     class Handle internal constructor(
         val retirementRef: String,
         private val cancellationRequested: AtomicBoolean,
-        val future: Future<Result>,
+        private val future: Future<Result>,
     ) {
         fun requestCancel(): Boolean {
             if (
@@ -94,6 +95,18 @@ internal class VexLifeConversationRetirementExecution(
                 true,
             )
         }
+
+        fun await(
+            timeout: Long,
+            unit: TimeUnit,
+        ): Result =
+            future.get(
+                timeout,
+                unit,
+            )
+
+        fun completed(): Boolean =
+            future.isDone
     }
 
     fun submitNonSelected(
