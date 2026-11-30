@@ -742,6 +742,7 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                             ),
                         ),
                     )
+                }
 
             val focusOwnerLock =
                 VexLifeWorkingFocusOwner(
@@ -862,7 +863,6 @@ class VexLifeConversationRetirementQuarantineOwnerTest {
                             ),
                         ),
                     )
-                }
                 }
         } finally {
             parent
