@@ -26,6 +26,7 @@ import kotlinx.serialization.json.put
 import vexlife.continuity.VexLifeContinuityObservation
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
@@ -244,6 +245,8 @@ object VexLifeScoreContinuity {
     fun formCandidate(
         productHome: Path,
         input: CandidateInput,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): CandidateResult {
         validateCandidateInput(
             input,
@@ -262,8 +265,9 @@ object VexLifeScoreContinuity {
                 "Score candidate formation requires one current canonical VexLife Home"
             }
         val conversation =
-            DirectConversationStore(
-                home,
+            directConversationStore(
+                home = home,
+                threadRef = threadRef,
             )
                 .current()
         val head =
@@ -276,7 +280,7 @@ object VexLifeScoreContinuity {
             head.companionLineageRef ==
                 currentHome.manifest.currentCompanionLineageRef &&
                 head.threadRef ==
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         ) {
             "Score candidate Conversation identity differs from current Home"
         }
@@ -439,17 +443,22 @@ object VexLifeScoreContinuity {
     fun appendAcceptedStatement(
         productHome: Path,
         invocation: AppendStatementInvocation,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): CommitResult =
         appendAcceptedStatementWithFaults(
             productHome = productHome,
             invocation = invocation,
             faults = Faults(),
+            threadRef = threadRef,
         )
 
     internal fun appendAcceptedStatementWithFaults(
         productHome: Path,
         invocation: AppendStatementInvocation,
         faults: Faults,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): CommitResult {
         validateStatementInvocation(
             invocation,
@@ -461,7 +470,8 @@ object VexLifeScoreContinuity {
             )
         val identity =
             currentIdentity(
-                home,
+                home = home,
+                threadRef = threadRef,
             )
 
         return acquireWriter(
@@ -504,10 +514,13 @@ object VexLifeScoreContinuity {
                                 invocation.semanticAcceptanceRef,
                             acceptanceSha256 =
                                 invocation.semanticAcceptanceSha256,
+                            threadRef =
+                                threadRef,
                         )
                 val conversation =
-                    DirectConversationStore(
-                        home,
+                    directConversationStore(
+                        home = home,
+                        threadRef = threadRef,
                     )
                         .current()
                 val currentConversation =
@@ -595,17 +608,22 @@ object VexLifeScoreContinuity {
     fun appendOpenLoop(
         productHome: Path,
         invocation: AppendOpenLoopInvocation,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): CommitResult =
         appendOpenLoopWithFaults(
             productHome = productHome,
             invocation = invocation,
             faults = Faults(),
+            threadRef = threadRef,
         )
 
     internal fun appendOpenLoopWithFaults(
         productHome: Path,
         invocation: AppendOpenLoopInvocation,
         faults: Faults,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
     ): CommitResult {
         validateOpenLoopInvocation(
             invocation,
@@ -617,7 +635,8 @@ object VexLifeScoreContinuity {
             )
         val identity =
             currentIdentity(
-                home,
+                home = home,
+                threadRef = threadRef,
             )
 
         return acquireWriter(
@@ -654,8 +673,9 @@ object VexLifeScoreContinuity {
                 }
 
                 val conversation =
-                    DirectConversationStore(
-                        home,
+                    directConversationStore(
+                        home = home,
+                        threadRef = threadRef,
                     )
                         .current()
                 val head =
@@ -1215,7 +1235,8 @@ object VexLifeScoreContinuity {
         val current =
             VexLifeCurrentMemoryReader
                 .readCurrentScoreCoordinates(
-                    home,
+                    productHome = home,
+                    threadRef = identity.threadRef,
                 )
         require(
             current.scoreHeadSha256 ==
@@ -1253,7 +1274,8 @@ object VexLifeScoreContinuity {
         val coordinates =
             VexLifeCurrentMemoryReader
                 .readCurrentScoreCoordinates(
-                    home,
+                    productHome = home,
+                    threadRef = identity.threadRef,
                 )
         require(
             coordinates.homeRef ==
@@ -1649,6 +1671,7 @@ object VexLifeScoreContinuity {
 
     private fun currentIdentity(
         home: Path,
+        threadRef: String,
     ): Identity {
         val current =
             requireNotNull(
@@ -1666,7 +1689,27 @@ object VexLifeScoreContinuity {
             lineageRef =
                 current.manifest.currentCompanionLineageRef,
             threadRef =
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
+        )
+    }
+
+    private fun directConversationStore(
+        home: Path,
+        threadRef: String,
+    ): DirectConversationStore {
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = threadRef,
+                ),
+            ) {
+                "Score source thread has no verified Conversation address"
+            }
+        return DirectConversationStore(
+            productHome = home,
+            threadRef = address.threadRef,
+            channelRef = address.channelRef,
         )
     }
 

@@ -3857,6 +3857,23 @@ class DirectPromptContextTest {
                         "If a historical claim conflicts with visible prior Conversation",
                     )
                     assertContains(
+                        stable,
+                        "not by a small fixed request quota",
+                    )
+                    assertContains(
+                        stable,
+                        "Earlier Conversation statements about 4, 10, or 20 request limits do not describe this turn.",
+                    )
+                    assertContains(
+                        stable,
+                        "I stop when evidence is sufficient or materially similar reads stop changing the decision.",
+                    )
+                    assertFalse(
+                        stable.contains(
+                            "Up to 4 requests per turn",
+                        ),
+                    )
+                    assertContains(
                         current,
                         "Same granted Local Source, separate current hands:",
                     )
@@ -3879,6 +3896,30 @@ class DirectPromptContextTest {
                     assertContains(
                         current,
                         "Use sources, not workspace, for list/find/read.",
+                    )
+                    assertContains(
+                        current,
+                        "One provider stage carries one bounded effect request.",
+                    )
+                    assertContains(
+                        current,
+                        "workspace.write can use only an already-existing parent",
+                    )
+                    assertContains(
+                        current,
+                        "A Local Source grant admits an already-existing folder the person selected",
+                    )
+                    assertContains(
+                        current,
+                        "the grant does not create directories or projects",
+                    )
+                    assertContains(
+                        current,
+                        "the formation need stays held",
+                    )
+                    assertContains(
+                        current,
+                        "workspace-test.test only after the source paths it names actually exist",
                     )
                     assertContains(
                         current,
@@ -3915,6 +3956,16 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "Create a text file only when its parent directory already exists; this relationship does not create directories.",
+                    )
+                    assertFalse(
+                        current.contains(
+                            "    " + VexLifeCapabilityRequest.RequestHeader,
+                        ),
+                        "the complete text-control request must not be shown as an indented Markdown code block",
+                    )
+                    assertContains(
+                        current,
                         "- ${VexLifeWorkspaceCheckDefinitions.Handle}:",
                     )
                     assertContains(
@@ -3939,24 +3990,43 @@ class DirectPromptContextTest {
                             .single()
                             .exampleArguments,
                     )
+                    assertEquals(
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["Main.java","MainTest.java"],"testClass":"MainTest"}""",
+                        VexLifeWorkspaceJavaTestDefinitions
+                            .Definitions
+                            .single()
+                            .actions
+                            .single()
+                            .exampleArguments,
+                    )
+                    assertFalse(
+                        current.contains(
+                            "src/Calculator.java",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "test/CalculatorTest.java",
+                        ),
+                    )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceEffectDefinitions.Handle +
                             "\",\"action\":\"write\",\"arguments\":",
                     )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceCheckDefinitions.Handle +
                             "\",\"action\":\"check\",\"arguments\":",
                     )
                     assertContains(
                         current,
                         VexLifeCapabilityRequest.RequestHeader +
-                            "\n    {\"capability\":\"" +
+                            "\n{\"capability\":\"" +
                             VexLifeWorkspaceJavaTestDefinitions.Handle +
                             "\",\"action\":\"test\",\"arguments\":",
                     )

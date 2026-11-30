@@ -10,26 +10,32 @@ import kotlin.test.assertTrue
 import vexlife.contract.VexContractJson
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.home.VexLifeProdHome
+import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeState
 
 class FileHereticModelConfigurationStoreTest {
-    private fun qualifiedRuntime(): HereticModelConfiguration.QualifiedRuntimeEvidence =
-        HereticModelConfiguration.QualifiedRuntimeEvidence(
+    private fun qualifiedRuntime(
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
+    ): HereticModelConfiguration.QualifiedRuntimeEvidence {
+        val identity =
+            model.identity
+        return HereticModelConfiguration.QualifiedRuntimeEvidence(
             runtimeReceiptRef = "receipt.vexlife-prod.heretic.test",
             runtimeState = HereticRuntimeState.Qualified,
-            modelRef = HereticProductIdentity.ModelRef,
-            modelProfileRef = HereticProductIdentity.ModelProfileRef,
-            artifactRef = HereticProductIdentity.ArtifactSetRef,
-            artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-            runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-            runtimeClass = HereticProductIdentity.RuntimeClass,
-            endpoint = HereticProductIdentity.Endpoint,
-            requestModel = HereticProductIdentity.RequestModel,
+            modelRef = model.modelRef,
+            modelProfileRef = identity.modelProfileRef,
+            artifactRef = identity.artifactSetRef,
+            artifactContentSetSha256 = identity.artifactContentSetSha256,
+            runtimeAdapterRef = identity.runtimeAdapterRef,
+            runtimeClass = identity.runtimeClass,
+            endpoint = identity.endpoint,
+            requestModel = identity.requestModel,
             qualification = HereticRuntimeQualification.qualified(),
         )
+    }
 
     @Test
     fun canonicalHomeGetsASeparateProductRuntimeBindingWithoutConfigRewrite() {
@@ -188,18 +194,19 @@ class FileHereticModelConfigurationStoreTest {
                 FileHereticModelConfigurationStore(
                     home,
                 )
-            store.selectHeretic(
+            store.selectModel(
                 fixture.manifest,
+                HereticModelCatalog.Models.Qwen27B,
             )
             store.bindQualified(
                 manifest = fixture.manifest,
-                qualifiedRuntime = qualifiedRuntime(),
+                qualifiedRuntime = qualifiedRuntime(HereticModelCatalog.Models.Qwen27B),
                 runtimeReceiptPath = HereticProductIdentity.StableRuntimeReceiptRelativePath,
             )
             val rebound =
                 store.bindQualified(
                     manifest = fixture.manifest,
-                    qualifiedRuntime = qualifiedRuntime(),
+                    qualifiedRuntime = qualifiedRuntime(HereticModelCatalog.Models.Qwen27B),
                     runtimeReceiptPath = HereticProductIdentity.ProductRuntimeReceiptRelativePath,
                 )
 
@@ -219,7 +226,7 @@ class FileHereticModelConfigurationStoreTest {
     }
 
     @Test
-    fun unsupportedPersistedModelDefaultsToCurrentRecommendedModelWithoutNeedingTheOldModel() {
+    fun unsupportedPersistedModelDefaultsToFast4BWithoutNeedingTheOldModel() {
         val parent =
             Files.createTempDirectory(
                 "vexlife-prod-model-selection-convergence-",
@@ -276,7 +283,7 @@ class FileHereticModelConfigurationStoreTest {
             )
             assertTrue(transition.writePerformed)
             assertEquals(
-                vexlife.model.heretic.HereticModelCatalog.Models.Qwen27B,
+                vexlife.model.heretic.HereticModelCatalog.Models.Qwen4B,
                 HereticModelConfiguration.selected(
                     transition.value,
                 ),
@@ -375,7 +382,7 @@ class FileHereticModelConfigurationStoreTest {
             val store = FileHereticModelConfigurationStore(home)
             store.selectHeretic(fixture.manifest)
             store.bindQualified(manifest = fixture.manifest, qualifiedRuntime = qualifiedRuntime())
-            assertEquals(vexlife.model.heretic.HereticModelCatalog.Models.Qwen27B, store.selectedModel(fixture.manifest))
+            assertEquals(HereticModelCatalog.FirstRunDefault, store.selectedModel(fixture.manifest))
 
             val nine = vexlife.model.heretic.HereticModelCatalog.Models.Qwen9B
             val switched = store.selectModel(fixture.manifest, nine)
@@ -384,7 +391,7 @@ class FileHereticModelConfigurationStoreTest {
             assertEquals(nine, store.selectedModel(fixture.manifest))
             assertEquals(FileHereticModelConfigurationStore.TransitionState.AlreadySelectedPending, store.selectModel(fixture.manifest, nine).state)
 
-            // The 27B runtime that was serving this Home cannot bind it now that it chose 9B.
+            // The original 4B first-run runtime cannot bind after the Home explicitly chooses 9B.
             assertFailsWith<IllegalArgumentException> {
                 store.bindQualified(manifest = fixture.manifest, qualifiedRuntime = qualifiedRuntime())
             }

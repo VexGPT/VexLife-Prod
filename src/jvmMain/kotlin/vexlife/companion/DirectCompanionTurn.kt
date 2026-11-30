@@ -21,6 +21,7 @@ import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.reach.VexLifeSelfContext
 import vexlife.conversation.DirectConversationStore
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.context.VexLifeContextProfile
 import vexlife.filesystem.VexOwnedPath
 import vexlife.foundational.VexLifeFoundationalField
@@ -29,7 +30,11 @@ import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.continuity.VexLifeContextRevisit
 import vexlife.continuity.DirectConversationContextProjection
 import vexlife.continuity.VexLifeContinuitySourceLocator
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
+import vexlife.continuity.VexLifeFederatedConversationSourceProjection
 import vexlife.continuity.VexLifeWorkingContinuityOwner
+import vexlife.continuity.VexLifeWorkingContinuity
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryHotPath
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryReader
@@ -117,6 +122,13 @@ object DirectCompanionTurn {
          * every provider stage in this turn; a later profile edit belongs to the next Send.
          */
         val contextProfile: VexLifeContextProfile.Effective? = null,
+        /**
+         * Product-selected direct Conversation address frozen when this Send is accepted.
+         *
+         * This is not human REQUEST content. null preserves legacy/test construction where the turn
+         * resolves its address through the execution Hooks.
+         */
+        val conversationAddress: VexLifeConversationSelection.Address? = null,
     ) {
         init {
             requireRef(
@@ -296,9 +308,9 @@ object DirectCompanionTurn {
             "Partner text-turn stage does not admit source-return or capability control yet",
         )
 
-    private class CapabilityRequestLimitException :
+    private class CapabilityRequestHeldByResourceHeadroomException :
         IllegalStateException(
-            "Vex requested a capability again after this turn's requests were used up",
+            "capability reach is held after this turn exhausted its real exchange headroom",
         )
 
     private class CapabilityProviderBridgeHeldException :
@@ -311,7 +323,7 @@ object DirectCompanionTurn {
     ) {
         ADMITTED("admitted"),
         HELD_BY_TURN_POLICY("held_by_turn_policy"),
-        REQUEST_BUDGET_EXHAUSTED("exhausted"),
+        HELD_RESOURCE_HEADROOM("held_resource_headroom"),
         HELD_PROVIDER_BRIDGE("held_provider_bridge"),
     }
 
@@ -513,6 +525,11 @@ object DirectCompanionTurn {
     internal data class Hooks(
         val transport: DirectCompanionConnection.Transport =
             DirectCompanionConnection.SystemTransport,
+        val conversationAddress: (
+            productHome: Path,
+        ) -> VexLifeConversationSelection.Address = {
+            VexLifeConversationSelection.LegacyDirect
+        },
         val now: () -> Instant = {
             Instant.now()
         },
@@ -552,6 +569,27 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        val conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        val currentConversationMemoryContext: ((
+            productHome: Path,
+            threadRef: String,
+        ) -> VexLifeMemoryContract.Context)? = null,
+        val conversationMemoryContextAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeMemoryContract.Context)? = null,
+        val federatedContinuitySourceBackendProvider:
+            VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
+        val federatedContinuitySourceThreadAdmission:
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission =
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                true
+            },
         val currentWorkspaceEffectGrants: (
             productHome: Path,
         ) -> List<VexLifeWorkspaceEffectsFamily.Grant> = {
@@ -667,12 +705,15 @@ object DirectCompanionTurn {
         val result: Result,
         val turnRef: String,
         val workingContinuity: DirectWorkingContinuity.Prepared,
+        val workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
     )
 
     private data class ContinuityPromptSelection(
         val materialization: DirectPromptContext.Materialization,
         val memoryContext: VexLifeMemoryContract.Context,
         val promptResidentMemoryStatementRefs: Set<String>,
+        val federatedConversationSourceProjection:
+            VexLifeFederatedConversationSourceProjection.Projection?,
         val workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant>,
         val workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant>,
         val workspaceCheckRuntimeRef: String?,
@@ -742,6 +783,13 @@ object DirectCompanionTurn {
         capabilityOwners: VexLifeCapabilityBridge.OwnerBindings =
             VexLifeCapabilityBridge.OwnerBindings(),
         continuitySourceLocatorBackend: VexLifeContinuitySourceLocator.Backend? = null,
+        federatedContinuitySourceBackendProvider:
+            VexLifeFederatedContinuitySourceLocator.BackendProvider? = null,
+        federatedContinuitySourceThreadAdmission:
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission =
+            VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                true
+            },
         conversationAttemptIndex: DirectConversationAttemptIndex? = null,
         memoryHotPath: VexLifeCurrentMemoryHotPath? = null,
     ): Result =
@@ -828,6 +876,10 @@ object DirectCompanionTurn {
                         continuitySourceLocatorBackend != null,
                     continuitySourceLocatorBackend =
                         continuitySourceLocatorBackend,
+                    federatedContinuitySourceBackendProvider =
+                        federatedContinuitySourceBackendProvider,
+                    federatedContinuitySourceThreadAdmission =
+                        federatedContinuitySourceThreadAdmission,
                     conversationAttemptIndex =
                         conversationAttemptIndex,
                 ),
@@ -874,9 +926,17 @@ object DirectCompanionTurn {
                 }
                 .normalize()
 
+        val conversationAddress =
+            intent.conversationAddress
+                ?: hooks.conversationAddress(
+                    productHome,
+                )
         val identity =
             turnIdentity(
-                intent.idempotencyKey,
+                idempotencyKey =
+                    intent.idempotencyKey,
+                address =
+                    conversationAddress,
             )
         val conversation =
             hooks.conversationAttemptIndex
@@ -885,14 +945,24 @@ object DirectCompanionTurn {
                     DirectConversationStore(
                         productHome = productHome,
                         attemptIndex = attemptIndex,
+                        threadRef =
+                            conversationAddress.threadRef,
+                        channelRef =
+                            conversationAddress.channelRef,
                     )
                 }
                 ?: DirectConversationStore(
                     productHome = productHome,
+                    threadRef =
+                        conversationAddress.threadRef,
+                    channelRef =
+                        conversationAddress.channelRef,
                 )
         val contextStore =
             DirectTurnContextStore(
-                productHome,
+                productHome = productHome,
+                threadRef =
+                    conversationAddress.threadRef,
             )
 
         return try {
@@ -1024,6 +1094,15 @@ object DirectCompanionTurn {
                             lineageRef = request.companionLineageRef,
                             threadRef = request.threadRef,
                         )
+                    val workingCycleRecovery =
+                        resolveCycleRecovery(
+                            productHome = productHome,
+                            conversationStore = conversation,
+                            prior = prior,
+                            currentRequest = request,
+                            workingFocusObservation =
+                                workingFocusObservation,
+                        )
                     emitProgress(
                         hooks.progressObserver,
                         Progress(
@@ -1042,6 +1121,8 @@ object DirectCompanionTurn {
                                 currentRequest = request,
                                 workingContinuityContext =
                                     workingSuccessorContext,
+                                workingCycleRecovery =
+                                    workingCycleRecovery,
                                 workingFocusObservation =
                                     workingFocusObservation,
                                 browserContext = intent.browserContext,
@@ -1056,6 +1137,8 @@ object DirectCompanionTurn {
                                 currentRequest = request,
                                 workingContinuityContext =
                                     workingSuccessorContext,
+                                workingCycleRecovery =
+                                    workingCycleRecovery,
                                 workingFocusObservation =
                                     workingFocusObservation,
                                 browserContext = intent.browserContext,
@@ -1215,6 +1298,8 @@ object DirectCompanionTurn {
                             ),
                         turnRef = request.turnRef,
                         workingContinuity = workingContinuity,
+                        workingCycleRecovery =
+                            workingCycleRecovery,
                     )
                 } catch (
                     error: Throwable,
@@ -1314,6 +1399,13 @@ object DirectCompanionTurn {
                         completed.workingContinuity,
                         hooks.now(),
                     )
+                    DirectWorkingContinuity.clearCurrentCycleAfterCompletedTurn(
+                        productHome = productHome,
+                        turnRef = completed.turnRef,
+                        prepared = completed.workingContinuity,
+                        consumedRecoveryOrNull =
+                            completed.workingCycleRecovery,
+                    )
                     VexLogger.record(
                         VexLogger.Fact.WorkingContinuityCommitted,
                         mapOf("turnRef" to completed.turnRef, "plan" to plan),
@@ -1345,12 +1437,225 @@ object DirectCompanionTurn {
         }
     }
 
+    private fun currentMemoryContextForThread(
+        hooks: Hooks,
+        productHome: Path,
+        threadRef: String,
+    ): VexLifeMemoryContract.Context =
+        hooks.currentConversationMemoryContext
+            ?.invoke(
+                productHome,
+                threadRef,
+            )
+            ?: if (
+                threadRef ==
+                    DirectConversationIdentity.ThreadRef
+            ) {
+                hooks.currentMemoryContext(
+                    productHome,
+                )
+            } else {
+                VexLifeCurrentMemoryReader.readCurrent(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                )
+            }
+
+    private fun memoryContextAtCapForThread(
+        hooks: Hooks,
+        productHome: Path,
+        threadRef: String,
+        memoryTokenCap: Int,
+    ): VexLifeMemoryContract.Context =
+        hooks.conversationMemoryContextAtCap
+            ?.invoke(
+                productHome,
+                threadRef,
+                memoryTokenCap,
+            )
+            ?: if (
+                threadRef ==
+                    DirectConversationIdentity.ThreadRef
+            ) {
+                hooks.memoryContextAtCap(
+                    productHome,
+                    memoryTokenCap,
+                )
+            } else {
+                VexLifeCurrentMemoryReader.readCurrent(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                    memoryTokenCap = memoryTokenCap,
+                )
+            }
+
+    private fun conversationMemorySelectionForThread(
+        hooks: Hooks,
+        threadRef: String,
+    ): ((
+        productHome: Path,
+        threadRef: String,
+        memoryTokenCap: Int,
+    ) -> VexLifeConversationMemoryProviderSelection.Selection)? {
+        hooks.conversationMemoryProviderSelectionAtCap
+            ?.let {
+                return it
+            }
+        if (
+            threadRef ==
+                DirectConversationIdentity.ThreadRef
+        ) {
+            return null
+        }
+        return {
+            productHome,
+            requestedThreadRef,
+            memoryTokenCap,
+            ->
+            require(
+                requestedThreadRef ==
+                    threadRef
+            ) {
+                "Conversation Memory selection requested another thread during one direct turn"
+            }
+            VexLifeConversationMemoryProviderSelection.read(
+                productHome = productHome,
+                receivingThreadRef = requestedThreadRef,
+                memoryTokenCap = memoryTokenCap,
+            )
+        }
+    }
+
+    private fun currentThreadMemoryProviderSelectionForThread(
+        hooks: Hooks,
+        threadRef: String,
+    ): (
+        productHome: Path,
+        memoryTokenCap: Int,
+    ) -> VexLifeCurrentMemoryProviderSelection.Selection =
+        if (
+            threadRef ==
+                DirectConversationIdentity.ThreadRef &&
+            hooks.memoryProviderSelectionAtCap !=
+                null
+        ) {
+            requireNotNull(
+                hooks.memoryProviderSelectionAtCap,
+            )
+        } else {
+            {
+                productHome,
+                memoryTokenCap,
+                ->
+                VexLifeCurrentMemoryProviderSelection.read(
+                    productHome = productHome,
+                    memoryTokenCap = memoryTokenCap,
+                    threadRef = threadRef,
+                )
+            }
+        }
+
+    private fun prepareFederatedConversationSource(
+        productHome: Path,
+        currentRequest: DirectConversationStore.Event,
+        ordinaryPrompt: ContinuityPromptSelection,
+        conversationContextPreparation: DirectConversationContextProjection.Prepared?,
+        hooks: Hooks,
+    ): VexLifeFederatedConversationSourceProjection.Projection? {
+        val backendProvider =
+            hooks.federatedContinuitySourceBackendProvider
+                ?: return null
+        DirectConversationContextProjection.cueOrNull(
+            currentRequest.content,
+        )
+            ?: return null
+        val queryTerms =
+            DirectConversationContextProjection.queryTerms(
+                currentRequest.content,
+            )
+        if (
+            queryTerms.isEmpty()
+        ) {
+            return null
+        }
+        val remainingAfterOrdinary =
+            ordinaryPrompt.materialization.receipt.inputTokenBudget -
+                ordinaryPrompt.materialization.receipt.providerMaterializedInputTokenEstimate
+        require(
+            remainingAfterOrdinary >=
+                0
+        ) {
+            "ordinary direct prompt exceeded its admitted input budget before federated source preparation"
+        }
+        val sameThreadHistoricalTokens =
+            conversationContextPreparation
+                ?.let {
+                    prepared ->
+                    DirectConversationContextProjection.project(
+                        prepared = prepared,
+                        availableTokens =
+                            remainingAfterOrdinary,
+                    )
+                        .estimatedSystemMessageTokens
+                }
+                ?: 0
+        val availableTokens =
+            minOf(
+                VexLifeContextRevisit.MaximumTokens,
+                maxOf(
+                    0,
+                    remainingAfterOrdinary -
+                        sameThreadHistoricalTokens,
+                ),
+            )
+        val speakerScope =
+            when (
+                DirectConversationContextProjection.speakerScope(
+                    currentRequest.content,
+                )
+            ) {
+                DirectConversationSourceReturn.HumanSpeaker ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.HUMAN
+
+                DirectConversationSourceReturn.VexSpeaker ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.VEX
+
+                else ->
+                    VexLifeContinuitySourceLocator.SpeakerScope.ANY
+            }
+        val result =
+            VexLifeFederatedContinuitySourceLocator.locate(
+                productHome = productHome,
+                request =
+                    VexLifeFederatedContinuitySourceLocator.Request(
+                        queryTerms =
+                            queryTerms,
+                        speakerScope =
+                            speakerScope,
+                        excludedThreadRefs =
+                            setOf(
+                                currentRequest.threadRef,
+                            ),
+                    ),
+                backendProvider =
+                    backendProvider,
+                threadAdmission =
+                    hooks.federatedContinuitySourceThreadAdmission,
+            )
+        return VexLifeFederatedConversationSourceProjection.project(
+            result = result,
+            availableTokens =
+                availableTokens,
+        )
+    }
+
     private fun performProviderTurn(
         conversationOwner: DirectConversationStore.Locked,
         productHome: Path,
         setup: VexLifeProdRuntimeSession.Foundation,
         currentRequest: DirectConversationStore.Event,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
         browserContext: DirectPromptContext.BrowserContext?,
         personContext: DirectPromptContext.PersonContext?,
@@ -1358,8 +1663,10 @@ object DirectCompanionTurn {
         hooks: Hooks,
     ): FinalProviderTurn {
         val initialMemoryAvailability =
-            hooks.currentMemoryContext(
-                productHome,
+            currentMemoryContextForThread(
+                hooks = hooks,
+                productHome = productHome,
+                threadRef = currentRequest.threadRef,
             )
         val initialWorkspaceEffectGrants =
             hooks.currentWorkspaceEffectGrants(
@@ -1410,8 +1717,10 @@ object DirectCompanionTurn {
             expected = workingContinuityContext,
         )
         val currentInitialMemoryAvailability =
-            hooks.currentMemoryContext(
-                productHome,
+            currentMemoryContextForThread(
+                hooks = hooks,
+                productHome = productHome,
+                threadRef = currentRequest.threadRef,
             )
                 .also {
                     current ->
@@ -1430,6 +1739,8 @@ object DirectCompanionTurn {
             sourceReturnProtocolEnabled: Boolean,
             sourceReturnDiscovery: DirectConversationSourceReturn.Discovery? = null,
             conversationContextPreparation: DirectConversationContextProjection.Prepared? = null,
+            federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+                null,
         ): ContinuityPromptSelection =
             materializeContinuityPrompt(
                 conversationOwner = conversationOwner,
@@ -1438,12 +1749,30 @@ object DirectCompanionTurn {
                 currentRequest = currentRequest,
                 memoryAvailability =
                     currentInitialMemoryAvailability,
-                memoryContextAtCap =
-                    hooks.memoryContextAtCap,
+                memoryContextAtCap = {
+                    home,
+                    cap,
+                    ->
+                    memoryContextAtCapForThread(
+                        hooks = hooks,
+                        productHome = home,
+                        threadRef = currentRequest.threadRef,
+                        memoryTokenCap = cap,
+                    )
+                },
                 memoryProviderSelectionAtCap =
                     hooks.memoryProviderSelectionAtCap,
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemorySelectionForThread(
+                        hooks = hooks,
+                        threadRef = currentRequest.threadRef,
+                    ),
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 workingContinuityContext =
                     workingContinuityContext,
+                workingCycleRecovery =
+                    workingCycleRecovery,
                 workingFocusObservation =
                     workingFocusObservation,
                 browserContext = browserContext,
@@ -1497,18 +1826,30 @@ object DirectCompanionTurn {
                         hooks.continuitySourceLocatorBackend,
                     sourceLifecycle = {
                         conversationRecallSourceLifecycle(
-                            productHome,
+                            productHome = productHome,
+                            threadRef = currentRequest.threadRef,
                         )
                     },
                 )
             } else {
                 null
             }
+        val federatedConversationSourceProjection =
+            prepareFederatedConversationSource(
+                productHome = productHome,
+                currentRequest = currentRequest,
+                ordinaryPrompt = ordinaryInitialPrompt,
+                conversationContextPreparation =
+                    conversationContextPreparation,
+                hooks = hooks,
+            )
         val initialSourceReturnProtocolEnabled =
             ordinarySourceReturnProtocolEnabled
         val initialPrompt =
             if (
                 conversationContextPreparation ==
+                    null &&
+                federatedConversationSourceProjection ==
                     null
             ) {
                 ordinaryInitialPrompt
@@ -1518,6 +1859,8 @@ object DirectCompanionTurn {
                         initialSourceReturnProtocolEnabled,
                     conversationContextPreparation =
                         conversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        federatedConversationSourceProjection,
                 )
             }
         val initialWorkingContinuity =
@@ -1539,8 +1882,10 @@ object DirectCompanionTurn {
                 conversationOwner.immediatePriorCompletedTurn(),
             currentRequest = currentRequest,
             memoryAvailability =
-                hooks.currentMemoryContext(
-                    productHome,
+                currentMemoryContextForThread(
+                    hooks = hooks,
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
                     .also {
                         current ->
@@ -1551,12 +1896,28 @@ object DirectCompanionTurn {
                             "VexLife Memory availability changed at the initial provider boundary"
                         }
                     },
-            memoryContextAtCap =
-                hooks.memoryContextAtCap,
+            memoryContextAtCap = {
+                home,
+                cap,
+                ->
+                memoryContextAtCapForThread(
+                    hooks = hooks,
+                    productHome = home,
+                    threadRef = currentRequest.threadRef,
+                    memoryTokenCap = cap,
+                )
+            },
             memoryProviderSelectionAtCap =
                 hooks.memoryProviderSelectionAtCap,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemorySelectionForThread(
+                    hooks = hooks,
+                    threadRef = currentRequest.threadRef,
+                ),
             workingContinuityContext =
                 workingContinuityContext,
+            workingCycleRecovery =
+                workingCycleRecovery,
             workingFocusObservation =
                 workingFocusObservation,
             browserContext = browserContext,
@@ -1566,6 +1927,8 @@ object DirectCompanionTurn {
                 initialSourceReturnProtocolEnabled,
             conversationContextPreparation =
                 conversationContextPreparation,
+            federatedConversationSourceProjection =
+                initialPrompt.federatedConversationSourceProjection,
             foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
             capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -1651,7 +2014,8 @@ object DirectCompanionTurn {
                     (receipt.selectedConversationEventRefs +
                             listOfNotNull(receipt.successorPriorResponseEventRef) +
                             receipt.conversationContextProjectionSourceEventRefs +
-                            receipt.sourceReturnSourceEventRefs)
+                            receipt.sourceReturnSourceEventRefs +
+                            receipt.federatedConversationSourceEventRefs)
                         .toSet()
                 },
                 promptResidentStatementRefs = {
@@ -1825,7 +2189,8 @@ object DirectCompanionTurn {
                 readConversationLifecycle = {
                     VexLifeCurrentMemoryReader
                         .readConversationRecallMembrane(
-                            productHome,
+                            productHome = productHome,
+                            threadRef = currentRequest.threadRef,
                         )
                         .let {
                             membrane ->
@@ -1877,12 +2242,15 @@ object DirectCompanionTurn {
                     !capabilityProviderBridgeQualified ->
                         CapabilityRequestAdmission.HELD_PROVIDER_BRIDGE
 
-                    exchanges.size <=
-                        VexLifeCapabilityBridge.MaximumRequestsPerTurn ->
-                        CapabilityRequestAdmission.ADMITTED
+                    exchanges
+                        .lastOrNull()
+                        ?.entry
+                        ?.state ==
+                        VexLifeCapabilityBridge.ResultState.HELD_TOKEN_BUDGET ->
+                        CapabilityRequestAdmission.HELD_RESOURCE_HEADROOM
 
                     else ->
-                        CapabilityRequestAdmission.REQUEST_BUDGET_EXHAUSTED
+                        CapabilityRequestAdmission.ADMITTED
                 }
             DirectWorkingFocus.requireCurrent(
                 productHome = productHome,
@@ -1905,7 +2273,11 @@ object DirectCompanionTurn {
                     capabilityRequestAdmission =
                         capabilityRequestAdmission,
                     capabilityOffer =
-                        if (providerNativeTools) {
+                        if (
+                            providerNativeTools &&
+                            capabilityRequestAdmission ==
+                            CapabilityRequestAdmission.ADMITTED
+                        ) {
                             offeredCapabilities(
                                 base.materialization.receipt.capabilityFrameSnapshot,
                             )
@@ -1913,6 +2285,46 @@ object DirectCompanionTurn {
                             emptyList()
                         },
                 )
+            if (
+                exchanges.isNotEmpty()
+            ) {
+                val nextMove =
+                    when {
+                        stage.capabilityRequest !=
+                            null ->
+                            VexLifeWorkingContinuity.CycleNextMove.REACH
+
+                        stage.sourceReturnRequest !=
+                            null ->
+                            VexLifeWorkingContinuity.CycleNextMove.SOURCE_RETURN
+
+                        else ->
+                            VexLifeWorkingContinuity.CycleNextMove.FINAL_ANSWER
+                    }
+                DirectWorkingContinuity.checkpointCapabilityCycle(
+                    productHome = productHome,
+                    currentRequest = currentRequest,
+                    workingFocusObservation =
+                        workingFocusObservation,
+                    capabilityEntry =
+                        exchanges.last().entry,
+                    phase =
+                        VexLifeWorkingContinuity.CyclePhase.INTEGRATED,
+                    nextMoveOrNull = nextMove,
+                    nextControlSha256OrNull =
+                        if (
+                            nextMove ==
+                                VexLifeWorkingContinuity.CycleNextMove.FINAL_ANSWER
+                        ) {
+                            null
+                        } else {
+                            sha256(
+                                stage.inference.content,
+                            )
+                        },
+                    formedAt = hooks.now(),
+                )
+            }
             hooks.cancellation?.checkpoint()
 
             providerRequests +=
@@ -1962,16 +2374,15 @@ object DirectCompanionTurn {
                         ownerBindings = hooks.capabilityOwners,
                         estimateTokens = DirectPromptContext::estimatedMessageTokens,
                     )
-                hooks.cancellation?.checkpoint()
                 turnSources
                     .conversationLifecycleBindingRefOrNull()
                     ?.let {
                         expectedLifecycleBinding ->
                         val currentLifecycleBinding =
-                            VexLifeCurrentMemoryReader
-                                .readConversationRecallMembrane(
-                                    productHome,
-                                )
+                            conversationRecallSourceLifecycle(
+                                productHome = productHome,
+                                threadRef = currentRequest.threadRef,
+                            )
                                 .bindingRef
                         require(
                             currentLifecycleBinding ==
@@ -1981,6 +2392,28 @@ object DirectCompanionTurn {
                         }
                     }
                 exchanges += exchange
+                DirectWorkingContinuity.checkpointCapabilityCycle(
+                    productHome = productHome,
+                    currentRequest = currentRequest,
+                    workingFocusObservation =
+                        workingFocusObservation,
+                    capabilityEntry = exchange.entry,
+                    phase =
+                        VexLifeWorkingContinuity.CyclePhase.AWAITING_INTEGRATION,
+                    recoveredPriorFingerprintOrNull =
+                        if (
+                            exchange.entry.requestNumber ==
+                                1
+                        ) {
+                            workingCycleRecovery
+                                ?.cycle
+                                ?.semanticFingerprint
+                        } else {
+                            null
+                        },
+                    formedAt = hooks.now(),
+                )
+                hooks.cancellation?.checkpoint()
                 emitProgress(hooks.progressObserver, Progress(phase = ProgressPhase.Reached, reach = exchange.use))
 
                 stageRuntimeEvidence = sameRuntime()
@@ -1992,14 +2425,34 @@ object DirectCompanionTurn {
                     prior = conversationOwner.immediatePriorCompletedTurn(),
                     currentRequest = currentRequest,
                     memoryAvailability =
-                        hooks.currentMemoryContext(productHome).also { current ->
+                        currentMemoryContextForThread(
+                            hooks = hooks,
+                            productHome = productHome,
+                            threadRef = currentRequest.threadRef,
+                        ).also { current ->
                             require(current == baseMemoryAvailability) {
                                 "VexLife Memory availability changed between provider stages of one turn"
                             }
                         },
-                    memoryContextAtCap = hooks.memoryContextAtCap,
+                    memoryContextAtCap = {
+                    home,
+                    cap,
+                    ->
+                    memoryContextAtCapForThread(
+                        hooks = hooks,
+                        productHome = home,
+                        threadRef = currentRequest.threadRef,
+                        memoryTokenCap = cap,
+                    )
+                },
                     memoryProviderSelectionAtCap = hooks.memoryProviderSelectionAtCap,
+                    conversationMemoryProviderSelectionAtCap =
+                        conversationMemorySelectionForThread(
+                            hooks = hooks,
+                            threadRef = currentRequest.threadRef,
+                        ),
                     workingContinuityContext = workingContinuityContext,
+                    workingCycleRecovery = workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
                     browserContext = browserContext,
                     personContext = personContext,
@@ -2008,6 +2461,8 @@ object DirectCompanionTurn {
                     sourceReturnDiscovery = baseDiscovery,
                     conversationContextPreparation =
                         baseConversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        base.federatedConversationSourceProjection,
                     foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -2034,8 +2489,9 @@ object DirectCompanionTurn {
             }
 
             val sourceReturnLifecycle =
-                VexLifeCurrentMemoryReader.readConversationRecallMembrane(
-                    productHome,
+                conversationRecallSourceLifecycle(
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
             val excludedSourceRefs =
                 buildSet {
@@ -2066,8 +2522,10 @@ object DirectCompanionTurn {
                 )
 
             val finalMemoryAvailability =
-                hooks.currentMemoryContext(
-                    productHome,
+                currentMemoryContextForThread(
+                    hooks = hooks,
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
             // Source return is a later provider stage of this same human turn, not a fresh
             // runtime-lifecycle boundary. A runtime that disappeared or was replaced ends this turn
@@ -2082,8 +2540,10 @@ object DirectCompanionTurn {
                 expected = workingContinuityContext,
             )
             val currentFinalMemoryAvailability =
-                hooks.currentMemoryContext(
-                    productHome,
+                currentMemoryContextForThread(
+                    hooks = hooks,
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
                     .also {
                         current ->
@@ -2102,12 +2562,28 @@ object DirectCompanionTurn {
                     currentRequest = currentRequest,
                     memoryAvailability =
                         currentFinalMemoryAvailability,
-                    memoryContextAtCap =
-                        hooks.memoryContextAtCap,
+                    memoryContextAtCap = {
+                        home,
+                        cap,
+                        ->
+                        memoryContextAtCapForThread(
+                            hooks = hooks,
+                            productHome = home,
+                            threadRef = currentRequest.threadRef,
+                            memoryTokenCap = cap,
+                        )
+                    },
                     memoryProviderSelectionAtCap =
                         hooks.memoryProviderSelectionAtCap,
+                    conversationMemoryProviderSelectionAtCap =
+                        conversationMemorySelectionForThread(
+                            hooks = hooks,
+                            threadRef = currentRequest.threadRef,
+                        ),
                     workingContinuityContext =
                         workingContinuityContext,
+                    workingCycleRecovery =
+                        workingCycleRecovery,
                     workingFocusObservation =
                         workingFocusObservation,
                     browserContext = browserContext,
@@ -2117,6 +2593,8 @@ object DirectCompanionTurn {
                     sourceReturnDiscovery = discovery,
                     conversationContextPreparation =
                         baseConversationContextPreparation,
+                    federatedConversationSourceProjection =
+                        base.federatedConversationSourceProjection,
                     foundationalField = hooks.currentFoundationalField(),
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -2158,8 +2636,10 @@ object DirectCompanionTurn {
                     conversationOwner.immediatePriorCompletedTurn(),
                 currentRequest = currentRequest,
                 memoryAvailability =
-                    hooks.currentMemoryContext(
-                        productHome,
+                    currentMemoryContextForThread(
+                        hooks = hooks,
+                        productHome = productHome,
+                        threadRef = currentRequest.threadRef,
                     )
                         .also {
                             current ->
@@ -2170,12 +2650,28 @@ object DirectCompanionTurn {
                                 "VexLife Memory availability changed at the final source-return provider boundary"
                             }
                         },
-                memoryContextAtCap =
-                    hooks.memoryContextAtCap,
+                memoryContextAtCap = {
+                    home,
+                    cap,
+                    ->
+                    memoryContextAtCapForThread(
+                        hooks = hooks,
+                        productHome = home,
+                        threadRef = currentRequest.threadRef,
+                        memoryTokenCap = cap,
+                    )
+                },
                 memoryProviderSelectionAtCap =
                     hooks.memoryProviderSelectionAtCap,
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemorySelectionForThread(
+                        hooks = hooks,
+                        threadRef = currentRequest.threadRef,
+                    ),
                 workingContinuityContext =
                     workingContinuityContext,
+                workingCycleRecovery =
+                    workingCycleRecovery,
                 workingFocusObservation =
                     workingFocusObservation,
                 browserContext = browserContext,
@@ -2185,6 +2681,8 @@ object DirectCompanionTurn {
                 sourceReturnDiscovery = discovery,
                 conversationContextPreparation =
                     baseConversationContextPreparation,
+                federatedConversationSourceProjection =
+                    finalPrompt.federatedConversationSourceProjection,
                 foundationalField = hooks.currentFoundationalField(),
                 contextProfile = contextProfile,
                 capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
@@ -2244,6 +2742,7 @@ object DirectCompanionTurn {
         productHome: Path,
         currentRequest: DirectConversationStore.Event,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
         browserContext: DirectPromptContext.BrowserContext?,
         personContext: DirectPromptContext.PersonContext?,
@@ -2252,8 +2751,10 @@ object DirectCompanionTurn {
         hooks: Hooks,
     ): FinalProviderTurn {
         val initialMemoryAvailability =
-            hooks.currentMemoryContext(
-                productHome,
+            currentMemoryContextForThread(
+                hooks = hooks,
+                productHome = productHome,
+                threadRef = currentRequest.threadRef,
             )
         val initialPrior =
             conversationOwner.immediatePriorCompletedTurn()
@@ -2264,8 +2765,10 @@ object DirectCompanionTurn {
             expected = workingContinuityContext,
         )
         val currentMemoryAvailability =
-            hooks.currentMemoryContext(
-                productHome,
+            currentMemoryContextForThread(
+                hooks = hooks,
+                productHome = productHome,
+                threadRef = currentRequest.threadRef,
             )
                 .also {
                     current ->
@@ -2284,9 +2787,28 @@ object DirectCompanionTurn {
                 prior = initialPrior,
                 currentRequest = currentRequest,
                 memoryAvailability = currentMemoryAvailability,
-                memoryContextAtCap = hooks.memoryContextAtCap,
-                memoryProviderSelectionAtCap = hooks.memoryProviderSelectionAtCap,
+                memoryContextAtCap = {
+                    home,
+                    cap,
+                    ->
+                    memoryContextAtCapForThread(
+                        hooks = hooks,
+                        productHome = home,
+                        threadRef = currentRequest.threadRef,
+                        memoryTokenCap = cap,
+                    )
+                },
+                memoryProviderSelectionAtCap =
+                    currentThreadMemoryProviderSelectionForThread(
+                        hooks = hooks,
+                        threadRef = currentRequest.threadRef,
+                    ),
+                conversationMemoryProviderSelectionAtCap =
+                    null,
+                federatedConversationSourceProjection =
+                    null,
                 workingContinuityContext = workingContinuityContext,
+                workingCycleRecovery = workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
                 browserContext = browserContext,
                 personContext = personContext,
@@ -2316,8 +2838,10 @@ object DirectCompanionTurn {
             prior = conversationOwner.immediatePriorCompletedTurn(),
             currentRequest = currentRequest,
             memoryAvailability =
-                hooks.currentMemoryContext(
-                    productHome,
+                currentMemoryContextForThread(
+                    hooks = hooks,
+                    productHome = productHome,
+                    threadRef = currentRequest.threadRef,
                 )
                     .also {
                         current ->
@@ -2328,9 +2852,28 @@ object DirectCompanionTurn {
                             "VexLife Memory availability changed at the Partner provider boundary"
                         }
                     },
-            memoryContextAtCap = hooks.memoryContextAtCap,
-            memoryProviderSelectionAtCap = hooks.memoryProviderSelectionAtCap,
+            memoryContextAtCap = {
+                    home,
+                    cap,
+                    ->
+                    memoryContextAtCapForThread(
+                        hooks = hooks,
+                        productHome = home,
+                        threadRef = currentRequest.threadRef,
+                        memoryTokenCap = cap,
+                    )
+                },
+            memoryProviderSelectionAtCap =
+                currentThreadMemoryProviderSelectionForThread(
+                    hooks = hooks,
+                    threadRef = currentRequest.threadRef,
+                ),
+            conversationMemoryProviderSelectionAtCap =
+                null,
+            federatedConversationSourceProjection =
+                null,
             workingContinuityContext = workingContinuityContext,
+            workingCycleRecovery = workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
             browserContext = browserContext,
             personContext = personContext,
@@ -2477,7 +3020,17 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)?,
+        conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? =
+            null,
         workingFocusObservation: DirectWorkingFocus.Observation,
         browserContext: DirectPromptContext.BrowserContext?,
         personContext: DirectPromptContext.PersonContext?,
@@ -2508,6 +3061,9 @@ object DirectCompanionTurn {
         var selectedMemoryAtCap: VexLifeMemoryContract.Context? =
             null
         var selectedMemoryProviderSelection: VexLifeCurrentMemoryProviderSelection.Selection? =
+            null
+        var selectedConversationMemoryProviderSelection:
+            VexLifeConversationMemoryProviderSelection.Selection? =
             null
         val requestArtifactManifest =
             requestArtifactManifest(
@@ -2543,6 +3099,10 @@ object DirectCompanionTurn {
                 },
                 memoryProviderSelectionAtCap =
                     memoryProviderSelectionAtCap
+                        ?.takeIf {
+                            conversationMemoryProviderSelectionAtCap ==
+                                null
+                        }
                         ?.let {
                             select ->
                             {
@@ -2557,7 +3117,28 @@ object DirectCompanionTurn {
                                     }
                             }
                         },
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemoryProviderSelectionAtCap
+                        ?.let {
+                            select ->
+                            {
+                                memoryTokenCap ->
+                                select(
+                                    productHome,
+                                    currentRequest.threadRef,
+                                    memoryTokenCap,
+                                )
+                                    .also {
+                                        selectedConversationMemoryProviderSelection =
+                                            it
+                                    }
+                            }
+                        },
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 workingContinuityContext = workingContinuityContext,
+                workingCycleRecovery =
+                    workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
                 browserContext = browserContext,
                 personContext = personContext,
@@ -2582,8 +3163,11 @@ object DirectCompanionTurn {
                 maximumMemoryTokens = maximumMemoryTokens,
             )
         val selectedMemory =
-            selectedMemoryProviderSelection
+            selectedConversationMemoryProviderSelection
+                ?.receivingThreadSelection
                 ?.dailyContext
+                ?: selectedMemoryProviderSelection
+                    ?.dailyContext
                 ?: selectedMemoryAtCap
                 ?: memoryAvailability
         require(
@@ -2613,12 +3197,33 @@ object DirectCompanionTurn {
                     ?.forEach {
                         add(it)
                     }
+                selectedConversationMemoryProviderSelection
+                    ?.receivingThreadSelection
+                    ?.currentAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
+                selectedConversationMemoryProviderSelection
+                    ?.crossThreadAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
             }
 
         return ContinuityPromptSelection(
             materialization = materialization,
             memoryContext = selectedMemory,
             promptResidentMemoryStatementRefs = promptResidentMemoryStatementRefs,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             workspaceEffectGrants = workspaceEffectGrants,
             workspaceCheckGrants = workspaceCheckGrants,
             workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -2629,10 +3234,12 @@ object DirectCompanionTurn {
 
     private fun conversationRecallSourceLifecycle(
         productHome: Path,
+        threadRef: String,
     ): DirectConversationContextProjection.SourceLifecycle =
         VexLifeCurrentMemoryReader
             .readConversationRecallMembrane(
-                productHome,
+                productHome = productHome,
+                threadRef = threadRef,
             )
             .let {
                 membrane ->
@@ -2661,7 +3268,17 @@ object DirectCompanionTurn {
             productHome: Path,
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)?,
+        conversationMemoryProviderSelectionAtCap: ((
+            productHome: Path,
+            threadRef: String,
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? =
+            null,
         workingFocusObservation: DirectWorkingFocus.Observation,
         browserContext: DirectPromptContext.BrowserContext?,
         personContext: DirectPromptContext.PersonContext?,
@@ -2692,7 +3309,8 @@ object DirectCompanionTurn {
             val currentRecallLifecycleBinding =
                 VexLifeCurrentMemoryReader
                     .readConversationRecallMembrane(
-                        productHome,
+                        productHome = productHome,
+                        threadRef = currentRequest.threadRef,
                     )
                     .bindingRef
             require(
@@ -2743,6 +3361,10 @@ object DirectCompanionTurn {
             },
             memoryProviderSelectionAtCap =
                 memoryProviderSelectionAtCap
+                    ?.takeIf {
+                        conversationMemoryProviderSelectionAtCap ==
+                            null
+                    }
                     ?.let {
                         select ->
                         {
@@ -2753,7 +3375,24 @@ object DirectCompanionTurn {
                             )
                         }
                     },
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap
+                    ?.let {
+                        select ->
+                        {
+                            memoryTokenCap ->
+                            select(
+                                productHome,
+                                currentRequest.threadRef,
+                                memoryTokenCap,
+                            )
+                        }
+                    },
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             workingContinuityContext = workingContinuityContext,
+            workingCycleRecovery =
+                workingCycleRecovery,
                     workingFocusObservation = workingFocusObservation,
             browserContext = browserContext,
             personContext = personContext,
@@ -2926,8 +3565,8 @@ object DirectCompanionTurn {
                 CapabilityRequestAdmission.HELD_BY_TURN_POLICY ->
                     throw CapabilityRequestHeldByTurnPolicyException()
 
-                CapabilityRequestAdmission.REQUEST_BUDGET_EXHAUSTED ->
-                    throw CapabilityRequestLimitException()
+                CapabilityRequestAdmission.HELD_RESOURCE_HEADROOM ->
+                    throw CapabilityRequestHeldByResourceHeadroomException()
 
                 CapabilityRequestAdmission.HELD_PROVIDER_BRIDGE ->
                     throw CapabilityProviderBridgeHeldException()
@@ -3022,6 +3661,8 @@ object DirectCompanionTurn {
 
     internal fun requestMessageRefFor(
         idempotencyKey: String,
+        address: VexLifeConversationSelection.Address =
+            VexLifeConversationSelection.LegacyDirect,
     ): String {
         require(
             idempotencyKey.matches(
@@ -3037,8 +3678,8 @@ object DirectCompanionTurn {
                 BrowserRequestIdentityCore(
                     surface = "reference.browser.direct-companion",
                     projectRef = DirectConversationIdentity.ProjectRef,
-                    threadRef = DirectConversationIdentity.ThreadRef,
-                    channelRef = DirectConversationIdentity.ChannelRef,
+                    threadRef = address.threadRef,
+                    channelRef = address.channelRef,
                     idempotencyKey = idempotencyKey,
                 ),
             )
@@ -3050,10 +3691,12 @@ object DirectCompanionTurn {
 
     private fun turnIdentity(
         idempotencyKey: String,
+        address: VexLifeConversationSelection.Address,
     ): Identity {
         val requestMessageRef =
             requestMessageRefFor(
-                idempotencyKey,
+                idempotencyKey = idempotencyKey,
+                address = address,
             )
         val responseFingerprint =
             semanticHash(
@@ -3368,6 +4011,170 @@ object DirectCompanionTurn {
         }
     }
 
+    private fun resolveCycleRecovery(
+        productHome: Path,
+        conversationStore: DirectConversationStore,
+        prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
+        currentRequest: DirectConversationStore.Event,
+        workingFocusObservation: DirectWorkingFocus.Observation,
+    ): DirectWorkingContinuity.CycleRecovery? {
+        val owner =
+            VexLifeWorkingContinuityOwner(
+                productHome,
+            )
+        val cycle =
+            owner.readCurrentCycle(
+                lineageRef =
+                    currentRequest.companionLineageRef,
+                threadRef =
+                    currentRequest.threadRef,
+            )
+                ?: return null
+
+        // A crash may leave the current-cycle slot behind after the turn actually committed.
+        // That cycle is completed stewardship residue, not an unfinished recovery candidate.
+        if (
+            prior
+                ?.head
+                ?.turnRef ==
+                cycle.turnRef
+        ) {
+            owner.clearCurrentCycle(
+                lineageRef = cycle.lineageRef,
+                threadRef = cycle.threadRef,
+                turnRef = cycle.turnRef,
+                expectedFingerprint =
+                    cycle.semanticFingerprint,
+            )
+            return null
+        }
+
+        val requestMessageRef =
+            cycle.requestMessageRefOrNull
+                ?: run {
+                    // C1 checkpoints remain readable, but pre-C2 bytes do not carry enough
+                    // movement identity for truthful fresh-Send recovery. Retire the current slot
+                    // rather than inventing recovery meaning or pinning every later reach.
+                    owner.clearCurrentCycle(
+                        lineageRef = cycle.lineageRef,
+                        threadRef = cycle.threadRef,
+                        turnRef = cycle.turnRef,
+                        expectedFingerprint =
+                            cycle.semanticFingerprint,
+                    )
+                    return null
+                }
+        val failedRequest =
+            requireNotNull(
+                conversationStore
+                    .requestEventForMessageRef(
+                        requestMessageRef,
+                    )
+                    .requestEvent,
+            ) {
+                "working continuity current cycle failed request is not readable from Conversation"
+            }
+        require(
+            failedRequest.eventRef ==
+                cycle.requestEventRef &&
+                failedRequest.eventHash ==
+                cycle.requestEventSha256 &&
+                failedRequest.messageRef ==
+                requestMessageRef &&
+                failedRequest.turnRef ==
+                cycle.turnRef
+        ) {
+            "working continuity current cycle no longer binds its failed Conversation request"
+        }
+
+        val stillBranchesFromCurrentHead =
+            if (
+                prior ==
+                    null
+            ) {
+                failedRequest.sequence ==
+                    0L &&
+                    failedRequest.priorEventHash ==
+                    null
+            } else {
+                failedRequest.sequence ==
+                    prior.head.sequence +
+                        1 &&
+                    failedRequest.priorEventHash ==
+                    prior.responseEvent.eventHash
+            }
+
+        if (
+            !stillBranchesFromCurrentHead
+        ) {
+            owner.clearCurrentCycle(
+                lineageRef = cycle.lineageRef,
+                threadRef = cycle.threadRef,
+                turnRef = cycle.turnRef,
+                expectedFingerprint =
+                    cycle.semanticFingerprint,
+            )
+            return null
+        }
+
+        val failure =
+            readFailureReceipt(
+                productHome = productHome,
+                turnRef = cycle.turnRef,
+            )
+        if (
+            failure !=
+                null
+        ) {
+            require(
+                failure.requestEventRefOrNull ==
+                    failedRequest.eventRef &&
+                    failure.requestEventSha256OrNull ==
+                    failedRequest.eventHash &&
+                    failure.requestMessageRef ==
+                    failedRequest.messageRef
+            ) {
+                "working continuity recovery FailureReceipt does not bind the exact failed request"
+            }
+
+            if (
+                failure.lastValidConversationHeadSha256OrNull !=
+                    prior
+                        ?.head
+                        ?.conversationHeadSha256
+            ) {
+                owner.clearCurrentCycle(
+                    lineageRef = cycle.lineageRef,
+                    threadRef = cycle.threadRef,
+                    turnRef = cycle.turnRef,
+                    expectedFingerprint =
+                        cycle.semanticFingerprint,
+                )
+                return null
+            }
+        }
+
+        return DirectWorkingContinuity.formCycleRecovery(
+            cycle = cycle,
+            failedRequest = failedRequest,
+            currentRequest = currentRequest,
+            workingFocusObservation =
+                workingFocusObservation,
+            failureRefOrNull =
+                failure?.failureRef,
+            failureFingerprintOrNull =
+                failure?.semanticFingerprint,
+            failureCodeOrNull =
+                failure?.failureCode,
+            lastValidConversationHeadSha256OrNull =
+                failure
+                    ?.lastValidConversationHeadSha256OrNull
+                    ?: prior
+                        ?.head
+                        ?.conversationHeadSha256,
+        )
+    }
+
     private fun readFailureReceipt(
         productHome: Path,
         turnRef: String,
@@ -3614,8 +4421,8 @@ object DirectCompanionTurn {
             is CapabilityRequestHeldByTurnPolicyException ->
                 "CAPABILITY_REQUEST_HELD_BY_TURN_POLICY"
 
-            is CapabilityRequestLimitException ->
-                "CAPABILITY_REQUEST_BUDGET_EXHAUSTED"
+            is CapabilityRequestHeldByResourceHeadroomException ->
+                "CAPABILITY_REACH_RESOURCE_HEADROOM_HELD"
 
             is CapabilityProviderBridgeHeldException ->
                 "CAPABILITY_PROVIDER_BRIDGE_HELD"

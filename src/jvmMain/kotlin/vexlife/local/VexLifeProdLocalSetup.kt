@@ -589,7 +589,7 @@ object VexLifeProdLocalSetup {
             )
         // The Home's own choice decides which current offering is materialized and run. A Home
         // import remains a first-class choice across Product restarts; a Home that never chose
-        // still receives the Product's ordinary recommended catalog model.
+        // receives the Product's explicit first-run default.
         val model =
             HereticModelOfferings.requireEntry(
                 canonicalHome,
@@ -700,14 +700,29 @@ object VexLifeProdLocalSetup {
             ) {
                 "selected Home offering has no exact Mac runtime realization"
             }
-        val runtimeConfiguration =
+        val runtimeConfigurationStore =
             FileHereticRuntimeConfigurationStore(
                 canonicalHome,
             )
-                .requireEffective(
+        val runtimeConfiguration =
+            if (
+                selected.state ==
+                    FileHereticModelConfigurationStore.TransitionState.SelectedPending &&
+                model ==
+                    HereticModelCatalog.FirstRunDefault
+            ) {
+                // New Home only: freeze today's lived 4B recommendation as one explicit Home value
+                // before runtime start. Existing Homes/settings never subscribe to future changes.
+                runtimeConfigurationStore.initializeRecommendedIfAbsent(
                     model = model,
                     realization = realization,
                 )
+            } else {
+                runtimeConfigurationStore.requireEffective(
+                    model = model,
+                    realization = realization,
+                )
+            }
         val binding =
             HereticPersistentRuntime.bind(
                 authorityRef = RuntimeAuthorityRef,

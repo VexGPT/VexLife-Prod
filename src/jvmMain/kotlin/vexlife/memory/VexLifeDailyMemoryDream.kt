@@ -22,6 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.filesystem.VexOwnedPath
 
 /** Deterministic manual G03 memory-only Daily Dream over a validated Product Memory frontier. */
@@ -134,11 +135,21 @@ object VexLifeDailyMemoryDream {
     private val Wake = ReceiptSpec("vextreme.daily-wake-receipt/v1", "wakeReceiptRef", "wakeReceiptSha256", "daily-wake", "wakes")
     private val Head = ReceiptSpec("vextreme.daily-memory-dream-head/v1", "dailyDreamHeadRef", "dailyDreamHeadSha256", "daily-dream-head", "heads")
 
-    fun commit(productHome: Path, invocation: Invocation): Result =
+    fun commit(
+        productHome: Path,
+        invocation: Invocation,
+        threadRef: String =
+            DirectConversationIdentity.ThreadRef,
+    ): Result =
         commitWithFrontier(
             productHome = productHome,
             invocation = invocation,
-            sourceProvider = { VexLifeCurrentMemoryReader.readDreamSourceFrontier(productHome) },
+            sourceProvider = {
+                VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                )
+            },
         )
 
     internal fun commitWithFrontier(

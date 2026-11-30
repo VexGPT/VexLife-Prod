@@ -134,6 +134,74 @@ class FileHereticRuntimeConfigurationStoreTest {
     }
 
     @Test
+    fun firstRunInitializationWritesRecommendationOnceAndPreservesExistingExplicitValue() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-runtime-configuration-first-run-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home,
+            )
+            val store =
+                FileHereticRuntimeConfigurationStore(
+                    home,
+                )
+            val four =
+                HereticModelCatalog.FirstRunDefault
+            val fourMac =
+                requireNotNull(
+                    HereticRuntimeRealization.resolve(
+                        model = four,
+                        target = HereticRuntimeRealization.MacArm64,
+                    ),
+                )
+
+            val initialized =
+                store.initializeRecommendedIfAbsent(
+                    model = four,
+                    realization = fourMac,
+                )
+            assertEquals(
+                2,
+                initialized.promptCacheEntries,
+            )
+            assertEquals(
+                HereticRuntimeConfiguration.ModeExplicit,
+                initialized.mode,
+            )
+
+            store.setPromptCacheEntries(
+                model = four,
+                realization = fourMac,
+                promptCacheEntries = 1,
+            )
+            val preserved =
+                store.initializeRecommendedIfAbsent(
+                    model = four,
+                    realization = fourMac,
+                )
+            assertEquals(
+                1,
+                preserved.promptCacheEntries,
+            )
+            assertEquals(
+                HereticRuntimeConfiguration.ModeExplicit,
+                preserved.mode,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun windowsLlamaCppCannotApplyOrWriteTheStoredMlxPromptCacheSetting() {
         val parent =
             Files.createTempDirectory(

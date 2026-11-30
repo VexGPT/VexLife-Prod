@@ -118,6 +118,64 @@ class FileHereticRuntimeConfigurationStore(
         )
     }
 
+    /**
+     * Seed today's recommendation once when this model has no Home-owned runtime setting yet.
+     *
+     * Existing explicit/legacy settings win unchanged. This is not a subscription to future
+     * recommendation changes; it is the one-time formation rule for a newly selected model.
+     */
+    fun initializeRecommendedIfAbsent(
+        model: HereticModelCatalog.Entry,
+        realization: HereticRuntimeRealization.Value,
+    ): HereticRuntimeConfiguration.Effective {
+        val current =
+            read()
+        val applicable =
+            when (
+                val resolved =
+                    HereticRuntimeConfiguration.resolve(
+                        value = current,
+                        model = model,
+                        realization = realization,
+                    )
+            ) {
+                is HereticRuntimeConfiguration.Applicability.Applicable ->
+                    resolved.effective
+
+                is HereticRuntimeConfiguration.Applicability.NotApplicable ->
+                    error(
+                        "runtime configuration is not applicable to realization " +
+                            resolved.realizationRef,
+                    )
+            }
+
+        if (
+            current.models.any {
+                it.modelRef ==
+                    model.modelRef
+            }
+        ) {
+            return applicable
+        }
+
+        val recommendation =
+            HereticRuntimeConfiguration.recommendation(
+                model,
+            )
+        write(
+            HereticRuntimeConfiguration.withPromptCacheEntries(
+                value = current,
+                model = model,
+                promptCacheEntries = recommendation.promptCacheEntries,
+                modelForRef = ::offering,
+            ),
+        )
+        return requireEffective(
+            model = model,
+            realization = realization,
+        )
+    }
+
     fun forgetModel(modelRef: String) {
         val current = read()
         if (current.models.none { it.modelRef == modelRef }) return

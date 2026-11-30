@@ -61,7 +61,7 @@ class VexLifeModelsTest {
 
     private fun models(
         home: Path,
-        serving: () -> String? = { HereticModelCatalog.Models.Qwen27B.modelRef },
+        serving: () -> String? = { HereticModelCatalog.FirstRunDefault.modelRef },
         qualifiedRuntimeEvidence:
             () -> HereticModelConfiguration.QualifiedRuntimeEvidence? = { null },
         qualifiedVisualInputEvidence:
@@ -473,19 +473,17 @@ class VexLifeModelsTest {
                 projection.models.map { it.handle },
             )
             val certified = projection.models.first { it.handle == "heretic-27b" }
-            assertTrue(certified.chosen && certified.serving)
+            assertFalse(certified.chosen)
+            assertFalse(certified.serving)
             assertEquals(false, certified.fitsThisMac)
+
+            val firstRun = projection.models.first { it.handle == "heretic-4b" }
+            assertTrue(firstRun.chosen && firstRun.serving)
+            assertEquals(true, firstRun.fitsThisMac)
             assertEquals(true, projection.models.first { it.handle == "heretic-9b" }.fitsThisMac)
-            assertEquals(
-                listOf(
-                    VexLifeModelsFamily.ControlSelect,
-                    VexLifeModelsFamily.ControlDownload,
-                ),
-                projection.models
-                    .first { it.handle == "heretic-4b" }
-                    .display
-                    .controls
-                    .map { it.controlRef },
+            assertTrue(
+                VexLifeModelsFamily.ControlDownload in
+                    firstRun.display.controls.map { it.controlRef },
             )
             assertFalse(projection.switchPending)
         }
@@ -506,7 +504,7 @@ class VexLifeModelsTest {
                 }
             }
 
-        var serving: String? = HereticModelCatalog.Models.Qwen27B.modelRef
+        var serving: String? = HereticModelCatalog.FirstRunDefault.modelRef
         val phases = mutableListOf<VexLifeModels.SwitchPhase>()
         val modelSwitchRealization =
             VexLifeModels.ModelSwitchRealization {
@@ -551,14 +549,14 @@ class VexLifeModelsTest {
                     selected.models.first { it.handle == "heretic-9b" }.serving,
                 )
                 assertEquals(
-                    HereticModelCatalog.Models.Qwen27B.modelRef,
+                    HereticModelCatalog.FirstRunDefault.modelRef,
                     serving,
                 )
                 assertTrue(
                     phases.isEmpty(),
                 )
                 assertEquals(
-                    HereticModelCatalog.Models.Qwen27B,
+                    HereticModelCatalog.FirstRunDefault,
                     FileHereticModelConfigurationStore(home).selectedModel(fixture.manifest),
                 )
 
@@ -742,7 +740,7 @@ class VexLifeModelsTest {
                         owner.partnerServing(),
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -831,7 +829,7 @@ class VexLifeModelsTest {
                             ?.handle,
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -894,7 +892,7 @@ class VexLifeModelsTest {
                         owner.partnerServing(),
                     )
                     assertEquals(
-                        HereticModelCatalog.Models.Qwen27B.handle,
+                        HereticModelCatalog.FirstRunDefault.handle,
                         owner.projection()
                             .servingHandle,
                     )
@@ -903,7 +901,7 @@ class VexLifeModelsTest {
                             .models
                             .single {
                                 it.handle ==
-                                    HereticModelCatalog.Models.Qwen27B.handle
+                                    HereticModelCatalog.FirstRunDefault.handle
                             }
                             .serving,
                     )
@@ -1100,12 +1098,12 @@ class VexLifeModelsTest {
 
     @Test
     fun removingAModelFreesItsFilesAndKeepsItOffered() = withHome { home, _ ->
-        val four = HereticModelCatalog.Models.Qwen4B
-        place(home, four, "config.json")
+        val nine = HereticModelCatalog.Models.Qwen9B
+        place(home, nine, "config.json")
         models(home).use { owner ->
-            val after = owner.control(VexLifeModelsFamily.ControlRemove, "heretic-4b")
+            val after = owner.control(VexLifeModelsFamily.ControlRemove, "heretic-9b")
             assertEquals(VexLifeModels.OutcomeState.Removed.stateRef, after.lastOutcome?.state)
-            val row = after.models.first { it.handle == "heretic-4b" }
+            val row = after.models.first { it.handle == "heretic-9b" }
             assertEquals(0L, row.presentBytes)
             assertEquals(
                 listOf(
@@ -1119,9 +1117,17 @@ class VexLifeModelsTest {
 
     @Test
     fun selectedModelConfigurationChangesWithoutStartingTheRuntime() =
-        withHome { home, _ ->
+        withHome { home, fixture ->
+            FileHereticModelConfigurationStore(
+                home,
+            )
+                .selectModel(
+                    fixture.manifest,
+                    HereticModelCatalog.Models.Qwen27B,
+                )
             models(
                 home = home,
+                serving = { HereticModelCatalog.Models.Qwen27B.modelRef },
             )
                 .use {
                     owner ->
@@ -1290,11 +1296,11 @@ class VexLifeModelsTest {
         assertEquals(record.modelRef, currentAfterRestart.activeModelRef)
         assertNull(currentAfterRestart.modelMinimumMemoryBytes)
 
-        // Restore this lifecycle test's original built-in Home choice so its later Remove / Forget
-        // assertions continue testing cleanup rather than model-switch retirement semantics.
+        // Restore this lifecycle test's ordinary first-run built-in Home choice so its later
+        // Remove / Forget assertions continue testing cleanup rather than switch retirement.
         configuration.selectModel(
             observedHome.manifest,
-            HereticModelCatalog.Models.Qwen27B,
+            HereticModelCatalog.FirstRunDefault,
         )
     }
 
@@ -1469,7 +1475,7 @@ class VexLifeModelsTest {
 
             VexLifeModels(
                 productHome = home,
-                servingModelRef = { HereticModelCatalog.Models.Qwen27B.modelRef },
+                servingModelRef = { HereticModelCatalog.FirstRunDefault.modelRef },
                 totalMemoryBytes = { 16 * gib },
                 runtimeRealizations =
                     HereticRuntimeRealization.Resolver(

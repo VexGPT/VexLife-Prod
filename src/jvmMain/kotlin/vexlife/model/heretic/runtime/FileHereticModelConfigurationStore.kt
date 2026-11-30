@@ -126,9 +126,9 @@ class FileHereticModelConfigurationStore(
      * Converges a Home onto one model this Product can actually serve now.
      *
      * A stale/no-longer-offered selection is historical state, not a prerequisite. Setup replaces
-     * it with the current recommended offered model and writes a fresh pending binding. The old
-     * record's Home/Companion scope must still be exact, and no automatic authority bit is accepted
-     * from that record.
+     * it with the Product's explicit fast first-run default and writes a fresh pending binding. Host
+     * RAM does not silently upgrade the Home to a larger model. The old record's Home/Companion
+     * scope must still be exact, and no automatic authority bit is accepted from that record.
      */
     fun ensureSupportedSelection(
         manifest: VexLifeProdHome.Manifest,
@@ -138,10 +138,10 @@ class FileHereticModelConfigurationStore(
             VexLifeProdHome.validateManifest(
                 manifest,
             )
+        // totalMemoryBytes is retained in this API for compatibility/current host observation.
+        // It no longer chooses a larger first-run model.
         val fallback =
-            HereticModelCatalog.recommendedFor(
-                totalMemoryBytes,
-            )
+            HereticModelCatalog.FirstRunDefault
         return when (
             val scoped =
                 readSelectionScope(
@@ -236,6 +236,7 @@ class FileHereticModelConfigurationStore(
                         bindingScope(
                             currentManifest,
                         ),
+                        HereticModelCatalog.FirstRunDefault,
                     )
                 write(
                     currentManifest,
@@ -383,7 +384,7 @@ class FileHereticModelConfigurationStore(
         }
     }
 
-    /** The model this Home has chosen, including Home imports, or the Product default if unconfigured. */
+    /** The model this Home chose, including imports, or the fast first-run default if unconfigured. */
     fun selectedModel(manifest: VexLifeProdHome.Manifest): HereticModelCatalog.Entry =
         when (val current = read(manifest)) {
             is Snapshot.Heretic ->
@@ -392,7 +393,7 @@ class FileHereticModelConfigurationStore(
                     current.value.modelRef,
                 )
 
-            is Snapshot.Unconfigured -> HereticModelCatalog.Default
+            is Snapshot.Unconfigured -> HereticModelCatalog.FirstRunDefault
         }
 
     fun bindQualified(

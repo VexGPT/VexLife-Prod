@@ -17,11 +17,15 @@ import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
 import vexlife.contract.VexContractJson
 import vexlife.continuity.DirectConversationContextProjection
+import vexlife.continuity.VexLifeFederatedConversationSourceProjection
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.foundational.VexLifeFoundationalField
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
+import vexlife.memory.VexLifeCrossThreadAcceptedSemanticPromptBlock
 import vexlife.memory.VexLifeCurrentAcceptedSemanticPromptBlock
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeMemoryContract
@@ -191,6 +195,7 @@ object DirectPromptContext {
         val context: VexLifeMemoryContract.Context,
         val systemContent: String?,
         val currentAcceptedSemanticBlock: VexLifeCurrentAcceptedSemanticPromptBlock.Block? = null,
+        val crossThreadAcceptedSemanticBlock: VexLifeCrossThreadAcceptedSemanticPromptBlock.Block? = null,
     ) {
         val promptResidentStatementRefs: Set<String> =
             buildSet {
@@ -200,6 +205,14 @@ object DirectPromptContext {
                     }
                 }
                 currentAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.statementRefs
+                    ?.forEach {
+                        add(it)
+                    }
+                crossThreadAcceptedSemanticBlock
                     ?.takeIf {
                         it.included
                     }
@@ -223,6 +236,7 @@ object DirectPromptContext {
     private data class VerifiedTurnContext(
         val memoryAvailability: VerifiedMemory?,
         val workingContinuity: VerifiedWorkingContinuity?,
+        val workingCycleRecoveryProjection: DirectWorkingContinuity.CycleRecoveryProjection?,
         val workingFocusObservation: DirectWorkingFocus.Observation?,
         val workingFocusProjection: DirectWorkingFocus.Projection?,
         val browserContextSha256: String?,
@@ -310,7 +324,10 @@ object DirectPromptContext {
         const val ContextProfileFoundation = Prefix + "context-profile-foundation"
         const val Memory = Prefix + "memory-current-context"
         const val MemoryCurrentAcceptedSemantic = Prefix + "memory-current-accepted-semantic"
+        const val MemoryCrossThreadAcceptedSemantic = Prefix + "memory-cross-thread-accepted-semantic"
+        const val FederatedConversationSource = Prefix + "federated-conversation-source"
         const val WorkingContinuity = Prefix + "working-continuity-successor"
+        const val WorkingCycleRecovery = Prefix + "working-cycle-recovery"
         const val WorkingFocus = Prefix + "working-focus-current"
         const val CapabilityFrame = Prefix + "capability-frame"
         const val CapabilityFrameCurrent = Prefix + "capability-frame-current"
@@ -506,6 +523,36 @@ object DirectPromptContext {
         val memorySourceRefs: List<String>,
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryStatementRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceState: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEventRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadCount: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFallbackThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceGapThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceSystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int = 0,
         val workingContinuityIncluded: Boolean,
         val workingContinuityContextRef: String?,
         val workingContinuityContextFingerprint: String?,
@@ -690,6 +737,36 @@ object DirectPromptContext {
         val memorySourceRefs: List<String>,
         val memoryIncluded: Boolean,
         val memorySelectionPerformed: Boolean,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryStatementRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemorySystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val crossThreadMemoryEstimatedSystemMessageTokens: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceState: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEventRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutTurnRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceBoundedOutThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFrontierThreadCount: Int = 0,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceFallbackThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceGapThreadRefs: List<String> = emptyList(),
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceSystemMessageSha256: String? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val federatedConversationSourceEstimatedSystemMessageTokens: Int = 0,
         val trainingSelectionPerformed: Boolean,
         val effectsPerformed: Boolean,
         @EncodeDefault(
@@ -1069,21 +1146,34 @@ object DirectPromptContext {
         contextProfile: VexLifeContextProfile.Effective? = null,
         memoryContext: VexLifeMemoryContract.Context? = null,
         memoryProviderSelection: VexLifeCurrentMemoryProviderSelection.Selection? = null,
+        conversationMemoryProviderSelection: VexLifeConversationMemoryProviderSelection.Selection? = null,
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
     ): ProviderPreparationPrefix {
         require(
-            memoryContext == null ||
-                memoryProviderSelection == null,
+            listOfNotNull(
+                memoryContext,
+                memoryProviderSelection,
+                conversationMemoryProviderSelection,
+            ).size <=
+                1,
         ) {
-            "provider preparation prefix accepts either one Memory context or one provider selection, not both"
+            "provider preparation prefix accepts one exact Memory source"
         }
 
         val memory =
-            memoryProviderSelection
-                ?.let(
-                    ::verifyMemoryProviderSelection,
-                )
+            conversationMemoryProviderSelection
+                ?.let {
+                    verifyConversationMemoryProviderSelection(
+                        selection = it,
+                        expectedReceivingThreadRef =
+                            it.receivingThreadRef,
+                    )
+                }
+                ?: memoryProviderSelection
+                    ?.let(
+                        ::verifyMemoryProviderSelection,
+                    )
                 ?: verifyMemoryContext(
                     memoryContext,
                 )
@@ -1189,6 +1279,26 @@ object DirectPromptContext {
                             systemPart(
                                 Section(
                                     ComponentRefs.MemoryCurrentAcceptedSemantic,
+                                    ComponentStability.STABLE,
+                                    requireNotNull(
+                                        block.content,
+                                    ),
+                                    block.sourceRefs,
+                                ),
+                            ),
+                        )
+                    }
+                memory
+                    ?.crossThreadAcceptedSemanticBlock
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.let {
+                        block ->
+                        add(
+                            systemPart(
+                                Section(
+                                    ComponentRefs.MemoryCrossThreadAcceptedSemantic,
                                     ComponentStability.STABLE,
                                     requireNotNull(
                                         block.content,
@@ -1444,10 +1554,25 @@ object DirectPromptContext {
         recentConversation: DirectConversationStore.RecentCompletedConversation?,
         conversationContextProjection: DirectConversationContextProjection.Projection? =
             null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         sourceReturnRequestContent: String? = null,
         sourceReturnProjection: DirectConversationSourceReturn.Projection?,
         overlapTail: DirectContinuityOverlapTail.Evidence? = null,
     ): Materialization {
+        val federatedConversationSource =
+            federatedConversationSourceProjection
+                ?.let(
+                    ::verifyFederatedConversationSourceProjection,
+                )
+                ?.also {
+                    require(
+                        currentRequest.threadRef !in
+                            it.returnedThreadRefs
+                    ) {
+                        "federated Conversation source must not rehydrate the receiving thread"
+                    }
+                }
         val workingContinuity =
             turnContext.workingContinuity
         val capabilityFrame =
@@ -1487,11 +1612,53 @@ object DirectPromptContext {
                                 ),
                             )
                         }
+                    verified.crossThreadAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.let {
+                            block ->
+                            add(
+                                systemPart(
+                                    Section(
+                                        ComponentRefs.MemoryCrossThreadAcceptedSemantic,
+                                        ComponentStability.STABLE,
+                                        requireNotNull(
+                                            block.content,
+                                        ),
+                                        block.sourceRefs,
+                                    ),
+                                ),
+                            )
+                        }
                 }
                 addAll(turnContext.systemParts)
             }
         val hydrated =
             buildList {
+                federatedConversationSource
+                    ?.takeIf {
+                        it.included
+                    }
+                    ?.let {
+                        projection ->
+                        add(
+                            Placed(
+                                "user",
+                                ComponentPlacement.HYDRATED_CONTEXT,
+                                listOf(
+                                    Section(
+                                        ComponentRefs.FederatedConversationSource,
+                                        ComponentStability.EPHEMERAL_CURRENT,
+                                        requireNotNull(
+                                            projection.content,
+                                        ),
+                                        projection.returnedSourceRefs,
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
                 conversationContextProjection
                     ?.let {
                         projection ->
@@ -1579,8 +1746,17 @@ object DirectPromptContext {
             memory
                 ?.context
         val memoryIncluded =
-            memoryValue
-                ?.included ==
+            memory
+                ?.let {
+                    verified ->
+                    verified.context.included ||
+                        verified.currentAcceptedSemanticBlock
+                            ?.included ==
+                            true ||
+                        verified.crossThreadAcceptedSemanticBlock
+                            ?.included ==
+                            true
+                } ==
                 true
         val core =
             ReceiptCore(
@@ -1741,6 +1917,67 @@ object DirectPromptContext {
                         ?: emptyList(),
                 memoryIncluded = memoryIncluded,
                 memorySelectionPerformed = memoryIncluded,
+                crossThreadMemoryStatementRefs =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.statementRefs
+                        ?: emptyList(),
+                crossThreadMemorySourceThreadRefs =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.sourceThreadRefs
+                        ?: emptyList(),
+                crossThreadMemorySystemMessageSha256 =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.contentSha256,
+                crossThreadMemoryEstimatedSystemMessageTokens =
+                    memory
+                        ?.crossThreadAcceptedSemanticBlock
+                        ?.estimatedContentTokens
+                        ?: 0,
+                federatedConversationSourceState =
+                    federatedConversationSource
+                        ?.sourceSearchState,
+                federatedConversationSourceThreadRefs =
+                    federatedConversationSource
+                        ?.returnedThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceEventRefs =
+                    federatedConversationSource
+                        ?.returnedSourceRefs
+                        ?: emptyList(),
+                federatedConversationSourceBoundedOutTurnRefs =
+                    federatedConversationSource
+                        ?.boundedOutTurnRefs
+                        ?: emptyList(),
+                federatedConversationSourceBoundedOutThreadRefs =
+                    federatedConversationSource
+                        ?.boundedOutThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceFrontierThreadRefs =
+                    federatedConversationSource
+                        ?.frontierThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceFrontierThreadCount =
+                    federatedConversationSource
+                        ?.frontierThreadCount
+                        ?: 0,
+                federatedConversationSourceFallbackThreadRefs =
+                    federatedConversationSource
+                        ?.fallbackThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceGapThreadRefs =
+                    federatedConversationSource
+                        ?.gapThreadRefs
+                        ?: emptyList(),
+                federatedConversationSourceSystemMessageSha256 =
+                    federatedConversationSource
+                        ?.contentSha256,
+                federatedConversationSourceEstimatedSystemMessageTokens =
+                    federatedConversationSource
+                        ?.estimatedSystemMessageTokens
+                        ?: 0,
                 workingContinuityIncluded =
                     workingContinuity !=
                     null,
@@ -1936,6 +2173,36 @@ object DirectPromptContext {
                 memorySourceRefs = core.memorySourceRefs,
                 memoryIncluded = core.memoryIncluded,
                 memorySelectionPerformed = core.memorySelectionPerformed,
+                crossThreadMemoryStatementRefs =
+                    core.crossThreadMemoryStatementRefs,
+                crossThreadMemorySourceThreadRefs =
+                    core.crossThreadMemorySourceThreadRefs,
+                crossThreadMemorySystemMessageSha256 =
+                    core.crossThreadMemorySystemMessageSha256,
+                crossThreadMemoryEstimatedSystemMessageTokens =
+                    core.crossThreadMemoryEstimatedSystemMessageTokens,
+                federatedConversationSourceState =
+                    core.federatedConversationSourceState,
+                federatedConversationSourceThreadRefs =
+                    core.federatedConversationSourceThreadRefs,
+                federatedConversationSourceEventRefs =
+                    core.federatedConversationSourceEventRefs,
+                federatedConversationSourceBoundedOutTurnRefs =
+                    core.federatedConversationSourceBoundedOutTurnRefs,
+                federatedConversationSourceBoundedOutThreadRefs =
+                    core.federatedConversationSourceBoundedOutThreadRefs,
+                federatedConversationSourceFrontierThreadRefs =
+                    core.federatedConversationSourceFrontierThreadRefs,
+                federatedConversationSourceFrontierThreadCount =
+                    core.federatedConversationSourceFrontierThreadCount,
+                federatedConversationSourceFallbackThreadRefs =
+                    core.federatedConversationSourceFallbackThreadRefs,
+                federatedConversationSourceGapThreadRefs =
+                    core.federatedConversationSourceGapThreadRefs,
+                federatedConversationSourceSystemMessageSha256 =
+                    core.federatedConversationSourceSystemMessageSha256,
+                federatedConversationSourceEstimatedSystemMessageTokens =
+                    core.federatedConversationSourceEstimatedSystemMessageTokens,
                 trainingSelectionPerformed = core.trainingSelectionPerformed,
                 workingContinuityIncluded =
                     core.workingContinuityIncluded,
@@ -1992,7 +2259,7 @@ object DirectPromptContext {
         )
     }
 
-    fun materializeContinuity(
+    internal fun materializeContinuity(
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
@@ -2017,6 +2284,12 @@ object DirectPromptContext {
         sourceReturnDiscovery: DirectConversationSourceReturn.Discovery? =
             null,
         conversationContextPreparation: DirectConversationContextProjection.Prepared? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
             null,
         foundationalField: VexLifeFoundationalField.Reading? = null,
         contextProfile: VexLifeContextProfile.Effective? = null,
@@ -2048,6 +2321,10 @@ object DirectPromptContext {
             sourceReturnProtocolEnabled = sourceReturnProtocolEnabled,
             sourceReturnDiscovery = sourceReturnDiscovery,
             conversationContextPreparation = conversationContextPreparation,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap,
             foundationalField = foundationalField,
                 contextProfile = contextProfile,
             conversationExtentIncluded = conversationExtentIncluded,
@@ -2074,6 +2351,7 @@ object DirectPromptContext {
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? = null,
         workingFocusObservation: DirectWorkingFocus.Observation? = null,
         browserContext: BrowserContext?,
         personContext: PersonContext?,
@@ -2102,6 +2380,11 @@ object DirectPromptContext {
         memoryProviderSelectionAtCap: ((
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         /**
          * Experiment-local upper bound for Memory prompt residency.
          *
@@ -2124,6 +2407,16 @@ object DirectPromptContext {
         ) {
             "direct continuity prompt cannot advertise another source return while projecting returned source"
         }
+        require(
+            !(
+                memoryProviderSelectionAtCap !=
+                    null &&
+                    conversationMemoryProviderSelectionAtCap !=
+                    null
+                ),
+        ) {
+            "direct continuity prompt accepts either legacy-thread or receiving-thread Memory selection, not both"
+        }
 
         val turnContext =
             verifyTurnContext(
@@ -2133,6 +2426,8 @@ object DirectPromptContext {
                     memoryAvailabilityContext,
                 workingContinuityContext =
                     workingContinuityContext,
+                workingCycleRecovery =
+                    workingCycleRecovery,
                 workingFocusObservation =
                     workingFocusObservation,
                 browserContext = browserContext,
@@ -2187,6 +2482,33 @@ object DirectPromptContext {
             "direct continuity Conversation context projection exceeds remaining prompt attention"
         }
 
+        val federatedConversationSource =
+            federatedConversationSourceProjection
+                ?.let(
+                    ::verifyFederatedConversationSourceProjection,
+                )
+                ?.also {
+                    require(
+                        currentRequest.threadRef !in
+                            it.returnedThreadRefs
+                    ) {
+                        "federated Conversation source must not rehydrate the receiving thread"
+                    }
+                }
+        val afterFederatedConversationSource =
+            afterConversationContextProjection -
+                (
+                    federatedConversationSource
+                        ?.estimatedSystemMessageTokens
+                        ?: 0
+                    )
+        require(
+            afterFederatedConversationSource >=
+                0
+        ) {
+            "federated Conversation source exceeds remaining prompt attention"
+        }
+
         val sourceReturnRequestContent =
             sourceReturnDiscovery
                 ?.takeIf {
@@ -2201,7 +2523,7 @@ object DirectPromptContext {
                         )
                 }
         val afterSourceReturnRequest =
-            afterConversationContextProjection -
+            afterFederatedConversationSource -
                 (
                     sourceReturnRequestContent
                         ?.let(
@@ -2374,6 +2696,31 @@ object DirectPromptContext {
         ) {
             "direct continuity provider Source Return overlaps already-resident Conversation context"
         }
+        val existingHydratedSourceRefs =
+            buildSet {
+                addAll(
+                    selectedConversationRefs,
+                )
+                addAll(
+                    conversationContextPreparationSourceRefs,
+                )
+                addAll(
+                    sourceReturnProjection
+                        ?.sourceEventRefs
+                        .orEmpty(),
+                )
+            }
+        require(
+            federatedConversationSource
+                ?.returnedSourceRefs
+                .orEmpty()
+                .none {
+                    it in
+                        existingHydratedSourceRefs
+                },
+        ) {
+            "federated Conversation source overlaps already-resident Conversation context"
+        }
         val selectedConversationTokens =
             selected.sumOf {
                 estimatedMessageTokens(
@@ -2399,7 +2746,7 @@ object DirectPromptContext {
                 ?.let {
                     availability ->
                     val verified =
-                        memoryProviderSelectionAtCap
+                        conversationMemoryProviderSelectionAtCap
                             ?.invoke(
                                 memoryTokenCap,
                             )
@@ -2409,12 +2756,30 @@ object DirectPromptContext {
                                     selection.memoryTokenCap ==
                                         memoryTokenCap,
                                 ) {
-                                    "Memory provider selection does not bind the exact remaining prompt cap"
+                                    "Conversation Memory provider selection does not bind the exact remaining prompt cap"
                                 }
-                                verifyMemoryProviderSelection(
-                                    selection,
+                                verifyConversationMemoryProviderSelection(
+                                    selection = selection,
+                                    expectedReceivingThreadRef =
+                                        currentRequest.threadRef,
                                 )
                             }
+                            ?: memoryProviderSelectionAtCap
+                                ?.invoke(
+                                    memoryTokenCap,
+                                )
+                                ?.let {
+                                    selection ->
+                                    require(
+                                        selection.memoryTokenCap ==
+                                            memoryTokenCap,
+                                    ) {
+                                        "Memory provider selection does not bind the exact remaining prompt cap"
+                                    }
+                                    verifyMemoryProviderSelection(
+                                        selection,
+                                    )
+                                }
                             ?: run {
                                 val selectedMemory =
                                     if (
@@ -2473,13 +2838,15 @@ object DirectPromptContext {
             recentConversation = recentConversation,
             conversationContextProjection =
                 conversationContextProjection,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
             sourceReturnRequestContent = sourceReturnRequestContent,
             sourceReturnProjection = sourceReturnProjection,
             overlapTail = overlapTail?.evidence,
         )
     }
 
-    fun reverifyContinuity(
+    internal fun reverifyContinuity(
         materialization: Materialization,
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
@@ -2505,6 +2872,12 @@ object DirectPromptContext {
         sourceReturnDiscovery: DirectConversationSourceReturn.Discovery? =
             null,
         conversationContextPreparation: DirectConversationContextProjection.Prepared? =
+            null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? =
             null,
         foundationalField: VexLifeFoundationalField.Reading? = null,
         contextProfile: VexLifeContextProfile.Effective? = null,
@@ -2537,6 +2910,10 @@ object DirectPromptContext {
             sourceReturnProtocolEnabled = sourceReturnProtocolEnabled,
             sourceReturnDiscovery = sourceReturnDiscovery,
             conversationContextPreparation = conversationContextPreparation,
+            federatedConversationSourceProjection =
+                federatedConversationSourceProjection,
+            conversationMemoryProviderSelectionAtCap =
+                conversationMemoryProviderSelectionAtCap,
             foundationalField = foundationalField,
                 contextProfile = contextProfile,
             conversationExtentIncluded = conversationExtentIncluded,
@@ -2558,6 +2935,7 @@ object DirectPromptContext {
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? = null,
         workingFocusObservation: DirectWorkingFocus.Observation? = null,
         browserContext: BrowserContext?,
         personContext: PersonContext?,
@@ -2586,6 +2964,11 @@ object DirectPromptContext {
         memoryProviderSelectionAtCap: ((
             memoryTokenCap: Int,
         ) -> VexLifeCurrentMemoryProviderSelection.Selection)? = null,
+        conversationMemoryProviderSelectionAtCap: ((
+            memoryTokenCap: Int,
+        ) -> VexLifeConversationMemoryProviderSelection.Selection)? = null,
+        federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
+            null,
         maximumMemoryTokens: Int = VexLifeMemoryContract.MaximumMemoryTokens,
     ) {
         val current =
@@ -2599,6 +2982,8 @@ object DirectPromptContext {
                     memoryContextAtCap,
                 workingContinuityContext =
                     workingContinuityContext,
+                workingCycleRecovery =
+                    workingCycleRecovery,
                 workingFocusObservation =
                     workingFocusObservation,
                 browserContext = browserContext,
@@ -2623,6 +3008,10 @@ object DirectPromptContext {
             workspaceJavaTestRuntimeRef = workspaceJavaTestRuntimeRef,
                 experimentEffectiveInputTokenBudget = experimentEffectiveInputTokenBudget,
                 memoryProviderSelectionAtCap = memoryProviderSelectionAtCap,
+                conversationMemoryProviderSelectionAtCap =
+                    conversationMemoryProviderSelectionAtCap,
+                federatedConversationSourceProjection =
+                    federatedConversationSourceProjection,
                 maximumMemoryTokens = maximumMemoryTokens,
             )
         require(
@@ -2896,6 +3285,7 @@ object DirectPromptContext {
         currentRequest: DirectConversationStore.Event,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
+        workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? = null,
         workingFocusObservation: DirectWorkingFocus.Observation? = null,
         browserContext: BrowserContext?,
         personContext: PersonContext?,
@@ -3005,6 +3395,27 @@ object DirectPromptContext {
                 prior = prior,
                 currentRequest = currentRequest,
             )
+
+        val workingCycleRecoveryProjection =
+            workingCycleRecovery
+                ?.also {
+                    recovery ->
+                    require(
+                        recovery.currentRequestEventRef ==
+                            currentRequest.eventRef &&
+                            recovery.currentRequestEventSha256 ==
+                            currentRequest.eventHash &&
+                            recovery.cycle.lineageRef ==
+                            currentRequest.companionLineageRef &&
+                            recovery.cycle.threadRef ==
+                            currentRequest.threadRef
+                    ) {
+                        "working cycle recovery does not bind the exact current request/lineage"
+                    }
+                }
+                ?.let(
+                    DirectWorkingContinuity::projectCycleRecovery,
+                )
 
         if (
             prior ==
@@ -3124,6 +3535,16 @@ object DirectPromptContext {
                             ComponentStability.MUTABLE_CURRENT,
                             it.systemContent,
                             listOf(it.context.successorContextRef),
+                        ),
+                    )
+                }
+                workingCycleRecoveryProjection?.let {
+                    add(
+                        Section(
+                            ComponentRefs.WorkingCycleRecovery,
+                            ComponentStability.MUTABLE_CURRENT,
+                            it.content,
+                            it.sourceRefs,
                         ),
                     )
                 }
@@ -3390,6 +3811,8 @@ object DirectPromptContext {
         return VerifiedTurnContext(
             memoryAvailability = memoryAvailability,
             workingContinuity = workingContinuity,
+            workingCycleRecoveryProjection =
+                workingCycleRecoveryProjection,
             workingFocusObservation = workingFocusObservation,
             workingFocusProjection = workingFocusProjection,
             browserContextSha256 = browserContextSha256,
@@ -3643,6 +4066,9 @@ object DirectPromptContext {
                 "not by itself state or explain a different person, project, or subject in the Conversation. " +
                 "It comes after the Conversation because it is current now; earlier turns happened under " +
                 "whatever host context was current then.",
+            "Use current state for facts it already contains. A listed relationship is available to check more; " +
+                "its presence does not mean that check already happened. When the human asks for a current fact not shown here, " +
+                "use the smallest available relationship that can check it rather than infer it.",
         )
             .joinToString("\n")
 
@@ -4001,6 +4427,10 @@ object DirectPromptContext {
                     "When current context already answers the human, answer directly. When material truth is missing, use the smallest current route that owns it. " +
                         "Use one read route at a time because what returns may change which route is needed next. " +
                         "A returned tool result is evidence of what the host actually read; tool knowledge or a planned call is not.",
+                    "Current reach is governed by the task, current authority/source scope, and real exchange headroom — not by a small fixed request quota. " +
+                        "Earlier Conversation statements about 4, 10, or 20 request limits do not describe this turn. " +
+                        "Reach again only when another result can materially change what I understand, verify, or can truthfully do. " +
+                        "Stop when evidence is sufficient or materially similar reads stop changing the decision. The host holds further reach when real exchange headroom is exhausted.",
                     "Exact older Conversation also has its source-return relationship for this turn. " +
                         "Current-message attachments, persistent Local Sources, Memory, Conversation, Working Continuity, repository, Home, and web remain different source owners.",
                 )
@@ -4027,7 +4457,7 @@ object DirectPromptContext {
                             definition.actions.forEach {
                                 action ->
                                 add(
-                                    "    ${action.action} ${action.exampleArguments} — ${action.purpose}",
+                                    "    ${definition.relationship(action).ref} ${action.exampleArguments} — ${action.purpose}",
                                 )
                             }
                         }
@@ -4055,6 +4485,12 @@ object DirectPromptContext {
                     )
                     add(
                         "When current context already answers the human, I simply answer. I use one read route at a time because what returns may change which route is needed next.",
+                    )
+                    add(
+                        "Current reach is governed by the task, current authority/source scope, and real exchange headroom — not by a small fixed request quota. " +
+                            "Earlier Conversation statements about 4, 10, or 20 request limits do not describe this turn. " +
+                            "I reach again only when another result can materially change what I understand, verify, or can truthfully do. " +
+                            "I stop when evidence is sufficient or materially similar reads stop changing the decision. The host holds further reach when real exchange headroom is exhausted.",
                     )
                 }
             }
@@ -4179,6 +4615,18 @@ object DirectPromptContext {
                         appendLine(
                             "Use sources, not workspace, for list/find/read. These handles stay separate because reading, changing, checking, and executing have different rightful owners.",
                         )
+                        appendLine(
+                            "One provider stage carries one bounded effect request. Wait for its returned owner evidence before forming the next request.",
+                        )
+                        appendLine(
+                            "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
+                        )
+                        appendLine(
+                            "A Local Source grant admits an already-existing folder the person selected; the grant does not create directories or projects. If desired structure is absent and no current directory-creation relationship is available, the formation need stays held or work must use an already-existing lawful shape.",
+                        )
+                        appendLine(
+                            "Run workspace-test.test only after the source paths it names actually exist from returned workspace/source evidence; a test request cannot establish source that was never created.",
+                        )
                     }
                     appendLine(
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
@@ -4230,7 +4678,10 @@ object DirectPromptContext {
                             action ->
                             append("    ")
                                 .append(
-                                    action.action,
+                                    definition.relationship(
+                                        action,
+                                    )
+                                        .ref,
                                 )
                                 .append(' ')
                                 .append(
@@ -4246,11 +4697,10 @@ object DirectPromptContext {
                                 appendLine(
                                     "    complete request:",
                                 )
-                                append("    ")
-                                    .appendLine(
-                                        VexLifeCapabilityRequest.RequestHeader,
-                                    )
-                                append("    {\"capability\":\"")
+                                appendLine(
+                                    VexLifeCapabilityRequest.RequestHeader,
+                                )
+                                append("{\"capability\":\"")
                                     .append(
                                         definition.handle,
                                     )
@@ -4664,6 +5114,165 @@ object DirectPromptContext {
 
         return daily.copy(
             currentAcceptedSemanticBlock = semantic,
+        )
+    }
+
+    private fun verifyFederatedConversationSourceProjection(
+        projection: VexLifeFederatedConversationSourceProjection.Projection,
+    ): VexLifeFederatedConversationSourceProjection.Projection {
+        val content =
+            projection.content
+        val estimatedTokens =
+            content
+                ?.let(
+                    ::estimatedMessageTokens,
+                )
+                ?: 0
+        require(
+            projection.schemaVersion ==
+                VexLifeFederatedConversationSourceProjection.Schema &&
+                projection.sourceSearchState in
+                setOf(
+                    VexLifeFederatedContinuitySourceLocator.StateReturned,
+                    VexLifeFederatedContinuitySourceLocator.StatePartial,
+                    VexLifeFederatedContinuitySourceLocator.StateNotFound,
+                ) &&
+                projection.included ==
+                (
+                    content !=
+                        null
+                ) &&
+                projection.contentSha256 ==
+                content
+                    ?.let(
+                        ::sha256,
+                    ) &&
+                projection.estimatedSystemMessageTokens ==
+                estimatedTokens &&
+                estimatedTokens <=
+                projection.availableTokens &&
+                projection.returnedThreadRefs.distinct().size ==
+                projection.returnedThreadRefs.size &&
+                projection.returnedSourceRefs.distinct().size ==
+                projection.returnedSourceRefs.size &&
+                projection.frontierThreadRefs.distinct().size ==
+                projection.frontierThreadRefs.size &&
+                projection.frontierThreadCount >=
+                projection.frontierThreadRefs.size &&
+                !projection.effectsPerformed
+        ) {
+            "federated Conversation source projection does not bind its exact provider bytes"
+        }
+        if (
+            projection.sourceSearchState ==
+            VexLifeFederatedContinuitySourceLocator.StateNotFound
+        ) {
+            require(
+                !projection.included &&
+                    projection.returnedTurnRefs.isEmpty() &&
+                    projection.returnedThreadRefs.isEmpty() &&
+                    projection.returnedSourceRefs.isEmpty() &&
+                    projection.frontierThreadCount ==
+                    0 &&
+                    projection.fallbackThreadRefs.isEmpty() &&
+                    projection.gapThreadRefs.isEmpty()
+            ) {
+                "exhaustive federated NOT_FOUND cannot carry returned or unresolved source"
+            }
+        }
+        if (
+            projection.included
+        ) {
+            require(
+                projection.returnedTurnRefs.isNotEmpty() &&
+                    projection.returnedThreadRefs.isNotEmpty() &&
+                    projection.returnedSourceRefs.isNotEmpty()
+            ) {
+                "included federated Conversation source requires exact source coordinates"
+            }
+        }
+        return projection
+    }
+
+    private fun verifyConversationMemoryProviderSelection(
+        selection: VexLifeConversationMemoryProviderSelection.Selection,
+        expectedReceivingThreadRef: String,
+    ): VerifiedMemory {
+        require(
+            selection.receivingThreadRef ==
+                expectedReceivingThreadRef &&
+                selection.memoryTokenCap ==
+                selection.receivingThreadSelection.memoryTokenCap &&
+                !selection.effectsPerformed
+        ) {
+            "Conversation Memory provider selection does not bind the exact receiving thread"
+        }
+        val receiving =
+            verifyMemoryProviderSelection(
+                selection.receivingThreadSelection,
+            )
+        val crossThread =
+            selection.crossThreadAcceptedSemanticBlock
+        val crossContent =
+            crossThread.content
+        val crossTokens =
+            crossContent
+                ?.let(
+                    ::estimatedMessageTokens,
+                )
+                ?: 0
+        require(
+            crossThread.schemaVersion ==
+                VexLifeCrossThreadAcceptedSemanticPromptBlock.Schema &&
+                crossThread.receivingThreadRef ==
+                expectedReceivingThreadRef &&
+                crossThread.included ==
+                (
+                    crossContent !=
+                        null
+                ) &&
+                crossThread.contentSha256 ==
+                crossContent
+                    ?.let(
+                        ::sha256,
+                    ) &&
+                crossThread.estimatedContentTokens ==
+                crossTokens &&
+                !crossThread.effectsPerformed
+        ) {
+            "cross-thread accepted-semantic Memory block does not bind its exact provider bytes"
+        }
+        require(
+            selection.remainingCrossThreadTokenCap ==
+                selection.memoryTokenCap -
+                selection.receivingThreadSelection.estimatedSelectedTokens &&
+                crossThread.memoryTokenCap ==
+                selection.remainingCrossThreadTokenCap &&
+                selection.estimatedSelectedTokens ==
+                selection.receivingThreadSelection.estimatedSelectedTokens +
+                crossThread.estimatedContentTokens &&
+                selection.estimatedSelectedTokens <=
+                selection.memoryTokenCap
+        ) {
+            "Conversation Memory provider selection does not preserve the shared Memory token cap"
+        }
+        require(
+            expectedReceivingThreadRef !in
+                crossThread.sourceThreadRefs &&
+                receiving.promptResidentStatementRefs
+                    .intersect(
+                        crossThread.statementRefs.toSet(),
+                    )
+                    .isEmpty() &&
+                crossThread.statementRefs.distinct().size ==
+                    crossThread.statementRefs.size
+        ) {
+            "cross-thread accepted-semantic Memory selection overlaps receiving-thread Memory"
+        }
+
+        return receiving.copy(
+            crossThreadAcceptedSemanticBlock =
+                crossThread,
         )
     }
 

@@ -21,9 +21,16 @@ object HereticArtifactMaterialization {
     const val Schema =
         "vexlife.heretic-runtime-establishment/v1"
 
-    /** The certified model's folder; every catalog model names its own (HereticModelCatalog). */
-    val ModelRootRelativePath: String =
-        HereticModelCatalog.Default.modelRootRelativePath
+    /** The Product first-run model folder. Every explicitly selected model still owns its own path. */
+    val FirstRunModelRootRelativePath: String =
+        HereticModelCatalog.FirstRunDefault.modelRootRelativePath
+
+    @Deprecated(
+        "Single-model-era alias; use FirstRunModelRootRelativePath or the selected model's own path.",
+        ReplaceWith("HereticArtifactMaterialization.FirstRunModelRootRelativePath"),
+    )
+    val ModelRootRelativePath: String
+        get() = FirstRunModelRootRelativePath
 
     private val ProviderRevisionPattern =
         Regex(
@@ -124,7 +131,7 @@ object HereticArtifactMaterialization {
 
 
     fun plan(
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
     ): Plan {
         val descriptors =
             model.members
@@ -213,7 +220,7 @@ object HereticArtifactMaterialization {
      */
     fun observePresence(
         productHome: Path,
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
     ): PresenceObservation {
         require(
             productHome.isAbsolute,
@@ -352,7 +359,7 @@ object HereticArtifactMaterialization {
         productHome: Path,
         allowAcquisition: Boolean,
         acquirer: Acquirer,
-        model: HereticModelCatalog.Entry = HereticModelCatalog.Default,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
     ): Result {
         require(
             productHome.isAbsolute,

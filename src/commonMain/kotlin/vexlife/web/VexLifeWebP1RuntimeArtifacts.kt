@@ -15,6 +15,8 @@ import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.person.VexLifePersonSettings
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.voiceinput.VexLifeVoiceInputFamily
@@ -332,6 +334,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
+                conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
+                conversationHistoricalReachControlPath: ${jsString(VexLifeProdServiceContract.ConversationHistoricalReachControlPath)},
                 conversationResourceMetadataPath: ${jsString(VexLifeProdServiceContract.ConversationResourceMetadataPath)},
                 conversationResourceContentPath: ${jsString(VexLifeProdServiceContract.ConversationResourceContentPath)},
                 conversationResourceEventRefHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceEventRefHeader)},
@@ -578,6 +583,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 viewport: root.querySelector('.viewport'),
                 archives: byRef(${jsString(VexLifeWebP1.Archives.identity.ref)}),
                 archivesSummary: byId('archives-summary'),
+                archivesThreads: byRef(${jsString(VexLifeWebP1.ArchivesThreads.identity.ref)}),
                 archivesTimeline: byRef(${jsString(VexLifeWebP1.ArchivesTimeline.identity.ref)}),
                 vexContext: byRef(${jsString(VexLifeWebP1.VexContext.identity.ref)}),
                 contextProfileBadge: byId('context-profile-badge'),
@@ -656,6 +662,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 frameStatus: byRef(${jsString(VexLifeWebP1.BrowserFrameStatus.identity.ref)}),
                 companionTitle: byId('companion-title'),
                 companionMode: byId('companion-mode'),
+                conversationNavigation: byId('conversation-navigation'),
+                conversationChoice: byRef(${jsString(VexLifeWebP1.ConversationSelection.identity.ref)}),
+                conversationNew: byRef(${jsString(VexLifeWebP1.ConversationStartNew.identity.ref)}),
                 companionStatus: byRef(${jsString(VexLifeWebP1.CompanionStatus.identity.ref)}),
                 companionStatusText: byId('companion-status-text'),
                 companionStatusModel: byId('companion-status-model'),
@@ -768,6 +777,8 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const state = {
                 conversation: null,
+                conversationNavigation: null,
+                conversationNavigationInFlight: false,
                 conversationTurn: null,
                 attachmentDraft: null,
                 // Browser-only upload transport/progress. Semantic draft truth remains service-owned.
@@ -4372,11 +4383,102 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (app === apps.vexContext) renderVexContext();
               };
 
+              const conversationAddressKey = (threadRef, channelRef) =>
+                String(threadRef ?? '') + '|' + String(channelRef ?? '');
+
+              const selectedConversationAddressKey = () =>
+                conversationAddressKey(
+                  state.conversationNavigation?.selectedThreadRef,
+                  state.conversationNavigation?.selectedChannelRef
+                );
+
+              const conversationOptionLabel = (entry) => {
+                const base = workspaceText('workspace.label.companion-mode-conversation');
+                const formedAt = String(entry?.formedAt ?? '');
+                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
+                const time = new Date(formedAt).toLocaleString(
+                  document.documentElement.lang || undefined,
+                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+                );
+                return base + ' · ' + time;
+              };
+
               const archiveDayKey = (date) =>
                 date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 
               const renderArchives = () => {
                 if (!ui.archivesTimeline) return;
+
+                if (ui.archivesThreads) {
+                  const navigation = state.conversationNavigation;
+                  const selectedKey = conversationAddressKey(
+                    navigation?.selectedThreadRef,
+                    navigation?.selectedChannelRef
+                  );
+                  const disabled =
+                    state.conversationNavigationInFlight ||
+                    state.sendInFlight ||
+                    state.conversationTurn?.display?.active ||
+                    state.privateInFlight ||
+                    Boolean(state.vexLabsInFlight);
+                  const threadItems = (navigation?.conversations ?? []).map((entry) => {
+                    const item = document.createElement('li');
+                    item.className = 'archives-thread';
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.dataset.threadRef = String(entry.threadRef ?? '');
+                    button.dataset.channelRef = String(entry.channelRef ?? '');
+                    button.setAttribute(
+                      'aria-current',
+                      String(
+                        conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey
+                      )
+                    );
+                    button.disabled = disabled;
+                    const label = document.createElement('span');
+                    label.className = 'archives-thread-label';
+                    label.textContent = conversationOptionLabel(entry);
+                    const meta = document.createElement('span');
+                    meta.className = 'archives-thread-meta';
+                    meta.textContent = String(entry.threadRef ?? '');
+                    button.append(label, meta);
+                    button.addEventListener('click', () => {
+                      if (button.disabled) return;
+                      void applyConversationNavigationControl({
+                        controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
+                        threadRef: button.dataset.threadRef,
+                        channelRef: button.dataset.channelRef
+                      });
+                    });
+
+                    const reach = document.createElement('button');
+                    reach.type = 'button';
+                    reach.className = 'archives-thread-reach';
+                    reach.setAttribute('role', 'switch');
+                    reach.setAttribute('aria-checked', String(entry.historicalReachAllowed !== false));
+                    reach.setAttribute(
+                      'aria-label',
+                      workspaceText('workspace.label.context-conversation-source')
+                    );
+                    reach.title = workspaceText('workspace.label.context-conversation-source');
+                    reach.disabled = disabled;
+                    reach.textContent =
+                      (entry.historicalReachAllowed !== false ? '✓ ' : '○ ') +
+                      workspaceText('workspace.label.context-conversation-source');
+                    reach.addEventListener('click', () => {
+                      if (reach.disabled) return;
+                      void applyConversationHistoricalReachControl(
+                        String(entry.threadRef ?? ''),
+                        entry.historicalReachAllowed === false
+                      );
+                    });
+
+                    item.append(button, reach);
+                    return item;
+                  });
+                  ui.archivesThreads.replaceChildren(...threadItems);
+                }
+
                 const messages = (state.conversation?.messages ?? []).filter((message) => !Number.isNaN(Date.parse(message.formedAt)));
                 if (!messages.length) {
                   ui.archivesSummary.textContent = workspaceText('workspace.description.archives-empty');
@@ -4899,7 +5001,8 @@ object VexLifeWebP1RuntimeArtifacts {
                 const promptMemoryComponents =
                   (prompt.contextComponents ?? []).filter((component) =>
                     component.componentRef === 'component.vexlife-prod.prompt.memory-current-context' ||
-                    component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic'
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic' ||
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-cross-thread-accepted-semantic'
                   );
                 const dailyMemoryUsed =
                   promptMemoryComponents.some((component) =>
@@ -4907,6 +5010,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 const acceptedSemanticMemoryUsed =
                   promptMemoryComponents.some((component) =>
                     component.componentRef === 'component.vexlife-prod.prompt.memory-current-accepted-semantic');
+                const crossThreadSemanticMemoryUsed =
+                  promptMemoryComponents.some((component) =>
+                    component.componentRef === 'component.vexlife-prod.prompt.memory-cross-thread-accepted-semantic');
                 const anyPromptMemoryUsed = promptMemoryComponents.length > 0;
 
                 const changes = [];
@@ -5134,6 +5240,22 @@ object VexLifeWebP1RuntimeArtifacts {
                       keyedText('workspace.label.context-memory-accepted-semantic')
                     );
                   }
+                  if (crossThreadSemanticMemoryUsed) {
+                    const sourceThreads = (prompt.crossThreadMemorySourceThreadRefs ?? []).map(String);
+                    const sourceStatements = (prompt.crossThreadMemoryStatementRefs ?? []).map(String);
+                    contextLine(
+                      ui.contextMemoryBody,
+                      sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence'),
+                      keyedText('workspace.label.context-memory-accepted-semantic')
+                    );
+                    if (sourceStatements.length > 0) {
+                      contextEvidenceDisclosure(
+                        ui.contextMemoryBody,
+                        keyedText('workspace.button.context-memory-show-reference'),
+                        sourceStatements.join('\n')
+                      );
+                    }
+                  }
                   contextLine(
                     ui.contextMemoryBody,
                     keyedText('workspace.description.context-memory-evidence'),
@@ -5240,6 +5362,56 @@ object VexLifeWebP1RuntimeArtifacts {
                   ui.contextConversationBody.append(card);
                 }
 
+                const federatedSourceThreads =
+                  (prompt.federatedConversationSourceThreadRefs ?? []).map(String);
+                const federatedSourceEvents =
+                  (prompt.federatedConversationSourceEventRefs ?? []).map(String);
+                const federatedBoundedTurns =
+                  (prompt.federatedConversationSourceBoundedOutTurnRefs ?? []).map(String);
+                const federatedBoundedThreads =
+                  (prompt.federatedConversationSourceBoundedOutThreadRefs ?? []).map(String);
+                const federatedFrontierThreads =
+                  (prompt.federatedConversationSourceFrontierThreadRefs ?? []).map(String);
+                const federatedFallbackThreads =
+                  (prompt.federatedConversationSourceFallbackThreadRefs ?? []).map(String);
+                const federatedGapThreads =
+                  (prompt.federatedConversationSourceGapThreadRefs ?? []).map(String);
+                if (prompt.federatedConversationSourceState) {
+                  contextLine(
+                    ui.contextConversationBody,
+                    [
+                      String(prompt.federatedConversationSourceState),
+                      ...federatedSourceThreads
+                    ].join(' · '),
+                    keyedText('workspace.label.context-conversation-source')
+                  );
+                  if (federatedSourceEvents.length > 0) {
+                    contextEvidenceDisclosure(
+                      ui.contextConversationBody,
+                      keyedText('workspace.button.context-conversation-show'),
+                      federatedSourceEvents.join('\n')
+                    );
+                  }
+                  if (
+                    federatedBoundedTurns.length > 0 ||
+                    Number(prompt.federatedConversationSourceFrontierThreadCount ?? 0) > 0 ||
+                    federatedFallbackThreads.length > 0 ||
+                    federatedGapThreads.length > 0
+                  ) {
+                    contextEvidenceDisclosure(
+                      ui.contextConversationBody,
+                      keyedText('workspace.label.context-memory-evidence'),
+                      [
+                        ...federatedBoundedThreads,
+                        ...federatedBoundedTurns,
+                        ...federatedFrontierThreads,
+                        ...federatedFallbackThreads,
+                        ...federatedGapThreads
+                      ].join('\n')
+                    );
+                  }
+                }
+
                 // Browser / reached context: exact historical content is intentionally not reconstructed.
                 ui.contextBrowserBody.replaceChildren();
                 ui.contextBrowserStatus.textContent = workspaceText(prompt.browserContextIncluded
@@ -5305,6 +5477,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   'foundational-field': 'workspace.label.context-component-foundation',
                   'memory-current-context': 'workspace.label.context-component-memory-daily',
                   'memory-current-accepted-semantic': 'workspace.label.context-component-memory-semantic',
+                  'memory-cross-thread-accepted-semantic': 'workspace.label.context-memory-accepted-semantic',
+                  'federated-conversation-source': 'workspace.label.context-conversation-source',
                   'capability-frame': 'workspace.label.context-component-capability-guide',
                   'current-state-envelope': 'workspace.label.context-component-current-state',
                   'capability-frame-current': 'workspace.label.context-component-capabilities-current',
@@ -6551,6 +6725,58 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.alertThreshold.textContent = workspaceText('workspace.status.low-memory-not-connected');
               };
 
+              const renderConversationNavigation = () => {
+                if (!ui.conversationNavigation || !ui.conversationChoice || !ui.conversationNew) return;
+                const projection = state.conversationNavigation;
+                const labs = isVexLabs();
+                const privateNow = isPrivate();
+                const settings = state.view === 'settings';
+                const activeTurn = Boolean(state.conversationTurn?.display?.active || state.sendInFlight);
+                const visible = Boolean(projection) && !settings && !labs && !privateNow;
+                ui.conversationNavigation.hidden = !visible;
+                if (!visible) return;
+
+                const selectedKey = selectedConversationAddressKey();
+                const options = (projection.conversations ?? []).map((entry) => {
+                  const option = document.createElement('option');
+                  option.value = conversationAddressKey(entry.threadRef, entry.channelRef);
+                  option.dataset.threadRef = String(entry.threadRef ?? '');
+                  option.dataset.channelRef = String(entry.channelRef ?? '');
+                  option.textContent = conversationOptionLabel(entry);
+                  return option;
+                });
+                if (selectedKey && !options.some((option) => option.value === selectedKey)) {
+                  const held = document.createElement('option');
+                  held.value = selectedKey;
+                  held.dataset.threadRef = String(projection.selectedThreadRef ?? '');
+                  held.dataset.channelRef = String(projection.selectedChannelRef ?? '');
+                  const suffix = String(projection.selectedThreadRef ?? '').slice(-10);
+                  held.textContent =
+                    workspaceText('workspace.label.companion-mode-conversation') +
+                    (suffix ? ' · ' + suffix : '');
+                  held.disabled = true;
+                  options.unshift(held);
+                }
+                ui.conversationChoice.replaceChildren(...options);
+                if (selectedKey) ui.conversationChoice.value = selectedKey;
+
+                const disabled =
+                  state.conversationNavigationInFlight ||
+                  activeTurn ||
+                  state.privateInFlight ||
+                  Boolean(state.vexLabsInFlight);
+                ui.conversationChoice.disabled = disabled || options.length === 0;
+                ui.conversationNew.disabled = disabled;
+                ui.conversationChoice.setAttribute(
+                  'aria-busy',
+                  String(state.conversationNavigationInFlight)
+                );
+                ui.conversationNew.setAttribute(
+                  'aria-busy',
+                  String(state.conversationNavigationInFlight)
+                );
+              };
+
               const renderCompanionHead = () => {
                 const settings = state.view === 'settings';
                 const labs = isVexLabs();
@@ -6580,6 +6806,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.viewSwitch.setAttribute('aria-expanded', String(settings));
                 ui.conversation.hidden = settings;
                 ui.settings.hidden = !settings;
+                renderConversationNavigation();
                 const region = ui.companionTitle.closest('.region-companion');
                 if (region) region.dataset.companionMode = engagementMode;
               };
@@ -6676,6 +6903,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 renderQuickActions();
                 renderLocalAsr();
                 renderVoiceInput();
+                renderConversationNavigation();
                 renderTimeline();
                 renderComposer();
                 if (state.app === apps.archives) renderArchives();
@@ -7901,6 +8129,120 @@ object VexLifeWebP1RuntimeArtifacts {
                 return state.attachmentDraft;
               };
 
+              const loadConversationNavigation = async (renderNow = true) => {
+                const priorSelected = selectedConversationAddressKey();
+                const response = await productFetch(service.conversationNavigationPath, {
+                  headers: { accept: 'application/json' },
+                  cache: 'no-store'
+                });
+                state.conversationNavigation = await readJson(response);
+                const nextSelected = selectedConversationAddressKey();
+                if (renderNow) {
+                  renderCompanionHead();
+                  if (state.app === apps.archives) renderArchives();
+                }
+                return Boolean(priorSelected && nextSelected && priorSelected !== nextSelected);
+              };
+
+              const refreshSelectedConversation = async () => {
+                await Promise.all([
+                  loadConversation(false),
+                  loadContext(),
+                  loadMemory(),
+                  loadConversationTurn().catch(() => {})
+                ]);
+                state.timelineFollowTail = true;
+                renderCompanionHead();
+                renderTimeline();
+                renderComposer();
+                renderVexContext();
+                if (state.app === apps.archives) renderArchives();
+              };
+
+              const applyConversationNavigationControl = async (body) => {
+                if (
+                  state.conversationNavigationInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  renderCompanionHead();
+                  return;
+                }
+
+                state.conversationNavigationInFlight = true;
+                renderCompanionHead();
+                try {
+                  const response = await effectFetch(
+                    service.conversationNavigationControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify(body)
+                    }
+                  );
+                  const result = await readJson(response);
+                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  await refreshSelectedConversation();
+                } catch (error) {
+                  renderCompanionHead();
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.local-service-not-ready')
+                  );
+                } finally {
+                  state.conversationNavigationInFlight = false;
+                  renderCompanionHead();
+                }
+              };
+
+              const applyConversationHistoricalReachControl = async (threadRef, allowed) => {
+                if (
+                  state.conversationNavigationInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight
+                ) {
+                  if (state.app === apps.archives) renderArchives();
+                  return;
+                }
+                state.conversationNavigationInFlight = true;
+                renderConversationNavigation();
+                if (state.app === apps.archives) renderArchives();
+                try {
+                  const response = await effectFetch(
+                    service.conversationHistoricalReachControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify({
+                        controlRef: allowed
+                          ? ${jsString(VexLifeConversationHistoricalReachFamily.ControlAllow)}
+                          : ${jsString(VexLifeConversationHistoricalReachFamily.ControlExclude)},
+                        threadRef
+                      })
+                    }
+                  );
+                  const result = await readJson(response);
+                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                } catch (error) {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.local-service-not-ready')
+                  );
+                } finally {
+                  state.conversationNavigationInFlight = false;
+                  renderConversationNavigation();
+                  if (state.app === apps.archives) renderArchives();
+                }
+              };
+
               const loadConversation = async (renderNow = true) => {
                 const response = await productFetch(service.conversationPath, { headers: { accept: 'application/json' }, cache: 'no-store' });
                 const priorIdentity = conversationRenderIdentity(state.conversation);
@@ -8744,6 +9086,31 @@ object VexLifeWebP1RuntimeArtifacts {
                 void selectEngagementMode(ui.companionMode.value);
               });
 
+              ui.conversationChoice?.addEventListener('change', () => {
+                const option = ui.conversationChoice.selectedOptions?.[0] ?? null;
+                const threadRef = String(option?.dataset?.threadRef ?? '');
+                const channelRef = String(option?.dataset?.channelRef ?? '');
+                if (!threadRef || !channelRef) {
+                  renderConversationNavigation();
+                  return;
+                }
+                void applyConversationNavigationControl({
+                  controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
+                  threadRef,
+                  channelRef
+                });
+              });
+
+              ui.conversationNew?.addEventListener('click', () => {
+                const requestRef =
+                  'conversation-start.presentation.' +
+                  crypto.randomUUID().toLowerCase();
+                void applyConversationNavigationControl({
+                  controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)},
+                  requestRef
+                });
+              });
+
               ui.viewSwitch.addEventListener('click', () => {
                 state.view = state.view === 'settings' ? 'conversation' : 'settings';
                 renderCompanionHead();
@@ -9200,6 +9567,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 loadWorkspaceEffects(),
                 loadWorkspaceChecks(),
                 loadWorkspaceRuns(),
+                loadConversationNavigation(),
                 loadConversation(),
                 loadVision()
               ])
@@ -9255,6 +9623,22 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});
                 if (!state.privateInFlight) void loadPrivate().catch(() => {});
+                if (!state.conversationNavigationInFlight) {
+                  void loadConversationNavigation()
+                    .then((selectionChanged) => {
+                      if (
+                        selectionChanged &&
+                        state.conversationNavigation?.state === 'CURRENT' &&
+                        !state.pending &&
+                        !state.sendInFlight &&
+                        !state.conversationTurn?.display?.active
+                      ) {
+                        return refreshSelectedConversation();
+                      }
+                      return null;
+                    })
+                    .catch(() => {});
+                }
               }, 2500);
             })();
         """

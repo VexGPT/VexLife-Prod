@@ -27,11 +27,15 @@ import vexlife.model.VexLifeModelSourceProjection
  * vexlife.lived-companion-context/v1 shape under context/<lineage>/<thread>/.
  *
  * Product-only normalized runtime/invocation evidence remains beneath
- * runtime/vexlife-prod/turn-evidence/. The canonical context references that evidence; it does not
- * absorb product-runtime fields into the canonical Conversation contract.
+ * runtime/vexlife-prod/turn-evidence/. Product turn refs are UUID-bearing turn identities, so the
+ * evidence sidecar remains turn-addressed while canonical Context custody is thread-addressed. The
+ * canonical context references that evidence; it does not absorb product-runtime fields into the
+ * canonical Conversation contract.
  */
 class DirectTurnContextStore(
     productHome: Path,
+    private val threadRef: String =
+        DirectConversationIdentity.ThreadRef,
 ) {
     companion object {
         const val Schema =
@@ -257,13 +261,20 @@ class DirectTurnContextStore(
     private val manifest =
         home.manifest
 
+    init {
+        requireSafeRef(
+            threadRef,
+            "threadRef",
+        )
+    }
+
     private val contextDirectory =
         VexOwnedPath.resolveInside(
             this.productHome,
             "context/" +
                 manifest.currentCompanionLineageRef +
                 "/" +
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         )
 
     private val runtimeEvidenceDirectory =
@@ -927,9 +938,9 @@ class DirectTurnContextStore(
                 response.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 request.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 response.threadRef ==
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         ) {
             "direct turn context requires the admitted canonical Home/thread identity"
         }
@@ -1038,9 +1049,9 @@ class DirectTurnContextStore(
                 response.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 request.threadRef ==
-                DirectConversationIdentity.ThreadRef &&
+                threadRef &&
                 response.threadRef ==
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         ) {
             "Partner turn context requires the admitted canonical Home/thread identity"
         }
@@ -1583,7 +1594,7 @@ class DirectTurnContextStore(
                 value.companionLineageRef ==
                 manifest.currentCompanionLineageRef &&
                 value.threadRef ==
-                DirectConversationIdentity.ThreadRef,
+                threadRef,
         ) {
             "canonical turn context identity is invalid"
         }
@@ -1736,7 +1747,7 @@ class DirectTurnContextStore(
         return "context/" +
             manifest.currentCompanionLineageRef +
             "/" +
-            DirectConversationIdentity.ThreadRef +
+            threadRef +
             "/" +
             turnRef +
             ".json"

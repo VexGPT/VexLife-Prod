@@ -21,8 +21,10 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeEffectBoundary
 import vexlife.model.heretic.HereticRuntimeQualification
+import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.HereticRuntimeState
 import vexlife.model.heretic.runtime.FileHereticModelConfigurationStore
+import vexlife.model.heretic.runtime.FileHereticRuntimeConfigurationStore
 import vexlife.model.heretic.runtime.HereticArtifactMaterialization
 import vexlife.model.heretic.runtime.HereticMacHostProfile
 import vexlife.model.heretic.runtime.HereticPersistentRuntime
@@ -38,7 +40,7 @@ class VexLifeProdLocalSetupTest {
                 platform = "darwin",
                 architecture = "arm64",
                 chipModel = "Apple M4 Pro",
-                // Enough memory that the certified 27B is the recommended model for a fresh Home.
+                // Plenty of host memory must not silently upgrade the Product's 4B first run.
                 totalMemoryBytes = 64L * 1024L * 1024L * 1024L,
             )
         )
@@ -74,20 +76,21 @@ class VexLifeProdLocalSetupTest {
 
     private fun materialization(
         home: Path,
+        model: HereticModelCatalog.Entry = HereticModelCatalog.FirstRunDefault,
         reuse: Boolean = false,
     ): HereticArtifactMaterialization.Result =
         HereticArtifactMaterialization.Result(
             modelPath =
-                home.resolve(HereticModelCatalog.Models.Qwen27B.modelRootRelativePath)
-                    .resolve(HereticModelCatalog.Models.Qwen27B.providerRevision)
+                home.resolve(model.modelRootRelativePath)
+                    .resolve(model.providerRevision)
                     .toString(),
-            providerRevision = HereticModelCatalog.Models.Qwen27B.providerRevision,
-            contentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-            memberCount = 11,
-            totalBytes = 15_153_242_506L,
+            providerRevision = model.providerRevision,
+            contentSetSha256 = model.identity.artifactContentSetSha256,
+            memberCount = model.members.size,
+            totalBytes = model.totalBytes,
             reusedMemberCount =
                 if (reuse) {
-                    11
+                    model.members.size
                 } else {
                     0
                 },
@@ -95,7 +98,7 @@ class VexLifeProdLocalSetupTest {
                 if (reuse) {
                     0
                 } else {
-                    11
+                    model.members.size
                 },
             acquisitionPerformed = !reuse,
             artifactMutationPerformed = !reuse,
@@ -215,11 +218,38 @@ class VexLifeProdLocalSetupTest {
         )
     }
 
+    private fun qualifiedEvidence(
+        model: HereticModelCatalog.Entry,
+        receiptRef: String,
+    ): HereticModelConfiguration.QualifiedRuntimeEvidence {
+        val identity =
+            model.identity
+        return HereticModelConfiguration.QualifiedRuntimeEvidence(
+            runtimeReceiptRef = receiptRef,
+            runtimeState = HereticRuntimeState.Qualified,
+            modelRef = model.modelRef,
+            modelProfileRef = identity.modelProfileRef,
+            artifactRef = identity.artifactSetRef,
+            artifactContentSetSha256 = identity.artifactContentSetSha256,
+            runtimeAdapterRef = identity.runtimeAdapterRef,
+            runtimeClass = identity.runtimeClass,
+            endpoint = identity.endpoint,
+            requestModel = identity.requestModel,
+            qualification = HereticRuntimeQualification.qualified(),
+        )
+    }
+
     private fun runtimeResult(
-        binding: HereticPersistentRuntime.Binding
+        binding: HereticPersistentRuntime.Binding,
     ): HereticPersistentRuntime.StartResult {
-        val pid = 4242L
-        val qualification = HereticRuntimeQualification.qualified()
+        val pid =
+            4242L
+        val qualification =
+            HereticRuntimeQualification.qualified()
+        val model =
+            binding.model
+        val identity =
+            model.identity
         val receipt =
             HereticPersistentRuntime.Receipt(
                 schemaVersion = HereticPersistentRuntime.ReceiptSchema,
@@ -227,23 +257,23 @@ class VexLifeProdLocalSetupTest {
                 state = HereticRuntimeState.Qualified,
                 formedAt = "2026-11-04T18:00:00-08:00",
                 authorityRef = binding.authorityRef,
-                modelRef = HereticProductIdentity.ModelRef,
-                modelProfileRef = HereticProductIdentity.ModelProfileRef,
-                artifactRef = HereticProductIdentity.ArtifactSetRef,
-                artifactCustodyEvidenceRef = HereticProductIdentity.ArtifactCustodyEvidenceRef,
-                artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-                runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-                runtimeClass = HereticProductIdentity.RuntimeClass,
-                transportClass = HereticProductIdentity.TransportClass,
-                hostExecutionProfileRef = HereticProductIdentity.HostExecutionProfileRef,
-                pythonVersion = HereticProductIdentity.PythonVersion,
-                mlxLmVersion = HereticProductIdentity.MlxLmVersion,
-                trainerSourceCommit = HereticProductIdentity.TrainerSourceCommit,
+                modelRef = model.modelRef,
+                modelProfileRef = identity.modelProfileRef,
+                artifactRef = identity.artifactSetRef,
+                artifactCustodyEvidenceRef = identity.artifactCustodyEvidenceRef,
+                artifactContentSetSha256 = identity.artifactContentSetSha256,
+                runtimeAdapterRef = identity.runtimeAdapterRef,
+                runtimeClass = identity.runtimeClass,
+                transportClass = identity.transportClass,
+                hostExecutionProfileRef = identity.hostExecutionProfileRef,
+                pythonVersion = identity.pythonVersion,
+                mlxLmVersion = identity.mlxLmVersion,
+                trainerSourceCommit = identity.trainerSourceCommit,
                 modelPath = binding.modelPath,
                 pythonPath = binding.pythonPath,
                 pythonEnvironmentRoot = binding.pythonEnvironmentRoot,
-                endpoint = HereticProductIdentity.Endpoint,
-                requestModel = HereticProductIdentity.RequestModel,
+                endpoint = identity.endpoint,
+                requestModel = identity.requestModel,
                 implementationIdentity = binding.implementationIdentity,
                 runtime =
                     HereticPersistentRuntime.RuntimeProcess(
@@ -275,8 +305,8 @@ class VexLifeProdLocalSetupTest {
         return HereticPersistentRuntime.StartResult(
             disposition = "STARTED_NEW_EXACT_MLX_RUNTIME",
             pid = pid,
-            endpoint = HereticProductIdentity.Endpoint,
-            requestModel = HereticProductIdentity.RequestModel,
+            endpoint = identity.endpoint,
+            requestModel = identity.requestModel,
             receipt = receipt,
             receiptWritePerformed = true,
             qualification = qualification,
@@ -493,9 +523,13 @@ class VexLifeProdLocalSetupTest {
                     },
                 )
             },
-            materializeArtifacts = { home, _, _ ->
+            materializeArtifacts = { home, _, model ->
                 trace += "ARTIFACTS"
-                materialization(home = home, reuse = reuse)
+                materialization(
+                    home = home,
+                    model = model,
+                    reuse = reuse,
+                )
             },
             ensureHereticEnvironment = { _, home, _ ->
                 trace += "HERETIC_ENVIRONMENT"
@@ -682,7 +716,7 @@ class VexLifeProdLocalSetupTest {
                 result.modelSelectionDisposition,
             )
             assertEquals(
-                HereticProductIdentity.ModelRef,
+                HereticModelCatalog.FirstRunDefault.modelRef,
                 result.qualifiedRuntimeEvidence.modelRef,
             )
             assertTrue("ARTIFACTS" in trace)
@@ -725,6 +759,27 @@ class VexLifeProdLocalSetupTest {
             assertEquals(
                 HereticModelConfiguration.State.BoundProductModel,
                 result.modelConfigurationState,
+            )
+            assertEquals(
+                2,
+                result.promptCacheEntryLimit,
+            )
+            assertEquals(
+                2,
+                FileHereticRuntimeConfigurationStore(
+                    home,
+                )
+                    .requireEffective(
+                        model = HereticModelCatalog.FirstRunDefault,
+                        realization =
+                            requireNotNull(
+                                HereticRuntimeRealization.resolve(
+                                    model = HereticModelCatalog.FirstRunDefault,
+                                    target = HereticRuntimeRealization.MacArm64,
+                                ),
+                            ),
+                    )
+                    .promptCacheEntries,
             )
             assertEquals(HereticProductIdentity.Endpoint, result.endpoint)
             assertEquals(
@@ -1032,22 +1087,21 @@ class VexLifeProdLocalSetupTest {
             mutableListOf<String>()
 
         try {
-            CanonicalVexLifeHomeFixture.form(
+            val fixture =
+                CanonicalVexLifeHomeFixture.form(
+                    home,
+                )
+            FileHereticModelConfigurationStore(
                 home,
             )
+                .selectModel(
+                    fixture.manifest,
+                    HereticModelCatalog.Models.Qwen27B,
+                )
             val stableEvidence =
-                HereticModelConfiguration.QualifiedRuntimeEvidence(
-                    runtimeReceiptRef = "receipt.vexlife.heretic-persistent-runtime.prior.test",
-                    runtimeState = HereticRuntimeState.Qualified,
-                    modelRef = HereticProductIdentity.ModelRef,
-                    modelProfileRef = HereticProductIdentity.ModelProfileRef,
-                    artifactRef = HereticProductIdentity.ArtifactSetRef,
-                    artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-                    runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-                    runtimeClass = HereticProductIdentity.RuntimeClass,
-                    endpoint = HereticProductIdentity.Endpoint,
-                    requestModel = HereticProductIdentity.RequestModel,
-                    qualification = HereticRuntimeQualification.qualified(),
+                qualifiedEvidence(
+                    model = HereticModelCatalog.Models.Qwen27B,
+                    receiptRef = "receipt.vexlife.heretic-persistent-runtime.prior.test",
                 )
             val base =
                 hooks(
@@ -1134,19 +1188,17 @@ class VexLifeProdLocalSetupTest {
 
         try {
             val fixture = CanonicalVexLifeHomeFixture.form(home)
+            FileHereticModelConfigurationStore(
+                home,
+            )
+                .selectModel(
+                    fixture.manifest,
+                    HereticModelCatalog.Models.Qwen27B,
+                )
             val stableEvidence =
-                HereticModelConfiguration.QualifiedRuntimeEvidence(
-                    runtimeReceiptRef = "receipt.vexlife.heretic-persistent-runtime.stable.test",
-                    runtimeState = HereticRuntimeState.Qualified,
-                    modelRef = HereticProductIdentity.ModelRef,
-                    modelProfileRef = HereticProductIdentity.ModelProfileRef,
-                    artifactRef = HereticProductIdentity.ArtifactSetRef,
-                    artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-                    runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-                    runtimeClass = HereticProductIdentity.RuntimeClass,
-                    endpoint = HereticProductIdentity.Endpoint,
-                    requestModel = HereticProductIdentity.RequestModel,
-                    qualification = HereticRuntimeQualification.qualified(),
+                qualifiedEvidence(
+                    model = HereticModelCatalog.Models.Qwen27B,
+                    receiptRef = "receipt.vexlife.heretic-persistent-runtime.stable.test",
                 )
             val base = hooks(trace)
             val result =
@@ -1205,20 +1257,21 @@ class VexLifeProdLocalSetupTest {
         val trace = mutableListOf<String>()
 
         try {
-            CanonicalVexLifeHomeFixture.form(home)
+            val fixture =
+                CanonicalVexLifeHomeFixture.form(
+                    home,
+                )
+            FileHereticModelConfigurationStore(
+                home,
+            )
+                .selectModel(
+                    fixture.manifest,
+                    HereticModelCatalog.Models.Qwen27B,
+                )
             val stableEvidence =
-                HereticModelConfiguration.QualifiedRuntimeEvidence(
-                    runtimeReceiptRef = "receipt.vexlife.heretic-persistent-runtime.stable.release-missing",
-                    runtimeState = HereticRuntimeState.Qualified,
-                    modelRef = HereticProductIdentity.ModelRef,
-                    modelProfileRef = HereticProductIdentity.ModelProfileRef,
-                    artifactRef = HereticProductIdentity.ArtifactSetRef,
-                    artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-                    runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-                    runtimeClass = HereticProductIdentity.RuntimeClass,
-                    endpoint = HereticProductIdentity.Endpoint,
-                    requestModel = HereticProductIdentity.RequestModel,
-                    qualification = HereticRuntimeQualification.qualified(),
+                qualifiedEvidence(
+                    model = HereticModelCatalog.Models.Qwen27B,
+                    receiptRef = "receipt.vexlife.heretic-persistent-runtime.stable.release-missing",
                 )
             val base = hooks(trace)
 
@@ -1414,6 +1467,8 @@ class VexLifeProdLocalSetupTest {
                 second.visualEnvironmentDisposition,
             )
             assertEquals(first.productHome, second.productHome)
+            assertEquals(2, first.promptCacheEntryLimit)
+            assertEquals(2, second.promptCacheEntryLimit)
             assertEquals(homeBefore, Files.readString(home.resolve("config/home.json")))
             assertEquals(modelBefore, Files.readString(home.resolve("config/model.json")))
             assertEquals(

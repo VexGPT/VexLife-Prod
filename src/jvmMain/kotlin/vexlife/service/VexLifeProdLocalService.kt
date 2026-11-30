@@ -12,6 +12,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -40,10 +41,16 @@ import vexlife.companion.DirectCompanionTurn
 import vexlife.companion.DirectPromptContext
 import vexlife.companion.DirectTurnContextStore
 import vexlife.companion.VexLifePromptPreparation
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachStore
+import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.foundational.VexLifeFoundationalField
 import vexlife.local.VexLifeProdLocalSetup
@@ -75,6 +82,7 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticModelOfferings
 import vexlife.model.heretic.runtime.VexLifeVisualInterpreter
 import vexlife.model.heretic.runtime.VexLifeVisualPythonEnvironment
+import vexlife.memory.VexLifeConversationMemoryProviderSelection
 import vexlife.memory.VexLifeCurrentMemoryHotPath
 import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.partner.VexLifePartnerConnectionConfiguration
@@ -83,6 +91,7 @@ import vexlife.partner.VexLifePartnerNativeHostClient
 import vexlife.memory.VexLifeCurrentMemoryReader
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeContinuitySemanticServiceSession
+import vexlife.continuity.VexLifeFederatedContinuitySourceLocator
 import vexlife.continuity.VexLifePrivateConversation
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.continuity.VexLifeWorkingContinuityOwner
@@ -154,6 +163,8 @@ class VexLifeProdLocalService private constructor(
     private val partnerInference: VexLifeProdPartnerInference?,
     private val partnerConnectionLiveEffectsEnabled: Boolean,
     private val conversationAttemptIndex: DirectConversationAttemptIndex?,
+    private val conversationAttemptIndexForThread:
+        ((String) -> DirectConversationAttemptIndex)?,
     private val localFolderPicker: VexLifeLocalFolderPicker,
     private val runtimeSessionClose: (() -> Unit)? = null,
     private val continuitySemanticRuntimeClose: (() -> Unit)? = null,
@@ -229,14 +240,23 @@ class VexLifeProdLocalService private constructor(
             personContext =
                 ::personContext,
             currentProductConversationHead = {
-                DirectConversationStore(
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                )
-                    .current()
-                    .head
-                    ?.conversationHeadSha256
+                selectedConversationAddressOrNull()
+                    ?.let {
+                        address ->
+                        DirectConversationStore(
+                            productHome =
+                                Path.of(
+                                    startupSetup.productHome,
+                                ),
+                            threadRef =
+                                address.threadRef,
+                            channelRef =
+                                address.channelRef,
+                        )
+                            .current()
+                            .head
+                            ?.conversationHeadSha256
+                    }
             },
         )
 
@@ -271,13 +291,17 @@ class VexLifeProdLocalService private constructor(
             ),
         )
 
-    private val sentResourceReview by lazy {
+    private fun sentResourceReview(
+        address: VexLifeConversationSelection.Address,
+    ): VexLifeSentResourceReview =
         VexLifeSentResourceReview(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            address =
+                address,
         )
-    }
 
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
@@ -963,17 +987,44 @@ class VexLifeProdLocalService private constructor(
                     )
             }
 
+        private fun selectedConversationThreadRef(
+            productHome: Path,
+        ): String =
+            when (
+                val state =
+                    VexLifeConversationNavigationOwner.observe(
+                        productHome,
+                    )
+            ) {
+                is VexLifeConversationNavigationFamily.Current ->
+                    state.address.threadRef
+
+                is VexLifeConversationNavigationFamily.Held ->
+                    throw IllegalStateException(
+                        "selected Conversation is held: " +
+                            state.reason,
+                    )
+            }
+
         private val ProductDreamExecutor =
             object : DreamExecutor {
                 override fun observe(
                     setup: VexLifeProdRuntimeSession.Foundation,
                 ): VexLifeProdServiceContract.MemoryDreamProjection =
-                    VexLifeCurrentMemoryReader
-                        .readDreamSourceFrontier(
-                            Path.of(
-                                setup.productHome,
-                            ),
-                        )
+                    Path.of(
+                        setup.productHome,
+                    )
+                        .let {
+                            productHome ->
+                            VexLifeCurrentMemoryReader
+                                .readDreamSourceFrontier(
+                                    productHome = productHome,
+                                    threadRef =
+                                        selectedConversationThreadRef(
+                                            productHome,
+                                        ),
+                                )
+                        }
                         .let(
                             ::memoryDreamProjection,
                         )
@@ -1009,11 +1060,13 @@ class VexLifeProdLocalService private constructor(
                         )
                     }
 
+                    val productHome =
+                        Path.of(
+                            setup.productHome,
+                        )
                     return VexLifeDailyMemoryDream.commit(
                         productHome =
-                            Path.of(
-                                setup.productHome,
-                            ),
+                            productHome,
                         invocation =
                             VexLifeDailyMemoryDream.Invocation(
                                 instanceRef =
@@ -1029,6 +1082,10 @@ class VexLifeProdLocalService private constructor(
                                 expectedConversationHeadSha256 = request.expectedConversationHeadSha256,
                                 expectedScoreHeadSha256 = request.expectedScoreHeadSha256,
                                 expectedDailyDreamHeadSha256 = request.expectedDailyDreamHeadSha256,
+                            ),
+                        threadRef =
+                            selectedConversationThreadRef(
+                                productHome,
                             ),
                     )
                 }
@@ -1125,16 +1182,85 @@ class VexLifeProdLocalService private constructor(
                         session.foundation.productHome,
                     ),
                 )
+            val serviceProductHome =
+                Path.of(
+                    session.foundation.productHome,
+                )
+            val historicalReachStore =
+                VexLifeConversationHistoricalReachStore(
+                    serviceProductHome,
+                )
+            val historicalReachAdmission =
+                VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
+                    address ->
+                    historicalReachStore
+                        .read(
+                            address.threadRef,
+                        )
+                        .allowed
+                }
             val continuitySourceLocatorBackend =
                 continuitySemanticSession.backend
             val conversationAttemptIndex =
                 DirectConversationAttemptIndex()
+            val conversationAttemptIndexes =
+                ConcurrentHashMap<String, DirectConversationAttemptIndex>()
+                    .also {
+                        it[
+                            DirectConversationIdentity.ThreadRef
+                        ] =
+                            conversationAttemptIndex
+                    }
             val currentMemoryHotPath =
                 VexLifeCurrentMemoryHotPath(
-                    Path.of(
-                        session.foundation.productHome,
-                    ),
+                    serviceProductHome,
                 )
+            val memoryHotPaths =
+                ConcurrentHashMap<String, VexLifeCurrentMemoryHotPath>()
+                    .also {
+                        it[
+                            DirectConversationIdentity.ThreadRef
+                        ] =
+                            currentMemoryHotPath
+                    }
+
+            fun attemptIndexFor(
+                threadRef: String,
+            ): DirectConversationAttemptIndex =
+                conversationAttemptIndexes.computeIfAbsent(
+                    threadRef,
+                ) {
+                    DirectConversationAttemptIndex(
+                        threadRef = threadRef,
+                    )
+                }
+
+            fun memoryHotPathFor(
+                threadRef: String,
+            ): VexLifeCurrentMemoryHotPath =
+                memoryHotPaths.computeIfAbsent(
+                    threadRef,
+                ) {
+                    VexLifeCurrentMemoryHotPath(
+                        productHome = serviceProductHome,
+                        threadRef = threadRef,
+                    )
+                }
+
+            fun locatorBackendFor(
+                threadRef: String,
+            ): VexLifeContinuitySourceLocator.Backend =
+                continuitySemanticSession.backendForThread(
+                    threadRef,
+                )
+
+            val federatedContinuitySourceBackendProvider =
+                VexLifeFederatedContinuitySourceLocator.BackendProvider {
+                    address ->
+                    locatorBackendFor(
+                        address.threadRef,
+                    )
+                }
 
             fun <T> withCurrentSession(
                 block: (VexLifeProdRuntimeSession) -> T,
@@ -1410,6 +1536,12 @@ class VexLifeProdLocalService private constructor(
                     },
                 )
 
+            fun turnAddress(
+                intent: DirectCompanionTurn.Intent,
+            ): VexLifeConversationSelection.Address =
+                intent.conversationAddress
+                    ?: VexLifeConversationSelection.LegacyDirect
+
             return startAt(
                 sourceSha = sourceSha,
                 startupSetup = session.foundation,
@@ -1432,6 +1564,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1448,11 +1584,21 @@ class VexLifeProdLocalService private constructor(
                                 capabilityOwners =
                                     workspaceCapabilityOwners,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1465,6 +1611,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1483,11 +1633,21 @@ class VexLifeProdLocalService private constructor(
                                 capabilityOwners =
                                     workspaceCapabilityOwners,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1499,6 +1659,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1506,11 +1670,21 @@ class VexLifeProdLocalService private constructor(
                                 promptPreparation =
                                     promptPreparation,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1524,6 +1698,10 @@ class VexLifeProdLocalService private constructor(
                         ->
                         withCurrentSession {
                             current ->
+                            val address =
+                                turnAddress(
+                                    intent,
+                                )
                             DirectCompanionTurn.perform(
                                 session = current,
                                 intent = intent,
@@ -1533,11 +1711,21 @@ class VexLifeProdLocalService private constructor(
                                 promptPreparation =
                                     promptPreparation,
                                 continuitySourceLocatorBackend =
-                                    continuitySourceLocatorBackend,
+                                    locatorBackendFor(
+                                        address.threadRef,
+                                    ),
+                                federatedContinuitySourceBackendProvider =
+                                    federatedContinuitySourceBackendProvider,
+                                federatedContinuitySourceThreadAdmission =
+                                    historicalReachAdmission,
                                 conversationAttemptIndex =
-                                    conversationAttemptIndex,
+                                    attemptIndexFor(
+                                        address.threadRef,
+                                    ),
                                 memoryHotPath =
-                                    currentMemoryHotPath,
+                                    memoryHotPathFor(
+                                        address.threadRef,
+                                    ),
                             )
                         }
                     },
@@ -1772,6 +1960,9 @@ class VexLifeProdLocalService private constructor(
             sourceSha: String,
             startupSetup: VexLifeProdRuntimeSession.Foundation,
             conversationAttemptIndex: DirectConversationAttemptIndex? = null,
+            conversationAttemptIndexForThread:
+                ((String) -> DirectConversationAttemptIndex)? =
+                null,
             address: InetSocketAddress,
             frameAddress: InetSocketAddress,
             turnExecutor: TurnExecutor,
@@ -1963,6 +2154,8 @@ class VexLifeProdLocalService private constructor(
                             partnerConnectionLiveEffectsEnabled,
                         conversationAttemptIndex =
                             conversationAttemptIndex,
+                        conversationAttemptIndexForThread =
+                            conversationAttemptIndexForThread,
                         promptPreparation = promptPreparation,
                         localFolderPicker = localFolderPicker,
                         runtimeSessionClose = runtimeSessionClose,
@@ -2304,6 +2497,21 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.ConversationPath ->
                     handleConversation(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationNavigationPath ->
+                    handleConversationNavigation(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationNavigationControlPath ->
+                    handleConversationNavigationControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationHistoricalReachControlPath ->
+                    handleConversationHistoricalReachControl(
                         exchange,
                     )
 
@@ -2751,14 +2959,23 @@ class VexLifeProdLocalService private constructor(
         // sidecar is presentation history truth and must not keep a healthy source-bound service
         // from becoming current.
         val currentConversationHeadSha256 =
-            DirectConversationStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
-                .current()
-                .head
-                ?.conversationHeadSha256
+            selectedConversationAddressOrNull()
+                ?.let {
+                    address ->
+                    DirectConversationStore(
+                        productHome =
+                            Path.of(
+                                startupSetup.productHome,
+                            ),
+                        threadRef =
+                            address.threadRef,
+                        channelRef =
+                            address.channelRef,
+                    )
+                        .current()
+                        .head
+                        ?.conversationHeadSha256
+                }
 
         respondJson(
             exchange = exchange,
@@ -3175,9 +3392,19 @@ class VexLifeProdLocalService private constructor(
             servingPromptCacheEntryLimit()
         val currentRuntimeReceiptRef =
             servingRuntimeReceiptRef()
+        val selectedAddress =
+            selectedConversationAddressOrNull()
+                ?: return VexLifeProdServiceContract.FollowUpReadinessProjection(
+                    state =
+                        VexLifeProdServiceContract.FollowUpReadinessUnavailable,
+                    lastCompletedProviderMeasurement =
+                        null,
+                )
         val latestCompletedResponse =
             DirectConversationStore(
-                productHome,
+                productHome = productHome,
+                threadRef = selectedAddress.threadRef,
+                channelRef = selectedAddress.channelRef,
             )
                 .current()
                 .canonicalEvents
@@ -3191,7 +3418,8 @@ class VexLifeProdLocalService private constructor(
                 ?.let {
                     turnRef ->
                     DirectTurnContextStore(
-                        productHome,
+                        productHome = productHome,
+                        threadRef = selectedAddress.threadRef,
                     )
                         .read(
                             turnRef,
@@ -3304,6 +3532,278 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
+    private fun conversationNavigationProjection():
+        VexLifeProdServiceContract.ConversationNavigationProjection {
+        val productHome =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val state =
+            VexLifeConversationNavigationOwner.observe(
+                productHome,
+            )
+        val selected =
+            state.address
+        val addresses =
+            DirectConversationAddressDirectory.list(
+                productHome,
+            )
+
+        return VexLifeProdServiceContract.ConversationNavigationProjection(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
+            state =
+                when (
+                    state
+                ) {
+                    is VexLifeConversationNavigationFamily.Current ->
+                        "CURRENT"
+
+                    is VexLifeConversationNavigationFamily.Held ->
+                        "HELD"
+                },
+            heldReason =
+                (
+                    state as?
+                        VexLifeConversationNavigationFamily.Held
+                    )
+                    ?.reason,
+            selectedThreadRef =
+                selected.threadRef,
+            selectedChannelRef =
+                selected.channelRef,
+            conversations =
+                addresses.map {
+                    address ->
+                    VexLifeProdServiceContract.ConversationAddressProjection(
+                        threadRef =
+                            address.threadRef,
+                        channelRef =
+                            address.channelRef,
+                        formedAt =
+                            address.formedAt,
+                        addressSource =
+                            address.source,
+                        selected =
+                            address.threadRef ==
+                                selected.threadRef &&
+                                address.channelRef ==
+                                selected.channelRef,
+                        historicalReachAllowed =
+                            VexLifeConversationHistoricalReachStore(
+                                productHome,
+                            )
+                                .read(
+                                    address.threadRef,
+                                )
+                                .allowed,
+                    )
+                },
+            effectsPerformed =
+                false,
+        )
+    }
+
+    private fun selectedConversationAddressOrNull():
+        VexLifeConversationSelection.Address? =
+        when (
+            val state =
+                VexLifeConversationNavigationOwner.observe(
+                    Path.of(
+                        startupSetup.productHome,
+                    ),
+                )
+        ) {
+            is VexLifeConversationNavigationFamily.Current ->
+                state.address.selection()
+
+            is VexLifeConversationNavigationFamily.Held ->
+                null
+        }
+
+    private fun requireSelectedConversationAddress(
+        exchange: HttpExchange,
+    ): VexLifeConversationSelection.Address? {
+        val address =
+            selectedConversationAddressOrNull()
+        if (
+            address ==
+                null
+        ) {
+            val navigation =
+                conversationNavigationProjection()
+            respondError(
+                exchange = exchange,
+                status = 409,
+                code =
+                    "CONVERSATION_SELECTION_HELD",
+                message =
+                    "The selected conversation is not currently available (" +
+                        (
+                            navigation.heldReason
+                                ?: "UNKNOWN"
+                            ) +
+                        "). Select an available conversation.",
+            )
+        }
+        return address
+    }
+
+    private fun handleConversationNavigation(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "GET",
+        )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                conversationNavigationProjection(),
+        )
+    }
+
+    private fun handleConversationNavigationControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
+                exchange,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationNavigationFamily.ControlSelect ->
+                    VexLifeConversationNavigationFamily.Select(
+                        VexLifeConversationNavigationFamily.Address(
+                            threadRef =
+                                requireNotNull(
+                                    request.threadRef,
+                                ),
+                            channelRef =
+                                requireNotNull(
+                                    request.channelRef,
+                                ),
+                        ),
+                    )
+
+                VexLifeConversationNavigationFamily.ControlStartNewFresh ->
+                    VexLifeConversationNavigationFamily.StartNewFresh(
+                        VexLifeConversationNavigationFamily.StartRequestRef(
+                            requireNotNull(
+                                request.requestRef,
+                            ),
+                        ),
+                    )
+
+                else ->
+                    error(
+                        "unsupported Conversation navigation Control",
+                    )
+            }
+        val result =
+            VexLifeConversationNavigationOwner.realize(
+                productHome =
+                    Path.of(
+                        startupSetup.productHome,
+                    ),
+                control =
+                    control,
+            )
+        startPromptPreparation()
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationNavigationControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    sourceMutationPerformed =
+                        result.sourceMutationPerformed,
+                    selectionMutationPerformed =
+                        result.selectionMutationPerformed,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
+    }
+
+    private fun handleConversationHistoricalReachControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationHistoricalReachControlRequest>(
+                exchange,
+            )
+        val threadRef =
+            VexLifeConversationHistoricalReachFamily.ThreadRef(
+                request.threadRef,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationHistoricalReachFamily.ControlAllow ->
+                    VexLifeConversationHistoricalReachFamily.Allow(
+                        threadRef,
+                    )
+
+                VexLifeConversationHistoricalReachFamily.ControlExclude ->
+                    VexLifeConversationHistoricalReachFamily.Exclude(
+                        threadRef,
+                    )
+
+                else ->
+                    error(
+                        "unsupported historical Conversation reach Control",
+                    )
+            }
+        val reading =
+            VexLifeConversationHistoricalReachStore(
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            )
+                .realize(
+                    control,
+                )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationHistoricalReachControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationHistoricalReachControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    threadRef =
+                        reading.threadRef,
+                    allowed =
+                        reading.allowed,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
+    }
+
     private fun handleConversation(
         exchange: HttpExchange,
     ) {
@@ -3312,11 +3812,18 @@ class VexLifeProdLocalService private constructor(
             "GET",
         )
 
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         respondJson(
             exchange = exchange,
             status = 200,
             value =
-                conversationProjection(),
+                conversationProjection(
+                    address,
+                ),
         )
     }
 
@@ -3398,13 +3905,21 @@ class VexLifeProdLocalService private constructor(
             exchange,
             "GET",
         )
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         val identity =
             conversationResourceRequestIdentity(
                 exchange,
             )
         when (
             val lookup =
-                sentResourceReview.metadata(
+                sentResourceReview(
+                    address,
+                )
+                    .metadata(
                     requestSequence = identity.requestSequence,
                     requestEventRef = identity.requestEventRef,
                     requestEventHash = identity.requestEventHash,
@@ -3443,13 +3958,21 @@ class VexLifeProdLocalService private constructor(
             exchange,
             "GET",
         )
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         val identity =
             conversationResourceRequestIdentity(
                 exchange,
             )
         when (
             val lookup =
-                sentResourceReview.content(
+                sentResourceReview(
+                    address,
+                )
+                    .content(
                     requestSequence = identity.requestSequence,
                     requestEventRef = identity.requestEventRef,
                     requestEventHash = identity.requestEventHash,
@@ -3490,11 +4013,18 @@ class VexLifeProdLocalService private constructor(
             "GET",
         )
 
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
         respondJson(
             exchange = exchange,
             status = 200,
             value =
-                contextProjection(),
+                contextProjection(
+                    address,
+                ),
         )
     }
 
@@ -3527,12 +4057,24 @@ class VexLifeProdLocalService private constructor(
                 productHome,
                 runtime.modelRef,
             )
-        val providerNativeTools =
-            entry.companionProfile.capabilityRepresentation ==
-                HereticCompanionRepresentation.CapabilityRepresentation.PROVIDER_NATIVE_TOOLS
+        val companionProfile =
+            entry.companionProfile
         val capabilityRequestsAdmitted =
-            entry.companionProfile.reachRepresentationStanding ==
-                HereticCompanionRepresentation.ReachRepresentationStanding.QUALIFIED
+            HereticCompanionRepresentation.vexReachActive(
+                profile =
+                    companionProfile,
+                qualification =
+                    runtime.qualification,
+            )
+        val providerNativeTools =
+            HereticCompanionRepresentation.providerNativeToolsActive(
+                profile =
+                    companionProfile,
+                qualification =
+                    runtime.qualification,
+            )
+        val selectedAddress =
+            selectedConversationAddressOrNull()
         return DirectPromptContext.projectProviderPreparationPrefix(
             foundationalField =
                 VexLifeFoundationalField.readCurrent(),
@@ -3540,10 +4082,17 @@ class VexLifeProdLocalService private constructor(
                 contextProfiles.readActive(
                     productFoundationIdentity(),
                 ),
-            memoryProviderSelection =
-                memoryProviderSelectionAtCap(
-                    VexLifeMemoryContract.MaximumMemoryTokens,
-                ),
+            conversationMemoryProviderSelection =
+                selectedAddress
+                    ?.let {
+                        address ->
+                        VexLifeConversationMemoryProviderSelection.read(
+                            productHome = productHome,
+                            receivingThreadRef = address.threadRef,
+                            memoryTokenCap =
+                                VexLifeMemoryContract.MaximumMemoryTokens,
+                        )
+                    },
             capabilityRequestsAdmitted =
                 capabilityRequestsAdmitted,
             providerNativeTools =
@@ -5128,7 +5677,34 @@ class VexLifeProdLocalService private constructor(
      * guess.
      */
     private fun observeMemory(): VexLifeProdServiceContract.MemoryProjection {
-        val context = runCatching { memoryReader(Path.of(startupSetup.productHome)) }.getOrNull()
+        val productHome =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val selectedThreadRef =
+            selectedConversationAddressOrNull()
+                ?.threadRef
+        val context =
+            selectedThreadRef
+                ?.let {
+                    threadRef ->
+                    runCatching {
+                        if (
+                            threadRef ==
+                                DirectConversationIdentity.ThreadRef
+                        ) {
+                            memoryReader(
+                                productHome,
+                            )
+                        } else {
+                            VexLifeCurrentMemoryReader.readCurrent(
+                                productHome = productHome,
+                                threadRef = threadRef,
+                            )
+                        }
+                    }
+                        .getOrNull()
+                }
         val state =
             VexLifeMemoryFamily.observe(
                 readable = context != null,
@@ -6549,26 +7125,46 @@ class VexLifeProdLocalService private constructor(
      */
     private fun durableRequestAttachments(
         idempotencyKey: String,
+        conversationAddress: VexLifeConversationSelection.Address,
     ): List<VexLifeLocalArtifact.RequestAttachment>? {
         val requestMessageRef =
             DirectCompanionTurn.requestMessageRefFor(
-                idempotencyKey,
+                idempotencyKey = idempotencyKey,
+                address = conversationAddress,
             )
         val productHome =
             Path.of(
                 startupSetup.productHome,
             )
+        val matchingIndex =
+            conversationAttemptIndexForThread
+                ?.invoke(
+                    conversationAddress.threadRef,
+                )
+                ?: conversationAttemptIndex
+                    ?.takeIf {
+                        it.threadRef ==
+                            conversationAddress.threadRef
+                    }
         val conversation =
-            conversationAttemptIndex
+            matchingIndex
                 ?.let {
                     index ->
                     DirectConversationStore(
                         productHome = productHome,
                         attemptIndex = index,
+                        threadRef =
+                            conversationAddress.threadRef,
+                        channelRef =
+                            conversationAddress.channelRef,
                     )
                 }
                 ?: DirectConversationStore(
-                    productHome,
+                    productHome = productHome,
+                    threadRef =
+                        conversationAddress.threadRef,
+                    channelRef =
+                        conversationAddress.channelRef,
                 )
         val request =
             conversation
@@ -6627,6 +7223,33 @@ class VexLifeProdLocalService private constructor(
         val request =
             decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
 
+        val conversationAddress =
+            when (
+                val navigation =
+                    VexLifeConversationNavigationOwner.observe(
+                        Path.of(
+                            startupSetup.productHome,
+                        ),
+                    )
+            ) {
+                is VexLifeConversationNavigationFamily.Current ->
+                    navigation.address.selection()
+
+                is VexLifeConversationNavigationFamily.Held -> {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code =
+                            "CONVERSATION_SELECTION_HELD",
+                        message =
+                            "The selected conversation is not currently available (" +
+                                navigation.reason +
+                                "). Select an available conversation before sending.",
+                    )
+                    return
+                }
+            }
+
         val partnerConnectionLease =
             if (
                 models.partnerServing() !=
@@ -6678,7 +7301,10 @@ class VexLifeProdLocalService private constructor(
 
         val durableAttachments =
             durableRequestAttachments(
-                request.idempotencyKey,
+                idempotencyKey =
+                    request.idempotencyKey,
+                conversationAddress =
+                    conversationAddress,
             )
         val requestAttachments =
             if (
@@ -6737,6 +7363,8 @@ class VexLifeProdLocalService private constructor(
             sendIntent(
                 request = request,
                 requestAttachments = requestAttachments,
+                conversationAddress =
+                    conversationAddress,
             )
         val streaming =
             if (
@@ -6889,6 +7517,7 @@ class VexLifeProdLocalService private constructor(
     private fun sendIntent(
         request: VexLifeProdServiceContract.SendRequest,
         requestAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
+        conversationAddress: VexLifeConversationSelection.Address,
     ): DirectCompanionTurn.Intent =
         DirectCompanionTurn.Intent(
             idempotencyKey = request.idempotencyKey,
@@ -6899,6 +7528,8 @@ class VexLifeProdLocalService private constructor(
                 contextProfiles.readActive(
                     productFoundationIdentity(),
                 ),
+            conversationAddress =
+                conversationAddress,
             browserContext =
                 request.browserContext
                     ?.let {
@@ -7497,14 +8128,23 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun contextProjection(): VexLifeProdServiceContract.ContextProjection {
+    private fun contextProjection(
+        address: VexLifeConversationSelection.Address =
+            requireNotNull(
+                selectedConversationAddressOrNull(),
+            ) {
+                "Context projection requires one current selected source"
+            },
+    ): VexLifeProdServiceContract.ContextProjection {
         val productHome =
             Path.of(
                 startupSetup.productHome,
             )
         val snapshot =
             DirectConversationStore(
-                productHome,
+                productHome = productHome,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
             )
                 .current()
         val head =
@@ -7527,7 +8167,8 @@ class VexLifeProdLocalService private constructor(
                 )
         val contextStore =
             DirectTurnContextStore(
-                productHome,
+                productHome = productHome,
+                threadRef = address.threadRef,
             )
         val compatibility =
             contextStore.inspectPromptReceiptCompatibility(
@@ -7709,6 +8350,36 @@ class VexLifeProdLocalService private constructor(
                 receipt.memoryIncluded,
             memorySelectionPerformed =
                 receipt.memorySelectionPerformed,
+            crossThreadMemoryStatementRefs =
+                receipt.crossThreadMemoryStatementRefs,
+            crossThreadMemorySourceThreadRefs =
+                receipt.crossThreadMemorySourceThreadRefs,
+            crossThreadMemorySystemMessageSha256 =
+                receipt.crossThreadMemorySystemMessageSha256,
+            crossThreadMemoryEstimatedSystemMessageTokens =
+                receipt.crossThreadMemoryEstimatedSystemMessageTokens,
+            federatedConversationSourceState =
+                receipt.federatedConversationSourceState,
+            federatedConversationSourceThreadRefs =
+                receipt.federatedConversationSourceThreadRefs,
+            federatedConversationSourceEventRefs =
+                receipt.federatedConversationSourceEventRefs,
+            federatedConversationSourceBoundedOutTurnRefs =
+                receipt.federatedConversationSourceBoundedOutTurnRefs,
+            federatedConversationSourceBoundedOutThreadRefs =
+                receipt.federatedConversationSourceBoundedOutThreadRefs,
+            federatedConversationSourceFrontierThreadRefs =
+                receipt.federatedConversationSourceFrontierThreadRefs,
+            federatedConversationSourceFrontierThreadCount =
+                receipt.federatedConversationSourceFrontierThreadCount,
+            federatedConversationSourceFallbackThreadRefs =
+                receipt.federatedConversationSourceFallbackThreadRefs,
+            federatedConversationSourceGapThreadRefs =
+                receipt.federatedConversationSourceGapThreadRefs,
+            federatedConversationSourceSystemMessageSha256 =
+                receipt.federatedConversationSourceSystemMessageSha256,
+            federatedConversationSourceEstimatedSystemMessageTokens =
+                receipt.federatedConversationSourceEstimatedSystemMessageTokens,
             trainingSelectionPerformed =
                 receipt.trainingSelectionPerformed,
             browserContextIncluded =
@@ -7768,11 +8439,21 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun conversationProjection(): VexLifeProdServiceContract.ConversationProjection =
+    private fun conversationProjection(
+        address: VexLifeConversationSelection.Address =
+            requireNotNull(
+                selectedConversationAddressOrNull(),
+            ) {
+                "Conversation projection requires one current selected source"
+            },
+    ): VexLifeProdServiceContract.ConversationProjection =
         VexLifeConversationServiceProjection.observe(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            address =
+                address,
         )
 
     private fun requestHostAdmitted(

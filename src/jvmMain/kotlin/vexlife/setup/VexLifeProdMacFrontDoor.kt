@@ -209,7 +209,7 @@ object VexLifeProdMacFrontDoor {
         val serviceDetail: String?,
         val storage: HereticSetupStorage.Requirement?,
         val model: vexlife.model.heretic.HereticModelCatalog.Entry =
-            vexlife.model.heretic.HereticModelCatalog.Default,
+            vexlife.model.heretic.HereticModelCatalog.FirstRunDefault,
     )
 
     internal data class ResolvedControl(
@@ -395,14 +395,14 @@ object VexLifeProdMacFrontDoor {
         require(Path.of(location.productHome).normalize() == selectedHome) {
             "Product-entry Home location changed the selected Vex Home coordinate"
         }
-        // The model this setup is about: the window's choice, else the Home's, else what fits
-        // this Mac. Once a Home exists, its explicitly imported offerings are first-class here.
+        // The model this setup is about: the window's choice, else the Home's, else the Product's
+        // fast first-run 4B. Host RAM never silently upgrades first run to a larger model.
         val chosenModel =
             model?.let { VexLifeProdSetupModel.offeredByHandle(selectedHome, it) }
                 ?: current.activeModelRef?.let {
                     VexLifeProdSetupModel.offeredByRef(selectedHome, it)
                 }
-                ?: vexlife.model.heretic.HereticModelCatalog.recommendedFor(current.totalMemoryBytes)
+                ?: vexlife.model.heretic.HereticModelCatalog.FirstRunDefault
 
         fun observed(
             state: VexLifeProdEntryFamily.EntryState,

@@ -19,6 +19,7 @@ import vexlife.capability.reach.VexLifeHtmlText
 import vexlife.capability.reach.VexLifeMemoryRecall
 import vexlife.capability.reach.VexLifeRepositoryReach
 import vexlife.capability.reach.VexLifeWebReach
+import vexlife.contract.VexContractJson
 import vexlife.memory.VexLifeMemoryContextFixture
 
 /**
@@ -1069,9 +1070,9 @@ class VexLifeCapabilityReachTest {
             )
         assertEquals(VexLifeCapabilityBridge.ResultState.RETURNED, described.entry.state)
         listOf(
-                "action describe",
-                "action tree",
-                "action read",
+                "relationship github.describe",
+                "relationship github.tree",
+                "relationship github.read",
                 "repository (string, required)",
                 """{"capability":"github","action":"read","arguments":""",
             )
@@ -1193,27 +1194,33 @@ class VexLifeCapabilityReachTest {
     }
 
     @Test
-    fun selfContextIsRegisteredAsTurnBoundReadAndDoesNotInventMissingTurnEvidence() =
+    fun bodyStateIsRegisteredAsTurnBoundOwnerReadAndDoesNotInventMissingTurnEvidence() =
         withHome {
             home ->
             val definition =
                 assertNotNull(
-                    VexLifeCapabilityAtlas.resolve(
-                        "self-context",
+                    VexLifeCapabilityAtlas.resolveHandle(
+                        VexLifeReachDefinitions.BodyState.Scope,
                     ),
                 )
             assertEquals(
-                VexLifeReachDefinitions.SelfContextRef,
+                VexLifeReachDefinitions.BodyState.Ref,
                 definition.capabilityRef,
+            )
+            assertNull(
+                VexLifeCapabilityAtlas.resolve(
+                    "capability.vexlife.self.context",
+                ),
             )
             assertEquals(
                 listOf(
-                    "inspect",
+                    VexLifeReachDefinitions.BodyState.Relationship,
                 ),
                 definition.actions.map {
                     it.action
                 },
             )
+            assertTrue(definition.actions.single().arguments.isEmpty())
             assertEquals(
                 "READ_ONLY_LOCAL",
                 definition.effectClass,
@@ -1222,7 +1229,7 @@ class VexLifeCapabilityReachTest {
             val exchange =
                 VexLifeCapabilityBridge.perform(
                     request(
-                        """{"capability":"self-context","action":"inspect","arguments":{}}""",
+                        """{"capability":"${VexLifeReachDefinitions.BodyState.Scope}","action":"${VexLifeReachDefinitions.BodyState.Relationship}","arguments":{}}""",
                     ),
                     admission(
                         home,
@@ -1237,7 +1244,7 @@ class VexLifeCapabilityReachTest {
             )
             assertTrue(
                 exchange.resultMessage.content.contains(
-                    "self context is not bound to this provider turn",
+                    "body state owner is not bound to this provider turn",
                 ),
             )
             assertFalse(
@@ -1249,18 +1256,155 @@ class VexLifeCapabilityReachTest {
         }
 
     @Test
-    fun theTurnsRequestLimitIsAnsweredNotSilentlyDropped() = withHome { home ->
-        val over =
+    fun internalRegistryRefIsNotAModelRequestAlias() =
+        withHome {
+            home ->
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    request(
+                        """{"capability":"capability.vexlife.web.read","action":"fetch","arguments":{"url":"https://example.com/"}}""",
+                    ),
+                    admission(
+                        home,
+                    ),
+                    estimateTokens =
+                        tokens,
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+                exchange.entry.state,
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    "No capability is named \"capability.vexlife.web.read\"",
+                ),
+            )
+            assertFalse(exchange.entry.externalEffectsExecuted)
+        }
+
+    @Test
+    fun historicalFixedQuotaTraceRemainsReadableWithoutBecomingCurrentReachLaw() = withHome { home ->
+        val exchange =
             VexLifeCapabilityBridge.perform(
                 request("""{"capability":"atlas","action":"list"}"""),
-                admission(home, number = VexLifeCapabilityBridge.MaximumRequestsPerTurn + 1),
+                admission(
+                    home,
+                    number = 1,
+                ),
                 estimateTokens = tokens,
             )
-        assertEquals(VexLifeCapabilityBridge.ResultState.LIMIT_REACHED, over.entry.state)
-        assertTrue(over.resultMessage.content.contains("No requests are left this turn"))
-        assertTrue(over.resultMessage.content.contains("Do not send another capability request"))
-        assertTrue(over.resultMessage.content.contains("share what you currently understand"))
-        assertTrue(over.resultMessage.content.contains("continue in a fresh turn"))
+        val current =
+            VexLifeCapabilityBridge.trace(
+                listOf(
+                    exchange.entry,
+                ),
+            )
+        val historicalJson =
+            VexContractJson.compactEncode(
+                current,
+            )
+                .replace(
+                    VexLifeCapabilityBridge.TraceSchema,
+                    VexLifeCapabilityBridge.TraceSchemaV1,
+                )
+                .replace(
+                    "\"reachBoundary\":\"EXCHANGE_HEADROOM\"",
+                    "\"maximumRequestsPerTurn\":4",
+                )
+                .replace(
+                    "\"state\":\"RETURNED\"",
+                    "\"state\":\"LIMIT_REACHED\"",
+                )
+
+        val historical =
+            VexContractJson.decode<VexLifeCapabilityBridge.Trace>(
+                historicalJson,
+            )
+
+        assertEquals(
+            VexLifeCapabilityBridge.TraceSchemaV1,
+            historical.schemaVersion,
+        )
+        assertEquals(
+            4,
+            historical.maximumRequestsPerTurn,
+        )
+        assertNull(
+            historical.reachBoundary,
+        )
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.LIMIT_REACHED,
+            historical.entries.single().state,
+        )
+
+        val currentRoundTrip =
+            VexContractJson.decode<VexLifeCapabilityBridge.Trace>(
+                VexContractJson.compactEncode(
+                    current,
+                ),
+            )
+        assertEquals(
+            VexLifeCapabilityBridge.TraceSchema,
+            currentRoundTrip.schemaVersion,
+        )
+        assertNull(
+            currentRoundTrip.maximumRequestsPerTurn,
+        )
+        assertEquals(
+            VexLifeCapabilityBridge.ReachBoundaryExchangeHeadroom,
+            currentRoundTrip.reachBoundary,
+        )
+    }
+
+    @Test
+    fun requestSequenceDoesNotBecomeASmallFixedReachQuota() = withHome { home ->
+        val exchanges =
+            (1..17).map {
+                requestNumber ->
+                VexLifeCapabilityBridge.perform(
+                    request("""{"capability":"atlas","action":"list"}"""),
+                    admission(
+                        home,
+                        number = requestNumber,
+                        tokens = 20_000,
+                    ),
+                    estimateTokens = tokens,
+                )
+            }
+        val later =
+            exchanges.last()
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.RETURNED,
+            later.entry.state,
+        )
+        assertTrue(
+            later.resultMessage.content.contains(
+                "\"request\":\"17\""
+            )
+        )
+        assertTrue(
+            later.resultMessage.content.contains(
+                "\"reachBoundary\":\"EXCHANGE_HEADROOM\""
+            )
+        )
+        assertFalse(
+            later.resultMessage.content.contains(
+                "17 of"
+            )
+        )
+
+        val trace =
+            VexLifeCapabilityBridge.trace(
+                exchanges.map {
+                    it.entry
+                }
+            )
+        assertEquals(
+            VexLifeCapabilityBridge.ReachBoundaryExchangeHeadroom,
+            trace.reachBoundary,
+        )
     }
 }
 

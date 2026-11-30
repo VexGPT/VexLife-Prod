@@ -426,6 +426,33 @@ svg { display: block; }
 .archives[hidden] { display: none; }
 .archives-head h2 { margin: 0; font-size: var(--step-1); }
 .archives-summary { margin: var(--space-1) 0 var(--space-4); color: var(--text-secondary); font-size: var(--step--1); }
+.archives-thread-directory { margin: 0 0 var(--space-4); }
+.archives-thread-directory h3 { margin: 0 0 var(--space-2); font-size: var(--step--1); color: var(--text-secondary); }
+.archives-threads {
+  margin: 0; padding: 0 0 var(--space-1); list-style: none;
+  display: flex; gap: var(--space-2); overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+}
+.archives-thread { flex: 0 0 min(260px, 72vw); }
+.archives-thread button {
+  width: 100%; min-height: 56px; display: grid; gap: calc(var(--space-1) * 0.75); text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  background: var(--bg-surface); color: var(--text-primary);
+}
+.archives-thread button:hover:not(:disabled) { background: var(--bg-overlay); border-color: var(--border-default); }
+.archives-thread button[aria-current="true"] { border-color: var(--border-default); box-shadow: inset 3px 0 0 var(--text-secondary); }
+.archives-thread button:disabled { color: var(--text-tertiary); }
+.archives-thread-label { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archives-thread-meta { color: var(--text-tertiary); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archives-thread-reach {
+  margin-top: var(--space-1); padding: calc(var(--space-1) / 2) var(--space-2);
+  border: 0; border-radius: var(--radius-md); background: transparent;
+  color: var(--text-secondary); font: 600 var(--step--1)/1.2 var(--font-sans);
+  text-align: left;
+}
+.archives-thread-reach:hover:not(:disabled) { background: var(--bg-overlay); color: var(--text-primary); }
+.archives-thread-reach[aria-checked="false"] { color: var(--text-tertiary); }
 .archives-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
 .archives-day h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); }
 .archives-day h3 span { margin-left: var(--space-2); color: var(--text-tertiary); font-weight: 500; font-size: var(--step--1); }
@@ -658,6 +685,25 @@ svg { display: block; }
   width: min(150px, 100%); min-width: 0;
   padding: calc(var(--space-1) + var(--space-1) / 4) calc(var(--space-2) - var(--space-1) / 4); border: 1px solid var(--border-default); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary); font: 600 var(--step--1)/1.2 var(--font-sans);
+}
+.conversation-navigation {
+  display: flex; align-items: center; gap: var(--space-1); min-width: 0;
+}
+.conversation-navigation[hidden] { display: none; }
+.conversation-choice {
+  width: min(220px, 32vw); min-width: 120px; max-width: 100%;
+  padding: calc(var(--space-1) + var(--space-1) / 4) calc(var(--space-2) - var(--space-1) / 4);
+  border: 1px solid var(--border-default); border-radius: var(--radius-md);
+  background: var(--bg-surface); color: var(--text-primary);
+  font: 600 var(--step--1)/1.2 var(--font-sans);
+  text-overflow: ellipsis;
+}
+.conversation-new {
+  display: inline-flex; align-items: center; gap: calc(var(--space-1) / 2);
+  white-space: nowrap; min-width: 0;
+}
+.conversation-new span:last-child {
+  max-width: 92px; overflow: hidden; text-overflow: ellipsis;
 }
 .region-companion[data-companion-mode="LAB"] .companion-head {
   background: color-mix(in oklch, var(--relation-runtime) 5%, var(--bg-surface));
@@ -1329,6 +1375,9 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
   }
   .companion-title { white-space: normal; }
   .companion-mode { width: min(100%, 180px); }
+  .conversation-navigation { width: 100%; }
+  .conversation-choice { width: min(100%, 220px); flex: 1 1 auto; }
+  .conversation-new span:last-child { display: none; }
   .companion-status { width: 100%; }
 }
 @container companion (max-width: 420px) {
