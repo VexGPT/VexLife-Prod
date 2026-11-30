@@ -153,6 +153,16 @@ object FamilyBBuilderCanary {
             override val messageIndex: Int,
         ) : WorkspaceMachineEvent
 
+        /**
+         * A failed human Send is not a completed TurnRecord, but capability effects may already
+         * have happened before the later provider stage failed. Reuse the existing recovery-attempt
+         * evidence as a verification boundary without claiming any particular effect occurred.
+         */
+        data class AttemptUncertain(
+            override val turnOrdinal: Int,
+            override val messageIndex: Int,
+        ) : WorkspaceMachineEvent
+
         data class TestResult(
             override val turnOrdinal: Int,
             override val messageIndex: Int,
@@ -744,7 +754,8 @@ object FamilyBBuilderCanary {
                 fun formOutcomeComplete(): Boolean {
                     val verification =
                         finalWorkspaceVerification(
-                            turns,
+                            turns = turns,
+                            recoveryAttempts = recoveryAttempts,
                         )
                     return verification.writeReturned &&
                         verification.projectTestPassedAfterLatestWrite &&
@@ -803,7 +814,8 @@ object FamilyBBuilderCanary {
                     )
                 val finalVerification =
                     finalWorkspaceVerification(
-                        turns,
+                        turns = turns,
+                        recoveryAttempts = recoveryAttempts,
                     )
                 val writeReturned =
                     finalVerification.writeReturned
@@ -3322,14 +3334,23 @@ object FamilyBBuilderCanary {
             }
     }
 
-    internal fun finalWorkspaceVerification(
+    private fun finalWorkspaceVerification(
         turns: List<TurnRecord>,
+        recoveryAttempts: List<RecoveryRecord>,
     ): WorkspaceVerification =
         finalWorkspaceVerificationFromEvents(
             turns
                 .flatMap(
                     ::workspaceMachineEvents,
-                ),
+                ) +
+                recoveryAttempts.map {
+                    recovery ->
+                    WorkspaceMachineEvent.AttemptUncertain(
+                        turnOrdinal = recovery.failedOrdinal,
+                        // This boundary represents completion of the failed attempt itself.
+                        messageIndex = Int.MAX_VALUE,
+                    )
+                },
         )
 
     internal fun finalWorkspaceVerificationFromEvents(
@@ -3345,14 +3366,16 @@ object FamilyBBuilderCanary {
                             WorkspaceMachineEvent::messageIndex,
                         ),
                 )
-        val latestWriteBoundary =
+        val latestVerificationBoundary =
             events
                 .filter {
                     event ->
                     event is
                         WorkspaceMachineEvent.WriteReturned ||
                         event is
-                        WorkspaceMachineEvent.WriteUncertain
+                        WorkspaceMachineEvent.WriteUncertain ||
+                        event is
+                        WorkspaceMachineEvent.AttemptUncertain
                 }
                 .lastOrNull()
         val latestReturnedWrite =
@@ -3363,7 +3386,7 @@ object FamilyBBuilderCanary {
                 .lastOrNull()
         val latestTestAfterWrite =
             if (
-                latestWriteBoundary is
+                latestVerificationBoundary is
                 WorkspaceMachineEvent.WriteUncertain
             ) {
                 null
@@ -3374,15 +3397,15 @@ object FamilyBBuilderCanary {
                     >()
                     .filter {
                         test ->
-                        latestReturnedWrite ==
+                        latestVerificationBoundary ==
                             null ||
                             test.turnOrdinal >
-                            latestReturnedWrite.turnOrdinal ||
+                            latestVerificationBoundary.turnOrdinal ||
                             (
                                 test.turnOrdinal ==
-                                    latestReturnedWrite.turnOrdinal &&
+                                    latestVerificationBoundary.turnOrdinal &&
                                     test.messageIndex >
-                                    latestReturnedWrite.messageIndex
+                                    latestVerificationBoundary.messageIndex
                             )
                     }
                     .lastOrNull()
