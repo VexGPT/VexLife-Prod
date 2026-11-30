@@ -326,7 +326,7 @@ object VexLifeCapabilityBridge {
                 val call = parsed.call
                 Use(
                     handle =
-                        VexLifeCapabilityAtlas.resolve(call.capability)?.handle ?: call.capability,
+                        VexLifeCapabilityAtlas.resolveHandle(call.capability)?.handle ?: call.capability,
                     action = call.action,
                     target = targetOf(call),
                     state = ResultState.RETURNED,
@@ -349,7 +349,7 @@ object VexLifeCapabilityBridge {
     ): Exchange {
         val startedAt = ownerBindings.now()
         val call = (parsed as? VexLifeCapabilityRequest.Parsed.Request)?.call
-        val definition = call?.let { VexLifeCapabilityAtlas.resolve(it.capability) }
+        val definition = call?.let { VexLifeCapabilityAtlas.resolveHandle(it.capability) }
         val callRef =
             "call.vexlife-prod.capability." +
                 parsed.controlSha256.take(24) +
@@ -543,7 +543,7 @@ object VexLifeCapabilityBridge {
         return try {
             when (definition.capabilityRef) {
                 VexLifeReachDefinitions.AtlasRef -> atlas(action.action, args, admission)
-                VexLifeReachDefinitions.SelfContextRef -> selfContext(admission)
+                VexLifeReachDefinitions.BodyState.Ref -> bodyState(admission)
                 VexLifeReachDefinitions.WebRef ->
                     web(
                         action = action.action,
@@ -605,24 +605,24 @@ object VexLifeCapabilityBridge {
         }
     }
 
-    private fun selfContext(
+    private fun bodyState(
         admission: Admission,
     ): Body {
         val bound =
             admission.selfContext
                 ?: return Body(
                     ResultState.NOT_AVAILABLE,
-                    "self-context",
-                    "self context is not bound to this provider turn",
+                    VexLifeReachDefinitions.BodyState.Ref,
+                    "body state owner is not bound to this provider turn",
                     untrusted = false,
                 )
         val result =
-            VexLifeSelfContext.inspect(
+            VexLifeSelfContext.readBodyState(
                 productHome = admission.productHome,
                 context = bound,
             )
         require(!result.effectsPerformed) {
-            "self context performed an effect"
+            "body state owner performed an effect"
         }
         return Body(
             state = ResultState.RETURNED,
@@ -1282,16 +1282,22 @@ object VexLifeCapabilityBridge {
                             if (definition.capabilityRef in admission.availableCapabilityRefs)
                                 "AVAILABLE"
                             else "not available this turn"
-                        val actions =
-                            if (definition.actions.isEmpty()) "context already in this prompt"
-                            else "actions: " + definition.actions.joinToString(", ") { it.action }
-                        "- ${definition.handle} ($state; $actions): ${definition.purpose}"
+                        val relationships =
+                            if (definition.actions.isEmpty()) {
+                                "context already in this prompt"
+                            } else {
+                                "relationships: " +
+                                    definition.relationships.joinToString(", ") {
+                                        it.ref
+                                    }
+                            }
+                        "- ${definition.handle} ($state; $relationships): ${definition.purpose}"
                     },
                     untrusted = false,
                 )
             else -> {
                 val name = args.string("handle").orEmpty()
-                val definition = VexLifeCapabilityAtlas.resolve(name)
+                val definition = VexLifeCapabilityAtlas.resolveHandle(name)
                 if (definition == null) {
                     Body(
                         ResultState.NOT_FOUND,
@@ -1315,7 +1321,14 @@ object VexLifeCapabilityBridge {
         admission: Admission?,
     ): String = buildString {
         appendLine("${definition.handle} — ${definition.purpose}")
-        appendLine("capabilityRef: ${definition.capabilityRef}")
+        if (definition.actions.isNotEmpty()) {
+            appendLine(
+                "relationships: " +
+                    definition.relationships.joinToString(", ") {
+                        it.ref
+                    },
+            )
+        }
         admission?.let {
             appendLine(
                 "state this turn: " +
@@ -1329,7 +1342,9 @@ object VexLifeCapabilityBridge {
         } else {
             definition.actions.forEach { action ->
                 appendLine()
-                appendLine("action ${action.action}: ${action.purpose}")
+                appendLine(
+                    "relationship ${definition.relationship(action).ref}: ${action.purpose}",
+                )
                 action.arguments.forEach {
                     appendLine(
                         "  ${it.name} (${it.type}${if (it.required) ", required" else ", optional"}): ${it.meaning}"

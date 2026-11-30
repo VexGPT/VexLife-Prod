@@ -35,7 +35,7 @@ object VexLifeWorkspaceEffectDefinitions {
                         VexLifeCapabilityAtlas.Action(
                             action = "write",
                             purpose =
-                                "Create a text file when absent, or replace one exact current version by supplying its SHA-256.",
+                                "Create a text file only when its parent directory already exists; this relationship does not create directories. Replace one exact current version by supplying its SHA-256.",
                             arguments =
                                 listOf(
                                     VexLifeCapabilityAtlas.Argument(
