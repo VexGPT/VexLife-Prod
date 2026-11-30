@@ -440,7 +440,7 @@ svg { display: block; }
 .archives-thread[data-current="true"] { border-color: var(--border-default); box-shadow: inset 3px 0 0 var(--text-secondary); }
 .archives-thread-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: start; }
 .archives-thread-select {
-  width: 100%; min-width: 0; min-height: 52px; display: grid; gap: 3px; text-align: left;
+  width: 100%; min-width: 0; min-height: 52px; display: grid; gap: calc(var(--space-1) * 0.75); text-align: left;
   padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-md);
   background: transparent; color: var(--text-primary);
 }
@@ -459,7 +459,7 @@ svg { display: block; }
 .archives-thread-actions-trigger[aria-disabled="true"] { color: var(--text-tertiary); cursor: default; }
 .archives-thread-actions-menu {
   position: absolute; z-index: 8; top: calc(100% + 4px); right: 0; width: min(320px, 70vw);
-  padding: var(--space-1); display: grid; gap: 2px;
+  padding: var(--space-1); display: grid; gap: calc(var(--space-1) / 2);
   border: 1px solid var(--border-default); border-radius: var(--radius-md);
   background: var(--bg-surface);
 }

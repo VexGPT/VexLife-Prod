@@ -4519,8 +4519,10 @@ object VexLifeWebP1RuntimeArtifacts {
                     const meta = document.createElement('span');
                     meta.className = 'archives-thread-meta';
                     meta.textContent = current
-                      ? workspaceText('workspace.label.conversation-current') +
-                        (title && timeLabel ? ' · ' + timeLabel : '')
+                      ? (title && timeLabel
+                          ? workspaceText('workspace.label.conversation-current-time')
+                              .replace('{time}', timeLabel)
+                          : workspaceText('workspace.label.conversation-current'))
                       : (title ? timeLabel : '');
                     select.append(label, meta);
                     select.addEventListener('click', () => {

@@ -2177,7 +2177,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "the renderer should expose the in-flight effect without claiming returned reach truth early",
         )
         assertTrue(
-            bundle.javascript.contains("button.title = String(entry.threadRef ?? '');") &&
+            bundle.javascript.contains("select.title = String(entry.threadRef ?? '');") &&
                 !bundle.javascript.contains("meta.textContent = String(entry.threadRef ?? '');"),
             "raw thread identity should remain secondary evidence rather than the primary Archives label",
         )
