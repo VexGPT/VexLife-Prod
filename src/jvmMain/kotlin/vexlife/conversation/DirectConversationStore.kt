@@ -2858,9 +2858,14 @@ class DirectConversationStore(
                 }
 
         var cursorSha: String? =
-            boundaryHead
-                ?.priorConversationHeadSha256
-                ?: currentHead.conversationHeadSha256
+            if (
+                boundaryHead ==
+                    null
+            ) {
+                currentHead.conversationHeadSha256
+            } else {
+                boundaryHead.priorConversationHeadSha256
+            }
         var prefetchedHead: VexLifeConversationContract.Head? =
             if (
                 boundaryHead ==
