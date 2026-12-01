@@ -1655,6 +1655,10 @@ class DirectConversationStore(
             before = before,
         )
 
+    /** Read only the exact latest completed turn without enumerating lifetime Conversation history. */
+    internal fun latestCompletedTurn(): ImmediatePriorCompletedTurn? =
+        readImmediatePriorCompletedTurn()
+
     fun threadWriterCurrentness(): ThreadWriterCurrentness {
         if (
             !Files.exists(
