@@ -8622,8 +8622,15 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationDomStartSequence = null;
                   state.conversationDomEndSequence = null;
                 } else if (state.timelineFollowTail) {
-                  const latest = state.conversation.messages[state.conversation.messages.length - 1];
-                  if (latest) state.conversationDomEndSequence = Number(latest.sequence);
+                  const ordered = loadedCanonicalMessages();
+                  if (ordered.length > 0) {
+                    const end = ordered.length - 1;
+                    const start = Math.max(
+                      0,
+                      end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                    );
+                    setConversationDomRangeByIndexes(ordered, start, end);
+                  }
                 }
               };
 
