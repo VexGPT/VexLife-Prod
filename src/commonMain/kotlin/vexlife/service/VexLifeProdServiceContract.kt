@@ -1260,6 +1260,7 @@ object VexLifeProdServiceContract {
         val hasOlder: Boolean,
         val exactEventFileReadCount: Int,
         val exactHeadFileReadCount: Int,
+        val exactContextFileReadCount: Int,
         val wholeHistoryEventEnumerationPerformed: Boolean,
         val effectsPerformed: Boolean,
     ) {
@@ -1273,6 +1274,8 @@ object VexLifeProdServiceContract {
                     exactEventFileReadCount >=
                     0 &&
                     exactHeadFileReadCount >=
+                    0 &&
+                    exactContextFileReadCount >=
                     0 &&
                     !wholeHistoryEventEnumerationPerformed &&
                     !effectsPerformed
