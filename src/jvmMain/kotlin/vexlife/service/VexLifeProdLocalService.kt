@@ -253,8 +253,7 @@ class VexLifeProdLocalService private constructor(
                             channelRef =
                                 address.channelRef,
                         )
-                            .current()
-                            .head
+                            .currentHeadCoordinate()
                             ?.conversationHeadSha256
                     }
             },
@@ -2972,8 +2971,7 @@ class VexLifeProdLocalService private constructor(
                         channelRef =
                             address.channelRef,
                     )
-                        .current()
-                        .head
+                        .currentHeadCoordinate()
                         ?.conversationHeadSha256
                 }
 
@@ -3406,12 +3404,8 @@ class VexLifeProdLocalService private constructor(
                 threadRef = selectedAddress.threadRef,
                 channelRef = selectedAddress.channelRef,
             )
-                .current()
-                .canonicalEvents
-                .lastOrNull {
-                    it.eventKind ==
-                        VexLifeConversationContract.ResponseKind
-                }
+                .latestCompletedTurn()
+                ?.responseEvent
         val lastCompletedEvidence =
             latestCompletedResponse
                 ?.turnRef
@@ -8140,15 +8134,16 @@ class VexLifeProdLocalService private constructor(
             Path.of(
                 startupSetup.productHome,
             )
-        val snapshot =
+        val latestCompleted =
             DirectConversationStore(
                 productHome = productHome,
                 threadRef = address.threadRef,
                 channelRef = address.channelRef,
             )
-                .current()
+                .latestCompletedTurn()
         val head =
-            snapshot.head
+            latestCompleted
+                ?.head
                 ?: return VexLifeProdServiceContract.ContextProjection(
                     schemaVersion =
                         VexLifeProdServiceContract.ContextProjectionSchema,
