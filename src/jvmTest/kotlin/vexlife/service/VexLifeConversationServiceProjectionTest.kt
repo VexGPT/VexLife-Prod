@@ -130,6 +130,17 @@ class VexLifeConversationServiceProjectionTest {
             assertTrue(
                 newest.hasOlder,
             )
+            assertEquals(
+                4,
+                newest.exactEventFileReadCount,
+            )
+            assertEquals(
+                2,
+                newest.exactHeadFileReadCount,
+            )
+            assertTrue(
+                !newest.wholeHistoryEventEnumerationPerformed,
+            )
             val boundary =
                 requireNotNull(
                     newest.oldestReturned,
