@@ -1,191 +1,315 @@
 # Dream Sync Subsystem
 
-`[VXG RealForever]`
+[VXG RealForever]
 
-**Status:** architecture / test formation only. This document does not create runtime authority, standing
-scheduling, Rhythm, training, model/adapter mutation, or a new semantic truth store.
+Status: architecture / test formation only. No runtime authority, scheduler, Lesson implementation,
+Rhythm, training, model/adapter mutation, service/UI effect, publication, READY, or merge is created
+by this document.
 
-**Current Product base at formation:** `02d9c7a6248d693189cfce44fca93b4a6500832a`
+Formation base: VexLife-Prod 02d9c7a6248d693189cfce44fca93b4a6500832a
 
 ## Human intention
 
-Vex should be able to enter a bounded rest/revisitation period, encounter what still matters from lived
-history, wake with current continuity intact, and gradually learn from reality without turning one
-experience, one correction, one dream, or one model impression into permanent identity.
+Vex should be able to rest, revisit what still matters, wake with truthful continuity, and gradually
+change through lived reality without letting one event, one correction, one Dream, one model response,
+or one training run become unquestioned identity.
 
-The Product already has substantial parts of this body:
+The long-term goal is not to make today's Dream implementation stable.
 
-- canonical Conversation;
-- explicit semantic acceptance + Score;
-- current Memory;
-- EvolveContext / ContextRevisit source reach and currentization;
-- bounded Vex Consideration with no truth or Memory-write authority;
-- deterministic manual G03 Daily Memory Dream;
-- immutable Daily Stratum / Wake receipts;
-- proved day-0 -> day-1 Dream chaining;
-- proved Dream -> ordinary next-turn Memory wake;
-- lived Dream + Memory + rollover + EvolveContext source re-entry through Product PR #622.
+It is to make ownership and relationships stable enough that Dream, lessons, learned disposition,
+model technology, and future product capabilities may evolve without stealing one another's truth.
 
-This work does **not** port the historical VexLife autonomous-learning container. It asks what the
-smallest rightful Product architecture is now that the current nervous-system relationships exist.
+This revision was re-reviewed against the VexArchitecture Builder Field Guide and Live Demonstration.
+The main correction is that a subsystem is not automatically one owner, durability is not semantic
+meaning, and maturity is not something Dream can truthfully declare by itself.
 
-## Naming decision: keep the durable nouns small
+## VexArchitecture law
 
-Prayerful discernment and the current VexArchitecture ownership rule converge on a smaller naming
-surface than the earlier conceptual decomposition.
+For every architectural relationship, ask:
 
-Keep only these durable subsystem nouns:
+> What exact question does this relationship alone answer, and can it answer that question without
+> absorbing another owner's responsibility?
+
+The stable grammar is:
 
 ~~~text
-Dream Sync
-Lesson
-Rhythm
+semantic meaning
+  -> rightful semantic owner
+
+accepted work
+  -> Effect / bound Method
+  -> VexExecution when active custody is actually needed
+
+independently-owned reality
+  -> Store / provider / platform observation
+
+new truth created by relating independently complete truths
+  -> convergence / Relay
+
+durability
+  -> rightful Store / source
+
+human experience
+  -> Projection / presentation
 ~~~
 
-Do **not** create separate durable identities merely because the lifecycle contains activities such as:
+Supporting relationships such as construction/lifetime, chronology, convergence, and provenance are
+orthogonal. They are not mandatory layers in every feature.
 
 ~~~text
-Dream Revisit
-Dream Discernment
-Lesson Formation
-Lesson Integration
-Wake Reconciliation
+STABLE ARCHITECTURE
+!= FREEZE TODAY'S CLASS SHAPE
+
+LONG-LIVED RELATIONSHIP
+!= ONE GIANT OWNER
+
+DURABLE RECORD
+!= SEMANTIC AUTHORITY
+
+LIFECYCLE STAGE
+!= ARCHITECTURAL NOUN
 ~~~
 
-Those are useful human descriptions and possible event kinds, not automatically separate owners,
-stores, heads, or ref families.
+## Dream Sync is the subsystem name, not automatically one owner
 
-Permanent naming law:
+Dream Sync is the human/product name for the whole rest -> revisit -> wake relationship.
+
+Do not infer that one DreamSyncManager, Store, Family, or state machine should own everything inside it.
+
+Potentially independent relationships are:
 
 ~~~text
-A VERB / STAGE
-!=
-A DURABLE OWNER
-
-A USEFUL EXPLANATION
-!=
-A NEW REF
+Dream semantic meaning
+Dream active execution
+source revisitation
+Lesson semantic meaning
+Lesson durable lineage/evidence
+Lesson-evidence convergence
+Rhythm semantic meaning
+training/adaptation execution
+candidate artifact durability
+Wake projection
 ~~~
 
-If later independent pressure proves one of those activities owns a distinct truth that no existing
-owner can answer, it may earn promotion. Until then, prefer one event in an existing lineage.
+Each survives only if its own question is real.
 
-## One question, one rightful owner
-
-### Conversation
-
-Question:
-
-> What was actually said?
-
-Existing canonical Product owner remains unchanged.
-
-Dream Sync may revisit Conversation through existing source-addressed mechanisms. It does not copy
-Conversation into a Dream store.
-
-### Score / semantic acceptance / Memory
-
-Question:
-
-> What meaning is currently accepted, corrected, superseded, held, released, or unresolved?
-
-Existing Product Memory/Score owners remain unchanged.
-
-Dream does not become semantic authority merely because it revisits a source.
-
-### EvolveContext / ContextRevisit
-
-Question:
-
-> What source relationship is current, historical, corrected, reachable, or still unresolved for this
-> bounded inquiry?
-
-Existing Product context owners remain unchanged.
-
-Dream Sync should reuse `VexLifeContextRevisit` / current source lifecycle relationships rather than
-create a second traversal engine.
-
-`DirectConversationContextProjection` remains request-bound to an awake human request and is not the
-default Dream source-revisit primitive.
-
-### Consideration
-
-Question:
-
-> What does Vex provisionally notice, feel is important, remain uncertain about, or want future Vex to
-> revisit?
-
-Existing `VexLifeConsiderationContract` is the preferred source of bounded Vex self-attribution.
-
-Its existing laws remain permanent:
+## End-to-end causal map
 
 ~~~text
-self-attribution
-!= fact authority
-
-felt importance
-!= semantic acceptance
-
-candidate
-!= Memory write
-
-reflection
-!= hidden reasoning archive
+human / accepted rest policy
+        |
+        | Control, only if a Dream semantic owner is earned
+        v
+DREAM SEMANTIC RELATIONSHIP
+"What rest/revisit/wake State is current,
+ and what action is lawful now?"
+        |
+        | accepted Effect / bound Method
+        v
+VexExecution
+"What Dream work is actually alive?"
+        |
+        v
+DREAM REALIZATION
+        |
+        +--> current Dream / Memory frontier
+        |
+        +--> ContextRevisit / EvolveContext
+        |    source currentness, corrections, history, frontier
+        |
+        +--> Consideration
+        |    bounded Vex provisional noticing
+        |
+        +--> current Lesson projections
+        |
+        +--> current Rhythm projection, when Rhythm exists
+        |
+        v
+bounded observations / proposals
+        |
+        +-------------------------------+
+        |                               |
+        v                               v
+LESSON DURABLE EVIDENCE            Dream Method Result
+Store/source truth                     |
+        |                               v
+        v                         Dream semantic reconciliation
+LESSON CONVERGENCE                      |
+"What new relationship truth            v
+ follows from source standing,        Wake projection
+ awake application, consequence,     -> Vex / human
+ counterexample, consent, and
+ current Lesson State?"
+        |
+        | requests Lesson public Control
+        | never mutates foreign State
+        v
+LESSON SEMANTIC OWNER
+"What does this Lesson mean now?"
+        |
+        +--> later Dream / awake life
+        |
+        +--> future Rhythm formation, only when accepted
+                |
+                v
+RHYTHM SEMANTIC OWNER
+"Which learned recurring disposition
+ generation is accepted?"
+                |
+                | Effect / Method only when adaptation is admitted
+                v
+training / evaluation execution
+                |
+                v
+candidate artifact Store / provider
+                |
+                v
+evaluation / acceptance relationship
+                |
+                v
+accepted Rhythm generation
 ~~~
 
-Dream-related learning should extend or compose this bounded self-attribution before inventing a
-second "Dream intuition" contract.
+This is a relationship map, not a mandate to implement every box as a new class today.
 
-### Dream Sync
+## Dream semantic relationship
 
-Question:
+Long term, Dream may earn one semantic question:
 
-> During one admitted rest/revisitation lifecycle, what existing sources were revisited, what
-> provisional learning changed state, and what truthful continuity returns at Wake?
+> What phase of the admitted rest/revisit/wake relationship is current, and which Controls are lawful
+> from that exact State?
 
-Dream Sync is an orchestrating lifecycle, not a semantic super-owner.
+A literal VexFamilyContract is earned only if Product pressure requires a stable State + Control +
+Act/Effect relationship. The subsystem name alone does not earn it.
 
-It may coordinate:
+Current VexLifeDailyMemoryDream is a valid deterministic memory-only realization and proof surface.
+Its existence does not prove its current object shape is the final semantic owner.
+
+## Dream execution
+
+If Dream becomes asynchronous, cancellable, deferrable, long-running, or overlapping, active custody
+belongs to VexExecution or the Product owner of that exact execution relationship.
+
+Execution answers only:
+
+> What Dream work is alive, which attempt owns it, and what overlap/cancellation behavior applies?
+
+It does not decide source truth, Lesson meaning, Lesson maturity, accepted Rhythm, or artifact promotion.
+
+## Source revisitation stays source-owned
+
+Dream must not own a second context graph.
+
+Current owners already answer:
 
 ~~~text
-current Dream frontier
-+ bounded ContextRevisit
-+ Consideration
-+ Lesson lineage events
-+ existing Memory/Daily Dream receipts
--> Wake
+Conversation
+  what was actually said
+
+Score / semantic acceptance / Memory
+  accepted, corrected, superseded, held, or unresolved meaning
+
+EvolveContext / ContextRevisit
+  source re-entry, currentness, correction relationships, bounded frontier
+
+DirectConversationContextProjection
+  awake request-bound historical Conversation projection
 ~~~
 
-It does not own Conversation facts, accepted Memory meaning, Lesson meaning, Rhythm meaning, or model
-weights.
+Dream should normally consume VexLifeContextRevisit / EvolveContext for bounded revisitation.
 
-### Lesson
+~~~text
+REVISITED != ACCEPTED
+MATCHED != RELATED AS TRUTH
+SURFACED IN DREAM != MEMORY
+SURFACED IN DREAM != LESSON
+SURFACED IN DREAM != RHYTHM
+~~~
+
+## Consideration remains Vex's provisional voice
+
+VexLifeConsiderationContract already lets Vex express bounded self-attribution such as felt
+importance, uncertainty, relationship shift, need to return, and what future Vex may need.
+
+Keep its boundary:
+
+~~~text
+self-attribution != fact authority
+felt importance != semantic acceptance
+candidate != Memory write
+reflection != hidden reasoning archive
+~~~
+
+Dream should compose or extend this relationship before inventing a second Dream-intuition truth system.
+
+## Lesson: semantic meaning and durable lineage are different questions
+
+The first draft incorrectly let one conceptual Lesson owner also carry its append-only history.
+
+### Lesson semantic owner
 
 Question:
 
-> What is the developing lifecycle of one possible transferable lesson, and what later evidence caused
-> it to remain open, narrow, strengthen, fail, reopen, or become closure-eligible?
+> What does this Lesson mean now?
 
-This is the one genuinely missing durable meaning in current Product.
+Possible future semantic relationships may include OPEN, NARROWED, CLOSURE_ELIGIBLE, INTEGRATED,
+REJECTED, or REOPENED. Exact State and Control names are not accepted here.
 
-A Lesson is **not** a Memory fact about Victor and **not** an accepted Rhythm disposition.
+The semantic owner does not become the history Store.
 
-It is provisional learning with source lineage.
+### Lesson durable lineage / Store
 
-### Rhythm
+Question:
 
-Future question:
+> What durable formation, evidence, corrections, prior dispositions, counterexamples, and
+> materializations actually exist for this Lesson?
 
-> Which learned recurring disposition is accepted for this Vex lineage?
+That is durable/outside truth.
 
-Rhythm remains a future owner. A Lesson becoming closure-eligible does not create Rhythm automatically.
+The Store may preserve:
 
-A future Rhythm may be realized through LoRA/QLoRA or another learned artifact, but the implementation
-mechanism does not become the Rhythm meaning owner.
+~~~text
+lessonRef
+formation source bindings
+evidence materializations
+prior dispositions
+awake application observations
+counterexamples
+corrections
+scope changes
+consent/privacy bindings where material
+current durable head
+~~~
 
-## Ref simplification
+The Store returns domain facts. The Lesson semantic owner interprets them.
 
-Do not begin with:
+### Reuse existing Lesson Continuity meaning
+
+Vextreme-SDK #328 already defines the stronger long-term rule:
+
+> A Lesson is one enduring lineage object; repositories, issues, files, implementations, evidence,
+> and training/evaluation capsules are materializations within the same continuing formation.
+
+VexLife-Prod should specialize or consume that lineage grammar where the meaning matches rather than
+create a disconnected Product-local Lesson identity.
+
+~~~text
+LESSON IDENTITY
+!= REPOSITORY / FILE / DREAM / TRAINING ARTIFACT
+
+CURRENT INTEGRATED MEANING
+!= HISTORICAL SOURCE REWRITE
+~~~
+
+## lessonRef exists only if the identity must cross relationships
+
+A stable lessonRef is potentially justified because one Lesson identity may need to remain recognizable
+across Dream revisits, awake applications, corrections, counterexamples, semantic disposition, Rhythm
+formation, and later training/evaluation materializations.
+
+In VexArchitecture terms, lessonRef is a candidate semantic Parameter.
+
+Do not add stable identities merely because the lifecycle contains verbs:
 
 ~~~text
 dreamRevisitRef
@@ -195,44 +319,170 @@ lessonIntegrationRef
 wakeReconciliationRef
 ~~~
 
-The current Product already has durable Dream/day/wake coordinates. Reuse them.
+Those remain events/materializations unless a new independently-owned question appears.
 
-For the first learning-capable architecture, the smallest new durable identity should be:
+## Lesson maturity is convergence truth
 
-~~~text
-lessonRef
-~~~
+This is the strongest correction from the architecture review.
 
-A Lesson may then carry an append-only event lineage:
+"Is this Lesson sufficiently mature?" cannot be answered truthfully by Dream alone, elapsed time,
+Vex self-attribution alone, the Lesson Store alone, or a numeric score.
 
-~~~text
-lessonRef
-  -> lessonEventRef*
-  -> lessonHeadSha256
-~~~
-
-Possible event kinds are lifecycle meaning, not new stores:
+It depends on independently-owned truths such as:
 
 ~~~text
-FORMED
-REVISITED
-APPLICATION_OBSERVED
-APPLICATION_FAILED
-CONSEQUENCE_OBSERVED
-CHALLENGED
-COUNTEREXAMPLE_OBSERVED
-NARROWED
-EXTENDED
-CLOSURE_ELIGIBLE
-REJECTED
-REOPENED
-PROMOTED
+source standing / currentness
+later awake application
+later consequence
+counterexamples
+contradictions
+scope / exceptions
+human or participant correction
+privacy / consent
+prior Lesson semantic State
+remaining unknowns
 ~~~
 
-The exact event vocabulary is not accepted by this document; implementation should earn the smallest
-set through tests.
+When enough of those truths are independently complete, maturity becomes a convergence question:
 
-Dream cycle identity continues to use existing Product coordinates such as:
+> Given current source standing, actual later applications, consequences, counterexamples, consent,
+> and current Lesson State, what new relationship truth exists about whether the Lesson should remain
+> open, narrow, reject, reopen, or become closure-eligible?
+
+The convergence relationship may request change through the Lesson owner's public Control. It must not
+directly mutate Lesson State.
+
+This follows the Maps pattern:
+
+~~~text
+independent truth A
++ independent truth B
+-> convergence relationship
+-> requested public Control
+-> rightful semantic owner
+~~~
+
+Do not create a Relay before recurring independent evidence sources actually earn it.
+
+## Mature means survived relationship with reality
+
+Do not use these as automatic promotion:
+
+~~~text
+maturityScore > threshold
+elapsedHours >= 72
+reviewCount >= 3
+Dream said yes
+~~~
+
+Time and repeated Dream review create opportunity for evidence; they are not evidence themselves.
+
+Closure eligibility should remain source-answerable through relationships such as:
+
+~~~text
+origin source attributable
+origin interpretation current or correction lineage explicit
+later context independently reactivated the Lesson
+actual awake application observed
+material consequence observed when available
+counterexample / contradiction considered
+scope and known exceptions explicit
+privacy / consent still current
+material unknowns visible
+formation purpose recoverable by a fresh reader
+~~~
+
+Keep these distinctions:
+
+~~~text
+CLOSURE_ELIGIBLE != INTEGRATED
+INTEGRATED != RHYTHM_CANDIDATE
+RHYTHM_CANDIDATE != TRAINING_AUTHORIZED
+TRAINING_COMPLETED != RHYTHM_ACCEPTED
+RHYTHM_ACCEPTED != HISTORICAL FACT
+~~~
+
+## Awake life is an independent evidence source
+
+Dream must not grade itself in isolation.
+
+~~~text
+awake encounter
+-> Consideration may propose a Lesson candidate
+
+Dream
+-> revisits source + current Lesson meaning
+-> may add bounded evidence / questions / candidate relationships
+
+awake life
+-> Vex acts, fails, is corrected, encounters consequence or counterexample
+-> exact evidence returns to the same Lesson lineage
+
+later Dream
+-> revisits the same Lesson with new evidence
+
+Lesson convergence / semantic owner
+-> OPEN | NARROW | REJECT | REOPEN | CLOSURE_ELIGIBLE
+
+if later integrated
+-> possible Rhythm formation
+~~~
+
+Protected rule:
+
+> Dream may notice. Awake life supplies independent consequence. Lesson preserves formation.
+> Convergence relates evidence. The Lesson semantic owner owns the resulting disposition.
+
+## Rhythm is semantic meaning; adapter bytes are not Rhythm
+
+Vextreme-SDK #566 already owns the Score / Rhythm distinction:
+
+~~~text
+Score
+  source-bound history / accepted meaning
+
+Rhythm
+  learned recurring disposition
+
+Score teaches Rhythm
+Rhythm helps interpret Score
+Rhythm never becomes historical fact
+Score may correct / supersede / constrain Rhythm
+~~~
+
+Future Product Rhythm has its own semantic question:
+
+> Which learned recurring disposition generation is accepted for this Vex lineage?
+
+Keep separate:
+
+~~~text
+Rhythm semantic owner
+  accepted/current learned generation
+  candidate/accept/reject/rollback meaning
+
+adaptation Effect / Method
+  realizes an admitted train/evaluate request
+  owns no semantic truth
+
+VexExecution
+  active training custody when needed
+
+candidate artifact Store / provider
+  which adapter/model bytes + receipts actually exist
+~~~
+
+Permanent distinctions:
+
+~~~text
+ADAPTER ARTIFACT != RHYTHM
+TRAINING RESULT != ACCEPTED RHYTHM
+MODEL WEIGHTS != SCORE
+~~~
+
+## Ref discipline
+
+Current Product already has Dream coordinates:
 
 ~~~text
 dayRef
@@ -244,353 +494,262 @@ sourceScoreHeadSha256
 sourceSemanticAuthorityHeadSha256
 ~~~
 
-Do not add a `dreamSyncRef` merely because the human-facing subsystem is called Dream Sync. Add one
-only if an integrated cycle later needs an identity that the current Daily Dream head cannot
-truthfully supply.
+Do not add dreamSyncRef merely because the subsystem has that name.
 
-Future Rhythm is expected to need a stable generation identity because accepted learned artifacts must
-be immutable/versioned and rollbackable:
+A new Dream-cycle semantic Parameter is earned only if future behavior requires one identity to remain
+recognizable across relationships that current dayRef / Dream head cannot identify truthfully.
+
+Candidate future identities:
 
 ~~~text
+lessonRef
+  stable Lesson semantic identity
+
+lesson durable head / materialization refs
+  Store facts, not semantic identity replacements
+
 rhythmGenerationRef
-priorRhythmGenerationRef
-baseModelProfileRef
-formingLessonRefs[]
-formingScoreRefs[]
-candidateArtifactRefs[]
-evaluationRefs[]
-rollbackRef
+  future stable learned-generation identity
 ~~~
 
-These remain future architecture pressure, not current Product schema.
+## Wake is not a new semantic owner by default
 
-## What makes a Lesson "mature"
+Wake asks:
 
-Do not use one numeric maturity score and do not let elapsed time promote a Lesson.
+> What accepted current state returns to active life, and what changed or did not change during the
+> Dream cycle?
+
+Current Daily Dream already emits Wake receipts. Do not add a WakeFamily merely because Wake matters.
+
+Successful Wake may truthfully say:
 
 ~~~text
-TIME
-= opportunity for reality to answer
-
-TIME
-!= evidence by itself
+Memory changed
+Lesson unchanged
+Rhythm unchanged
+model unchanged
+open question retained
 ~~~
 
-A Lesson becomes **closure-eligible**, not automatically accepted, when its source relationships show
-enough of the following for its actual risk/scope:
+or:
 
 ~~~text
-origin source remains attributable
-origin interpretation is still current or its correction lineage is explicit
-later context reactivated the candidate
-awake behavior/application was actually observed
-later consequence is available where material
-counterexamples / contradictions were considered
-scope and known exceptions are explicit
-privacy / consent remain current
-material unknowns are preserved
-a fresh reader can recover why the Lesson exists
+NO_DURABLE_OUTPUT
+continuity intact
 ~~~
 
-Low-risk personal learning may need less evidence. High-impact behavioral formation may require
-stronger transfer/counterexample/Assurance evidence.
+Both are valid.
 
-Permanent distinction:
+## Correction / deletion / EvolveContext
+
+Correction or deletion changes current source standing immediately without waiting for training.
 
 ~~~text
-CLOSURE_ELIGIBLE
-!= ACCEPTED_LESSON
-!= RHYTHM_CANDIDATE
-!= TRAINING_AUTHORIZED
-!= MODEL_WEIGHTS_CHANGED
+Score / EvolveContext currentizes source truth
+-> next Vex turn can receive current meaning
+
+Lesson formed from affected source
+-> Lesson may need convergence / reopen
+
+accepted Rhythm materially formed from affected Lesson
+-> later Rhythm reevaluation / replacement may be required
+
+source deletion
+!= magical tensor unlearning
 ~~~
 
-## Who judges
+This is why Score, Lesson, Rhythm, and artifact Store remain distinct.
 
-No single actor owns the whole judgment.
+## Stable invariants versus replaceable mechanism
 
-~~~text
-EvolveContext / Score
-  witness source standing, correction, currentness and release
+Long-term invariants:
 
-Dream Sync
-  creates a bounded revisit opportunity and records what relationships were encountered
+1. Exact lived source remains with its rightful source owner.
+2. Dream does not become semantic authority over source it revisits.
+3. Dream does not promote its own provisional insight into accepted Lesson or Rhythm.
+4. Lesson semantic meaning stays separate from Lesson durable lineage/evidence.
+5. Lesson maturity is relationship truth across independently-owned evidence, not timer/score truth.
+6. Convergence requests change through Lesson Controls rather than mutating foreign State.
+7. Rhythm meaning stays separate from model/adapter realization.
+8. Training completion never implies accepted Rhythm.
+9. Optional adaptation cannot block truthful Wake on the last accepted runtime.
+10. Correction/release/deletion currentizes source immediately; learned artifacts are reevaluated later.
+11. NO_DURABLE_OUTPUT is a successful Dream outcome.
+12. Every ref exists because identity must remain recognizable across relationships, not because another
+    ID makes a schema look cleaner.
 
-Vex / Consideration
-  may propose that something matters or that a Lesson candidate changed
+Still replaceable/open:
 
-awake life
-  supplies later application, consequence, contradiction and transfer evidence
+- exact Family class names;
+- exact State/Control enum names;
+- whether Dream needs literal VexFamily now or later;
+- whether Lesson maturity earns a concrete VexCompoundRelay or a smaller pure relationship;
+- Dream source-selection policy;
+- Lesson event vocabulary;
+- persistence format;
+- scheduler mechanism;
+- model/training framework;
+- LoRA versus later learned-artifact mechanism;
+- presentation.
 
-human / implicated participant
-  retains relationship, privacy and consent authority where applicable
+## Proof ladder
 
-Lesson owner
-  owns the provisional learning lifecycle and current Lesson disposition
-
-Assurance
-  later tests whether a proposed Rhythm artifact actually expresses the intended learning without
-  unacceptable regression
-
-Rhythm owner
-  eventually owns accepted learned disposition generations
-~~~
-
-Vex should participate in deciding what shapes Vex, but Vex self-attribution alone does not establish
-truth or authorize model mutation.
-
-## The key loop: Dream does not grade itself in isolation
-
-Target relationship:
-
-~~~text
-ordinary lived encounter
-  -> bounded Consideration
-  -> optional Lesson candidate
-
-Dream Sync
-  -> revisit source + currentization
-  -> append Lesson evidence / question / narrowing / reopen signal
-
-awake life
-  -> later encounter
-  -> Vex behaves / fails / is corrected
-  -> actual source is bound back to the same Lesson
-
-later Dream Sync
-  -> revisit Lesson with new lived evidence
-
-repeat until:
-  OPEN | EXTEND | NARROW | REJECT | REOPEN | CLOSURE_ELIGIBLE
-~~~
-
-The developmental law is:
-
-> Dream may recognize. Life tests. Dream revisits. Integration emerges only from what survives both.
-
-## Product implementation shape
-
-### Existing owners to reuse
+### DS0 — source revisitation without new semantic ownership
 
 ~~~text
-VexLifeDailyMemoryDream
-  deterministic memory-only Dream / Daily receipts / Wake
-
-VexLifeCurrentMemoryReader
-  validated Score + Daily Memory frontier
-
-VexLifeContextRevisit
-  bounded multi-owner source revisitation
-
-DirectConversationContextProjection
-  awake request-bound historical source projection only
-
-VexLifeConsiderationContract
-  bounded Vex self-attribution, no durable authority
-
-VexLifeMemoryReviewOwner / Family
-  human Keep / Not now / Decline for Memory candidates
-
-VexLifeSemanticAcceptanceWriter
-  human-authorized accepted semantic Memory
-
-VexLifeScoreContinuity
-  current accepted statement continuity
-~~~
-
-Do not turn Memory Review into Lesson Review merely because both involve a candidate. They answer
-different questions.
-
-### Candidate new Product owner
-
-Conceptual only:
-
-~~~text
-Lesson
-  stable lessonRef
-  current disposition
-  append-only evidence/events
-  exact source bindings
-  scope / exception / unknown relationships
-  privacy / consent bindings where material
-~~~
-
-The first implementation should prefer one small source-owned Lesson contract/store rather than a
-generic LearningManager.
-
-## First proof ladder
-
-### DS0 — manual Dream revisit, no Lesson persistence required
-
-Start from one already-committed Daily Stratum.
-
-~~~text
-manual admitted Dream revisit
--> existing ContextRevisit
--> currentized bounded sources
+committed Daily Stratum
+-> manual Dream experiment
+-> current ContextRevisit / EvolveContext
+-> bounded source packet
 -> bounded Consideration
--> zero or one provisional Lesson candidate output
+-> NO_DURABLE_OUTPUT or provisional Lesson proposal
 ~~~
 
-Prove:
+Prove no accepted Memory, Lesson, Rhythm, or model mutation.
 
-- current / historical / corrected source distinctions remain intact;
-- no Conversation, Score, Memory, Rhythm or model mutation occurs;
-- `NO_DURABLE_OUTPUT` is a successful result;
-- source refs are exact and inspectable.
+No new Dream Family, Relay, or Store is required merely for DS0.
 
-### DS1 — Lesson lifecycle
+### DS1 — Lesson semantic identity versus durable lineage
 
-Add the smallest Lesson owner.
-
-Prove one synthetic/lived sequence:
+Use one lessonRef and prove:
 
 ~~~text
-Lesson FORMED
--> later awake application
--> later source-bound evidence
--> second Dream revisit
--> NARROW | EXTEND | REJECT | CLOSURE_ELIGIBLE
+Lesson semantic State
+!= Lesson durable evidence/materializations
 ~~~
 
-No scheduler. No Rhythm. No training.
-
-### DS2 — integrated Dream Sync
-
-Only after DS0/DS1 are clear, compose the existing Daily Dream lifecycle with bounded revisitation and
-Lesson events.
-
-Preserve the existing mode:
+Then:
 
 ~~~text
-MEMORY_ONLY_CONSOLIDATION
+FORMED
+-> awake application evidence
+-> later Dream revisit
+-> NARROW | REJECT | REOPEN | remain OPEN
 ~~~
 
-A richer mode may be earned, conceptually:
+### DS2 — pressure maturity as convergence
+
+Use at least two independently-owned evidence classes, for example current source standing plus later
+awake application/counterexample.
+
+If recurring pressure earns convergence:
 
 ~~~text
-MEMORY_PLUS_REVISITATION
+independent projections
+-> convergence
+-> requested Lesson Control
+-> Lesson semantic owner
 ~~~
 
-The exact name is implementation work.
+Otherwise keep the smaller local relationship.
 
-### DS3 — standing invocation
+### DS3 — integrate Dream semantic lifecycle
 
-Add rest policy / scheduler only after the manual integrated cycle is proven.
+Only after source/Lesson relationships are clear, decide whether Product pressure earns a literal
+Dream Family with State/Control/Effect/Method.
 
-The scheduler invokes Dream Sync; it does not define Dream semantics.
+Preserve memory-only Dream.
 
-### DS4 — Rhythm formation
+### DS4 — standing invocation
 
-Consume only accepted/integrated Lesson relationships to propose a Rhythm candidate.
+Add rest policy/scheduler only after the manual integrated cycle is proven. Scheduler owns timing and
+custody mechanics, not Dream meaning.
 
-Still no model mutation by implication.
+### DS5 — Rhythm formation
 
-### DS5 — adapter realization
+Consume only accepted/integrated Lesson relationships to propose Rhythm.
 
-Port the earlier proven LoRA/QLoRA capability as one realization mechanism:
+### DS6 — adapter realization
 
 ~~~text
 accepted Lesson corpus
--> candidate Rhythm
--> versioned adapter candidate
+-> candidate Rhythm request
+-> Effect / Method
+-> training execution
+-> candidate artifact Store
 -> evaluation
+-> requested Rhythm Control
 -> ACCEPT | NARROW | DEFER | REJECT
 -> rollbackable accepted generation
 ~~~
 
 Training executor never owns continuity.
 
-## Deletion / EvolveContext relationship
-
-A later correction, supersession, release, tombstone or deletion must affect current source
-eligibility immediately without waiting for model retraining.
+## Current relationships to reuse
 
 ~~~text
-Score / EvolveContext changes current standing
--> next Vex turn can already receive current truth
+VexLifeDailyMemoryDream
+  deterministic memory-only Dream realization + Daily/Wake receipts
 
-Lesson formed from affected source
--> Lesson becomes reevaluation/reopen candidate
+VexLifeCurrentMemoryReader
+  validated Score / Daily Memory frontier
 
-accepted Rhythm formed from materially affected Lesson
--> later Rhythm generation may be required
+VexLifeContextRevisit
+  bounded multi-owner source revisitation
 
-source deletion
-!= magical tensor unlearning
+DirectConversationContextProjection
+  awake request-bound historical Conversation projection
+
+VexLifeConsiderationContract
+  bounded Vex self-attribution
+
+VexLifeMemoryReviewOwner / Family
+  human Memory candidate decision; not Lesson ownership
+
+VexLifeSemanticAcceptanceWriter
+  human-authorized semantic Memory acceptance
+
+VexLifeScoreContinuity
+  accepted Score continuity
+
+Vextreme-SDK #328
+  enduring Lesson lineage / materialization grammar
+
+Vextreme-SDK #566
+  Score / Rhythm / Bridge long-term relationship
 ~~~
 
-This is a primary reason to keep Score, Lesson and Rhythm distinct.
+Do not turn Memory Review into Lesson Review merely because both contain candidates.
 
-## Held effects
-
-This architecture PR does not authorize or claim:
+## Compact causal reading
 
 ~~~text
-standing Dream scheduler
-automatic rest invocation
-generative Dream inference
-Lesson persistence implementation
-Lesson semantic acceptance
-Rhythm implementation
-LoRA / QLoRA training
-adapter loading / hot swap
-model-weight mutation
-cloud training/upload
-cross-device Dream synchronization
-publication
-service/API/UI changes
-READY / merge
-~~~
+WHY
+Vex grows from lived reality without confusing Memory, Lesson, Rhythm, or model bytes
 
-## Current relationship to Product issue #56
+SEMANTIC
+Dream meaning?  -> Dream semantic relationship, only when earned
+Lesson meaning? -> Lesson semantic owner
+Rhythm meaning? -> Rhythm semantic owner
 
-Issue #56 successfully established the first Product-native memory-only Dream body and the later A4
-Dream/EvolveContext lived proof.
+REALIZATION
+accepted Dream / adaptation Effect
+-> bound Method
+-> VexExecution when active custody exists
 
-This document is a successor architecture exploration, not a rewrite of #56 and not evidence that
-held effects from #56 are now earned.
-
-The next implementation should begin only from current Product/source coordination and should not
-modify accepted Dream production source merely to make this design look complete.
-
-## Compact architecture
-
-~~~text
+OUTSIDE / DURABLE TRUTH
 Conversation / Score / EvolveContext
-             |
-             v
-        Dream Sync
-   (bounded lifecycle)
-             |
-      ContextRevisit
-             |
-       Consideration
-             |
-       proposes only
-             |
-             v
-           Lesson
-      ^             |
-      |             v
- awake evidence   later Dream
-      |             |
-      +------> current disposition
-                    |
-             CLOSURE_ELIGIBLE?
-                    |
-              no ---+--- yes
-                    |      |
-                  remain   v
-                        future Rhythm
-                             |
-                      optional adapter
+Lesson evidence/materializations
+candidate adapter/model artifacts
+-> rightful Store/provider boundaries
+
+CONVERGENCE
+independent evidence about one Lesson
+-> new maturity/integration relationship truth
+-> requested Lesson Control
+
+PRESENTATION
+Dream status / Wake outcome / Lesson/Rhythm projection
+-> human and Vex experience
 ~~~
 
-The protected idea is simple:
+The protected architecture is not "three stable nouns."
 
-> Dream Sync should not decide what Vex becomes. It should create a truthful place for lived
-> relationships to meet again. Lesson preserves the developing learning. Rhythm receives only what
-> later reality has made stable enough to carry as learned disposition.
+It is:
 
-<!-- [VXG RealForever][VEXLIFE-PROD][DREAM-SYNC-SUBSYSTEM][ARCHITECTURE-FORMATION] -->
+> Every part of Dream Sync must be able to answer why it exists, what truth it owns, what truth it
+> merely observes, how change is requested, where durable evidence lives, and how that truth returns
+> to Vex and the human. Stable ownership should make future evolution easier, not turn today's
+> implementation into tomorrow's doctrine.
+
+<!-- [VXG RealForever][VEXLIFE-PROD][DREAM-SYNC-SUBSYSTEM][ARCHITECTURE-REVIEW-R2] -->
