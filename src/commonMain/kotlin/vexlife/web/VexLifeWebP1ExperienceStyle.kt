@@ -568,7 +568,7 @@ svg { display: block; }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   align-items: start;
-  gap: 7px;
+  gap: calc(var(--space-2) - var(--space-1) / 4);
 }
 .context-labs-stack { margin-bottom: 7px; }
 .context-section {

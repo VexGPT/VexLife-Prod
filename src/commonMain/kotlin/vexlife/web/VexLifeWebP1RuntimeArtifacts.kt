@@ -336,6 +336,11 @@ object VexLifeWebP1RuntimeArtifacts {
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationWindowPath: ${jsString(VexLifeProdServiceContract.ConversationWindowPath)},
+                conversationWindowTurnLimitHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowTurnLimitHeader)},
+                conversationWindowBeforeHeadSha256Header: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header)},
+                conversationWindowBeforeTurnRefHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader)},
+                conversationWindowBeforeResponseSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
                 conversationTitleControlPath: ${jsString(VexLifeProdServiceContract.ConversationTitleControlPath)},
@@ -781,6 +786,18 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const state = {
                 conversation: null,
+                // Browser-session read projection over canonical Conversation truth. These values
+                // never become Conversation identity/source; they only remember what exact history
+                // this browser has loaded so polling can merge new tail source without discarding it.
+                conversationWindowOldestReturned: null,
+                conversationWindowHasOlder: false,
+                conversationWindowLoadingOlder: false,
+                // Mounted canonical-history neighborhood. Loaded history remains in
+                // state.conversation; these bounds own presentation residency only.
+                conversationDomStartSequence: null,
+                conversationDomEndSequence: null,
+                conversationDomAdjusting: false,
+                conversationAverageMessageHeight: null,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
                 // Browser-session manifestation of the one Product Control currently in flight.
@@ -3022,6 +3039,14 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const SCROLL_END_EPSILON = 2;
+              // Provisional request bound for L4 browser integration. Pressure proof owns the
+              // release value; this constant is deliberately not a semantic/source boundary.
+              const CONVERSATION_WINDOW_DEVELOPMENT_TURNS = 32;
+              const CONVERSATION_DOM_DEVELOPMENT_MESSAGES =
+                CONVERSATION_WINDOW_DEVELOPMENT_TURNS * 4;
+              const CONVERSATION_DOM_SHIFT_MESSAGES =
+                CONVERSATION_WINDOW_DEVELOPMENT_TURNS * 2;
+              const CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT = 96;
 
               const isElementAtBottom = (element) =>
                 element.scrollHeight - element.scrollTop - element.clientHeight <= SCROLL_END_EPSILON;
@@ -3939,6 +3964,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 const human = message.role === 'human';
                 item.className = 'message ' + (human ? 'message-you' : 'message-vex');
                 item.dataset.eventRef = String(message.eventRef ?? '');
+                item.dataset.sequence = String(Number(message.sequence) || 0);
 
                 const index = document.createElement('p');
                 index.className = 'message-index';
@@ -4175,14 +4201,135 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
-              const renderTimeline = () => {
+              const loadedCanonicalMessages = () =>
+                state.conversation?.messages ?? [];
+
+              const conversationIndexForSequence = (messages, sequence) => {
+                if (!messages.length || !Number.isSafeInteger(Number(sequence))) return -1;
+                const firstSequence = Number(messages[0].sequence);
+                const index = Number(sequence) - firstSequence;
+                if (
+                  !Number.isSafeInteger(index) ||
+                  index < 0 ||
+                  index >= messages.length ||
+                  Number(messages[index]?.sequence) !== Number(sequence)
+                ) {
+                  return -1;
+                }
+                return index;
+              };
+
+              const ensureConversationDomRange = (messages) => {
+                if (!messages.length) {
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                  return;
+                }
+                const firstSequence = Number(messages[0].sequence);
+                const lastSequence = Number(messages[messages.length - 1].sequence);
+                const startStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence) >= 0;
+                const endStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence) >= 0;
+                if (
+                  state.conversationDomStartSequence == null ||
+                  state.conversationDomEndSequence == null ||
+                  !startStillLoaded ||
+                  !endStillLoaded
+                ) {
+                  state.conversationDomStartSequence = firstSequence;
+                  state.conversationDomEndSequence = lastSequence;
+                }
+              };
+
+              const conversationDomIndexes = (messages) => {
+                ensureConversationDomRange(messages);
+                if (!messages.length) return { start: 0, end: -1 };
+                let start =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence);
+                let end =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence);
+                if (start < 0) start = 0;
+                if (end < start) end = messages.length - 1;
+                return { start, end };
+              };
+
+              const conversationAverageMessageHeight = () =>
+                Number.isFinite(state.conversationAverageMessageHeight) &&
+                state.conversationAverageMessageHeight > 0
+                  ? state.conversationAverageMessageHeight
+                  : CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT;
+
+              const conversationSpacerNode = (direction, messageCount) => {
+                if (messageCount <= 0) return null;
+                const spacer = document.createElement('li');
+                spacer.className = 'timeline-spacer';
+                spacer.dataset.direction = direction;
+                spacer.setAttribute('aria-hidden', 'true');
+                spacer.style.height =
+                  Math.max(1, Math.round(messageCount * conversationAverageMessageHeight())) + 'px';
+                return spacer;
+              };
+
+              const canonicalConversationNodes = (messages) => {
+                const ordered = [...messages]
+                  .sort((left, right) => Number(left.sequence) - Number(right.sequence));
+                const { start, end } = conversationDomIndexes(ordered);
+                const mounted = end >= start ? ordered.slice(start, end + 1) : [];
+                const nodes = [];
+                const topSpacer = conversationSpacerNode('older-loaded', start);
+                if (topSpacer) nodes.push(topSpacer);
+                nodes.push(...mounted.map(messageNode));
+                const bottomSpacer = conversationSpacerNode(
+                  'newer-loaded',
+                  Math.max(0, ordered.length - end - 1)
+                );
+                if (bottomSpacer) nodes.push(bottomSpacer);
+                return nodes;
+              };
+
+              const measureConversationDomHeights = () => {
+                if (!ui.timeline) return;
+                const heights =
+                  Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                    .map((item) => item.getBoundingClientRect().height)
+                    .filter((height) => Number.isFinite(height) && height > 0);
+                if (!heights.length) return;
+                const observed =
+                  heights.reduce((sum, height) => sum + height, 0) /
+                  heights.length;
+                state.conversationAverageMessageHeight =
+                  Number.isFinite(state.conversationAverageMessageHeight) &&
+                  state.conversationAverageMessageHeight > 0
+                    ? (state.conversationAverageMessageHeight * 0.75) + (observed * 0.25)
+                    : observed;
+              };
+
+              const conversationHasUnmountedNewer = () => {
+                if (
+                  state.sendInFlight ||
+                  state.pending ||
+                  state.failedAttempts.length > 0
+                ) {
+                  return false;
+                }
+                const messages = loadedCanonicalMessages();
+                if (!messages.length || state.conversationDomEndSequence == null) return false;
+                return Number(state.conversationDomEndSequence) <
+                  Number(messages[messages.length - 1].sequence);
+              };
+
+              const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
                 ui.timeline.dataset.private = String(surface.kind === 'private');
                 ui.timeline.dataset.vexLabs = String(surface.kind === 'vex-labs');
                 pruneInactiveEphemeralReasoning(surface.reasoningPrefix);
 
-                const nodes = surface.messages.map(messageNode);
+                const nodes =
+                  surface.kind === 'canonical'
+                    ? canonicalConversationNodes(surface.messages)
+                    : surface.messages.map(messageNode);
                 let sequence =
                   surface.kind === 'canonical'
                     ? nextSequence()
@@ -4228,7 +4375,8 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
-                applyTimelineViewport();
+                measureConversationDomHeights();
+                if (restoreViewport) applyTimelineViewport();
                 markReading();
               };
 
@@ -8358,10 +8506,14 @@ object VexLifeWebP1RuntimeArtifacts {
               const conversationRenderIdentity = (conversation) => {
                 if (!conversation) return 'NONE';
                 const messages = conversation.messages ?? [];
+                const first = messages[0] ?? null;
+                const last = messages.length > 0 ? messages[messages.length - 1] : null;
                 return [
                   String(conversation.currentConversationHeadSha256 ?? 'NONE'),
                   String(conversation.abandonedAttemptCount ?? 0),
-                  ...messages.map((message) => String(message.eventSha256 ?? ''))
+                  String(messages.length),
+                  String(first?.eventSha256 ?? 'NONE'),
+                  String(last?.eventSha256 ?? 'NONE')
                 ].join(':');
               };
 
@@ -8401,6 +8553,7 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const refreshSelectedConversation = async () => {
+                resetConversationWindow();
                 await Promise.all([
                   loadConversation(false),
                   loadContext(),
@@ -8744,12 +8897,144 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
+              const conversationWindowAddressKey = (projection) => {
+                if (!projection?.threadRef || !projection?.channelRef) return null;
+                return String(projection.threadRef) + '|' + String(projection.channelRef);
+              };
+
+              const conversationWindowHeaders = (before = null) => {
+                const headers = new Headers({ accept: 'application/json' });
+                headers.set(
+                  service.conversationWindowTurnLimitHeader,
+                  String(CONVERSATION_WINDOW_DEVELOPMENT_TURNS)
+                );
+                if (before) {
+                  headers.set(
+                    service.conversationWindowBeforeHeadSha256Header,
+                    String(before.conversationHeadSha256 ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeTurnRefHeader,
+                    String(before.turnRef ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeResponseSequenceHeader,
+                    String(Number(before.responseSequence))
+                  );
+                }
+                return headers;
+              };
+
+              const validateExactConversationRange = (messages) => {
+                let prior = null;
+                for (const message of messages) {
+                  const eventRef = String(message?.eventRef ?? '');
+                  const eventSha256 = String(message?.eventSha256 ?? '');
+                  const sequence = Number(message?.sequence);
+                  if (!eventRef || !eventSha256 || !Number.isSafeInteger(sequence) || sequence < 0) {
+                    throw new Error('Conversation window returned an invalid exact event coordinate.');
+                  }
+                  if (prior && sequence !== Number(prior.sequence) + 1) {
+                    throw new Error('Conversation window returned a non-contiguous canonical source range.');
+                  }
+                  prior = message;
+                }
+              };
+
+              const mergeExactConversationMessages = (prior, incoming) => {
+                validateExactConversationRange(incoming);
+                if (!prior.length) return [...incoming];
+                if (!incoming.length) return prior;
+
+                const priorStart = Number(prior[0].sequence);
+                const priorEnd = Number(prior[prior.length - 1].sequence);
+                const older = [];
+                const newer = [];
+
+                for (const message of incoming) {
+                  const sequence = Number(message.sequence);
+                  if (sequence < priorStart) {
+                    older.push(message);
+                    continue;
+                  }
+                  if (sequence > priorEnd) {
+                    newer.push(message);
+                    continue;
+                  }
+                  const existing = prior[sequence - priorStart];
+                  if (
+                    !existing ||
+                    String(existing.eventRef ?? '') !== String(message.eventRef ?? '') ||
+                    String(existing.eventSha256 ?? '') !== String(message.eventSha256 ?? '')
+                  ) {
+                    throw new Error('Conversation window disagrees with already-loaded canonical source.');
+                  }
+                }
+
+                if (
+                  older.length > 0 &&
+                  Number(older[older.length - 1].sequence) !== priorStart - 1
+                ) {
+                  throw new Error('Conversation window left a gap before already-loaded canonical source.');
+                }
+                if (
+                  newer.length > 0 &&
+                  Number(newer[0].sequence) !== priorEnd + 1
+                ) {
+                  throw new Error('Conversation window left a gap after already-loaded canonical source.');
+                }
+                if (!older.length && !newer.length) return prior;
+                return [...older, ...prior, ...newer];
+              };
+
+              const resetConversationWindow = () => {
+                state.conversation = null;
+                state.conversationWindowOldestReturned = null;
+                state.conversationWindowHasOlder = false;
+                state.conversationWindowLoadingOlder = false;
+                state.conversationDomStartSequence = null;
+                state.conversationDomEndSequence = null;
+                state.conversationDomAdjusting = false;
+                state.conversationAverageMessageHeight = null;
+              };
+
+              const applyNewestConversationWindow = (nextConversation) => {
+                const prior = state.conversation;
+                const sameConversation =
+                  conversationWindowAddressKey(prior) !== null &&
+                  conversationWindowAddressKey(prior) === conversationWindowAddressKey(nextConversation);
+                const priorMessages = sameConversation ? (prior?.messages ?? []) : [];
+                state.conversation = {
+                  ...nextConversation,
+                  messages: mergeExactConversationMessages(priorMessages, nextConversation?.messages ?? [])
+                };
+                if (!sameConversation) {
+                  state.conversationWindowOldestReturned = nextConversation?.oldestReturned ?? null;
+                  state.conversationWindowHasOlder = Boolean(nextConversation?.hasOlder);
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                } else if (state.timelineFollowTail) {
+                  const ordered = loadedCanonicalMessages();
+                  if (ordered.length > 0) {
+                    const end = ordered.length - 1;
+                    const start = Math.max(
+                      0,
+                      end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                    );
+                    setConversationDomRangeByIndexes(ordered, start, end);
+                  }
+                }
+              };
+
               const loadConversation = async (renderNow = true) => {
-                const response = await productFetch(service.conversationPath, { headers: { accept: 'application/json' }, cache: 'no-store' });
+                const response = await productFetch(service.conversationWindowPath, {
+                  headers: conversationWindowHeaders(),
+                  cache: 'no-store'
+                });
                 const priorIdentity = conversationRenderIdentity(state.conversation);
                 const nextConversation = await readJson(response);
-                const nextIdentity = conversationRenderIdentity(nextConversation);
-                state.conversation = nextConversation;
+                applyNewestConversationWindow(nextConversation);
+                const nextIdentity = conversationRenderIdentity(state.conversation);
                 const messages = state.conversation?.messages ?? [];
                 if (
                   messages.length > 0 &&
@@ -8769,9 +9054,311 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                 }
                 if (renderNow && priorIdentity !== nextIdentity) {
-                  renderTimeline();
+                  if (!conversationDomInteractionPinned()) {
+                    const anchor = state.timelineFollowTail ? null : captureTimelineAnchor();
+                    renderTimeline({ restoreViewport: anchor == null });
+                    if (anchor) restoreTimelineAnchor(anchor);
+                  }
                   if (state.app === apps.archives) renderArchives();
                   if (state.app === apps.vexContext) renderVexContext();
+                }
+              };
+
+              const captureTimelineAnchor = () => {
+                if (!ui.timeline) return null;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                for (const item of ui.timeline.querySelectorAll('.message[data-event-ref]')) {
+                  const rect = item.getBoundingClientRect();
+                  if (rect.bottom >= timelineRect.top) {
+                    return {
+                      eventRef: String(item.dataset.eventRef ?? ''),
+                      sequence: Number(item.dataset.sequence),
+                      offsetTop: rect.top - timelineRect.top
+                    };
+                  }
+                }
+                return null;
+              };
+
+              const restoreTimelineAnchor = (anchor) => {
+                if (!anchor?.eventRef || !ui.timeline) return;
+                const item = Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                  .find((candidate) => String(candidate.dataset.eventRef ?? '') === anchor.eventRef);
+                if (!item) return;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const nextOffsetTop = item.getBoundingClientRect().top - timelineRect.top;
+                ui.timeline.scrollTop += nextOffsetTop - anchor.offsetTop;
+                state.timelineScrollTop = ui.timeline.scrollTop;
+                state.timelineFollowTail = false;
+                ui.jumpLatest.hidden = false;
+              };
+
+              const conversationNativeSelectionActive = () => {
+                const selection = window.getSelection?.();
+                return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
+              };
+
+              const conversationDomInteractionPinned = () => {
+                const timelineOwnsFocus =
+                  Boolean(ui.timeline && document.activeElement && ui.timeline.contains(document.activeElement));
+                return (
+                  conversationNativeSelectionActive() ||
+                  timelineOwnsFocus ||
+                  state.sendInFlight ||
+                  Boolean(state.pending)
+                );
+              };
+
+              const setConversationDomRangeByIndexes = (messages, start, end) => {
+                if (!messages.length || end < start) {
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                  return;
+                }
+                state.conversationDomStartSequence = Number(messages[start].sequence);
+                state.conversationDomEndSequence = Number(messages[end].sequence);
+              };
+
+              const recycleConversationDom = (preferredAnchor = null) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  conversationDomInteractionPinned() ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                if (state.timelineFollowTail) {
+                  const mounted = mountConversationTail();
+                  if (mounted) applyTimelineViewport();
+                  return mounted;
+                }
+
+                const messages = loadedCanonicalMessages();
+                if (messages.length <= CONVERSATION_DOM_DEVELOPMENT_MESSAGES) return false;
+                const anchor = preferredAnchor ?? captureTimelineAnchor();
+                if (!anchor?.eventRef) return false;
+                const anchorIndex =
+                  conversationIndexForSequence(messages, anchor.sequence);
+                if (
+                  anchorIndex < 0 ||
+                  String(messages[anchorIndex]?.eventRef ?? '') !== anchor.eventRef
+                ) return false;
+
+                const beforeAnchor = Math.floor(CONVERSATION_DOM_DEVELOPMENT_MESSAGES * 0.25);
+                let start = Math.max(0, anchorIndex - beforeAnchor);
+                let end = Math.min(
+                  messages.length - 1,
+                  start + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                );
+                start = Math.max(0, end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1);
+
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, start, end);
+                  renderTimeline({ restoreViewport: false });
+                  restoreTimelineAnchor(anchor);
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+                return true;
+              };
+
+              const shiftConversationDom = (direction) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  conversationDomInteractionPinned() ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                const messages = loadedCanonicalMessages();
+                const { start, end } = conversationDomIndexes(messages);
+                if (!messages.length) return false;
+                const anchor = captureTimelineAnchor();
+                if (!anchor?.eventRef) return false;
+
+                let nextStart = start;
+                let nextEnd = end;
+                if (direction === 'older-loaded' && start > 0) {
+                  nextStart = Math.max(0, start - CONVERSATION_DOM_SHIFT_MESSAGES);
+                  nextEnd = Math.min(
+                    messages.length - 1,
+                    nextStart + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                  );
+                } else if (direction === 'newer-loaded' && end < messages.length - 1) {
+                  nextEnd = Math.min(
+                    messages.length - 1,
+                    end + CONVERSATION_DOM_SHIFT_MESSAGES
+                  );
+                  nextStart = Math.max(
+                    0,
+                    nextEnd - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                  );
+                } else {
+                  return false;
+                }
+
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, nextStart, nextEnd);
+                  renderTimeline({ restoreViewport: false });
+                  restoreTimelineAnchor(anchor);
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+                return true;
+              };
+
+              const expandConversationDomInPlace = (direction) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  !ui.timeline ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                const messages = loadedCanonicalMessages();
+                const { start, end } = conversationDomIndexes(messages);
+                if (!messages.length) return false;
+                const anchor = captureTimelineAnchor();
+                let added = [];
+                let spacer = null;
+
+                if (direction === 'older-loaded' && start > 0) {
+                  const nextStart = Math.max(0, start - CONVERSATION_DOM_SHIFT_MESSAGES);
+                  added = messages.slice(nextStart, start);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.after(...nodes);
+                  else ui.timeline.prepend(...nodes);
+                  state.conversationDomStartSequence = Number(messages[nextStart].sequence);
+                  if (spacer) {
+                    if (nextStart === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(nextStart * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else if (direction === 'newer-loaded' && end < messages.length - 1) {
+                  const nextEnd = Math.min(
+                    messages.length - 1,
+                    end + CONVERSATION_DOM_SHIFT_MESSAGES
+                  );
+                  added = messages.slice(end + 1, nextEnd + 1);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.before(...nodes);
+                  else ui.timeline.append(...nodes);
+                  state.conversationDomEndSequence = Number(messages[nextEnd].sequence);
+                  if (spacer) {
+                    const remaining = messages.length - nextEnd - 1;
+                    if (remaining === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(remaining * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else {
+                  return false;
+                }
+
+                if (added.length > 0) {
+                  restoreReasoningViewports();
+                  measureConversationDomHeights();
+                  markReading();
+                  restoreTimelineAnchor(anchor);
+                  return true;
+                }
+                return false;
+              };
+
+              const mountConversationTail = () => {
+                if (state.sendInFlight || state.pending || isPrivate() || isVexLabs()) return false;
+                const messages = loadedCanonicalMessages();
+                if (!messages.length) return false;
+                const end = messages.length - 1;
+                const start = Math.max(
+                  0,
+                  end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                );
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, start, end);
+                  renderTimeline({ restoreViewport: false });
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+                return true;
+              };
+
+              const loadOlderConversation = async () => {
+                if (
+                  state.conversationWindowLoadingOlder ||
+                  !state.conversationWindowHasOlder ||
+                  !state.conversationWindowOldestReturned ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  return;
+                }
+
+                const before = state.conversationWindowOldestReturned;
+                const selectedAtStart = selectedConversationAddressKey();
+                const anchor = captureTimelineAnchor();
+                state.conversationWindowLoadingOlder = true;
+                try {
+                  const response = await productFetch(service.conversationWindowPath, {
+                    headers: conversationWindowHeaders(before),
+                    cache: 'no-store'
+                  });
+                  const older = await readJson(response);
+                  if (
+                    selectedAtStart !== selectedConversationAddressKey() ||
+                    conversationWindowAddressKey(older) !== selectedAtStart
+                  ) {
+                    return;
+                  }
+                  const priorMessages = state.conversation?.messages ?? [];
+                  const priorFirstSequence =
+                    priorMessages.length > 0 ? Number(priorMessages[0].sequence) : null;
+                  const olderMessages = (older.messages ?? []).filter(
+                    (message) =>
+                      priorFirstSequence == null ||
+                      Number(message.sequence) < priorFirstSequence
+                  );
+                  state.conversation = {
+                    ...state.conversation,
+                    currentConversationHeadSha256:
+                      older.currentConversationHeadSha256 ?? state.conversation?.currentConversationHeadSha256 ?? null,
+                    messages: mergeExactConversationMessages(priorMessages, older.messages ?? [])
+                  };
+                  state.conversationWindowOldestReturned =
+                    older.oldestReturned ?? state.conversationWindowOldestReturned;
+                  state.conversationWindowHasOlder = Boolean(older.hasOlder);
+                  state.timelineFollowTail = false;
+
+                  // Prepend only the newly returned canonical nodes. Existing DOM—including an
+                  // active live response/thought node and any native Selection/focus—keeps identity.
+                  if (olderMessages.length > 0 && ui.timeline) {
+                    ui.timeline.prepend(...olderMessages.map(messageNode));
+                    state.conversationDomStartSequence =
+                      Number(olderMessages[0].sequence);
+                    restoreReasoningViewports();
+                    measureConversationDomHeights();
+                    markReading();
+                  }
+                  restoreTimelineAnchor(anchor);
+                  recycleConversationDom(anchor);
+                } finally {
+                  state.conversationWindowLoadingOlder = false;
                 }
               };
 
@@ -8877,6 +9464,7 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 state.pending = null;
                 clearLiveProcessState();
+                recycleConversationDom(captureTimelineAnchor());
                 setCompanionStatus(
                   'Ready',
                   workspaceText('workspace.status.companion-ready'),
@@ -9901,8 +10489,52 @@ object VexLifeWebP1RuntimeArtifacts {
               });
               ui.timeline.addEventListener('scroll', () => {
                 state.timelineScrollTop = ui.timeline.scrollTop;
-                state.timelineFollowTail = isElementAtBottom(ui.timeline);
+                const hasUnmountedNewer =
+                  !isPrivate() && !isVexLabs() && conversationHasUnmountedNewer();
+                state.timelineFollowTail =
+                  !hasUnmountedNewer && isElementAtBottom(ui.timeline);
                 ui.jumpLatest.hidden = state.timelineFollowTail;
+                if (state.conversationDomAdjusting || isPrivate() || isVexLabs()) return;
+
+                const threshold = Math.max(96, ui.timeline.clientHeight * 0.2);
+                const topSpacer =
+                  ui.timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+                const bottomSpacer =
+                  ui.timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+
+                if (
+                  topSpacer &&
+                  ui.timeline.scrollTop <= topSpacer.offsetHeight + threshold
+                ) {
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('older-loaded');
+                  } else {
+                    shiftConversationDom('older-loaded');
+                  }
+                  return;
+                }
+                if (
+                  bottomSpacer &&
+                  ui.timeline.scrollTop + ui.timeline.clientHeight >=
+                    bottomSpacer.offsetTop - threshold
+                ) {
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('newer-loaded');
+                  } else {
+                    shiftConversationDom('newer-loaded');
+                  }
+                  return;
+                }
+                if (
+                  !topSpacer &&
+                  ui.timeline.scrollTop <= threshold &&
+                  state.conversationWindowHasOlder &&
+                  !state.conversationWindowLoadingOlder
+                ) {
+                  void loadOlderConversation().catch((error) => {
+                    notify(error instanceof Error ? error.message : workspaceText('workspace.status.local-service-not-ready'));
+                  });
+                }
               });
               ui.timeline.addEventListener('click', (event) => {
                 const retryFailed = event.target.closest('.failed-attempt-retry');
@@ -9940,8 +10572,24 @@ object VexLifeWebP1RuntimeArtifacts {
                 renderTimeline();
               });
               ui.jumpLatest.addEventListener('click', () => {
+                mountConversationTail();
                 state.timelineFollowTail = true;
                 applyTimelineViewport();
+              });
+
+              document.addEventListener('selectionchange', () => {
+                const selection = window.getSelection?.();
+                if (selection && !selection.isCollapsed) return;
+                window.setTimeout(() => {
+                  recycleConversationDom(captureTimelineAnchor());
+                }, 0);
+              });
+              ui.timeline.addEventListener('focusout', () => {
+                window.setTimeout(() => {
+                  if (!ui.timeline.contains(document.activeElement)) {
+                    recycleConversationDom(captureTimelineAnchor());
+                  }
+                }, 0);
               });
 
               ui.ticketView.addEventListener('click', openCurrentContext);
