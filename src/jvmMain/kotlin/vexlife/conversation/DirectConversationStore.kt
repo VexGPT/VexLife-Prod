@@ -276,6 +276,35 @@ class DirectConversationStore(
         val eventHash: String,
     )
 
+    /**
+     * Immutable completed-turn coordinate for bounded Conversation reading.
+     *
+     * The head identity is source-owned and remains stable when newer turns append. The turn/sequence
+     * fields make a transported boundary self-checking without creating browser/page-number authority.
+     */
+    data class CompletedTurnCoordinate(
+        val conversationHeadSha256: String,
+        val turnRef: String,
+        val responseSequence: Long,
+    )
+
+    /**
+     * Bounded source-ordered projection of complete durable Conversation turns.
+     *
+     * This is a read view over canonical Conversation truth, not another history/index owner.
+     */
+    @ConsistentCopyVisibility
+    data class ConversationReadWindow internal constructor(
+        val currentHead: CurrentHeadCoordinate?,
+        val events: List<Event>,
+        val oldestReturned: CompletedTurnCoordinate?,
+        val newestReturned: CompletedTurnCoordinate?,
+        val hasOlder: Boolean,
+        val exactEventFileReadCount: Int,
+        val exactHeadFileReadCount: Int,
+        val wholeHistoryEventEnumerationPerformed: Boolean,
+    )
+
     @ConsistentCopyVisibility
     data class ExactConversationReturn internal constructor(
         val events: List<Event>,
@@ -1611,6 +1640,21 @@ class DirectConversationStore(
         )
     }
 
+    /**
+     * Read one bounded newest/older window of complete canonical turns.
+     *
+     * [before] is exclusive and names one immutable completed turn already known to the caller.
+     * Appending newer turns does not reinterpret that boundary.
+     */
+    internal fun readConversationWindow(
+        maxCompletedTurns: Int,
+        before: CompletedTurnCoordinate? = null,
+    ): ConversationReadWindow =
+        readCompletedConversationWindow(
+            maxCompletedTurns = maxCompletedTurns,
+            before = before,
+        )
+
     fun threadWriterCurrentness(): ThreadWriterCurrentness {
         if (
             !Files.exists(
@@ -2692,6 +2736,290 @@ class DirectConversationStore(
             responseEvent = response,
             exactEventFileReadCount = 2,
             wholeHistoryEventEnumerationPerformed = false,
+        )
+    }
+
+    private fun readCompletedConversationWindow(
+        maxCompletedTurns: Int,
+        before: CompletedTurnCoordinate?,
+    ): ConversationReadWindow {
+        require(
+            maxCompletedTurns >
+                0,
+        ) {
+            "Conversation read window must request at least one completed turn"
+        }
+
+        val currentHead =
+            readHeadRecord()
+                ?: return ConversationReadWindow(
+                    currentHead = null,
+                    events = emptyList(),
+                    oldestReturned = null,
+                    newestReturned = null,
+                    hasOlder = false,
+                    exactEventFileReadCount = 0,
+                    exactHeadFileReadCount = 0,
+                    wholeHistoryEventEnumerationPerformed = false,
+                )
+
+        var headReads =
+            0
+        var eventReads =
+            0
+
+        fun immutableHead(
+            hash: String,
+        ): VexLifeConversationContract.Head =
+            requireNotNull(
+                VexDurableContractFile.read<VexLifeConversationContract.Head>(
+                    ownedRoot = productHome,
+                    path =
+                        immutableHeadPath(
+                            hash,
+                        ),
+                ),
+            ) {
+                "Conversation read window is missing an immutable completed head"
+            }
+                .also {
+                    head ->
+                    headReads +=
+                        1
+                    validateCanonicalHeadRecord(
+                        head,
+                    )
+                    require(
+                        head.conversationHeadSha256 ==
+                            hash,
+                    ) {
+                        "Conversation read window immutable head is stored under the wrong identity"
+                    }
+                }
+
+        val currentImmutable =
+            immutableHead(
+                currentHead.conversationHeadSha256,
+            )
+        require(
+            currentImmutable ==
+                currentHead,
+        ) {
+            "Conversation read window current head differs from its immutable receipt"
+        }
+        val currentCoordinate =
+            CurrentHeadCoordinate(
+                conversationHeadSha256 =
+                    currentHead.conversationHeadSha256,
+                priorConversationHeadSha256 =
+                    currentHead.priorConversationHeadSha256,
+                sequence =
+                    currentHead.sequence,
+            )
+
+        val boundaryHead =
+            before
+                ?.let {
+                    coordinate ->
+                    requireSha256(
+                        coordinate.conversationHeadSha256,
+                        "Conversation read before.conversationHeadSha256",
+                    )
+                    requireSafeRef(
+                        coordinate.turnRef,
+                        "Conversation read before.turnRef",
+                    )
+                    require(
+                        coordinate.responseSequence >=
+                            1L,
+                    ) {
+                        "Conversation read before.responseSequence must identify one completed response"
+                    }
+                    val head =
+                        if (
+                            coordinate.conversationHeadSha256 ==
+                                currentHead.conversationHeadSha256
+                        ) {
+                            currentImmutable
+                        } else {
+                            immutableHead(
+                                coordinate.conversationHeadSha256,
+                            )
+                        }
+                    require(
+                        head.turnRef ==
+                            coordinate.turnRef &&
+                            head.sequence ==
+                            coordinate.responseSequence
+                    ) {
+                        "Conversation read boundary does not match the exact immutable completed turn"
+                    }
+                    head
+                }
+
+        var cursorSha =
+            boundaryHead
+                ?.priorConversationHeadSha256
+                ?: currentHead.conversationHeadSha256
+        var prefetchedHead: VexLifeConversationContract.Head? =
+            if (
+                boundaryHead ==
+                    null
+            ) {
+                currentImmutable
+            } else {
+                null
+            }
+        var newerHead =
+            boundaryHead
+        val newestFirst =
+            mutableListOf<
+                Triple<
+                    VexLifeConversationContract.Head,
+                    Event,
+                    Event
+                >
+            >()
+
+        while (
+            cursorSha !=
+                null &&
+            newestFirst.size <
+                maxCompletedTurns
+        ) {
+            val head =
+                prefetchedHead
+                    ?: immutableHead(
+                        cursorSha,
+                    )
+            prefetchedHead =
+                null
+
+            newerHead
+                ?.let {
+                    newer ->
+                    require(
+                        newer.priorConversationHeadSha256 ==
+                            head.conversationHeadSha256 &&
+                            head.sequence ==
+                            newer.sequence -
+                            2 &&
+                            head.homeRef ==
+                            newer.homeRef &&
+                            head.deviceRef ==
+                            newer.deviceRef &&
+                            head.companionLineageRef ==
+                            newer.companionLineageRef &&
+                            head.threadRef ==
+                            newer.threadRef,
+                    ) {
+                        "Conversation read window head ancestry is not one canonical lineage"
+                    }
+                }
+
+            val response =
+                requireNotNull(
+                    readEventAt(
+                        eventPath(
+                            sequence = head.sequence,
+                            eventHash = head.eventHash,
+                        ),
+                    ),
+                ) {
+                    "Conversation read window response event is missing"
+                }
+            val request =
+                requireNotNull(
+                    response.priorEventHash
+                        ?.let {
+                            requestHash ->
+                            readEventAt(
+                                eventPath(
+                                    sequence =
+                                        head.sequence -
+                                            1,
+                                    eventHash =
+                                        requestHash,
+                                ),
+                            )
+                        },
+                ) {
+                    "Conversation read window request event is missing"
+                }
+            eventReads +=
+                2
+
+            validateHeadAgainstPair(
+                head = head,
+                request = request,
+                response = response,
+            )
+            validateContextBinding(
+                relativePath = head.contextPath,
+                expectedContextSha256 = head.contextSha256,
+                request = request,
+                response = response,
+            )
+
+            newestFirst +=
+                Triple(
+                    head,
+                    request,
+                    response,
+                )
+            newerHead =
+                head
+            cursorSha =
+                head.priorConversationHeadSha256
+        }
+
+        val chronological =
+            newestFirst
+                .asReversed()
+        fun coordinate(
+            value: Triple<VexLifeConversationContract.Head, Event, Event>,
+        ): CompletedTurnCoordinate =
+            CompletedTurnCoordinate(
+                conversationHeadSha256 =
+                    value.first.conversationHeadSha256,
+                turnRef =
+                    value.first.turnRef,
+                responseSequence =
+                    value.first.sequence,
+            )
+
+        return ConversationReadWindow(
+            currentHead =
+                currentCoordinate,
+            events =
+                chronological.flatMap {
+                    value ->
+                    listOf(
+                        value.second,
+                        value.third,
+                    )
+                },
+            oldestReturned =
+                chronological
+                    .firstOrNull()
+                    ?.let(
+                        ::coordinate,
+                    ),
+            newestReturned =
+                chronological
+                    .lastOrNull()
+                    ?.let(
+                        ::coordinate,
+                    ),
+            hasOlder =
+                cursorSha !=
+                    null,
+            exactEventFileReadCount =
+                eventReads,
+            exactHeadFileReadCount =
+                headReads,
+            wholeHistoryEventEnumerationPerformed =
+                false,
         )
     }
 
