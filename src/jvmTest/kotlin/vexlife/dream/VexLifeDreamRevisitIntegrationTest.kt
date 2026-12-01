@@ -1260,19 +1260,24 @@ class VexLifeDreamRevisitIntegrationTest {
                                             "morning",
                                             "bridge",
                                         )
-                                    repeat(
-                                        120,
+                                    var index =
+                                        ordinal *
+                                            17
+                                    while (
+                                        length <
+                                            12_000
                                     ) {
-                                        index ->
                                         append(
                                             words[
-                                                (ordinal + index * 3) %
+                                                index %
                                                     words.size
                                             ],
                                         )
                                         append(
                                             ' ',
                                         )
+                                        index +=
+                                            5
                                     }
                                 },
                     ),
