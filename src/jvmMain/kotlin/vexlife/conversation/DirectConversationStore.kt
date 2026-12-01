@@ -267,6 +267,7 @@ class DirectConversationStore(
         val events: List<Event>,
         val exactEventFileReadCount: Int,
         val exactHeadFileReadCount: Int,
+        val exactContextFileReadCount: Int,
         val wholeHistoryEventEnumerationPerformed: Boolean,
     )
 
@@ -2764,12 +2765,15 @@ class DirectConversationStore(
                     hasOlder = false,
                     exactEventFileReadCount = 0,
                     exactHeadFileReadCount = 0,
+                    exactContextFileReadCount = 0,
                     wholeHistoryEventEnumerationPerformed = false,
                 )
 
         var headReads =
             0
         var eventReads =
+            0
+        var contextReads =
             0
 
         fun immutableHead(
@@ -2969,6 +2973,8 @@ class DirectConversationStore(
                 request = request,
                 response = response,
             )
+            contextReads +=
+                1
 
             newestFirst +=
                 Triple(
@@ -3027,6 +3033,8 @@ class DirectConversationStore(
                 eventReads,
             exactHeadFileReadCount =
                 headReads,
+            exactContextFileReadCount =
+                contextReads,
             wholeHistoryEventEnumerationPerformed =
                 false,
         )
