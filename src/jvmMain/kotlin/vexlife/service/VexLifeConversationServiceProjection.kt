@@ -114,6 +114,8 @@ object VexLifeConversationServiceProjection {
                 window.exactEventFileReadCount,
             exactHeadFileReadCount =
                 window.exactHeadFileReadCount,
+            exactContextFileReadCount =
+                window.exactContextFileReadCount,
             wholeHistoryEventEnumerationPerformed =
                 window.wholeHistoryEventEnumerationPerformed,
             effectsPerformed =
