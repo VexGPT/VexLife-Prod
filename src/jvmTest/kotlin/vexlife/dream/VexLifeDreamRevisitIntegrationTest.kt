@@ -58,11 +58,8 @@ class VexLifeDreamRevisitIntegrationTest {
      * Test-scoped DS1 vocabulary only. These values are not a Product production API or owner.
      */
     private enum class RecognitionDisposition {
-        STRENGTHEN,
-        NARROW,
         CONTRADICT,
         RELEASE,
-        LESSON_FORMATION_MAY_BEGIN,
     }
 
     private data class AwakeSource(
@@ -310,6 +307,22 @@ class VexLifeDreamRevisitIntegrationTest {
                 RecognitionDisposition.CONTRADICT,
                 contradiction.disposition,
             )
+            assertEquals(
+                seedHash,
+                contradiction.seedSha256,
+            )
+            assertEquals(
+                seed.sourceRefs,
+                contradiction.seedSourceRefs,
+            )
+            assertEquals(
+                contradictionSource.eventRef,
+                contradiction.awakeEventRef,
+            )
+            assertEquals(
+                contradictionSource.eventHash,
+                contradiction.awakeEventHash,
+            )
             assertFalse(
                 contradiction.factAuthorityGranted,
             )
@@ -370,6 +383,22 @@ class VexLifeDreamRevisitIntegrationTest {
                 RecognitionDisposition.RELEASE,
                 release.disposition,
             )
+            assertEquals(
+                seedHash,
+                release.seedSha256,
+            )
+            assertEquals(
+                seed.sourceRefs,
+                release.seedSourceRefs,
+            )
+            assertEquals(
+                releaseSource.eventRef,
+                release.awakeEventRef,
+            )
+            assertEquals(
+                releaseSource.eventHash,
+                release.awakeEventHash,
+            )
             assertFalse(
                 release.factAuthorityGranted,
             )
@@ -392,16 +421,6 @@ class VexLifeDreamRevisitIntegrationTest {
                 ),
             )
 
-            assertEquals(
-                setOf(
-                    RecognitionDisposition.STRENGTHEN,
-                    RecognitionDisposition.NARROW,
-                    RecognitionDisposition.CONTRADICT,
-                    RecognitionDisposition.RELEASE,
-                    RecognitionDisposition.LESSON_FORMATION_MAY_BEGIN,
-                ),
-                RecognitionDisposition.entries.toSet(),
-            )
             assertTrue(
                 seedBytesBefore.contentEquals(
                     Files.readAllBytes(
@@ -510,6 +529,10 @@ class VexLifeDreamRevisitIntegrationTest {
             )
             assertFalse(
                 wake.promptContextReceipt.memoryIncluded,
+            )
+            assertContains(
+                prepared.providerBodies.last(),
+                releaseSource.content,
             )
             assertFalse(
                 prepared.providerBodies.last().contains(
