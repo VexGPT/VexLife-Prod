@@ -713,6 +713,9 @@ recognizable across relationships that current dayRef / Dream head cannot identi
 Candidate future identities:
 
 ~~~text
+dreamSeedRef
+  stable unfinished-recognition identity only when one seed must survive separate Dream / awake revisits
+
 lessonRef
   stable Lesson semantic identity
 
@@ -722,6 +725,10 @@ lesson durable head / materialization refs
 rhythmGenerationRef
   future stable learned-generation identity
 ~~~
+
+A dreamSeedRef is not earned merely because Dream emitted a candidate. It is earned when later
+recognition needs to point back to the same unfinished thing without confusing that identity with the
+original Dream source or a later Lesson.
 
 ## NO_DURABLE_OUTPUT does not mean no receipt existed
 
