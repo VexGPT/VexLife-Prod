@@ -650,13 +650,15 @@ class VexLifeDreamRevisitIntegrationTest {
                 ).current()
             val originalEventRef =
                 assertNotNull(
-                    seed.sourceRefs.firstOrNull {
-                        ref ->
-                        conversationBefore.canonicalEvents.any {
-                            it.eventRef ==
-                                ref
+                    conversationBefore.canonicalEvents
+                        .firstOrNull {
+                            it.eventRef in
+                                seed.sourceRefs &&
+                                it.content.contains(
+                                    "Correction: the cedar key",
+                                )
                         }
-                    },
+                        ?.eventRef,
                 )
 
             var lastPressureTurn: DirectCompanionTurn.Result? =
@@ -1393,10 +1395,6 @@ class VexLifeDreamRevisitIntegrationTest {
                     ),
             )
 
-        val scoreBefore =
-            VexLifeCurrentMemoryReader.readDreamSourceFrontier(
-                home,
-            )
         val score =
             VexLifeScoreContinuity.appendAcceptedStatement(
                 productHome = home,
@@ -1406,7 +1404,7 @@ class VexLifeDreamRevisitIntegrationTest {
                         statementRef = "statement.dream-revisit.lh1.$cycle",
                         semanticAcceptanceRef = semantic.acceptanceRef,
                         semanticAcceptanceSha256 = semantic.acceptanceSha256,
-                        expectedScoreHeadSha256 = scoreBefore.scoreHeadSha256,
+                        expectedScoreHeadSha256 = semanticBefore.scoreHeadSha256,
                         formedAt = at.plusSeconds(3),
                     ),
             )
