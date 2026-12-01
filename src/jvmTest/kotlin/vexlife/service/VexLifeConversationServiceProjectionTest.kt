@@ -155,6 +155,37 @@ class VexLifeConversationServiceProjectionTest {
                 ),
             )
         }
+
+        val gapHuman =
+            message(
+                role = "human",
+                turnRef = "turn.window.contract.002",
+                sequence = 3,
+                suffix = "request.window.contract.002",
+            )
+        val gapVex =
+            message(
+                role = "vex",
+                turnRef = "turn.window.contract.002",
+                sequence = 4,
+                suffix = "response.window.contract.002",
+            )
+        assertFailsWith<IllegalArgumentException> {
+            projection(
+                messages =
+                    listOf(
+                        human,
+                        vex,
+                        gapHuman,
+                        gapVex,
+                    ),
+                newest =
+                    coordinate.copy(
+                        turnRef = "turn.window.contract.002",
+                        responseSequence = 4,
+                    ),
+            )
+        }
         assertFailsWith<IllegalArgumentException> {
             projection(
                 messages =
