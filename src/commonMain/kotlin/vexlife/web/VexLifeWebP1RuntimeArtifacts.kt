@@ -334,6 +334,11 @@ object VexLifeWebP1RuntimeArtifacts {
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationWindowPath: ${jsString(VexLifeProdServiceContract.ConversationWindowPath)},
+                conversationWindowTurnLimitHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowTurnLimitHeader)},
+                conversationWindowBeforeHeadSha256Header: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header)},
+                conversationWindowBeforeTurnRefHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader)},
+                conversationWindowBeforeResponseSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
                 conversationHistoricalReachControlPath: ${jsString(VexLifeProdServiceContract.ConversationHistoricalReachControlPath)},
@@ -777,6 +782,12 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const state = {
                 conversation: null,
+                // Browser-session read projection over canonical Conversation truth. These values
+                // never become Conversation identity/source; they only remember what exact history
+                // this browser has loaded so polling can merge new tail source without discarding it.
+                conversationWindowOldestReturned: null,
+                conversationWindowHasOlder: false,
+                conversationWindowLoadingOlder: false,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
                 // Browser-session manifestation of the one Product Control currently in flight.
@@ -3012,6 +3023,9 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const SCROLL_END_EPSILON = 2;
+              // Provisional request bound for L4 browser integration. Pressure proof owns the
+              // release value; this constant is deliberately not a semantic/source boundary.
+              const CONVERSATION_WINDOW_DEVELOPMENT_TURNS = 32;
 
               const isElementAtBottom = (element) =>
                 element.scrollHeight - element.scrollTop - element.clientHeight <= SCROLL_END_EPSILON;
@@ -4165,7 +4179,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
-              const renderTimeline = () => {
+              const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
                 ui.timeline.dataset.private = String(surface.kind === 'private');
@@ -4218,7 +4232,7 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
-                applyTimelineViewport();
+                if (restoreViewport) applyTimelineViewport();
                 markReading();
               };
 
@@ -8248,6 +8262,7 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const refreshSelectedConversation = async () => {
+                resetConversationWindow();
                 await Promise.all([
                   loadConversation(false),
                   loadContext(),
@@ -8416,12 +8431,90 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
+              const conversationWindowAddressKey = (projection) => {
+                if (!projection?.threadRef || !projection?.channelRef) return null;
+                return String(projection.threadRef) + '|' + String(projection.channelRef);
+              };
+
+              const conversationWindowHeaders = (before = null) => {
+                const headers = new Headers({ accept: 'application/json' });
+                headers.set(
+                  service.conversationWindowTurnLimitHeader,
+                  String(CONVERSATION_WINDOW_DEVELOPMENT_TURNS)
+                );
+                if (before) {
+                  headers.set(
+                    service.conversationWindowBeforeHeadSha256Header,
+                    String(before.conversationHeadSha256 ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeTurnRefHeader,
+                    String(before.turnRef ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeResponseSequenceHeader,
+                    String(Number(before.responseSequence))
+                  );
+                }
+                return headers;
+              };
+
+              const mergeExactConversationMessages = (prior, incoming) => {
+                const byRef = new Map();
+                const bySequence = new Map();
+                for (const message of [...prior, ...incoming]) {
+                  const eventRef = String(message?.eventRef ?? '');
+                  const eventSha256 = String(message?.eventSha256 ?? '');
+                  const sequence = Number(message?.sequence);
+                  if (!eventRef || !eventSha256 || !Number.isSafeInteger(sequence) || sequence < 0) {
+                    throw new Error('Conversation window returned an invalid exact event coordinate.');
+                  }
+                  const priorRef = byRef.get(eventRef);
+                  if (priorRef && String(priorRef.eventSha256 ?? '') !== eventSha256) {
+                    throw new Error('Conversation window reused an event ref with different canonical bytes.');
+                  }
+                  const priorSequence = bySequence.get(sequence);
+                  if (priorSequence && String(priorSequence.eventRef ?? '') !== eventRef) {
+                    throw new Error('Conversation window returned two events at one canonical sequence.');
+                  }
+                  byRef.set(eventRef, message);
+                  bySequence.set(sequence, message);
+                }
+                return [...byRef.values()].sort((left, right) => Number(left.sequence) - Number(right.sequence));
+              };
+
+              const resetConversationWindow = () => {
+                state.conversation = null;
+                state.conversationWindowOldestReturned = null;
+                state.conversationWindowHasOlder = false;
+                state.conversationWindowLoadingOlder = false;
+              };
+
+              const applyNewestConversationWindow = (nextConversation) => {
+                const prior = state.conversation;
+                const sameConversation =
+                  conversationWindowAddressKey(prior) !== null &&
+                  conversationWindowAddressKey(prior) === conversationWindowAddressKey(nextConversation);
+                const priorMessages = sameConversation ? (prior?.messages ?? []) : [];
+                state.conversation = {
+                  ...nextConversation,
+                  messages: mergeExactConversationMessages(priorMessages, nextConversation?.messages ?? [])
+                };
+                if (!sameConversation) {
+                  state.conversationWindowOldestReturned = nextConversation?.oldestReturned ?? null;
+                  state.conversationWindowHasOlder = Boolean(nextConversation?.hasOlder);
+                }
+              };
+
               const loadConversation = async (renderNow = true) => {
-                const response = await productFetch(service.conversationPath, { headers: { accept: 'application/json' }, cache: 'no-store' });
+                const response = await productFetch(service.conversationWindowPath, {
+                  headers: conversationWindowHeaders(),
+                  cache: 'no-store'
+                });
                 const priorIdentity = conversationRenderIdentity(state.conversation);
                 const nextConversation = await readJson(response);
-                const nextIdentity = conversationRenderIdentity(nextConversation);
-                state.conversation = nextConversation;
+                applyNewestConversationWindow(nextConversation);
+                const nextIdentity = conversationRenderIdentity(state.conversation);
                 const messages = state.conversation?.messages ?? [];
                 if (
                   messages.length > 0 &&
@@ -8444,6 +8537,87 @@ object VexLifeWebP1RuntimeArtifacts {
                   renderTimeline();
                   if (state.app === apps.archives) renderArchives();
                   if (state.app === apps.vexContext) renderVexContext();
+                }
+              };
+
+              const activeNativeSelection = () => {
+                const selection = window.getSelection?.();
+                return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
+              };
+
+              const captureTimelineAnchor = () => {
+                if (!ui.timeline) return null;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                for (const item of ui.timeline.querySelectorAll('.message[data-event-ref]')) {
+                  const rect = item.getBoundingClientRect();
+                  if (rect.bottom >= timelineRect.top) {
+                    return {
+                      eventRef: String(item.dataset.eventRef ?? ''),
+                      offsetTop: rect.top - timelineRect.top
+                    };
+                  }
+                }
+                return null;
+              };
+
+              const restoreTimelineAnchor = (anchor) => {
+                if (!anchor?.eventRef || !ui.timeline) return;
+                const item = Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                  .find((candidate) => String(candidate.dataset.eventRef ?? '') === anchor.eventRef);
+                if (!item) return;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const nextOffsetTop = item.getBoundingClientRect().top - timelineRect.top;
+                ui.timeline.scrollTop += nextOffsetTop - anchor.offsetTop;
+                state.timelineScrollTop = ui.timeline.scrollTop;
+                state.timelineFollowTail = false;
+                ui.jumpLatest.hidden = false;
+              };
+
+              const loadOlderConversation = async () => {
+                if (
+                  state.conversationWindowLoadingOlder ||
+                  !state.conversationWindowHasOlder ||
+                  !state.conversationWindowOldestReturned ||
+                  state.pending ||
+                  state.sendInFlight ||
+                  activeNativeSelection() ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  return;
+                }
+
+                const before = state.conversationWindowOldestReturned;
+                const selectedAtStart = selectedConversationAddressKey();
+                const anchor = captureTimelineAnchor();
+                state.conversationWindowLoadingOlder = true;
+                try {
+                  const response = await productFetch(service.conversationWindowPath, {
+                    headers: conversationWindowHeaders(before),
+                    cache: 'no-store'
+                  });
+                  const older = await readJson(response);
+                  if (
+                    selectedAtStart !== selectedConversationAddressKey() ||
+                    conversationWindowAddressKey(older) !== selectedAtStart
+                  ) {
+                    return;
+                  }
+                  const priorMessages = state.conversation?.messages ?? [];
+                  state.conversation = {
+                    ...state.conversation,
+                    currentConversationHeadSha256:
+                      older.currentConversationHeadSha256 ?? state.conversation?.currentConversationHeadSha256 ?? null,
+                    messages: mergeExactConversationMessages(older.messages ?? [], priorMessages)
+                  };
+                  state.conversationWindowOldestReturned =
+                    older.oldestReturned ?? state.conversationWindowOldestReturned;
+                  state.conversationWindowHasOlder = Boolean(older.hasOlder);
+                  state.timelineFollowTail = false;
+                  renderTimeline({ restoreViewport: false });
+                  restoreTimelineAnchor(anchor);
+                } finally {
+                  state.conversationWindowLoadingOlder = false;
                 }
               };
 
@@ -9575,6 +9749,16 @@ object VexLifeWebP1RuntimeArtifacts {
                 state.timelineScrollTop = ui.timeline.scrollTop;
                 state.timelineFollowTail = isElementAtBottom(ui.timeline);
                 ui.jumpLatest.hidden = state.timelineFollowTail;
+                const olderThreshold = Math.max(96, ui.timeline.clientHeight * 0.2);
+                if (
+                  ui.timeline.scrollTop <= olderThreshold &&
+                  state.conversationWindowHasOlder &&
+                  !state.conversationWindowLoadingOlder
+                ) {
+                  void loadOlderConversation().catch((error) => {
+                    notify(error instanceof Error ? error.message : workspaceText('workspace.status.local-service-not-ready'));
+                  });
+                }
               });
               ui.timeline.addEventListener('click', (event) => {
                 const retryFailed = event.target.closest('.failed-attempt-retry');
