@@ -455,7 +455,7 @@ svg { display: block; }
 .archives-thread-reach[aria-checked="false"] { color: var(--text-tertiary); }
 .archives-thread-reach-label { min-width: 0; }
 .archives-thread-reach-state {
-  justify-self: end; padding: 2px 7px; border-radius: var(--radius-full);
+  justify-self: end; padding: calc(var(--space-1) / 2) calc(var(--space-2) - var(--space-1) / 4); border-radius: var(--radius-full);
   background: var(--bg-overlay); color: var(--text-primary); font-size: var(--step--2);
 }
 .archives-thread-reach[aria-busy="true"] .archives-thread-reach-state { color: var(--status-caution); }
@@ -547,7 +547,7 @@ svg { display: block; }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   align-items: start;
-  gap: 7px;
+  gap: calc(var(--space-2) - var(--space-1) / 4);
 }
 .context-labs-stack { margin-bottom: 7px; }
 .context-section {

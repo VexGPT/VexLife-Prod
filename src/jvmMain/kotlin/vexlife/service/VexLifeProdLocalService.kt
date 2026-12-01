@@ -259,8 +259,7 @@ class VexLifeProdLocalService private constructor(
                             channelRef =
                                 address.channelRef,
                         )
-                            .current()
-                            .head
+                            .currentHeadCoordinate()
                             ?.conversationHeadSha256
                     }
             },
@@ -2525,6 +2524,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationWindowPath ->
+                    handleConversationWindow(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationNavigationPath ->
                     handleConversationNavigation(
                         exchange,
@@ -3002,8 +3006,7 @@ class VexLifeProdLocalService private constructor(
                         channelRef =
                             address.channelRef,
                     )
-                        .current()
-                        .head
+                        .currentHeadCoordinate()
                         ?.conversationHeadSha256
                 }
 
@@ -3436,12 +3439,8 @@ class VexLifeProdLocalService private constructor(
                 threadRef = selectedAddress.threadRef,
                 channelRef = selectedAddress.channelRef,
             )
-                .current()
-                .canonicalEvents
-                .lastOrNull {
-                    it.eventKind ==
-                        VexLifeConversationContract.ResponseKind
-                }
+                .latestCompletedTurn()
+                ?.responseEvent
         val lastCompletedEvidence =
             latestCompletedResponse
                 ?.turnRef
@@ -4146,6 +4145,123 @@ class VexLifeProdLocalService private constructor(
                         reading.allowed,
                     navigation =
                         conversationNavigationProjection(),
+                ),
+        )
+    }
+
+    private fun handleConversationWindow(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "GET",
+        )
+        val address =
+            requireSelectedConversationAddress(
+                exchange,
+            )
+                ?: return
+        val maxCompletedTurns =
+            requireNotNull(
+                exchange.requestHeaders
+                    .getFirst(
+                        VexLifeProdServiceContract.ConversationWindowTurnLimitHeader,
+                    )
+                    ?.toIntOrNull(),
+            ) {
+                "Conversation window requires one integer completed-turn limit header"
+            }
+        require(
+            maxCompletedTurns in
+                1..VexLifeProdServiceContract.ConversationWindowMaximumCompletedTurns
+        ) {
+            "Conversation window completed-turn limit is outside the admitted range"
+        }
+
+        val beforeHead =
+            exchange.requestHeaders
+                .getFirst(
+                    VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header,
+                )
+                ?.trim()
+                ?.takeIf(
+                    String::isNotEmpty,
+                )
+        val beforeTurn =
+            exchange.requestHeaders
+                .getFirst(
+                    VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader,
+                )
+                ?.trim()
+                ?.takeIf(
+                    String::isNotEmpty,
+                )
+        val beforeSequence =
+            exchange.requestHeaders
+                .getFirst(
+                    VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader,
+                )
+                ?.trim()
+                ?.takeIf(
+                    String::isNotEmpty,
+                )
+                ?.toLongOrNull()
+        val beforePartsPresent =
+            listOf(
+                beforeHead,
+                beforeTurn,
+                beforeSequence,
+            )
+                .count {
+                    it !=
+                        null
+                }
+        require(
+            beforePartsPresent ==
+                0 ||
+                beforePartsPresent ==
+                3
+        ) {
+            "Conversation window before boundary requires head, turn and response-sequence together"
+        }
+        val before =
+            if (
+                beforePartsPresent ==
+                    3
+            ) {
+                DirectConversationStore.CompletedTurnCoordinate(
+                    conversationHeadSha256 =
+                        requireNotNull(
+                            beforeHead,
+                        ),
+                    turnRef =
+                        requireNotNull(
+                            beforeTurn,
+                        ),
+                    responseSequence =
+                        requireNotNull(
+                            beforeSequence,
+                        ),
+                )
+            } else {
+                null
+            }
+
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeConversationServiceProjection.observeWindow(
+                    productHome =
+                        Path.of(
+                            startupSetup.productHome,
+                        ),
+                    address =
+                        address,
+                    maxCompletedTurns =
+                        maxCompletedTurns,
+                    before =
+                        before,
                 ),
         )
     }
@@ -8507,15 +8623,16 @@ class VexLifeProdLocalService private constructor(
             Path.of(
                 startupSetup.productHome,
             )
-        val snapshot =
+        val latestCompleted =
             DirectConversationStore(
                 productHome = productHome,
                 threadRef = address.threadRef,
                 channelRef = address.channelRef,
             )
-                .current()
+                .latestCompletedTurn()
         val head =
-            snapshot.head
+            latestCompleted
+                ?.head
                 ?: return VexLifeProdServiceContract.ContextProjection(
                     schemaVersion =
                         VexLifeProdServiceContract.ContextProjectionSchema,
