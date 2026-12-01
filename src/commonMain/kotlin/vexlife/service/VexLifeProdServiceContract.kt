@@ -1324,11 +1324,12 @@ object VexLifeProdServiceContract {
                     .zipWithNext()
                     .all {
                         pair ->
-                        pair.first <
-                            pair.second
+                        pair.second ==
+                            pair.first +
+                            1
                     }
             ) {
-                "Conversation window messages must remain strictly source-ordered"
+                "Conversation window messages must remain one contiguous canonical source range"
             }
             require(
                 messages
