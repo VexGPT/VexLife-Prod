@@ -1748,6 +1748,15 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ),
             "ordinary recycling at the true tail must keep tail ownership rather than converting it into a reading anchor",
         )
+        assertTrue(
+            javascript.contains(
+                "end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1",
+            ) &&
+                javascript.contains(
+                    "setConversationDomRangeByIndexes(ordered, start, end);",
+                ),
+            "new tail polling must slide the whole mounted neighborhood instead of letting its start drift forever",
+        )
     }
 
     @Test
