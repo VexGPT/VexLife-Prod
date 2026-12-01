@@ -10082,6 +10082,21 @@ object VexLifeWebP1RuntimeArtifacts {
                 applyTimelineViewport();
               });
 
+              document.addEventListener('selectionchange', () => {
+                const selection = window.getSelection?.();
+                if (selection && !selection.isCollapsed) return;
+                window.setTimeout(() => {
+                  recycleConversationDom(captureTimelineAnchor());
+                }, 0);
+              });
+              ui.timeline.addEventListener('focusout', () => {
+                window.setTimeout(() => {
+                  if (!ui.timeline.contains(document.activeElement)) {
+                    recycleConversationDom(captureTimelineAnchor());
+                  }
+                }, 0);
+              });
+
               ui.ticketView.addEventListener('click', openCurrentContext);
               ui.inspectorClose.addEventListener('click', () => ui.inspector.close());
 
