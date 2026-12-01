@@ -204,9 +204,12 @@ class VexLifeWebP1ThoughtVisibilityTest {
         )
         assertTrue(
             bundle.javascript.contains(
-                "state.timelineFollowTail = isElementAtBottom(ui.timeline);",
-            ),
-            "human scrolling must own Conversation follow mode",
+                "state.timelineFollowTail =",
+            ) &&
+                bundle.javascript.contains(
+                    "!hasUnmountedNewer && isElementAtBottom(ui.timeline);",
+                ),
+            "human scrolling must own Conversation follow mode without treating virtual newer history as the true tail",
         )
         assertTrue(
             bundle.javascript.contains(
