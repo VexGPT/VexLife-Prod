@@ -32,9 +32,11 @@ import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeState
 
 /**
- * DS0B mechanical composition over real Product owners, without a live model or production Dream
- * executor. It proves DS0A can consume bounded ContextRevisit source without gaining Memory
- * meaning.
+ * Dream Sync integration pressure over real Product owners.
+ *
+ * DS0B proves DS0A can consume bounded ContextRevisit source without gaining Memory meaning.
+ * DS1 then keeps one provisional Seed exact while later human-authored Conversation source is
+ * independently revisited, so recognition can be pressured without inventing a production owner.
  */
 class VexLifeDreamRevisitIntegrationTest {
     private val acceptedSummary =
@@ -50,6 +52,37 @@ class VexLifeDreamRevisitIntegrationTest {
         val frontier: VexLifeCurrentMemoryReader.DreamSourceFrontier,
         val revisit: VexLifeContextRevisit.Result,
         val salience: VexLifeConsiderationContract.Salience,
+    )
+
+    /**
+     * Test-scoped DS1 vocabulary only. These values are not a Product production API or owner.
+     */
+    private enum class RecognitionDisposition {
+        STRENGTHEN,
+        NARROW,
+        CONTRADICT,
+        RELEASE,
+        LESSON_FORMATION_MAY_BEGIN,
+    }
+
+    private data class AwakeSource(
+        val turnRef: String,
+        val eventRef: String,
+        val eventHash: String,
+        val content: String,
+    )
+
+    private data class CandidateRecognition(
+        val seedSha256: String,
+        val seedSourceRefs: List<String>,
+        val awakeEventRef: String,
+        val awakeEventHash: String,
+        val disposition: RecognitionDisposition,
+        val factAuthorityGranted: Boolean = false,
+        val semanticAcceptanceGranted: Boolean = false,
+        val memoryWriteAuthorityGranted: Boolean = false,
+        val lessonAuthorityGranted: Boolean = false,
+        val rhythmAuthorityGranted: Boolean = false,
     )
 
     @Test
@@ -167,6 +200,304 @@ class VexLifeDreamRevisitIntegrationTest {
             assertFalse(wake.promptContextReceipt.trainingSelectionPerformed)
         } finally {
             parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun provisionalSeedCanMeetIndependentAwakeRealityWithoutBecomingFactOrLesson() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-dream-revisit-ds1-recognition-",
+            ).toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        try {
+            val prepared =
+                prepare(
+                    home,
+                )
+            val result =
+                recoveryResult(
+                    prepared = prepared,
+                    seedProposal =
+                        recoverySeedProposal(
+                            prepared,
+                        ),
+                    formedAt = "2026-12-01T07:19:00Z",
+                )
+            val materialized =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            val seedHash =
+                assertNotNull(
+                    materialized.dreamSeedSha256,
+                )
+            val seed =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readSeed(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = seedHash,
+                    ),
+                )
+            val seedPath =
+                addressedSeedPath(
+                    home = home,
+                    seed = seed,
+                    seedHash = seedHash,
+                )
+            val seedBytesBefore =
+                Files.readAllBytes(
+                    seedPath,
+                )
+            val frontierBeforeAwake =
+                VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                    home,
+                )
+            val memoryBeforeAwake =
+                VexLifeCurrentMemoryReader.readCurrent(
+                    home,
+                )
+
+            val contradictionSource =
+                performAwakeSource(
+                    home = home,
+                    prepared = prepared,
+                    idempotencyKey = "send.dream-revisit.ds1.awake.contradict.001",
+                    content =
+                        "Later awake correction: the cedar key is no longer in the oak drawer; " +
+                            "I moved it to the blue cabinet.",
+                    at = Instant.parse("2026-12-01T07:20:00Z"),
+                )
+            val filesBeforeContradictionJudgment =
+                files(
+                    home,
+                )
+            val contradictionRevisit =
+                revisitAwakeSource(
+                    home = home,
+                    source = contradictionSource,
+                    terms =
+                        listOf(
+                            "cedar",
+                            "key",
+                            "blue",
+                            "cabinet",
+                        ),
+                    now = Instant.parse("2026-12-01T07:20:30Z"),
+                )
+            val contradiction =
+                candidateRecognition(
+                    seedSha256 = seedHash,
+                    seed = seed,
+                    source = contradictionSource,
+                    revisit = contradictionRevisit,
+                    disposition = RecognitionDisposition.CONTRADICT,
+                )
+            assertEquals(
+                RecognitionDisposition.CONTRADICT,
+                contradiction.disposition,
+            )
+            assertFalse(
+                contradiction.factAuthorityGranted,
+            )
+            assertFalse(
+                contradiction.semanticAcceptanceGranted,
+            )
+            assertFalse(
+                contradiction.memoryWriteAuthorityGranted,
+            )
+            assertFalse(
+                contradiction.lessonAuthorityGranted,
+            )
+            assertFalse(
+                contradiction.rhythmAuthorityGranted,
+            )
+            assertEquals(
+                filesBeforeContradictionJudgment,
+                files(
+                    home,
+                ),
+            )
+
+            val releaseSource =
+                performAwakeSource(
+                    home = home,
+                    prepared = prepared,
+                    idempotencyKey = "send.dream-revisit.ds1.awake.release.001",
+                    content =
+                        "Later awake reality: I discarded the cedar key. There is no current " +
+                            "location to preserve now.",
+                    at = Instant.parse("2026-12-01T07:21:00Z"),
+                )
+            val filesBeforeReleaseJudgment =
+                files(
+                    home,
+                )
+            val releaseRevisit =
+                revisitAwakeSource(
+                    home = home,
+                    source = releaseSource,
+                    terms =
+                        listOf(
+                            "cedar",
+                            "key",
+                            "discarded",
+                        ),
+                    now = Instant.parse("2026-12-01T07:21:30Z"),
+                )
+            val release =
+                candidateRecognition(
+                    seedSha256 = seedHash,
+                    seed = seed,
+                    source = releaseSource,
+                    revisit = releaseRevisit,
+                    disposition = RecognitionDisposition.RELEASE,
+                )
+            assertEquals(
+                RecognitionDisposition.RELEASE,
+                release.disposition,
+            )
+            assertFalse(
+                release.factAuthorityGranted,
+            )
+            assertFalse(
+                release.semanticAcceptanceGranted,
+            )
+            assertFalse(
+                release.memoryWriteAuthorityGranted,
+            )
+            assertFalse(
+                release.lessonAuthorityGranted,
+            )
+            assertFalse(
+                release.rhythmAuthorityGranted,
+            )
+            assertEquals(
+                filesBeforeReleaseJudgment,
+                files(
+                    home,
+                ),
+            )
+
+            assertEquals(
+                setOf(
+                    RecognitionDisposition.STRENGTHEN,
+                    RecognitionDisposition.NARROW,
+                    RecognitionDisposition.CONTRADICT,
+                    RecognitionDisposition.RELEASE,
+                    RecognitionDisposition.LESSON_FORMATION_MAY_BEGIN,
+                ),
+                RecognitionDisposition.entries.toSet(),
+            )
+            assertTrue(
+                seedBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        seedPath,
+                    ),
+                ),
+            )
+            assertEquals(
+                seed,
+                VexLifeDreamRevisitMaterializer.readSeed(
+                    productHome = home,
+                    companionLineageRef = result.companionLineageRef,
+                    threadRef = result.threadRef,
+                    expectedSha256 = seedHash,
+                ),
+            )
+
+            val frontierAfterAwake =
+                VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                    home,
+                )
+            assertTrue(
+                frontierBeforeAwake.conversationHeadSha256 !=
+                    frontierAfterAwake.conversationHeadSha256,
+            )
+            assertEquals(
+                frontierBeforeAwake.scoreHeadSha256,
+                frontierAfterAwake.scoreHeadSha256,
+            )
+            assertEquals(
+                frontierBeforeAwake.semanticAuthorityHeadSha256,
+                frontierAfterAwake.semanticAuthorityHeadSha256,
+            )
+            assertEquals(
+                frontierBeforeAwake.currentStatementRefs,
+                frontierAfterAwake.currentStatementRefs,
+            )
+            assertEquals(
+                frontierBeforeAwake.priorDaily,
+                frontierAfterAwake.priorDaily,
+            )
+
+            val memoryAfterAwake =
+                VexLifeCurrentMemoryReader.readCurrent(
+                    home,
+                )
+            assertEquals(
+                memoryBeforeAwake.pages,
+                memoryAfterAwake.pages,
+            )
+            assertEquals(
+                memoryBeforeAwake.sourceScoreHeadSha256,
+                memoryAfterAwake.sourceScoreHeadSha256,
+            )
+            assertEquals(
+                memoryBeforeAwake.sourceSemanticAuthorityHeadSha256,
+                memoryAfterAwake.sourceSemanticAuthorityHeadSha256,
+            )
+
+            val wake =
+                DirectCompanionTurn.performWithHooks(
+                    setup = prepared.setup,
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey = "send.dream-revisit.ds1.wake.001",
+                            content = "What is current about the cedar key?",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = fixtureTransport(prepared.providerBodies),
+                            now = { Instant.parse("2026-12-01T07:22:00Z") },
+                        ),
+                )
+            assertEquals(
+                "TURN_COMPLETED",
+                wake.state,
+            )
+            assertContains(
+                prepared.providerBodies.last(),
+                acceptedSummary,
+            )
+            assertFalse(
+                prepared.providerBodies.last().contains(
+                    seedSummary,
+                ),
+            )
+            assertFalse(
+                prepared.providerBodies.last().contains(
+                    "CONTRADICT",
+                ),
+            )
+            assertFalse(
+                prepared.providerBodies.last().contains(
+                    "RELEASE",
+                ),
+            )
+            assertFalse(
+                wake.promptContextReceipt.trainingSelectionPerformed,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
         }
     }
 
@@ -473,6 +804,149 @@ class VexLifeDreamRevisitIntegrationTest {
         }
     }
 
+    private fun performAwakeSource(
+        home: Path,
+        prepared: Prepared,
+        idempotencyKey: String,
+        content: String,
+        at: Instant,
+    ): AwakeSource {
+        val turn =
+            DirectCompanionTurn.performWithHooks(
+                setup = prepared.setup,
+                intent =
+                    DirectCompanionTurn.Intent(
+                        idempotencyKey = idempotencyKey,
+                        content = content,
+                    ),
+                hooks =
+                    DirectCompanionTurn.Hooks(
+                        transport = fixtureTransport(prepared.providerBodies),
+                        now = { at },
+                    ),
+            )
+        assertEquals(
+            "TURN_COMPLETED",
+            turn.state,
+        )
+        val events =
+            DirectConversationStore(home)
+                .current()
+                .canonicalEvents
+                .filter {
+                    it.turnRef ==
+                        turn.turnRef
+                }
+                .sortedBy {
+                    it.sequence
+                }
+        assertEquals(
+            2,
+            events.size,
+        )
+        val request =
+            events.first()
+        assertEquals(
+            content,
+            request.content,
+        )
+        return AwakeSource(
+            turnRef = turn.turnRef,
+            eventRef = request.eventRef,
+            eventHash = request.eventHash,
+            content = request.content,
+        )
+    }
+
+    private fun revisitAwakeSource(
+        home: Path,
+        source: AwakeSource,
+        terms: List<String>,
+        now: Instant,
+    ): VexLifeContextRevisit.Result {
+        val request =
+            VexLifeContextRevisit.Request(
+                queries =
+                    listOf(
+                        VexLifeContextRevisit.Query(
+                            ref = "awake-reality",
+                            terms = terms,
+                            seedRefs =
+                                listOf(
+                                    source.eventRef,
+                                ),
+                            speaker = VexLifeContextRevisit.Speaker.HUMAN,
+                            window = null,
+                            corrections = true,
+                            from = null,
+                        ),
+                    ),
+                scopes =
+                    setOf(
+                        VexLifeContextRevisit.Scope.CONVERSATION,
+                    ),
+                order = VexLifeContextRevisit.Order.CURRENT_FIRST,
+                maxTurns = 4,
+                maxTokens = 4_000,
+            )
+        val result =
+            VexLifeContextRevisit.revisit(
+                request = request,
+                sources =
+                    VexLifeContextRevisit.Sources(
+                        conversation = DirectConversationStore(home).current(),
+                        conversationGap = null,
+                        memory = null,
+                        memoryGap = "Memory not requested for DS1 awake-source descent",
+                        working = null,
+                        workingGap = "working continuity not requested",
+                        promptResidentEventRefs = emptySet(),
+                        promptResidentStatementRefs = emptySet(),
+                        now = now,
+                    ),
+                estimateTokens = ::estimateTokens,
+            )
+        assertTrue(
+            source.eventRef in
+                result.returnedSourceRefs,
+        )
+        return result
+    }
+
+    private fun candidateRecognition(
+        seedSha256: String,
+        seed: VexLifeDreamRevisitContract.DreamSeed,
+        source: AwakeSource,
+        revisit: VexLifeContextRevisit.Result,
+        disposition: RecognitionDisposition,
+    ): CandidateRecognition {
+        require(
+            seed.standing ==
+                VexLifeDreamRevisitContract.SeedStanding.PROVISIONAL,
+        ) {
+            "DS1 candidate recognition requires one exact provisional Dream Seed"
+        }
+        require(
+            source.eventRef in
+                revisit.returnedSourceRefs,
+        ) {
+            "DS1 awake source must be returned by exact bounded ContextRevisit"
+        }
+        require(
+            source.eventRef !in
+                seed.sourceRefs,
+        ) {
+            "DS1 awake source must remain independently owned from the Dream Seed source"
+        }
+        return CandidateRecognition(
+            seedSha256 = seedSha256,
+            seedSourceRefs = seed.sourceRefs,
+            awakeEventRef = source.eventRef,
+            awakeEventHash = source.eventHash,
+            disposition = disposition,
+        )
+    }
+
     private fun prepare(home: Path): Prepared {
         CanonicalVexLifeHomeFixture.form(
             home = home,
@@ -708,6 +1182,28 @@ class VexLifeDreamRevisitIntegrationTest {
             )
             .resolve(
                 "$resultHash.json",
+            )
+
+    private fun addressedSeedPath(
+        home: Path,
+        seed: VexLifeDreamRevisitContract.DreamSeed,
+        seedHash: String,
+    ): Path =
+        home
+            .resolve(
+                "dream-revisit",
+            )
+            .resolve(
+                seed.companionLineageRef,
+            )
+            .resolve(
+                seed.threadRef,
+            )
+            .resolve(
+                "seeds",
+            )
+            .resolve(
+                "$seedHash.json",
             )
 
     private fun revisitRequest(): VexLifeContextRevisit.Request =
