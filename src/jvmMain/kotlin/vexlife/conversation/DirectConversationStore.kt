@@ -267,7 +267,6 @@ class DirectConversationStore(
         val events: List<Event>,
         val exactEventFileReadCount: Int,
         val exactHeadFileReadCount: Int,
-        val exactContextFileReadCount: Int,
         val wholeHistoryEventEnumerationPerformed: Boolean,
     )
 
@@ -303,6 +302,7 @@ class DirectConversationStore(
         val hasOlder: Boolean,
         val exactEventFileReadCount: Int,
         val exactHeadFileReadCount: Int,
+        val exactContextFileReadCount: Int,
         val wholeHistoryEventEnumerationPerformed: Boolean,
     )
 
