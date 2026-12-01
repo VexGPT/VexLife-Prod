@@ -1431,7 +1431,7 @@ class VexLifeDreamRevisitIntegrationTest {
                         restInvocationAuthorityRef =
                             "authority.manual.dream-revisit.lh1.$cycle",
                         dayRef = "day.dream-revisit.lh1.$cycle",
-                        dayIndex = cycle,
+                        dayIndex = cycle.toLong(),
                         calendarDateRef =
                             "2026-12-" +
                                 "%02d".format(
