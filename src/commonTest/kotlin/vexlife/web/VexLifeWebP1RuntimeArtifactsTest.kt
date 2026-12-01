@@ -1721,6 +1721,33 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ),
             "temporary Selection/focus pinning must release back into ordinary bounded DOM residency",
         )
+        assertTrue(
+            javascript.contains(
+                "const expandConversationDomInPlace = (direction) =>",
+            ) &&
+                javascript.contains(
+                    "spacer.after(...nodes);",
+                ) &&
+                javascript.contains(
+                    "spacer.before(...nodes);",
+                ) &&
+                javascript.contains(
+                    "if (conversationDomInteractionPinned()) {",
+                ),
+            "Selection/focus/live-Send traversal must expand adjacent mounted history without replacing the nodes that own the interaction",
+        )
+        assertTrue(
+            javascript.contains(
+                "if (state.timelineFollowTail) {",
+            ) &&
+                javascript.contains(
+                    "const mounted = mountConversationTail();",
+                ) &&
+                javascript.contains(
+                    "if (mounted) applyTimelineViewport();",
+                ),
+            "ordinary recycling at the true tail must keep tail ownership rather than converting it into a reading anchor",
+        )
     }
 
     @Test
