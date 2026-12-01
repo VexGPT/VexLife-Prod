@@ -1265,9 +1265,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "const activeConversationSurface = () => {",
                 ) &&
                 javascript.contains(
-                    "const nodes = surface.messages.map(messageNode);",
+                    "surface.messages.map(messageNode);",
+                ) &&
+                javascript.contains(
+                    "canonicalConversationNodes(surface.messages)",
                 ),
-            "canonical, Private, and Lab conversations should reuse one conversation-surface renderer and messageNode/TextPresentation path",
+            "canonical, Private, and Lab conversations should reuse messageNode/TextPresentation while canonical history adds only bounded DOM residency",
         )
         assertTrue(
             javascript.contains("box.append(textPresentationBody(entry.text));"),
@@ -1657,9 +1660,54 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
-                "ui.timeline.scrollTop <= olderThreshold",
+                "ui.timeline.scrollTop <= threshold",
             ),
             "normal upward scrolling should request older source without page-number UX",
+        )
+        assertTrue(
+            javascript.contains(
+                "const CONVERSATION_DOM_DEVELOPMENT_MESSAGES =",
+            ) &&
+                javascript.contains(
+                    "const conversationSpacerNode = (direction, messageCount) =>",
+                ) &&
+                javascript.contains(
+                    "const canonicalConversationNodes = (messages) =>",
+                ),
+            "mounted canonical DOM must be independently bounded from loaded Conversation history",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationDomInteractionPinned = () =>",
+            ) &&
+                javascript.contains(
+                    "nativeSelectionActive",
+                ) &&
+                javascript.contains(
+                    "timelineOwnsFocus",
+                ) &&
+                javascript.contains(
+                    "state.sendInFlight",
+                ),
+            "Selection, focus, and active Send must pin interaction DOM instead of losing human custody to recycling",
+        )
+        assertTrue(
+            javascript.contains(
+                "const recycleConversationDom = (preferredAnchor = null) =>",
+            ) &&
+                javascript.contains(
+                    "const shiftConversationDom = (direction) =>",
+                ) &&
+                javascript.contains(
+                    "const mountConversationTail = () =>",
+                ),
+            "the browser should recycle, traverse already-loaded spacers, and recover the exact tail without changing Conversation source",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.timelineFollowTail = !hasUnmountedNewer && isElementAtBottom(ui.timeline);",
+            ),
+            "a spacer representing newer loaded history must not masquerade as the true live tail",
         )
     }
 
