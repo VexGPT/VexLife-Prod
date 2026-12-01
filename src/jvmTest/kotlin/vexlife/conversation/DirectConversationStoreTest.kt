@@ -961,6 +961,192 @@ class DirectConversationStoreTest {
     }
 
     @Test
+    fun conversationReadWindowCostStaysBoundedAcrossHundredsOfCompletedTurns() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-conversation-read-window-pressure-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            val store =
+                DirectConversationStore(
+                    productHome,
+                )
+            var midpointBoundary: DirectConversationStore.CompletedTurnCoordinate? =
+                null
+
+            store.withWriterLease(
+                instanceRef =
+                    "instance.vexlife-prod.read-window-pressure",
+            ) {
+                val base =
+                    Instant.parse(
+                        "2026-12-01T03:00:00Z",
+                    )
+                for (
+                    ordinal in
+                    1..256
+                ) {
+                    val formed =
+                        base.plusSeconds(
+                            ordinal.toLong() *
+                                4,
+                        )
+                    val request =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.read-window-pressure." +
+                                    ordinal,
+                            requestMessageRef =
+                                "message.self-development.human.read-window-pressure." +
+                                    ordinal,
+                            content =
+                                "Human pressure request " +
+                                    ordinal,
+                            formedAt =
+                                formed,
+                        )
+                    val response =
+                        appendResponse(
+                            request = request,
+                            responseMessageRef =
+                                "message.self-development.companion.read-window-pressure." +
+                                    ordinal,
+                            content =
+                                "Vex pressure response " +
+                                    ordinal,
+                            model =
+                                "default_model",
+                            endpointOrigin =
+                                "http://127.0.0.1:8765",
+                            runtimeObservationRef =
+                                "observation.vexlife-prod.model-runtime.read-window-pressure." +
+                                    ordinal,
+                            invocationEvidenceRef =
+                                "evidence.vexlife-prod.model-runtime-invocation.read-window-pressure." +
+                                    ordinal,
+                            formedAt =
+                                formed.plusSeconds(
+                                    1,
+                                ),
+                        )
+                    val context =
+                        CanonicalLivedContextFixture.write(
+                            productHome = productHome,
+                            request = request,
+                            response = response,
+                            formedAt =
+                                formed.plusSeconds(
+                                    2,
+                                ),
+                        )
+                    val head =
+                        commitCompletedTurn(
+                            request = request,
+                            response = response,
+                            contextSha256 =
+                                context.sha256,
+                            formedAt =
+                                formed.plusSeconds(
+                                    3,
+                                ),
+                        )
+                    if (
+                        ordinal ==
+                            129
+                    ) {
+                        midpointBoundary =
+                            DirectConversationStore.CompletedTurnCoordinate(
+                                conversationHeadSha256 =
+                                    head.conversationHeadSha256,
+                                turnRef =
+                                    head.turnRef,
+                                responseSequence =
+                                    head.sequence,
+                            )
+                    }
+                }
+            }
+
+            val newest =
+                store.readConversationWindow(
+                    maxCompletedTurns = 8,
+                )
+            assertEquals(
+                "Human pressure request 249",
+                newest.events.first()
+                    .content,
+            )
+            assertEquals(
+                "Vex pressure response 256",
+                newest.events.last()
+                    .content,
+            )
+            assertEquals(
+                16,
+                newest.exactEventFileReadCount,
+            )
+            assertEquals(
+                8,
+                newest.exactHeadFileReadCount,
+                "newest read cost must scale with returned turns rather than lifetime depth",
+            )
+            assertTrue(
+                newest.hasOlder,
+            )
+            assertFalse(
+                newest.wholeHistoryEventEnumerationPerformed,
+            )
+
+            val older =
+                store.readConversationWindow(
+                    maxCompletedTurns = 8,
+                    before =
+                        requireNotNull(
+                            midpointBoundary,
+                        ),
+                )
+            assertEquals(
+                "Human pressure request 121",
+                older.events.first()
+                    .content,
+            )
+            assertEquals(
+                "Vex pressure response 128",
+                older.events.last()
+                    .content,
+            )
+            assertEquals(
+                16,
+                older.exactEventFileReadCount,
+            )
+            assertEquals(
+                10,
+                older.exactHeadFileReadCount,
+                "older read cost is current head + exact boundary + returned turns, not boundary age",
+            )
+            assertTrue(
+                older.hasOlder,
+            )
+            assertFalse(
+                older.wholeHistoryEventEnumerationPerformed,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun exactConversationReturnResolvesOnlyCurrentCommittedSourceAddresses() {
         val parent =
             Files.createTempDirectory(
