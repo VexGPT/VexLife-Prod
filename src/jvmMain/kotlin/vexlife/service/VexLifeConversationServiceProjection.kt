@@ -110,6 +110,12 @@ object VexLifeConversationServiceProjection {
                     ),
             hasOlder =
                 window.hasOlder,
+            exactEventFileReadCount =
+                window.exactEventFileReadCount,
+            exactHeadFileReadCount =
+                window.exactHeadFileReadCount,
+            wholeHistoryEventEnumerationPerformed =
+                window.wholeHistoryEventEnumerationPerformed,
             effectsPerformed =
                 false,
         )
