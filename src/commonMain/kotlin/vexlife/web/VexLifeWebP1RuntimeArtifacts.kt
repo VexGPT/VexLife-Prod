@@ -8540,11 +8540,6 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
-              const activeNativeSelection = () => {
-                const selection = window.getSelection?.();
-                return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
-              };
-
               const captureTimelineAnchor = () => {
                 if (!ui.timeline) return null;
                 const timelineRect = ui.timeline.getBoundingClientRect();
@@ -8578,9 +8573,6 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationWindowLoadingOlder ||
                   !state.conversationWindowHasOlder ||
                   !state.conversationWindowOldestReturned ||
-                  state.pending ||
-                  state.sendInFlight ||
-                  activeNativeSelection() ||
                   isPrivate() ||
                   isVexLabs()
                 ) {
@@ -8604,17 +8596,30 @@ object VexLifeWebP1RuntimeArtifacts {
                     return;
                   }
                   const priorMessages = state.conversation?.messages ?? [];
+                  const priorEventRefs = new Set(
+                    priorMessages.map((message) => String(message?.eventRef ?? ''))
+                  );
+                  const olderMessages = (older.messages ?? []).filter(
+                    (message) => !priorEventRefs.has(String(message?.eventRef ?? ''))
+                  );
                   state.conversation = {
                     ...state.conversation,
                     currentConversationHeadSha256:
                       older.currentConversationHeadSha256 ?? state.conversation?.currentConversationHeadSha256 ?? null,
-                    messages: mergeExactConversationMessages(older.messages ?? [], priorMessages)
+                    messages: mergeExactConversationMessages(olderMessages, priorMessages)
                   };
                   state.conversationWindowOldestReturned =
                     older.oldestReturned ?? state.conversationWindowOldestReturned;
                   state.conversationWindowHasOlder = Boolean(older.hasOlder);
                   state.timelineFollowTail = false;
-                  renderTimeline({ restoreViewport: false });
+
+                  // Prepend only the newly returned canonical nodes. Existing DOM—including an
+                  // active live response/thought node and any native Selection/focus—keeps identity.
+                  if (olderMessages.length > 0 && ui.timeline) {
+                    ui.timeline.prepend(...olderMessages.map(messageNode));
+                    restoreReasoningViewports();
+                    markReading();
+                  }
                   restoreTimelineAnchor(anchor);
                 } finally {
                   state.conversationWindowLoadingOlder = false;
