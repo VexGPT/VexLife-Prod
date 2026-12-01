@@ -24,6 +24,7 @@ for (let index = 0; index < argv.length; index += 1) {
 }
 if (!args['result-dir']) throw new Error('--result-dir is required');
 if (process.platform !== 'darwin') throw new Error('Conversation long-thread pressure requires macOS');
+if (process.arch !== 'arm64') throw new Error('Conversation long-thread pressure requires Apple silicon');
 
 const chromeCandidates = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -49,16 +50,6 @@ if (!sourceClean) throw new Error(`Conversation long-thread pressure requires cl
 const resultDir = path.resolve(args['result-dir']);
 fs.mkdirSync(resultDir, { recursive: true });
 const browserProbe = path.join(repo, 'tools', 'conversation-long-thread-pressure', 'browser-probe.mjs');
-const forwarded = [
-  '--result-root', resultDir,
-  '--browser-probe', browserProbe,
-  '--chrome', chrome,
-  '--node', process.execPath,
-  '--source-sha', sourceSha,
-  '--source-tree', sourceTree,
-  '--source-clean', String(sourceClean),
-];
-
 console.log(`LONG_THREAD_PRESSURE source=${sourceSha} tree=${sourceTree}`);
 console.log(`LONG_THREAD_PRESSURE chrome=${chrome}`);
 const gradle = spawnSync(
@@ -80,6 +71,7 @@ const gradle = spawnSync(
   ],
   { cwd: repo, stdio: 'inherit' },
 );
+if (gradle.error) throw gradle.error;
 
 const resultFile = path.join(resultDir, 'result.json');
 let code = gradle.status ?? 1;
