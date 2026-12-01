@@ -70,6 +70,7 @@ object VexLifeDreamRevisitContract {
         val disposition: ResultDisposition,
         val seedProposal: SeedProposal? = null,
         val formedAt: String,
+        val rawReasoningPersisted: Boolean = false,
         val effects: Effects = Effects(),
         val factAuthorityGranted: Boolean = false,
         val semanticAcceptanceGranted: Boolean = false,
@@ -126,6 +127,9 @@ object VexLifeDreamRevisitContract {
         )
         require(value.formedAt.isNotBlank()) {
             "Dream revisit formedAt must be non-empty"
+        }
+        require(!value.rawReasoningPersisted) {
+            "Dream revisit result may preserve bounded observations, not raw reasoning"
         }
         requireNoAuthorityOrEffects(
             effects = value.effects,
