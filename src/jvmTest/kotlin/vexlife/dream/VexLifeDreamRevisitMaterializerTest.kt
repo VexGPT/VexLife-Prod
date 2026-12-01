@@ -70,7 +70,7 @@ class VexLifeDreamRevisitMaterializerTest {
                         productHome = home,
                         companionLineageRef = "companion-lineage.test",
                         threadRef = "thread.test",
-                        sha256 = materialized.dreamRevisitResultSha256,
+                        expectedSha256 = materialized.dreamRevisitResultSha256,
                     ),
                 )
             assertEquals(
@@ -110,7 +110,7 @@ class VexLifeDreamRevisitMaterializerTest {
                         productHome = home,
                         companionLineageRef = source.companionLineageRef,
                         threadRef = source.threadRef,
-                        sha256 = first.dreamRevisitResultSha256,
+                        expectedSha256 = first.dreamRevisitResultSha256,
                     ),
                 )
             val observedSeed =
@@ -119,7 +119,7 @@ class VexLifeDreamRevisitMaterializerTest {
                         productHome = home,
                         companionLineageRef = source.companionLineageRef,
                         threadRef = source.threadRef,
-                        sha256 = seedHash,
+                        expectedSha256 = seedHash,
                     ),
                 )
 
@@ -176,7 +176,7 @@ class VexLifeDreamRevisitMaterializerTest {
                     productHome = home,
                     companionLineageRef = "companion-lineage.test",
                     threadRef = "thread.test",
-                    sha256 = first.dreamRevisitResultSha256,
+                    expectedSha256 = first.dreamRevisitResultSha256,
                 ) != null,
             )
             assertTrue(
@@ -184,7 +184,7 @@ class VexLifeDreamRevisitMaterializerTest {
                     productHome = home,
                     companionLineageRef = "companion-lineage.test",
                     threadRef = "thread.test",
-                    sha256 = requireNotNull(first.dreamSeedSha256),
+                    expectedSha256 = requireNotNull(first.dreamSeedSha256),
                 ) != null,
             )
         } finally {
