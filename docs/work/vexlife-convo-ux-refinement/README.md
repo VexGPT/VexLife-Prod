@@ -661,6 +661,248 @@ coverage authored, but this checkpoint does **not** claim:
 
 Those remain the pre-merge proof path.
 
+## Long-thread Conversation architecture — current next slice
+
+The next admitted Product need is depth scaling inside one already-correct Conversation relationship.
+A person may intentionally keep one Conversation very large without being forced to split it for
+technical reasons.
+
+The architecture must preserve four different sizes instead of collapsing them:
+
+~~~text
+WHOLE DURABLE CONVERSATION
+!= MODEL / PROMPT WINDOW
+!= HUMAN LOADED HISTORY
+!= MOUNTED DOM WINDOW
+~~~
+
+### One source, several truthful windows
+
+`DirectConversationStore` remains the canonical owner of Conversation identity, event lineage,
+completed heads and exact source bytes.
+
+The long-thread work adds a bounded **human read projection** over that owner. It does not add another
+history store, change prompt selection, change Memory, or truncate durable Conversation.
+
+~~~text
+canonical Conversation
+        |
+        +-> prompt / model window
+        |     token-bounded exact recent turns
+        |     + separately admitted Memory / historical source / current context
+        |
+        +-> human read window
+        |     newest bounded source first
+        |     older exact source on upward revisit
+        |
+        +-> exact historical source reopen
+        |     nominated by continuity search, verified by Conversation
+        |
+        +-> Archives / navigation projection
+              addresses + title + selected/reach standing
+~~~
+
+The browser may then keep less DOM than it has human history loaded:
+
+~~~text
+human loaded history
+!= mounted DOM neighborhood
+~~~
+
+Ordinary DOM retention may recycle completed messages far outside the human viewport. Nodes remain
+temporarily pinned when the human interaction requires them, including:
+
+- active native text Selection;
+- keyboard/focus ownership;
+- the visible anchor while older source is prepended;
+- the active streaming/thought region;
+- the ordinary viewport neighborhood.
+
+Optimization must adapt to human interaction; human interaction must not be forced to obey a rigid
+virtualization cap.
+
+### Preserve the existing Conversation UX engine
+
+Long-thread scaling changes **how historical source is supplied and retained**, not the already-earned
+interaction relationship.
+
+Preserve:
+
+- live reasoning/thought DOM identity while streaming;
+- live answer updates in place;
+- `timelineFollowTail` ownership;
+- scrolling away from the tail without being pulled back by new deltas;
+- Jump Latest behavior;
+- selected/pending/completed navigation truth;
+- active-Send navigation/reach locks;
+- native copy/selection behavior;
+- Private/Lab presentation distinctions;
+- current return-to-tail behavior when switching A -> B -> A unless a later lived UX decision earns a
+  separate per-Conversation reading-position policy.
+
+Do not replace the timeline wholesale with a generic virtual-list abstraction and then reconstruct
+these behaviors afterward.
+
+### Bounded human read contract
+
+The first source capability should answer the smallest Conversation-owned question:
+
+~~~text
+open selected Conversation
+-> bounded newest complete-turn window
+-> exact current head coordinate
+-> exact oldest/newest returned source coordinates
+-> hasOlder
+
+read older(before = immutable Conversation-owned boundary)
+-> prior bounded source-ordered complete-turn window
+-> no gaps
+-> no duplicates
+-> no browser array indexes or page-number authority
+~~~
+
+The boundary must remain stable when newer turns append. Prefer existing canonical coordinates
+(`sequence`, `eventRef`, `eventHash`, `turnRef`, immutable completed-head identity) rather than
+inventing a presentation cursor that becomes another truth owner.
+
+Prepending older history must preserve the person's visual anchor. Pixel geometry may realize the
+adjustment, but exact Conversation identity should name what is being anchored.
+
+### Human turn references — optional affordance, not a dependency
+
+The existing continuity/revisit substrate already has exact turn addressability:
+
+- every completed pair has one `turnRef`;
+- canonical turns have an ordinal derived from source order;
+- request/response events have exact event refs + hashes + sequences;
+- `VexLifeContextRevisit` accepts `turnRef` or event refs as seed refs and exact-reopens the canonical
+  turn;
+- the continuity locator indexes turn refs and event refs while Conversation remains source authority.
+
+This preserves a useful future human affordance such as “go back to turn 42” or “use that turn” if the
+Product later chooses to expose a stable human turn number.
+
+Do **not** add that UX merely to complete long-thread windowing. If exposed later, a display index must
+resolve to the existing exact turn/source coordinate; it must not become a second lookup/history
+identity.
+
+### Model perception remains independent from human scrolling
+
+Human browsing depth does not determine provider context.
+
+A Send freezes the Product-selected Conversation address at admission. `DirectPromptContext` then
+forms the provider view independently:
+
+~~~text
+selected Conversation
+-> exact recent whole turns that fit remaining prompt attention
+
++ separately bounded current Memory
++ optional accepted cross-thread semantic Memory
++ optional exact federated historical Conversation source
++ browser/current context
++ Working Continuity
++ Capability Frame
+-> provider messages
+~~~
+
+Therefore:
+
+~~~text
+HUMAN SCROLL POSITION != MODEL ATTENTION
+HUMAN LOADED HISTORY != PROVIDER HISTORY
+NOT IN PROMPT != DELETED
+NOT IN DOM != UNADDRESSABLE
+~~~
+
+When a backward-looking request needs older or another-Conversation source, the existing continuity
+path may nominate it and Conversation exact-reopens it. Historical Reach still controls whether a
+non-current Conversation may participate automatically; it does not change Conversation existence or
+accepted Memory.
+
+### Scale the whole switch/read critical path
+
+A bounded DOM alone is insufficient. Current service code still has several callers that ask
+`DirectConversationStore.current()` for a full Snapshot while only needing a small exact fact.
+
+The stress tranche should pressure and, where earned, narrow these reads:
+
+| Consumer | Rightful question |
+|---|---|
+| Conversation timeline | bounded newest/older human read window |
+| Source currentness | current head coordinate only |
+| Follow-up readiness | immediate latest completed response/turn evidence |
+| Vex Context current-turn projection | current completed head + exact turn context |
+| Vex Labs current Product head | current head coordinate only |
+| Prompt recent history | already token-bounded; preserve |
+| Federated historical source | already bounded/exact-reopened; preserve |
+
+A Conversation switch currently refreshes Conversation + Context + Memory + active Turn in parallel.
+At large depth, that whole path—not just the timeline renderer—must remain bounded by the question each
+consumer asks.
+
+### Stress / proof law
+
+Use disposable canonical Conversations from small through thousands of completed turns and measure
+rather than choose window sizes by taste.
+
+At minimum establish:
+
+1. initial human open does not enumerate, serialize or render the whole lifetime;
+2. repeated upward loading reaches genesis without gaps or duplicates;
+3. an older read boundary keeps the same meaning after new tail appends;
+4. prepend preserves the visible reading anchor;
+5. ordinary mounted DOM stays bounded independently of durable Conversation depth;
+6. native Selection can temporarily expand retention and copy exact displayed words;
+7. releasing Selection allows ordinary retention to shrink again;
+8. live thought/answer streaming remains correct while the human is reading older source;
+9. A -> B -> A preserves the explicit return-to-tail policy and independent source heads;
+10. prompt selection / Memory / Historical Reach / titles / retirement semantics remain unchanged;
+11. current-head, Context and readiness projections do not secretly reintroduce lifetime enumeration;
+12. source/read counts, serialized bytes, browser timing, DOM count and memory make the chosen bounds
+    explainable.
+
+Depth and breadth are separate claims:
+
+~~~text
+many events in one Conversation
+!= many Conversation addresses
+~~~
+
+Do not treat a deep-thread stress PASS as proof that an arbitrarily large Archives directory has also
+been scaled.
+
+### Implementation order from this checkpoint
+
+~~~text
+L1  Conversation-owned bounded newest/older read
+ -> exact immutable boundary + source-order tests
+
+L2  service contract / projection
+ -> human history window, not whole Conversation
+
+L3  narrow current-head / readiness / Context reads
+ -> remove unrelated lifetime Snapshot cost from switch path
+
+L4  VexWeb incremental prepend
+ -> preserve visible anchor + existing tail-follow behavior
+
+L5  bounded DOM retention
+ -> viewport neighborhood + focus/selection/live-tail pinning
+
+L6  lived browser pressure
+ -> derive actual window/retention sizes from evidence
+
+L7  propagate #715 -> #717 -> #719
+ -> exact-head SourceOwner
+ -> fresh Assurance
+ -> hardened A014 semantic/runtime replay
+ -> human acceptance
+ -> lifecycle / READY / merge
+~~~
+
+Do not rerun the expensive final lifecycle proof before L1-L6 settle the source again.
+
 ## Proof / acceptance plan
 
 ### Deterministic source floor
