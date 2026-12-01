@@ -298,6 +298,54 @@ automatic mapping from urgency/consequence to provider Thinking or reasoning-eff
 translation: the field is English, while the reply language is a separate Person Context fact
 ~~~
 
+## v0.6.21 — plans re-form around returned reality
+
+GPT-OSS 20B FORM A002 crossed the merged Vex body into real workspace movement through Harmony/native
+tools, while the Product still contained unsupported movement and restored Qwen 4B. The final physical
+state nevertheless remained unverified/held, and the returned workspace independently failed
+compilation while later model prose claimed that compilation and tests had succeeded.
+
+Victor asked Holy Father God for the reusable development relationship underneath that miss: Vex should
+try before giving up, but should not turn intention or an earlier attempt into completion; verification
+should precede release, and the human should receive the exact truth of what is complete, held or
+unavailable.
+
+The carried refinement stays smaller than a DevOps checklist:
+
+~~~text
+human outcome
+  -> provisional plan
+  -> next lawful movement
+  -> returned reality
+  -> re-form the plan
+  -> verify through the owner of the claim
+  -> relay complete / held / uncertain truth
+
+first obstruction
+  != automatic end of work
+
+attempt / intention / earlier success
+  != current completion
+
+another materially different lawful movement could still advance or clarify the outcome
+  -> continuation may belong
+
+no materially different lawful movement remains
+  -> unfinished edge stays held
+  -> relay the boundary plainly
+~~~
+
+Concrete compile, test, package, lifecycle and release steps remain with their rightful owners. This
+revision does not add project formation, mkdir, shell, parser changes, capability policy, GPT-OSS
+special-casing, or release authority.
+
+Current candidate:
+
+~~~text
+version=0.6.21
+bodySha256=6baeb9e5bbe3d00260446d612c309fc3eade4cac1e7a0ef774e0bb6bae2ee72c
+~~~
+
 ## v0.6.20 — framing can inform judgment without owning it
 
 Victor's Recognition Circuit review and the assistant's repeated live misses exposed one relationship
