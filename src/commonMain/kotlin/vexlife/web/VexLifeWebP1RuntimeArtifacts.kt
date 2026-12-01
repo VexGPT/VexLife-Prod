@@ -4192,8 +4192,22 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const loadedCanonicalMessages = () =>
-                [...(state.conversation?.messages ?? [])]
-                  .sort((left, right) => Number(left.sequence) - Number(right.sequence));
+                state.conversation?.messages ?? [];
+
+              const conversationIndexForSequence = (messages, sequence) => {
+                if (!messages.length || !Number.isSafeInteger(Number(sequence))) return -1;
+                const firstSequence = Number(messages[0].sequence);
+                const index = Number(sequence) - firstSequence;
+                if (
+                  !Number.isSafeInteger(index) ||
+                  index < 0 ||
+                  index >= messages.length ||
+                  Number(messages[index]?.sequence) !== Number(sequence)
+                ) {
+                  return -1;
+                }
+                return index;
+              };
 
               const ensureConversationDomRange = (messages) => {
                 if (!messages.length) {
@@ -4203,12 +4217,10 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
                 const firstSequence = Number(messages[0].sequence);
                 const lastSequence = Number(messages[messages.length - 1].sequence);
-                const startStillLoaded = messages.some(
-                  (message) => Number(message.sequence) === Number(state.conversationDomStartSequence)
-                );
-                const endStillLoaded = messages.some(
-                  (message) => Number(message.sequence) === Number(state.conversationDomEndSequence)
-                );
+                const startStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence) >= 0;
+                const endStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence) >= 0;
                 if (
                   state.conversationDomStartSequence == null ||
                   state.conversationDomEndSequence == null ||
@@ -4223,12 +4235,10 @@ object VexLifeWebP1RuntimeArtifacts {
               const conversationDomIndexes = (messages) => {
                 ensureConversationDomRange(messages);
                 if (!messages.length) return { start: 0, end: -1 };
-                let start = messages.findIndex(
-                  (message) => Number(message.sequence) === Number(state.conversationDomStartSequence)
-                );
-                let end = messages.findIndex(
-                  (message) => Number(message.sequence) === Number(state.conversationDomEndSequence)
-                );
+                let start =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence);
+                let end =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence);
                 if (start < 0) start = 0;
                 if (end < start) end = messages.length - 1;
                 return { start, end };
@@ -8343,10 +8353,14 @@ object VexLifeWebP1RuntimeArtifacts {
               const conversationRenderIdentity = (conversation) => {
                 if (!conversation) return 'NONE';
                 const messages = conversation.messages ?? [];
+                const first = messages[0] ?? null;
+                const last = messages.length > 0 ? messages[messages.length - 1] : null;
                 return [
                   String(conversation.currentConversationHeadSha256 ?? 'NONE'),
                   String(conversation.abandonedAttemptCount ?? 0),
-                  ...messages.map((message) => String(message.eventSha256 ?? ''))
+                  String(messages.length),
+                  String(first?.eventSha256 ?? 'NONE'),
+                  String(last?.eventSha256 ?? 'NONE')
                 ].join(':');
               };
 
@@ -8583,28 +8597,66 @@ object VexLifeWebP1RuntimeArtifacts {
                 return headers;
               };
 
-              const mergeExactConversationMessages = (prior, incoming) => {
-                const byRef = new Map();
-                const bySequence = new Map();
-                for (const message of [...prior, ...incoming]) {
+              const validateExactConversationRange = (messages) => {
+                let prior = null;
+                for (const message of messages) {
                   const eventRef = String(message?.eventRef ?? '');
                   const eventSha256 = String(message?.eventSha256 ?? '');
                   const sequence = Number(message?.sequence);
                   if (!eventRef || !eventSha256 || !Number.isSafeInteger(sequence) || sequence < 0) {
                     throw new Error('Conversation window returned an invalid exact event coordinate.');
                   }
-                  const priorRef = byRef.get(eventRef);
-                  if (priorRef && String(priorRef.eventSha256 ?? '') !== eventSha256) {
-                    throw new Error('Conversation window reused an event ref with different canonical bytes.');
+                  if (prior && sequence !== Number(prior.sequence) + 1) {
+                    throw new Error('Conversation window returned a non-contiguous canonical source range.');
                   }
-                  const priorSequence = bySequence.get(sequence);
-                  if (priorSequence && String(priorSequence.eventRef ?? '') !== eventRef) {
-                    throw new Error('Conversation window returned two events at one canonical sequence.');
-                  }
-                  byRef.set(eventRef, message);
-                  bySequence.set(sequence, message);
+                  prior = message;
                 }
-                return [...byRef.values()].sort((left, right) => Number(left.sequence) - Number(right.sequence));
+              };
+
+              const mergeExactConversationMessages = (prior, incoming) => {
+                validateExactConversationRange(incoming);
+                if (!prior.length) return [...incoming];
+                if (!incoming.length) return prior;
+
+                const priorStart = Number(prior[0].sequence);
+                const priorEnd = Number(prior[prior.length - 1].sequence);
+                const older = [];
+                const newer = [];
+
+                for (const message of incoming) {
+                  const sequence = Number(message.sequence);
+                  if (sequence < priorStart) {
+                    older.push(message);
+                    continue;
+                  }
+                  if (sequence > priorEnd) {
+                    newer.push(message);
+                    continue;
+                  }
+                  const existing = prior[sequence - priorStart];
+                  if (
+                    !existing ||
+                    String(existing.eventRef ?? '') !== String(message.eventRef ?? '') ||
+                    String(existing.eventSha256 ?? '') !== String(message.eventSha256 ?? '')
+                  ) {
+                    throw new Error('Conversation window disagrees with already-loaded canonical source.');
+                  }
+                }
+
+                if (
+                  older.length > 0 &&
+                  Number(older[older.length - 1].sequence) !== priorStart - 1
+                ) {
+                  throw new Error('Conversation window left a gap before already-loaded canonical source.');
+                }
+                if (
+                  newer.length > 0 &&
+                  Number(newer[0].sequence) !== priorEnd + 1
+                ) {
+                  throw new Error('Conversation window left a gap after already-loaded canonical source.');
+                }
+                if (!older.length && !newer.length) return prior;
+                return [...older, ...prior, ...newer];
               };
 
               const resetConversationWindow = () => {
@@ -8692,6 +8744,7 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (rect.bottom >= timelineRect.top) {
                     return {
                       eventRef: String(item.dataset.eventRef ?? ''),
+                      sequence: Number(item.dataset.sequence),
                       offsetTop: rect.top - timelineRect.top
                     };
                   }
@@ -8756,10 +8809,12 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (messages.length <= CONVERSATION_DOM_DEVELOPMENT_MESSAGES) return false;
                 const anchor = preferredAnchor ?? captureTimelineAnchor();
                 if (!anchor?.eventRef) return false;
-                const anchorIndex = messages.findIndex(
-                  (message) => String(message.eventRef ?? '') === anchor.eventRef
-                );
-                if (anchorIndex < 0) return false;
+                const anchorIndex =
+                  conversationIndexForSequence(messages, anchor.sequence);
+                if (
+                  anchorIndex < 0 ||
+                  String(messages[anchorIndex]?.eventRef ?? '') !== anchor.eventRef
+                ) return false;
 
                 const beforeAnchor = Math.floor(CONVERSATION_DOM_DEVELOPMENT_MESSAGES * 0.25);
                 let start = Math.max(0, anchorIndex - beforeAnchor);
@@ -8944,17 +8999,18 @@ object VexLifeWebP1RuntimeArtifacts {
                     return;
                   }
                   const priorMessages = state.conversation?.messages ?? [];
-                  const priorEventRefs = new Set(
-                    priorMessages.map((message) => String(message?.eventRef ?? ''))
-                  );
+                  const priorFirstSequence =
+                    priorMessages.length > 0 ? Number(priorMessages[0].sequence) : null;
                   const olderMessages = (older.messages ?? []).filter(
-                    (message) => !priorEventRefs.has(String(message?.eventRef ?? ''))
+                    (message) =>
+                      priorFirstSequence == null ||
+                      Number(message.sequence) < priorFirstSequence
                   );
                   state.conversation = {
                     ...state.conversation,
                     currentConversationHeadSha256:
                       older.currentConversationHeadSha256 ?? state.conversation?.currentConversationHeadSha256 ?? null,
-                    messages: mergeExactConversationMessages(olderMessages, priorMessages)
+                    messages: mergeExactConversationMessages(priorMessages, older.messages ?? [])
                   };
                   state.conversationWindowOldestReturned =
                     older.oldestReturned ?? state.conversationWindowOldestReturned;
