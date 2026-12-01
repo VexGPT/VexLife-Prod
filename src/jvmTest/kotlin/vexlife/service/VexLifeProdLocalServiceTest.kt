@@ -1641,6 +1641,17 @@ class VexLifeProdLocalServiceTest {
                     assertTrue(
                         newest.hasOlder,
                     )
+                    assertEquals(
+                        4,
+                        newest.exactEventFileReadCount,
+                    )
+                    assertEquals(
+                        2,
+                        newest.exactHeadFileReadCount,
+                    )
+                    assertFalse(
+                        newest.wholeHistoryEventEnumerationPerformed,
+                    )
                     val before =
                         assertNotNull(
                             newest.oldestReturned,
