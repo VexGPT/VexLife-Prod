@@ -128,7 +128,7 @@ class VexLifeDreamRevisitContractTest {
                 threadRef = source.threadRef,
                 sourceDreamRevisitResultSha256 = resultSha,
                 sourceRefs = p.sourceRefs,
-                sumary = p.summary,
+                summary = p.summary,
                 recognitionAnchors = p.recognitionAnchors,
                 openQuestions = p.openQuestions,
                 selfAttributedVantage = p.selfAttributedVantage,
