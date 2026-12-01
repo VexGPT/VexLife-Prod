@@ -1315,6 +1315,82 @@ object VexLifeProdServiceContract {
             ) {
                 "Conversation window coordinate presence does not match returned messages"
             }
+            require(
+                messages
+                    .map(
+                        ConversationMessage::sequence,
+                    )
+                    .zipWithNext()
+                    .all {
+                        pair ->
+                        pair.first <
+                            pair.second
+                    }
+            ) {
+                "Conversation window messages must remain strictly source-ordered"
+            }
+            require(
+                messages
+                    .chunked(
+                        2,
+                    )
+                    .all {
+                        pair ->
+                        pair.size ==
+                            2 &&
+                            pair[0].role ==
+                            "human" &&
+                            pair[1].role ==
+                            "vex" &&
+                            pair[0].turnRef ==
+                            pair[1].turnRef &&
+                            pair[1].sequence ==
+                            pair[0].sequence +
+                            1
+                    }
+            ) {
+                "Conversation window messages must contain complete canonical request/response turns"
+            }
+            require(
+                exactEventFileReadCount ==
+                    messages.size &&
+                    exactContextFileReadCount ==
+                    messages.size /
+                    2 &&
+                    exactHeadFileReadCount >=
+                    messages.size /
+                    2
+            ) {
+                "Conversation window read evidence does not match its returned source"
+            }
+            if (
+                messages.isNotEmpty()
+            ) {
+                val oldest =
+                    requireNotNull(
+                        oldestReturned,
+                    )
+                val newest =
+                    requireNotNull(
+                        newestReturned,
+                    )
+                require(
+                    oldest.turnRef ==
+                        messages.first()
+                            .turnRef &&
+                        oldest.responseSequence ==
+                        messages[1]
+                            .sequence &&
+                        newest.turnRef ==
+                        messages.last()
+                            .turnRef &&
+                        newest.responseSequence ==
+                        messages.last()
+                            .sequence
+                ) {
+                    "Conversation window edge coordinates do not bind the returned source range"
+                }
+            }
         }
     }
 
