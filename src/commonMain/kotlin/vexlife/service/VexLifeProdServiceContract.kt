@@ -1303,7 +1303,8 @@ object VexLifeProdServiceContract {
                         oldestReturned ==
                         null &&
                         newestReturned ==
-                        null
+                        null &&
+                        !hasOlder
                     ) ||
                     (
                         messages.isNotEmpty() &&
