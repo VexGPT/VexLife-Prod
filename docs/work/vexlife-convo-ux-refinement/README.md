@@ -903,6 +903,108 @@ L7  propagate #715 -> #717 -> #719
 
 Do not rerun the expensive final lifecycle proof before L1-L6 settle the source again.
 
+### Current long-thread implementation checkpoint
+
+The source has now crossed L1 through L5 as an authored candidate. This is **not** a proof/READY
+claim.
+
+**L1 — Conversation owner**
+
+- bounded newest/older complete-turn reads descend immutable completed-head lineage;
+- the exclusive older boundary is source-owned (conversationHeadSha256 + turnRef + responseSequence),
+  not a browser page number;
+- returned request/response/context source is exact-validated;
+- stale boundary against an empty Conversation fails closed;
+- a boundary cannot claim a response newer than the current completed head;
+- event/head/context read counts are explicit;
+- a 256-turn deterministic source fixture asserts that an eight-turn read stays proportional to the
+  eight returned turns rather than lifetime depth.
+
+**L2 — service projection**
+
+- GET /api/v1/conversation/window is a separate read projection;
+- the existing no-query-string service invariant remains unchanged;
+- a bounded requested turn count and optional all-or-none exact older boundary arrive in headers;
+- the wire projection binds complete human/Vex turn pairs, strict source sequence, oldest/newest
+  coordinates and Conversation read evidence;
+- malformed/partial/reordered window projections are rejected;
+- /api/v1/conversation remains compatibility surface while normal VexWeb no longer consumes it.
+
+**L3 — switch/read support**
+
+Ordinary selected-Conversation reads no longer reconstruct lifetime Conversation merely to answer
+smaller questions:
+
+- Source Currentness and Vex Labs use the exact current head coordinate;
+- Follow-up Readiness and current Vex Context use the exact latest completed turn;
+- the service-construction attempt-index recovery snapshot remains separate startup/recovery work and
+  is held for pressure evidence rather than changed by assumption.
+
+**L4 — browser history loading**
+
+- normal canonical history enters VexWeb through the bounded window route;
+- newest polling exact-merges into already-loaded source rather than discarding older human history;
+- selection changes reset only browser-loaded range before re-observing the new authoritative source;
+- upward scrolling requests exact older source with no page-number UX;
+- older messages prepend into the existing DOM and restore one exact visible message anchor;
+- older loading does not rebuild/destroy the live thought/answer node.
+
+**L5 — mounted DOM residency**
+
+Loaded human history and mounted DOM are now different browser facts:
+
+- canonical history mounts one bounded neighborhood with top/bottom presentation spacers;
+- ordinary traversal shifts that neighborhood in bounded increments;
+- native Selection, timeline focus and active/pending Send pin existing interaction nodes;
+- reaching a virtual boundary while pinned expands adjacent mounted history **in place** rather than
+  replacing the selected/live nodes;
+- loading still-older source during Selection prepends exact new nodes without destroying the Range;
+- Selection/focus release allows ordinary bounded recycling again;
+- Jump Latest mounts the real canonical tail before restoring tail-follow;
+- an active/pending/failed tail after a virtual spacer remains the true tail;
+- polling while tail-following slides the entire mounted neighborhood, so the DOM start cannot drift
+  indefinitely;
+- spacer estimation retains one bounded observed-average statistic, not one height record per
+  lifetime message.
+
+Current development tuning is deliberately provisional:
+
+~~~text
+source request: 32 completed turns
+ordinary mounted canonical neighborhood: 128 messages
+mounted-range shift: 64 messages
+~~~
+
+These are **pressure-test inputs, not Product semantics or release commitments**. L6 must derive or
+replace them from real source/service/browser evidence.
+
+Static evidence available before the host leg:
+
+- generated-JS template parses after neutralizing Kotlin interpolation in V8;
+- bounded-range arithmetic has been smoke-checked over a synthetic 1,000-message loaded set;
+- source tests are authored for exact windows, stable cursor meaning and deep-history read counts.
+
+Those checks do **not** substitute for Gradle/JVM execution, real browser Selection/scroll/layout,
+heap/timing observation, SourceOwner proof or human acceptance.
+
+### L6 pressure questions still owed
+
+The next execution surface must measure the whole lived path, not only DOM count:
+
+- source event/head/context reads;
+- service response bytes and latency;
+- initial content availability;
+- mounted node count and browser memory;
+- older prepend latency and visible-anchor delta;
+- repeated upward traversal to genesis with no gaps/duplicates;
+- native Selection / Cmd-C across already-loaded virtual boundaries and newly loaded source;
+- residency recovery after Selection/focus release;
+- live thought/answer streaming while the person reads and extends older history;
+- Jump Latest and continued Send;
+- A -> B -> A return-to-tail policy;
+- restart/currentness;
+- any material startup cost from the separately retained attempt-index recovery snapshot.
+
 ## Proof / acceptance plan
 
 ### Deterministic source floor
