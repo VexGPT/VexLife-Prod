@@ -14,6 +14,174 @@ import vexlife.home.CanonicalVexLifeHomeFixture
 
 class VexLifeConversationServiceProjectionTest {
     @Test
+    fun boundedWindowProjectsExactNewestAndOlderConversationSource() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-conversation-window-projection-",
+            )
+                .toAbsolutePath()
+        val home =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            CanonicalVexLifeHomeFixture.form(
+                home = home,
+                deviceSuffix = "conversation-window-projection",
+                lineageSuffix = "conversation-window-projection",
+            )
+            val store =
+                DirectConversationStore(
+                    home,
+                )
+            store.withWriterLease {
+                for (
+                    ordinal in
+                    1..3
+                ) {
+                    val base =
+                        Instant.parse(
+                            "2026-12-01T02:00:00Z",
+                        )
+                            .plusSeconds(
+                                ordinal.toLong() *
+                                    4,
+                            )
+                    val request =
+                        beginRequest(
+                            turnRef =
+                                "turn.conversation-window-projection." +
+                                    ordinal,
+                            requestMessageRef =
+                                "message.conversation-window-projection.human." +
+                                    ordinal,
+                            content =
+                                "Human " +
+                                    ordinal,
+                            formedAt =
+                                base,
+                        )
+                    val response =
+                        appendResponse(
+                            request = request,
+                            responseMessageRef =
+                                "message.conversation-window-projection.vex." +
+                                    ordinal,
+                            content =
+                                "Vex " +
+                                    ordinal,
+                            model = "default_model",
+                            endpointOrigin = "http://127.0.0.1:8765",
+                            runtimeObservationRef =
+                                "observation.vexlife-prod.model-runtime.conversation-window-projection." +
+                                    ordinal,
+                            invocationEvidenceRef =
+                                "evidence.vexlife-prod.model-runtime-invocation.conversation-window-projection." +
+                                    ordinal,
+                            formedAt =
+                                base.plusSeconds(
+                                    1,
+                                ),
+                        )
+                    val context =
+                        CanonicalLivedContextFixture.write(
+                            productHome = home,
+                            request = request,
+                            response = response,
+                            formedAt =
+                                base.plusSeconds(
+                                    2,
+                                ),
+                        )
+                    commitCompletedTurn(
+                        request = request,
+                        response = response,
+                        contextSha256 =
+                            context.sha256,
+                        formedAt =
+                            base.plusSeconds(
+                                3,
+                            ),
+                    )
+                }
+            }
+
+            val newest =
+                VexLifeConversationServiceProjection.observeWindow(
+                    productHome = home,
+                    maxCompletedTurns = 2,
+                )
+            assertEquals(
+                VexLifeProdServiceContract.ConversationWindowProjectionSchema,
+                newest.schemaVersion,
+            )
+            assertEquals(
+                listOf(
+                    "Human 2",
+                    "Vex 2",
+                    "Human 3",
+                    "Vex 3",
+                ),
+                newest.messages.map {
+                    it.content
+                },
+            )
+            assertTrue(
+                newest.hasOlder,
+            )
+            val boundary =
+                requireNotNull(
+                    newest.oldestReturned,
+                )
+            assertEquals(
+                "turn.conversation-window-projection.2",
+                boundary.turnRef,
+            )
+
+            val older =
+                VexLifeConversationServiceProjection.observeWindow(
+                    productHome = home,
+                    maxCompletedTurns = 2,
+                    before =
+                        DirectConversationStore.CompletedTurnCoordinate(
+                            conversationHeadSha256 =
+                                boundary.conversationHeadSha256,
+                            turnRef =
+                                boundary.turnRef,
+                            responseSequence =
+                                boundary.responseSequence,
+                        ),
+                )
+            assertEquals(
+                listOf(
+                    "Human 1",
+                    "Vex 1",
+                ),
+                older.messages.map {
+                    it.content
+                },
+            )
+            assertTrue(
+                !older.hasOlder,
+            )
+            assertEquals(
+                newest.currentConversationHeadSha256,
+                older.currentConversationHeadSha256,
+                "older human reads stay bound to the same current Conversation while returning earlier source",
+            )
+            assertEquals(
+                false,
+                older.effectsPerformed,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun canonicalHumanWordsAndSentResourceRelationshipSurviveLaterCustodyDamage() {
         val parent =
             Files.createTempDirectory(
