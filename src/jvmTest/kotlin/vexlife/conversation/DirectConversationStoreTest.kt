@@ -854,6 +854,10 @@ class DirectConversationStoreTest {
                 2,
                 newest.exactHeadFileReadCount,
             )
+            assertEquals(
+                2,
+                newest.exactContextFileReadCount,
+            )
             assertFalse(
                 newest.wholeHistoryEventEnumerationPerformed,
             )
@@ -890,6 +894,10 @@ class DirectConversationStoreTest {
                 4,
                 older.exactHeadFileReadCount,
                 "current head + immutable boundary + requested older heads remain bounded",
+            )
+            assertEquals(
+                2,
+                older.exactContextFileReadCount,
             )
             assertFalse(
                 older.wholeHistoryEventEnumerationPerformed,
@@ -1099,6 +1107,11 @@ class DirectConversationStoreTest {
                 newest.exactHeadFileReadCount,
                 "newest read cost must scale with returned turns rather than lifetime depth",
             )
+            assertEquals(
+                8,
+                newest.exactContextFileReadCount,
+                "context validation cost must scale with returned turns rather than lifetime depth",
+            )
             assertTrue(
                 newest.hasOlder,
             )
@@ -1132,6 +1145,11 @@ class DirectConversationStoreTest {
                 10,
                 older.exactHeadFileReadCount,
                 "older read cost is current head + exact boundary + returned turns, not boundary age",
+            )
+            assertEquals(
+                8,
+                older.exactContextFileReadCount,
+                "older context validation stays proportional to returned turns",
             )
             assertTrue(
                 older.hasOlder,
