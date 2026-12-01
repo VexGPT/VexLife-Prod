@@ -82,6 +82,13 @@ class VexLifeDreamRevisitIntegrationTest {
         val rhythmAuthorityGranted: Boolean = false,
     )
 
+    private data class LongHorizonBinding(
+        val seedSha256: String,
+        val seedSourceRefs: List<String>,
+        val awakeEventRef: String,
+        val awakeEventHash: String,
+    )
+
     @Test
     fun realOwnersCanFormOneProvisionalSeedWithoutChangingMemoryOrWakeTruth() {
         val parent = Files.createTempDirectory("vexlife-prod-dream-revisit-ds0b-").toAbsolutePath()
@@ -576,6 +583,356 @@ class VexLifeDreamRevisitIntegrationTest {
     }
 
     @Test
+    fun provisionalSeedSurvivesLongMemoryConversationAndReopenPressure() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-dream-revisit-lh1-",
+            ).toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        try {
+            val prepared =
+                prepare(
+                    home,
+                )
+            val result =
+                recoveryResult(
+                    prepared = prepared,
+                    seedProposal =
+                        recoverySeedProposal(
+                            prepared,
+                        ),
+                    formedAt = "2026-12-01T07:23:00Z",
+                )
+            val materialized =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            val seedHash =
+                assertNotNull(
+                    materialized.dreamSeedSha256,
+                )
+            val seed =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readSeed(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = seedHash,
+                    ),
+                )
+            val seedPath =
+                addressedSeedPath(
+                    home = home,
+                    seed = seed,
+                    seedHash = seedHash,
+                )
+            val resultPath =
+                addressedResultPath(
+                    home = home,
+                    result = result,
+                    resultHash = materialized.dreamRevisitResultSha256,
+                )
+            val seedBytesBefore =
+                Files.readAllBytes(
+                    seedPath,
+                )
+            val resultBytesBefore =
+                Files.readAllBytes(
+                    resultPath,
+                )
+            val conversationBefore =
+                DirectConversationStore(
+                    home,
+                ).current()
+            val originalEventRef =
+                assertNotNull(
+                    conversationBefore.canonicalEvents
+                        .firstOrNull {
+                            it.eventRef in
+                                seed.sourceRefs &&
+                                it.content.contains(
+                                    "Correction: the cedar key",
+                                )
+                        }
+                        ?.eventRef,
+                )
+
+            var lastPressureTurn: DirectCompanionTurn.Result? =
+                null
+            repeat(
+                6,
+            ) {
+                cycle ->
+                repeat(
+                    12,
+                ) {
+                    offset ->
+                    val ordinal =
+                        cycle * 12 +
+                            offset
+                    lastPressureTurn =
+                        performPressureTurn(
+                            prepared = prepared,
+                            ordinal = ordinal,
+                            at =
+                                Instant.parse(
+                                    "2026-12-02T08:00:00Z",
+                                )
+                                    .plusSeconds(
+                                        cycle.toLong() * 86_400L +
+                                            offset.toLong() * 60L,
+                                    ),
+                        )
+                }
+                advanceDailyCycle(
+                    home = home,
+                    prepared = prepared,
+                    cycle = cycle + 1,
+                )
+            }
+
+            val lastReceipt =
+                assertNotNull(
+                    lastPressureTurn,
+                ).promptContextReceipt
+            assertFalse(
+                originalEventRef in
+                    lastReceipt.selectedConversationEventRefs,
+            )
+            assertFalse(
+                originalEventRef in
+                    lastReceipt.sourceReturnSourceEventRefs,
+            )
+
+            val reopenedSeed =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readSeed(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = seedHash,
+                    ),
+                )
+            val reopenedResult =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readResult(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = materialized.dreamRevisitResultSha256,
+                    ),
+                )
+            assertEquals(
+                seed,
+                reopenedSeed,
+            )
+            assertEquals(
+                result,
+                reopenedResult,
+            )
+            assertTrue(
+                seedBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        seedPath,
+                    ),
+                ),
+            )
+            assertTrue(
+                resultBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        resultPath,
+                    ),
+                ),
+            )
+            assertEquals(
+                VexLifeDreamRevisitContract.SeedStanding.PROVISIONAL,
+                reopenedSeed.standing,
+            )
+
+            val originalRevisit =
+                revisitConversationSource(
+                    home = home,
+                    eventRef = originalEventRef,
+                    terms =
+                        listOf(
+                            "cedar",
+                            "key",
+                            "oak",
+                            "drawer",
+                        ),
+                    now = Instant.parse("2026-12-09T12:00:00Z"),
+                )
+            assertTrue(
+                originalEventRef in
+                    originalRevisit.returnedSourceRefs,
+            )
+
+            val memoryAfterReopen =
+                VexLifeCurrentMemoryReader.readCurrent(
+                    home,
+                )
+            assertTrue(
+                memoryAfterReopen.included,
+            )
+            assertFalse(
+                prepared.providerBodies.any {
+                    it.contains(
+                        reopenedSeed.summary,
+                    )
+                },
+            )
+
+            val semanticBeforeAwake =
+                VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                    home,
+                )
+            val reopenedSetup =
+                setup(
+                    home,
+                )
+            val awake =
+                performAwakeSource(
+                    home = home,
+                    prepared =
+                        prepared.copy(
+                            setup = reopenedSetup,
+                        ),
+                    idempotencyKey = "send.dream-revisit.lh1.awake.001",
+                    content =
+                        "Much later awake reality: the cedar key is now in the green travel case.",
+                    at = Instant.parse("2026-12-10T09:00:00Z"),
+                )
+            val filesBeforeBinding =
+                files(
+                    home,
+                )
+            val awakeRevisit =
+                revisitConversationSource(
+                    home = home,
+                    eventRef = awake.eventRef,
+                    terms =
+                        listOf(
+                            "cedar",
+                            "key",
+                            "green",
+                            "travel",
+                            "case",
+                        ),
+                    now = Instant.parse("2026-12-10T09:00:30Z"),
+                )
+            val binding =
+                longHorizonBinding(
+                    seedSha256 = seedHash,
+                    seed = reopenedSeed,
+                    source = awake,
+                    revisit = awakeRevisit,
+                )
+            assertEquals(
+                seedHash,
+                binding.seedSha256,
+            )
+            assertEquals(
+                reopenedSeed.sourceRefs,
+                binding.seedSourceRefs,
+            )
+            assertEquals(
+                awake.eventRef,
+                binding.awakeEventRef,
+            )
+            assertEquals(
+                awake.eventHash,
+                binding.awakeEventHash,
+            )
+            assertEquals(
+                filesBeforeBinding,
+                files(
+                    home,
+                ),
+            )
+
+            val heldMemory =
+                VexLifeCurrentMemoryReader.readCurrent(
+                    home,
+                )
+            assertFalse(
+                heldMemory.included,
+            )
+            assertEquals(
+                listOf(
+                    "DAILY_MEMORY_SOURCE_FRONTIER_STALE",
+                ),
+                heldMemory.reasons,
+            )
+
+            val wake =
+                DirectCompanionTurn.performWithHooks(
+                    setup = reopenedSetup,
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey = "send.dream-revisit.lh1.wake.001",
+                            content = "What is current about the cedar key?",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = fixtureTransport(prepared.providerBodies),
+                            now = { Instant.parse("2026-12-10T09:01:00Z") },
+                        ),
+                )
+            assertEquals(
+                "TURN_COMPLETED",
+                wake.state,
+            )
+            assertFalse(
+                wake.promptContextReceipt.memoryIncluded,
+            )
+            assertContains(
+                prepared.providerBodies.last(),
+                awake.content,
+            )
+            assertFalse(
+                prepared.providerBodies.last().contains(
+                    reopenedSeed.summary,
+                ),
+            )
+            assertFalse(
+                wake.promptContextReceipt.trainingSelectionPerformed,
+            )
+
+            val semanticAfterWake =
+                VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                    home,
+                )
+            assertEquals(
+                semanticBeforeAwake.scoreHeadSha256,
+                semanticAfterWake.scoreHeadSha256,
+            )
+            assertEquals(
+                semanticBeforeAwake.semanticAuthorityHeadSha256,
+                semanticAfterWake.semanticAuthorityHeadSha256,
+            )
+            assertEquals(
+                semanticBeforeAwake.statements,
+                semanticAfterWake.statements,
+            )
+            assertTrue(
+                seedBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        seedPath,
+                    ),
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun noDurableOutputSurvivesLostReturnAndExactReplayWithoutSeed() {
         val parent =
             Files.createTempDirectory(
@@ -876,6 +1233,356 @@ class VexLifeDreamRevisitIntegrationTest {
                 .toFile()
                 .deleteRecursively()
         }
+    }
+
+    private fun performPressureTurn(
+        prepared: Prepared,
+        ordinal: Int,
+        at: Instant,
+    ): DirectCompanionTurn.Result {
+        val result =
+            DirectCompanionTurn.performWithHooks(
+                setup = prepared.setup,
+                intent =
+                    DirectCompanionTurn.Intent(
+                        idempotencyKey = "send.dream-revisit.lh1.pressure.$ordinal",
+                        content =
+                            "Unrelated continuity pressure note $ordinal: " +
+                                buildString {
+                                    val words =
+                                        listOf(
+                                            "maple",
+                                            "river",
+                                            "window",
+                                            "garden",
+                                            "violet",
+                                            "copper",
+                                            "morning",
+                                            "bridge",
+                                        )
+                                    var index =
+                                        ordinal *
+                                            17
+                                    while (
+                                        length <
+                                            12_000
+                                    ) {
+                                        append(
+                                            words[
+                                                index %
+                                                    words.size
+                                            ],
+                                        )
+                                        append(
+                                            ' ',
+                                        )
+                                        index +=
+                                            5
+                                    }
+                                },
+                    ),
+                hooks =
+                    DirectCompanionTurn.Hooks(
+                        transport = fixtureTransport(prepared.providerBodies),
+                        now = { at },
+                    ),
+            )
+        assertEquals(
+            "TURN_COMPLETED",
+            result.state,
+        )
+        return result
+    }
+
+    private fun advanceDailyCycle(
+        home: Path,
+        prepared: Prepared,
+        cycle: Int,
+    ) {
+        val at =
+            Instant.parse(
+                "2026-12-02T11:00:00Z",
+            )
+                .plusSeconds(
+                    (cycle - 1).toLong() * 86_400L,
+                )
+        val turn =
+            DirectCompanionTurn.performWithHooks(
+                setup = prepared.setup,
+                intent =
+                    DirectCompanionTurn.Intent(
+                        idempotencyKey = "send.dream-revisit.lh1.keep.$cycle",
+                        content = "Please keep continuity checkpoint $cycle for later.",
+                    ),
+                hooks =
+                    DirectCompanionTurn.Hooks(
+                        transport = fixtureTransport(prepared.providerBodies),
+                        now = { at },
+                    ),
+            )
+        assertEquals(
+            "TURN_COMPLETED",
+            turn.state,
+        )
+        val events =
+            DirectConversationStore(
+                home,
+            )
+                .current()
+                .canonicalEvents
+                .filter {
+                    it.turnRef ==
+                        turn.turnRef
+                }
+                .sortedBy {
+                    it.sequence
+                }
+        assertEquals(
+            2,
+            events.size,
+        )
+
+        val semanticBefore =
+            VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                home,
+            )
+        val summary =
+            "Continuity checkpoint $cycle was explicitly kept " +
+                "after unrelated conversation pressure."
+        val semantic =
+            VexLifeSemanticAcceptanceWriter.keep(
+                productHome = home,
+                invocation =
+                    VexLifeSemanticAcceptanceWriter.KeepInvocation(
+                        instanceRef =
+                            "instance.vexlife-prod.dream-revisit.lh1.semantic.$cycle",
+                        proposal =
+                            VexLifeSemanticAcceptanceWriter.Proposal(
+                                semanticSubjectRef =
+                                    "subject.dream-revisit.lh1.checkpoint.$cycle",
+                                proposedSummary = summary,
+                                memoryRelation =
+                                    VexLifeSemanticAcceptanceWriter.MemoryRelation
+                                        .SHARED_RELATIONSHIP_HISTORY,
+                                proposedStatementState =
+                                    VexLifeSemanticAcceptanceWriter.InitialStatementState
+                                        .HUMAN_CONFIRMED,
+                                proposerRef = "owner.vexlife-prod.dream-revisit.lh1",
+                                proposerClass =
+                                    VexLifeSemanticAcceptanceWriter.ProposerClass.LINEAGE,
+                                sourceEventHashes =
+                                    events.map {
+                                        it.eventHash
+                                    },
+                            ),
+                        classification =
+                            VexLifeSemanticAcceptanceWriter.Classification.Initial(
+                                acceptedSummary = summary,
+                                memoryRelation =
+                                    VexLifeSemanticAcceptanceWriter.MemoryRelation
+                                        .SHARED_RELATIONSHIP_HISTORY,
+                                statementState =
+                                    VexLifeSemanticAcceptanceWriter.InitialStatementState
+                                        .HUMAN_CONFIRMED,
+                            ),
+                        humanDecision =
+                            VexLifeSemanticAcceptanceWriter.HumanDecisionSource(
+                                humanSubjectRef = events.first().speakerRef,
+                                decisionRef = "decision.memory.keep.dream-revisit.lh1.$cycle",
+                                decisionSha256 =
+                                    sha256(
+                                        "dream-revisit-lh1-keep-$cycle",
+                                    ),
+                                decidedAt = at.plusSeconds(1),
+                            ),
+                        expectedSemanticAuthorityHeadSha256 =
+                            semanticBefore.semanticAuthorityHeadSha256,
+                        formedAt = at.plusSeconds(2),
+                    ),
+            )
+
+        val score =
+            VexLifeScoreContinuity.appendAcceptedStatement(
+                productHome = home,
+                invocation =
+                    VexLifeScoreContinuity.AppendStatementInvocation(
+                        instanceRef = "instance.vexlife-prod.dream-revisit.lh1.score.$cycle",
+                        statementRef = "statement.dream-revisit.lh1.$cycle",
+                        semanticAcceptanceRef = semantic.acceptanceRef,
+                        semanticAcceptanceSha256 = semantic.acceptanceSha256,
+                        expectedScoreHeadSha256 = semanticBefore.scoreHeadSha256,
+                        formedAt = at.plusSeconds(3),
+                    ),
+            )
+        assertEquals(
+            "COMMITTED",
+            score.state,
+        )
+
+        val frontier =
+            VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                home,
+            )
+        val priorDaily =
+            assertNotNull(
+                frontier.priorDaily,
+            )
+        val daily =
+            VexLifeDailyMemoryDream.commit(
+                productHome = home,
+                invocation =
+                    VexLifeDailyMemoryDream.Invocation(
+                        instanceRef = "instance.vexlife-prod.dream-revisit.lh1.g03.$cycle",
+                        restInvocationAuthorityRef =
+                            "authority.manual.dream-revisit.lh1.$cycle",
+                        dayRef = "day.dream-revisit.lh1.$cycle",
+                        dayIndex = cycle.toLong(),
+                        calendarDateRef =
+                            "2026-12-" +
+                                "%02d".format(
+                                    cycle +
+                                        1,
+                                ),
+                        timeZoneRef = "America/Los_Angeles",
+                        observedAt = at.plusSeconds(4),
+                        expectedConversationHeadSha256 =
+                            frontier.conversationHeadSha256,
+                        expectedScoreHeadSha256 =
+                            frontier.scoreHeadSha256,
+                        expectedDailyDreamHeadSha256 =
+                            priorDaily.dailyDreamHeadSha256,
+                    ),
+            )
+        assertEquals(
+            "COMMITTED",
+            daily.state,
+        )
+        assertEquals(
+            priorDaily.dailyDreamHeadSha256,
+            daily.priorDailyDreamHeadSha256,
+        )
+        assertFalse(
+            daily.lineageAwareGenerativeDreamRan,
+        )
+        assertFalse(
+            daily.rhythmLearned,
+        )
+        assertFalse(
+            daily.trainingRan,
+        )
+        assertFalse(
+            daily.modelWeightsChanged,
+        )
+        assertFalse(
+            daily.adapterChanged,
+        )
+        assertFalse(
+            daily.synchronizationActivated,
+        )
+        assertFalse(
+            daily.publicationPerformed,
+        )
+        assertFalse(
+            daily.firstPersonAuthorityGranted,
+        )
+        assertTrue(
+            VexLifeCurrentMemoryReader.readCurrent(
+                home,
+            ).included,
+        )
+    }
+
+    private fun revisitConversationSource(
+        home: Path,
+        eventRef: String,
+        terms: List<String>,
+        now: Instant,
+    ): VexLifeContextRevisit.Result {
+        val result =
+            VexLifeContextRevisit.revisit(
+                request =
+                    VexLifeContextRevisit.Request(
+                        queries =
+                            listOf(
+                                VexLifeContextRevisit.Query(
+                                    ref = "dream-lh1-exact-source",
+                                    terms = terms,
+                                    seedRefs =
+                                        listOf(
+                                            eventRef,
+                                        ),
+                                    speaker = VexLifeContextRevisit.Speaker.HUMAN,
+                                    window = null,
+                                    corrections = true,
+                                    from = null,
+                                ),
+                            ),
+                        scopes =
+                            setOf(
+                                VexLifeContextRevisit.Scope.CONVERSATION,
+                            ),
+                        order = VexLifeContextRevisit.Order.CURRENT_FIRST,
+                        maxTurns = 4,
+                        maxTokens = 4_000,
+                    ),
+                sources =
+                    VexLifeContextRevisit.Sources(
+                        conversation =
+                            DirectConversationStore(
+                                home,
+                            ).current(),
+                        conversationGap = null,
+                        memory = null,
+                        memoryGap = "Memory not requested for LH1 exact source descent",
+                        working = null,
+                        workingGap = "working continuity not requested",
+                        promptResidentEventRefs = emptySet(),
+                        promptResidentStatementRefs = emptySet(),
+                        now = now,
+                    ),
+                estimateTokens = ::estimateTokens,
+            )
+        assertEquals(
+            VexLifeContextRevisit.State.RETURNED,
+            result.state,
+        )
+        assertTrue(
+            eventRef in
+                result.returnedSourceRefs,
+        )
+        return result
+    }
+
+    private fun longHorizonBinding(
+        seedSha256: String,
+        seed: VexLifeDreamRevisitContract.DreamSeed,
+        source: AwakeSource,
+        revisit: VexLifeContextRevisit.Result,
+    ): LongHorizonBinding {
+        require(
+            seed.standing ==
+                VexLifeDreamRevisitContract.SeedStanding.PROVISIONAL,
+        ) {
+            "LH1 binding requires one exact provisional Dream Seed"
+        }
+        require(
+            source.eventRef in
+                revisit.returnedSourceRefs,
+        ) {
+            "LH1 awake source must be returned by exact bounded ContextRevisit"
+        }
+        require(
+            source.eventRef !in
+                seed.sourceRefs,
+        ) {
+            "LH1 awake source must remain independently owned from the Dream Seed source"
+        }
+        return LongHorizonBinding(
+            seedSha256 = seedSha256,
+            seedSourceRefs = seed.sourceRefs,
+            awakeEventRef = source.eventRef,
+            awakeEventHash = source.eventHash,
+        )
     }
 
     private fun performAwakeSource(
