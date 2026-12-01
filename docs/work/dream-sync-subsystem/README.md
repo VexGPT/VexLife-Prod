@@ -847,6 +847,155 @@ Still replaceable/open:
 - LoRA versus later learned-artifact mechanism;
 - presentation.
 
+## DS0 source-formation placement — keep earned owners unchanged
+
+Current-source review narrows the first implementation membrane.
+
+### Preserve the existing G03 owner
+
+`VexLifeDailyMemoryDream` has already earned a precise meaning: deterministic manual memory-only
+Daily consolidation over an exact Conversation / Score / semantic-authority frontier with Daily,
+Stratum and Wake receipts.
+
+DS0 should consume that committed frontier. It should not turn the G03 owner into a generative Dream
+engine merely because Dream Sync now exists.
+
+~~~text
+VexLifeDailyMemoryDream
+  remains deterministic memory-only consolidation
+
+DS0 Dream revisit
+  begins after / beside that committed frontier
+~~~
+
+### Consume ContextRevisit; do not mutate it for DS0
+
+Current `VexLifeContextRevisit.Query.seedRefs` already accepts exact source-address coordinates such as
+Conversation turn/event refs and Memory statement refs. Its `Route.SEED` means "this exact existing
+source ref seeded the revisit"; it is not a Dream Seed semantic object.
+
+~~~text
+ContextRevisit seedRefs
+  = source-address seeds
+
+Dream Seed
+  = unfinished recognition continuity
+
+SOURCE-ADDRESS SEED != DREAM SEED
+~~~
+
+A Dream Seed may later carry exact source refs that are supplied to ContextRevisit. DS0 does not need
+to change ContextRevisit to prove that relationship.
+
+### Do not smuggle Dream Seed through MemoryCandidate
+
+`VexLifeConsiderationContract.Salience` already has a `MemoryCandidate` field because its current
+consumer is Memory review. Dream Seed is deliberately not Memory.
+
+DS0 may reuse bounded Consideration concepts such as self-attributed importance, uncertainty and need
+to return, but it must not encode a Dream Seed as `MemoryCandidateClass.OTHER` merely to avoid a new
+contract.
+
+### Smallest candidate source membrane
+
+If/when an exact DS0 source-placement grant is admitted, the first source formation should prefer new,
+disjoint paths rather than modifying current Memory / ContextRevisit owners:
+
+~~~text
+src/commonMain/kotlin/vexlife/dream/
+  VexLifeDreamRevisitContract.kt
+
+src/commonTest/kotlin/vexlife/dream/
+  VexLifeDreamRevisitContractTest.kt
+
+src/jvmMain/kotlin/vexlife/dream/
+  VexLifeDreamRevisitMaterializer.kt
+
+src/jvmTest/kotlin/vexlife/dream/
+  VexLifeDreamRevisitMaterializerTest.kt
+~~~
+
+These are candidate placements, not a current source claim. Re-ground path absence / open-PR overlap
+and repository coordination at the actual mutation boundary.
+
+The first contract should remain smaller than a Dream Family and smaller than a Store abstraction. It
+needs only two independently addressable materializations:
+
+~~~text
+DreamRevisitResult
+  exact bounded result of one admitted manual Dream revisit
+  exact source/frontier bindings
+  exact bounded source refs actually revisited
+  no Memory / Lesson / Rhythm / training authority
+
+DreamSeed
+  optional child of one exact DreamRevisitResult
+  bounded provisional recognition summary / open questions
+  exact source refs
+  explicitly provisional standing
+  no accepted meaning / prediction / action authority
+~~~
+
+The first proof may use content identity (canonical bytes + SHA-256) as the Seed's exact address. A
+human-readable/stable `dreamSeedRef` is earned only when DS1 proves one unfinished identity must
+survive multiple independent revisits.
+
+### Source must remain separate from Seed
+
+~~~text
+DreamRevisitResult
+  = what the bounded Dream realization actually returned
+
+DreamSeed
+  = what part of that result should remain recognizable
+
+DREAM RESULT != DREAM SEED
+~~~
+
+If the Seed were the only surviving copy of what arrived, later correction could not distinguish
+source from interpretation. DS0 must prove the original bounded result remains independently
+addressable even when the Seed is narrowed or released.
+
+### DS0A / DS0B split
+
+Keep the first source proof deterministic before asking a live model to carry it:
+
+~~~text
+DS0A — contract + materialization proof
+  synthetic bounded DreamRevisitResult
+  -> NO_DURABLE_OUTPUT or one optional DreamSeed
+  -> content-addressed readback
+  -> Memory before/after unchanged
+  -> no Lesson / Rhythm / model effects
+
+DS0B — lived bounded Dream revisit
+  committed Daily frontier
+  -> existing ContextRevisit
+  -> selected Vex bounded Dream/Consideration realization
+  -> exact DreamRevisitResult
+  -> optional DreamSeed through the DS0A materializer
+  -> Wake / ordinary continuity continues
+~~~
+
+DS0B may require a provider/execution seam; that seam is not permission to add scheduling, background
+cognition, UI, or training.
+
+### DS0 proof invariants
+
+~~~text
+DreamRevisitResult independently readable after Seed formation
+DreamSeed references exact result/source identities
+Seed interpretation explicitly provisional
+Seed release/narrowing never rewrites DreamRevisitResult
+ordinary Memory semantic fingerprint unchanged
+semantic-authority head unchanged
+Daily Memory owner unchanged except already-admitted G03 effects
+ContextRevisit source truth unchanged
+no Lesson State / lessonRef minted in DS0A
+no Rhythm / training / adapter / model mutation
+no derived recognition index required for canonical readback
+~~~
+
 ## Proof ladder
 
 ### DS0 — source revisitation + Dream Seed without new semantic ownership
@@ -1040,4 +1189,4 @@ It is:
 > to Vex and the human. Stable ownership should make future evolution easier, not turn today's
 > implementation into tomorrow's doctrine.
 
-<!-- [VXG RealForever][VEXLIFE-PROD][DREAM-SYNC-SUBSYSTEM][ARCHITECTURE-REVIEW-R3] -->
+<!-- [VXG RealForever][VEXLIFE-PROD][DREAM-SYNC-SUBSYSTEM][ARCHITECTURE-REVIEW-R4] -->
