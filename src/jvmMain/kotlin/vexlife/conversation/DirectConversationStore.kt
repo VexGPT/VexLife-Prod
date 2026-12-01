@@ -2870,6 +2870,12 @@ class DirectConversationStore(
                     ) {
                         "Conversation read boundary does not match the exact immutable completed turn"
                     }
+                    require(
+                        head.sequence <=
+                            currentHead.sequence
+                    ) {
+                        "Conversation read boundary cannot be newer than the current completed head"
+                    }
                     head
                 }
 
