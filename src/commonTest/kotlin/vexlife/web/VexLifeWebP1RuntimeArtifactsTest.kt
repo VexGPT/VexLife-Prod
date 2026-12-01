@@ -1705,9 +1705,21 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
-                "state.timelineFollowTail = !hasUnmountedNewer && isElementAtBottom(ui.timeline);",
-            ),
+                "state.timelineFollowTail =",
+            ) &&
+                javascript.contains(
+                    "!hasUnmountedNewer && isElementAtBottom(ui.timeline);",
+                ),
             "a spacer representing newer loaded history must not masquerade as the true live tail",
+        )
+        assertTrue(
+            javascript.contains(
+                "document.addEventListener('selectionchange'",
+            ) &&
+                javascript.contains(
+                    "ui.timeline.addEventListener('focusout'",
+                ),
+            "temporary Selection/focus pinning must release back into ordinary bounded DOM residency",
         )
     }
 
