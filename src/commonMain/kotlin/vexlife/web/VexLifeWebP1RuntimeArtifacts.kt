@@ -793,7 +793,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversationDomStartSequence: null,
                 conversationDomEndSequence: null,
                 conversationDomAdjusting: false,
-                conversationMessageHeights: new Map(),
+                conversationAverageMessageHeight: null,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
                 // Browser-session manifestation of the one Product Control currently in flight.
@@ -4234,12 +4234,11 @@ object VexLifeWebP1RuntimeArtifacts {
                 return { start, end };
               };
 
-              const conversationAverageMessageHeight = () => {
-                const values = [...state.conversationMessageHeights.values()]
-                  .filter((height) => Number.isFinite(height) && height > 0);
-                if (!values.length) return CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT;
-                return values.reduce((sum, height) => sum + height, 0) / values.length;
-              };
+              const conversationAverageMessageHeight = () =>
+                Number.isFinite(state.conversationAverageMessageHeight) &&
+                state.conversationAverageMessageHeight > 0
+                  ? state.conversationAverageMessageHeight
+                  : CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT;
 
               const conversationSpacerNode = (direction, messageCount) => {
                 if (messageCount <= 0) return null;
@@ -4271,16 +4270,29 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const measureConversationDomHeights = () => {
                 if (!ui.timeline) return;
-                for (const item of ui.timeline.querySelectorAll('.message[data-event-ref]')) {
-                  const eventRef = String(item.dataset.eventRef ?? '');
-                  const height = item.getBoundingClientRect().height;
-                  if (eventRef && Number.isFinite(height) && height > 0) {
-                    state.conversationMessageHeights.set(eventRef, height);
-                  }
-                }
+                const heights =
+                  Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                    .map((item) => item.getBoundingClientRect().height)
+                    .filter((height) => Number.isFinite(height) && height > 0);
+                if (!heights.length) return;
+                const observed =
+                  heights.reduce((sum, height) => sum + height, 0) /
+                  heights.length;
+                state.conversationAverageMessageHeight =
+                  Number.isFinite(state.conversationAverageMessageHeight) &&
+                  state.conversationAverageMessageHeight > 0
+                    ? (state.conversationAverageMessageHeight * 0.75) + (observed * 0.25)
+                    : observed;
               };
 
               const conversationHasUnmountedNewer = () => {
+                if (
+                  state.sendInFlight ||
+                  state.pending ||
+                  state.failedAttempts.length > 0
+                ) {
+                  return false;
+                }
                 const messages = loadedCanonicalMessages();
                 if (!messages.length || state.conversationDomEndSequence == null) return false;
                 return Number(state.conversationDomEndSequence) <
@@ -8603,7 +8615,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 state.conversationDomStartSequence = null;
                 state.conversationDomEndSequence = null;
                 state.conversationDomAdjusting = false;
-                state.conversationMessageHeights.clear();
+                state.conversationAverageMessageHeight = null;
               };
 
               const applyNewestConversationWindow = (nextConversation) => {
