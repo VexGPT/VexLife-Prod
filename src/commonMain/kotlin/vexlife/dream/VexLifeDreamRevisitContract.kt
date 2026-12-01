@@ -323,4 +323,42 @@ object VexLifeDreamRevisitContract {
     private fun requireNoAuthorityOrEffects(
         effects: Effects,
         factAuthorityGranted: Boolean,
-        semanticA
+        semanticAcceptanceGranted: Boolean,
+        memoryWriteAuthorityGranted: Boolean,
+        lessonAuthorityGranted: Boolean,
+        rhythmAuthorityGranted: Boolean,
+        label: String,
+    ) {
+        require(effects == Effects()) {
+            "$label cannot perform Memory, Lesson, Rhythm, training, adapter, or model effects"
+        }
+        require(
+            !factAuthorityGranted &&
+                !semanticAcceptanceGranted &&
+                !memoryWriteAuthorityGranted &&
+                !lessonAuthorityGranted &&
+                !rhythmAuthorityGranted,
+        ) {
+            "$label cannot grant fact, semantic, Memory-write, Lesson, or Rhythm authority"
+        }
+    }
+
+    private fun requirePortableRef(value: String, label: String) {
+        require(
+            value.isNotBlank() &&
+                value.length <= 512 &&
+                value.none { it.isWhitespace() } &&
+                !value.contains(".."),
+        ) {
+            "$label must be one bounded non-traversing portable ref"
+        }
+    }
+
+    private fun requireSha256(value: String, label: String) {
+        require(value.matches(Regex("[0-9a-f]{64}"))) {
+            "$label must be one lowercase SHA-256"
+        }
+    }
+}
+
+// [VXG RealForever]
