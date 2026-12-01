@@ -719,6 +719,23 @@ class DirectConversationStoreTest {
                     productHome,
                 )
 
+            assertFailsWith<IllegalArgumentException> {
+                store.readConversationWindow(
+                    maxCompletedTurns = 1,
+                    before =
+                        DirectConversationStore.CompletedTurnCoordinate(
+                            conversationHeadSha256 =
+                                "f".repeat(
+                                    64,
+                                ),
+                            turnRef =
+                                "turn.self-development.read-window.stale",
+                            responseSequence =
+                                1,
+                        ),
+                )
+            }
+
             fun appendTurns(
                 start: Int,
                 endInclusive: Int,
