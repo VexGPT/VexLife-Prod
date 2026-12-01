@@ -1342,7 +1342,8 @@ class VexLifeDreamRevisitIntegrationTest {
                 home,
             )
         val summary =
-            "Continuity checkpoint $cycle was explicitly kept after unrelated conversation pressure."
+            "Continuity checkpoint $cycle was explicitly kept " +
+                "after unrelated conversation pressure."
         val semantic =
             VexLifeSemanticAcceptanceWriter.keep(
                 productHome = home,
