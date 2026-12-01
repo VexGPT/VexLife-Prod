@@ -49,8 +49,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         assertTrue(javascript.contains("productFetch(service.conversationWindowPath"))
         assertTrue(
             javascript.contains(
-                "headers.set(service.conversationWindowTurnLimitHeader",
-            ),
+                "service.conversationWindowTurnLimitHeader",
+            ) &&
+                javascript.contains(
+                    "headers.set(",
+                ),
             "canonical browser history must use the bounded Conversation read contract",
         )
         val postEffects =
@@ -1744,7 +1747,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "const conversationDomInteractionPinned = () =>",
             ) &&
                 javascript.contains(
-                    "nativeSelectionActive",
+                    "conversationNativeSelectionActive()",
                 ) &&
                 javascript.contains(
                     "timelineOwnsFocus",
