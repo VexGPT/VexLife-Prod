@@ -2857,7 +2857,7 @@ class DirectConversationStore(
                     head
                 }
 
-        var cursorSha =
+        var cursorSha: String? =
             boundaryHead
                 ?.priorConversationHeadSha256
                 ?: currentHead.conversationHeadSha256
