@@ -63,6 +63,7 @@ class VexLifeDreamRevisitContractTest {
             value.disposition,
         )
         assertNull(value.seedProposal)
+        assertFalse(value.rawReasoningPersisted)
         assertEquals(VexLifeDreamRevisitContract.Effects(), value.effects)
         assertFalse(value.semanticAcceptanceGranted)
         assertFalse(value.memoryWriteAuthorityGranted)
