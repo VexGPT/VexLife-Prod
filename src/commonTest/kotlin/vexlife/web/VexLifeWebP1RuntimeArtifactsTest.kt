@@ -1676,6 +1676,33 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ),
             "mounted canonical DOM must be independently bounded from loaded Conversation history",
         )
+        assertFalse(
+            javascript.contains(
+                "conversationMessageHeights",
+            ),
+            "spacer estimation must not retain one browser-side height record per revisited lifetime message",
+        )
+        assertTrue(
+            javascript.contains(
+                "conversationAverageMessageHeight: null",
+            ) &&
+                javascript.contains(
+                    "state.conversationAverageMessageHeight * 0.75",
+                ),
+            "spacer estimation should remain one bounded presentation statistic",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.sendInFlight ||",
+            ) &&
+                javascript.contains(
+                    "state.pending ||",
+                ) &&
+                javascript.contains(
+                    "state.failedAttempts.length > 0",
+                ),
+            "a mounted live/failed tail after a virtual spacer must remain eligible to own true tail-follow",
+        )
         assertTrue(
             javascript.contains(
                 "const conversationDomInteractionPinned = () =>",
