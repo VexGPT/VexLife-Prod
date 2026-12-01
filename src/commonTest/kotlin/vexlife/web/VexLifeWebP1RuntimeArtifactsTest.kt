@@ -1611,9 +1611,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "const mergeExactConversationMessages = (prior, incoming) =>",
             ) &&
                 javascript.contains(
-                    "Conversation window reused an event ref with different canonical bytes.",
+                    "Conversation window disagrees with already-loaded canonical source.",
+                ) &&
+                javascript.contains(
+                    "Conversation window returned a non-contiguous canonical source range.",
                 ),
-            "polling must merge exact event identity rather than replace human-loaded history",
+            "polling must merge exact contiguous source identity rather than replace human-loaded history",
         )
         assertTrue(
             javascript.contains(
@@ -1675,6 +1678,39 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "const canonicalConversationNodes = (messages) =>",
                 ),
             "mounted canonical DOM must be independently bounded from loaded Conversation history",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationIndexForSequence = (messages, sequence) =>",
+            ) &&
+                javascript.contains(
+                    "conversationIndexForSequence(messages, state.conversationDomStartSequence)",
+                ) &&
+                javascript.contains(
+                    "conversationIndexForSequence(messages, anchor.sequence)",
+                ),
+            "scroll/residency lookup must use exact contiguous sequence arithmetic instead of scanning lifetime-loaded history",
+        )
+        assertFalse(
+            javascript.contains(
+                "[...(state.conversation?.messages ?? [])]",
+            ) &&
+                javascript.contains(
+                    ".sort((left, right) => Number(left.sequence) - Number(right.sequence))",
+                ),
+            "ordinary loaded canonical access must not resort the entire revisited Conversation on every scroll",
+        )
+        assertFalse(
+            javascript.contains(
+                "...messages.map((message) => String(message.eventSha256 ?? ''))",
+            ),
+            "poll identity must not stringify every loaded lifetime event on every refresh",
+        )
+        assertTrue(
+            javascript.contains(
+                "if (!older.length && !newer.length) return prior;",
+            ),
+            "unchanged newest polling should preserve the existing loaded array instead of rebuilding lifetime history",
         )
         assertFalse(
             javascript.contains(
