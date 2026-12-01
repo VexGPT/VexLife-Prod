@@ -895,6 +895,24 @@ class DirectConversationStoreTest {
                 older.wholeHistoryEventEnumerationPerformed,
             )
 
+            val beforeGenesis =
+                store.readConversationWindow(
+                    maxCompletedTurns = 1,
+                    before =
+                        assertNotNull(
+                            older.oldestReturned,
+                        ),
+                )
+            assertTrue(
+                beforeGenesis.events.isEmpty(),
+            )
+            assertFalse(
+                beforeGenesis.hasOlder,
+            )
+            assertFalse(
+                beforeGenesis.wholeHistoryEventEnumerationPerformed,
+            )
+
             appendTurns(
                 start = 5,
                 endInclusive = 5,
