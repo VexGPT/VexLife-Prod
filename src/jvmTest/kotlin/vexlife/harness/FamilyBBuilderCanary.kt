@@ -3981,11 +3981,11 @@ object FamilyBBuilderCanary {
                     "tool"
             ) {
                 val name =
-                    message[
-                        "name",
-                    ]
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                    providerNativeToolResultName(
+                        messages = messages,
+                        index = index,
+                        message = message,
+                    )
                         ?: return@forEachIndexed
                 val metadata =
                     runCatching {
@@ -4181,6 +4181,67 @@ object FamilyBBuilderCanary {
         return observed
     }
 
+    /**
+     * OpenAI/Qwen tool results carry their function name on the role=tool message.
+     * Harmony carries the function name on the immediately preceding single assistant tool_call
+     * and intentionally omits a name field from the role=tool result.
+     *
+     * This reconstructs provider representation for observer evidence only. It changes no
+     * capability meaning, admission, execution, or result truth.
+     */
+    private fun providerNativeToolResultName(
+        messages: JsonArray,
+        index: Int,
+        message: JsonObject,
+    ): String? =
+        message[
+            "name",
+        ]
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?: messages
+                .getOrNull(
+                    index -
+                        1,
+                )
+                ?.let {
+                    it as?
+                        JsonObject
+                }
+                ?.takeIf {
+                    prior ->
+                    prior[
+                        "role",
+                    ]
+                        ?.jsonPrimitive
+                        ?.contentOrNull ==
+                        "assistant"
+                }
+                ?.get(
+                    "tool_calls",
+                )
+                ?.let {
+                    it as?
+                        JsonArray
+                }
+                ?.singleOrNull()
+                ?.let {
+                    it as?
+                        JsonObject
+                }
+                ?.get(
+                    "function",
+                )
+                ?.let {
+                    it as?
+                        JsonObject
+                }
+                ?.get(
+                    "name",
+                )
+                ?.jsonPrimitive
+                ?.contentOrNull
+
     private val KnownWorkspaceTestDispositions =
         setOf(
             VexLifeWorkspaceJavaTest.DispositionTestPassed,
@@ -4239,11 +4300,11 @@ object FamilyBBuilderCanary {
                     "tool"
             ) {
                 val name =
-                    message[
-                        "name",
-                    ]
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                    providerNativeToolResultName(
+                        messages = messages,
+                        index = index,
+                        message = message,
+                    )
                 if (
                     name !=
                     ProviderCapabilityTools.functionName(
