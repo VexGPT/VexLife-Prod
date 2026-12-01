@@ -46,7 +46,13 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(javascript.contains("productFetch(service.settingsPath"))
         assertTrue(javascript.contains("productFetch(service.localAsrPath"))
-        assertTrue(javascript.contains("productFetch(service.conversationPath"))
+        assertTrue(javascript.contains("productFetch(service.conversationWindowPath"))
+        assertTrue(
+            javascript.contains(
+                "headers.set(service.conversationWindowTurnLimitHeader",
+            ),
+            "canonical browser history must use the bounded Conversation read contract",
+        )
         val postEffects =
             Regex("method: 'POST'")
                 .findAll(
@@ -1578,6 +1584,84 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+
+    @Test
+    fun longConversationLoadsBoundedSourceWithoutDestroyingTheLiveTimeline() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationWindowPath: \"/api/v1/conversation/window\"",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "const CONVERSATION_WINDOW_DEVELOPMENT_TURNS = 32;",
+            ),
+            "the initial browser request bound is provisional presentation tuning, not Conversation truth",
+        )
+        assertTrue(
+            javascript.contains(
+                "const mergeExactConversationMessages = (prior, incoming) =>",
+            ) &&
+                javascript.contains(
+                    "Conversation window reused an event ref with different canonical bytes.",
+                ),
+            "polling must merge exact event identity rather than replace human-loaded history",
+        )
+        assertTrue(
+            javascript.contains(
+                "const resetConversationWindow = () =>",
+            ) &&
+                javascript.contains(
+                    "resetConversationWindow();",
+                ),
+            "Conversation switching must reset only browser-loaded history before re-observing the selected source",
+        )
+        assertTrue(
+            javascript.contains(
+                "const captureTimelineAnchor = () =>",
+            ) &&
+                javascript.contains(
+                    "restoreTimelineAnchor(anchor);",
+                ),
+            "older source prepend must preserve the human's visible reading anchor",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.timeline.prepend(...olderMessages.map(messageNode));",
+            ),
+            "older exact source must prepend without rebuilding already-mounted timeline nodes",
+        )
+        assertFalse(
+            javascript
+                .substringAfter(
+                    "const loadOlderConversation = async",
+                )
+                .substringBefore(
+                    "const loadContext = async",
+                )
+                .contains(
+                    "renderTimeline(",
+                ),
+            "loading older history must not destroy the live streamed response/thought DOM",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.timelineFollowTail = false;",
+            ),
+            "older history traversal must retain human scroll ownership",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.timeline.scrollTop <= olderThreshold",
+            ),
+            "normal upward scrolling should request older source without page-number UX",
+        )
+    }
 
     @Test
     fun conversationStopIsProjectedFromTheConversationTurnFamily() {
