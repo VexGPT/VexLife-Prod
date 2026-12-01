@@ -478,7 +478,7 @@ class VexLifeDreamRevisitIntegrationTest {
             )
             assertFalse(
                 prepared.providerBodies.last().contains(
-                    seedSummary,
+                    seed.summary,
                 ),
             )
             assertFalse(
