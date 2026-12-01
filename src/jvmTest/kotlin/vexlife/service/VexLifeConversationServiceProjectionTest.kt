@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
@@ -13,6 +14,163 @@ import vexlife.conversation.DirectConversationStore
 import vexlife.home.CanonicalVexLifeHomeFixture
 
 class VexLifeConversationServiceProjectionTest {
+    @Test
+    fun conversationWindowContractRejectsPartialReorderedOrMismatchedSource() {
+        fun message(
+            role: String,
+            turnRef: String,
+            sequence: Long,
+            suffix: String,
+        ): VexLifeProdServiceContract.ConversationMessage =
+            VexLifeProdServiceContract.ConversationMessage(
+                eventRef =
+                    "event.vexlife." +
+                        suffix,
+                eventSha256 =
+                    (
+                        if (
+                            sequence %
+                            2L ==
+                            0L
+                        ) {
+                            "a"
+                        } else {
+                            "b"
+                        }
+                    )
+                        .repeat(
+                            64,
+                        ),
+                messageRef =
+                    "message.vexlife." +
+                        suffix,
+                turnRef =
+                    turnRef,
+                role =
+                    role,
+                content =
+                    suffix,
+                sequence =
+                    sequence,
+                formedAt =
+                    "2026-12-01T04:00:00Z",
+                model =
+                    if (
+                        role ==
+                            "vex"
+                    ) {
+                        "default_model"
+                    } else {
+                        null
+                    },
+            )
+
+        val human =
+            message(
+                role = "human",
+                turnRef = "turn.window.contract.001",
+                sequence = 0,
+                suffix = "request.window.contract.001",
+            )
+        val vex =
+            message(
+                role = "vex",
+                turnRef = "turn.window.contract.001",
+                sequence = 1,
+                suffix = "response.window.contract.001",
+            )
+        val coordinate =
+            VexLifeProdServiceContract.ConversationCompletedTurnCoordinateProjection(
+                conversationHeadSha256 =
+                    "c".repeat(
+                        64,
+                    ),
+                turnRef =
+                    "turn.window.contract.001",
+                responseSequence =
+                    1,
+            )
+
+        fun projection(
+            messages: List<VexLifeProdServiceContract.ConversationMessage>,
+            oldest: VexLifeProdServiceContract.ConversationCompletedTurnCoordinateProjection? =
+                coordinate,
+            newest: VexLifeProdServiceContract.ConversationCompletedTurnCoordinateProjection? =
+                coordinate,
+        ): VexLifeProdServiceContract.ConversationWindowProjection =
+            VexLifeProdServiceContract.ConversationWindowProjection(
+                schemaVersion =
+                    VexLifeProdServiceContract.ConversationWindowProjectionSchema,
+                projectRef =
+                    "project.vexlife",
+                threadRef =
+                    "thread.window.contract",
+                channelRef =
+                    "channel.window.contract",
+                currentConversationHeadSha256 =
+                    "d".repeat(
+                        64,
+                    ),
+                messages =
+                    messages,
+                oldestReturned =
+                    oldest,
+                newestReturned =
+                    newest,
+                hasOlder =
+                    false,
+                exactEventFileReadCount =
+                    messages.size,
+                exactHeadFileReadCount =
+                    messages.size /
+                        2,
+                exactContextFileReadCount =
+                    messages.size /
+                        2,
+                wholeHistoryEventEnumerationPerformed =
+                    false,
+                effectsPerformed =
+                    false,
+            )
+
+        projection(
+            listOf(
+                human,
+                vex,
+            ),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            projection(
+                listOf(
+                    human,
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            projection(
+                listOf(
+                    vex,
+                    human,
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            projection(
+                messages =
+                    listOf(
+                        human,
+                        vex,
+                    ),
+                newest =
+                    coordinate.copy(
+                        responseSequence =
+                            3,
+                    ),
+            )
+        }
+    }
+
     @Test
     fun boundedWindowProjectsExactNewestAndOlderConversationSource() {
         val parent =
