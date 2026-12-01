@@ -263,6 +263,13 @@ class VexLifeDreamRevisitIntegrationTest {
                 VexLifeCurrentMemoryReader.readCurrent(
                     home,
                 )
+            assertTrue(
+                memoryBeforeAwake.included,
+            )
+            val acceptedSemanticBeforeAwake =
+                VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                    home,
+                )
 
             val contradictionSource =
                 performAwakeSource(
@@ -437,21 +444,50 @@ class VexLifeDreamRevisitIntegrationTest {
                 frontierAfterAwake.priorDaily,
             )
 
+            val acceptedSemanticAfterAwake =
+                VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                    home,
+                )
+            assertTrue(
+                acceptedSemanticBeforeAwake.observedConversationHeadSha256 !=
+                    acceptedSemanticAfterAwake.observedConversationHeadSha256,
+            )
+            assertEquals(
+                acceptedSemanticBeforeAwake.scoreHeadSha256,
+                acceptedSemanticAfterAwake.scoreHeadSha256,
+            )
+            assertEquals(
+                acceptedSemanticBeforeAwake.semanticAuthorityHeadSha256,
+                acceptedSemanticAfterAwake.semanticAuthorityHeadSha256,
+            )
+            assertEquals(
+                acceptedSemanticBeforeAwake.statements,
+                acceptedSemanticAfterAwake.statements,
+            )
+
             val memoryAfterAwake =
                 VexLifeCurrentMemoryReader.readCurrent(
                     home,
                 )
-            assertEquals(
-                memoryBeforeAwake.pages,
-                memoryAfterAwake.pages,
+            assertFalse(
+                memoryAfterAwake.included,
             )
             assertEquals(
-                memoryBeforeAwake.sourceScoreHeadSha256,
-                memoryAfterAwake.sourceScoreHeadSha256,
+                "HELD",
+                memoryAfterAwake.projectionState,
             )
             assertEquals(
-                memoryBeforeAwake.sourceSemanticAuthorityHeadSha256,
-                memoryAfterAwake.sourceSemanticAuthorityHeadSha256,
+                "HELD",
+                memoryAfterAwake.projectionCurrentness,
+            )
+            assertEquals(
+                listOf(
+                    "DAILY_MEMORY_SOURCE_FRONTIER_STALE",
+                ),
+                memoryAfterAwake.reasons,
+            )
+            assertTrue(
+                memoryAfterAwake.pages.isEmpty(),
             )
 
             val wake =
@@ -472,9 +508,8 @@ class VexLifeDreamRevisitIntegrationTest {
                 "TURN_COMPLETED",
                 wake.state,
             )
-            assertContains(
-                prepared.providerBodies.last(),
-                acceptedSummary,
+            assertFalse(
+                wake.promptContextReceipt.memoryIncluded,
             )
             assertFalse(
                 prepared.providerBodies.last().contains(
@@ -493,6 +528,22 @@ class VexLifeDreamRevisitIntegrationTest {
             )
             assertFalse(
                 wake.promptContextReceipt.trainingSelectionPerformed,
+            )
+            val acceptedSemanticAfterWake =
+                VexLifeCurrentMemoryReader.readCurrentAcceptedSemanticSnapshot(
+                    home,
+                )
+            assertEquals(
+                acceptedSemanticAfterAwake.scoreHeadSha256,
+                acceptedSemanticAfterWake.scoreHeadSha256,
+            )
+            assertEquals(
+                acceptedSemanticAfterAwake.semanticAuthorityHeadSha256,
+                acceptedSemanticAfterWake.semanticAuthorityHeadSha256,
+            )
+            assertEquals(
+                acceptedSemanticAfterAwake.statements,
+                acceptedSemanticAfterWake.statements,
             )
         } finally {
             parent
