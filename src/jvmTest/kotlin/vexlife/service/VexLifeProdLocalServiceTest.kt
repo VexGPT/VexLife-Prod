@@ -1649,6 +1649,10 @@ class VexLifeProdLocalServiceTest {
                         2,
                         newest.exactHeadFileReadCount,
                     )
+                    assertEquals(
+                        2,
+                        newest.exactContextFileReadCount,
+                    )
                     assertFalse(
                         newest.wholeHistoryEventEnumerationPerformed,
                     )
