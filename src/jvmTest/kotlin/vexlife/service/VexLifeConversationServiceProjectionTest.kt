@@ -138,6 +138,10 @@ class VexLifeConversationServiceProjectionTest {
                 2,
                 newest.exactHeadFileReadCount,
             )
+            assertEquals(
+                2,
+                newest.exactContextFileReadCount,
+            )
             assertTrue(
                 !newest.wholeHistoryEventEnumerationPerformed,
             )
