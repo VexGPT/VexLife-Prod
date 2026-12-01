@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import vexlife.companion.DirectCompanionConnection
@@ -169,6 +170,309 @@ class VexLifeDreamRevisitIntegrationTest {
         }
     }
 
+    @Test
+    fun noDurableOutputSurvivesLostReturnAndExactReplayWithoutSeed() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-dream-revisit-no-output-recovery-",
+            ).toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        try {
+            val prepared =
+                prepare(
+                    home,
+                )
+            val memoryFingerprintBefore =
+                prepared.memory.semanticFingerprint
+            val frontierBefore =
+                prepared.frontier
+            val filesBefore =
+                files(
+                    home,
+                )
+            val result =
+                recoveryResult(
+                    prepared = prepared,
+                    seedProposal = null,
+                    formedAt = "2026-12-01T07:17:00Z",
+                )
+
+            val first =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            assertNull(
+                first.dreamSeedSha256,
+            )
+            val filesAfterFirst =
+                files(
+                    home,
+                )
+            val firstDelta =
+                filesAfterFirst -
+                    filesBefore
+            assertEquals(
+                1,
+                firstDelta.size,
+            )
+            assertTrue(
+                firstDelta
+                    .single()
+                    .contains(
+                        "/results/",
+                    ),
+            )
+            assertFalse(
+                filesAfterFirst.any {
+                    it.contains(
+                        "/seeds/",
+                    )
+                },
+            )
+
+            val resultHash =
+                first.dreamRevisitResultSha256
+            val observedAfterLostReturn =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readResult(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = resultHash,
+                    ),
+                )
+            assertEquals(
+                result,
+                observedAfterLostReturn,
+            )
+
+            val replay =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            assertEquals(
+                resultHash,
+                replay.dreamRevisitResultSha256,
+            )
+            assertNull(
+                replay.dreamSeedSha256,
+            )
+            assertEquals(
+                filesAfterFirst,
+                files(
+                    home,
+                ),
+            )
+            assertEquals(
+                result,
+                VexLifeDreamRevisitMaterializer.readResult(
+                    productHome = home,
+                    companionLineageRef = result.companionLineageRef,
+                    threadRef = result.threadRef,
+                    expectedSha256 = resultHash,
+                ),
+            )
+            assertEquals(
+                memoryFingerprintBefore,
+                VexLifeCurrentMemoryReader
+                    .readCurrent(
+                        home,
+                    )
+                    .semanticFingerprint,
+            )
+            assertEquals(
+                frontierBefore,
+                VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                    home,
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun exactPreexistingResultRecoversSeedWithoutRewritingResultOrOwnerTruth() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-dream-revisit-seed-recovery-",
+            ).toAbsolutePath()
+        val home =
+            parent.resolve(
+                ".vexlife",
+            )
+        try {
+            val prepared =
+                prepare(
+                    home,
+                )
+            val memoryFingerprintBefore =
+                prepared.memory.semanticFingerprint
+            val frontierBefore =
+                prepared.frontier
+            val result =
+                recoveryResult(
+                    prepared = prepared,
+                    seedProposal =
+                        recoverySeedProposal(
+                            prepared,
+                        ),
+                    formedAt = "2026-12-01T07:18:00Z",
+                )
+            val canonicalResult =
+                VexContractJson.canonicalEncode(
+                    result,
+                )
+            val resultHash =
+                sha256(
+                    canonicalResult,
+                )
+            val resultPath =
+                addressedResultPath(
+                    home = home,
+                    result = result,
+                    resultHash = resultHash,
+                )
+            Files.createDirectories(
+                resultPath.parent,
+            )
+            Files.writeString(
+                resultPath,
+                canonicalResult +
+                    "\n",
+                StandardCharsets.UTF_8,
+            )
+            val resultBytesBefore =
+                Files.readAllBytes(
+                    resultPath,
+                )
+            val filesBeforeRecovery =
+                files(
+                    home,
+                )
+
+            val recovered =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            assertEquals(
+                resultHash,
+                recovered.dreamRevisitResultSha256,
+            )
+            val seedHash =
+                assertNotNull(
+                    recovered.dreamSeedSha256,
+                )
+            assertTrue(
+                resultBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        resultPath,
+                    ),
+                ),
+            )
+
+            val recoveryDelta =
+                files(
+                    home,
+                ) -
+                    filesBeforeRecovery
+            assertEquals(
+                1,
+                recoveryDelta.size,
+            )
+            assertTrue(
+                recoveryDelta
+                    .single()
+                    .contains(
+                        "/seeds/",
+                    ),
+            )
+
+            val observedSeed =
+                assertNotNull(
+                    VexLifeDreamRevisitMaterializer.readSeed(
+                        productHome = home,
+                        companionLineageRef = result.companionLineageRef,
+                        threadRef = result.threadRef,
+                        expectedSha256 = seedHash,
+                    ),
+                )
+            assertEquals(
+                resultHash,
+                observedSeed.sourceDreamRevisitResultSha256,
+            )
+            assertEquals(
+                VexLifeDreamRevisitContract.SeedStanding.PROVISIONAL,
+                observedSeed.standing,
+            )
+            assertFalse(
+                observedSeed.semanticAcceptanceGranted,
+            )
+            assertFalse(
+                observedSeed.memoryWriteAuthorityGranted,
+            )
+            assertFalse(
+                observedSeed.lessonAuthorityGranted,
+            )
+            assertFalse(
+                observedSeed.rhythmAuthorityGranted,
+            )
+
+            val filesAfterRecovery =
+                files(
+                    home,
+                )
+            val replay =
+                VexLifeDreamRevisitMaterializer.commit(
+                    productHome = home,
+                    value = result,
+                )
+            assertEquals(
+                recovered,
+                replay,
+            )
+            assertEquals(
+                filesAfterRecovery,
+                files(
+                    home,
+                ),
+            )
+            assertTrue(
+                resultBytesBefore.contentEquals(
+                    Files.readAllBytes(
+                        resultPath,
+                    ),
+                ),
+            )
+            assertEquals(
+                memoryFingerprintBefore,
+                VexLifeCurrentMemoryReader
+                    .readCurrent(
+                        home,
+                    )
+                    .semanticFingerprint,
+            )
+            assertEquals(
+                frontierBefore,
+                VexLifeCurrentMemoryReader.readDreamSourceFrontier(
+                    home,
+                ),
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
     private fun prepare(home: Path): Prepared {
         CanonicalVexLifeHomeFixture.form(
             home = home,
@@ -318,6 +622,93 @@ class VexLifeDreamRevisitIntegrationTest {
             salience = salience,
         )
     }
+
+    private fun recoverySeedProposal(
+        prepared: Prepared,
+    ): VexLifeDreamRevisitContract.SeedProposal =
+        VexLifeDreamRevisitContract.SeedProposal(
+            sourceRefs =
+                prepared.revisit.returnedSourceRefs
+                    .distinct()
+                    .sorted(),
+            summary =
+                "The cedar-key correction may remain worth recognizing after recovery.",
+            recognitionAnchors =
+                listOf(
+                    "cedar key",
+                    "recovery",
+                ),
+            openQuestions =
+                listOf(
+                    "Would later independent reality make this recovered recognition clearer?",
+                ),
+            selfAttributedVantage =
+                prepared.salience.selfAttributedVantage,
+        )
+
+    private fun recoveryResult(
+        prepared: Prepared,
+        seedProposal: VexLifeDreamRevisitContract.SeedProposal?,
+        formedAt: String,
+    ): VexLifeDreamRevisitContract.DreamRevisitResult =
+        VexLifeDreamRevisitContract.DreamRevisitResult(
+            homeRef = prepared.frontier.homeRef,
+            deviceRef = prepared.frontier.deviceRef,
+            companionLineageRef = prepared.frontier.companionLineageRef,
+            threadRef = prepared.frontier.threadRef,
+            sourceDailyDreamHeadSha256 =
+                prepared.dream.dailyDreamHeadSha256,
+            sourceDailyStratumSha256 =
+                prepared.dream.dailyStratumSha256,
+            sourceConversationHeadSha256 =
+                prepared.dream.sourceConversationHeadSha256,
+            sourceScoreHeadSha256 =
+                prepared.dream.sourceScoreHeadSha256,
+            sourceSemanticAuthorityHeadSha256 =
+                prepared.dream.sourceSemanticAuthorityHeadSha256,
+            sourceRefs =
+                prepared.revisit.returnedSourceRefs
+                    .distinct()
+                    .sorted(),
+            returnedObservation =
+                "ContextRevisit returned exact cedar-key source while recovery preserved " +
+                    "the distinction between source and unfinished recognition.",
+            disposition =
+                if (
+                    seedProposal ==
+                        null
+                ) {
+                    VexLifeDreamRevisitContract.ResultDisposition.NO_DURABLE_OUTPUT
+                } else {
+                    VexLifeDreamRevisitContract.ResultDisposition.DREAM_SEED_PROPOSED
+                },
+            seedProposal =
+                seedProposal,
+            formedAt =
+                formedAt,
+        )
+
+    private fun addressedResultPath(
+        home: Path,
+        result: VexLifeDreamRevisitContract.DreamRevisitResult,
+        resultHash: String,
+    ): Path =
+        home
+            .resolve(
+                "dream-revisit",
+            )
+            .resolve(
+                result.companionLineageRef,
+            )
+            .resolve(
+                result.threadRef,
+            )
+            .resolve(
+                "results",
+            )
+            .resolve(
+                "$resultHash.json",
+            )
 
     private fun revisitRequest(): VexLifeContextRevisit.Request =
         assertIs<VexLifeContextRevisit.Parsed.Admitted>(
