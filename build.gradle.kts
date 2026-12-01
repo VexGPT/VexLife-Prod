@@ -4048,6 +4048,42 @@ tasks.register<JavaExec>("continuityPressure") {
 }
 
 /**
+ * L6 long-Conversation lived browser pressure. Test scope only: the adapter forms a synthetic
+ * scratch Home, starts the real Product loopback service with deterministic external-model
+ * streaming, and drives generated VexWeb through an installed Chromium-family browser.
+ */
+tasks.register<JavaExec>("conversationLongThreadPressure") {
+    group = "verification"
+    description = "Run L6 long-Conversation browser/service pressure (test-only, scratch Home)."
+
+    val test =
+        kotlin.jvm()
+            .compilations
+            .getByName(
+                "test",
+            )
+
+    dependsOn(
+        "jvmTestClasses",
+    )
+
+    classpath =
+        files(
+            test.output.allOutputs,
+            test.runtimeDependencyFiles,
+        )
+
+    javaLauncher.set(
+        serviceImageJavaLauncher21,
+    )
+    mainClass.set(
+        "vexlife.harness.ConversationLongThreadPressureKt",
+    )
+    workingDir =
+        projectDir
+}
+
+/**
  * Mac-only C3-R1 proof. This stays on the JVM test classpath so the probe itself does not ship in
  * Product. The assembled private service image is the runtime under proof.
  */

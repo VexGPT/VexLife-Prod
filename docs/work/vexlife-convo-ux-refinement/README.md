@@ -1005,6 +1005,34 @@ The next execution surface must measure the whole lived path, not only DOM count
 - restart/currentness;
 - any material startup cost from the separately retained attempt-index recovery snapshot.
 
+### L6 source-owned host pressure adapter
+
+The lived host leg is now a **Product-owned test capability**, not transient chat-authored package
+machinery:
+
+~~~text
+tools/conversation-long-thread-pressure/run.mjs
+  -> experiment-only Gradle task conversationLongThreadPressure
+  -> src/jvmTest/kotlin/vexlife/harness/ConversationLongThreadPressure.kt
+  -> tools/conversation-long-thread-pressure/browser-probe.mjs
+~~~
+
+This placement is earned by the recurring proof burden above: source/unit checks cannot establish
+real Chromium Selection, scroll/layout, mounted-node identity, heap/timing, streamed-node survival
+or restart behavior. The adapter uses only a synthetic scratch Home and a deterministic streaming
+executor for the external-model effect; none of it ships in Product and it creates no semantic
+Conversation, Memory, navigation, prompt or timeline owner.
+
+A001-A003 host attempts are retained as harness/carriage evidence only. They failed before Product
+pressure completed and do not establish a Product regression or tuning conclusion. Their concrete
+lesson is now embodied structurally: the L6 implementation belongs in source, while current
+VexRelay/VexLocalBridge owns host carriage, attempt identity and canonical RETURN formation.
+
+Because source placement changes the exact PR head, the earlier SourceOwner/Independent-Assurance
+receipts on `953e7aee8d1c9568132080df6b833c1b907b012f` remain historical evidence only. The new
+head must receive affected SourceOwner proof and fresh Assurance before its L6 host evidence can
+carry the release trajectory.
+
 ## Proof / acceptance plan
 
 ### Deterministic source floor
