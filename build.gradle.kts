@@ -4081,6 +4081,25 @@ tasks.register<JavaExec>("conversationLongThreadPressure") {
     )
     workingDir =
         projectDir
+
+    doFirst {
+        args(
+            "--result-root",
+            providers.gradleProperty("vexlifeLongThreadPressureResultRoot").get(),
+            "--browser-probe",
+            providers.gradleProperty("vexlifeLongThreadPressureBrowserProbe").get(),
+            "--chrome",
+            providers.gradleProperty("vexlifeLongThreadPressureChrome").get(),
+            "--node",
+            providers.gradleProperty("vexlifeLongThreadPressureNode").get(),
+            "--source-sha",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceSha").get(),
+            "--source-tree",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceTree").get(),
+            "--source-clean",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceClean").get(),
+        )
+    }
 }
 
 /**
