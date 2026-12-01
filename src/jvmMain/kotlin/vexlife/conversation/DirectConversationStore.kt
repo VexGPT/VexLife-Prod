@@ -2757,17 +2757,25 @@ class DirectConversationStore(
 
         val currentHead =
             readHeadRecord()
-                ?: return ConversationReadWindow(
-                    currentHead = null,
-                    events = emptyList(),
-                    oldestReturned = null,
-                    newestReturned = null,
-                    hasOlder = false,
-                    exactEventFileReadCount = 0,
-                    exactHeadFileReadCount = 0,
-                    exactContextFileReadCount = 0,
-                    wholeHistoryEventEnumerationPerformed = false,
-                )
+                ?: run {
+                    require(
+                        before ==
+                            null
+                    ) {
+                        "Conversation read before boundary is not valid for an empty Conversation"
+                    }
+                    return ConversationReadWindow(
+                        currentHead = null,
+                        events = emptyList(),
+                        oldestReturned = null,
+                        newestReturned = null,
+                        hasOlder = false,
+                        exactEventFileReadCount = 0,
+                        exactHeadFileReadCount = 0,
+                        exactContextFileReadCount = 0,
+                        wholeHistoryEventEnumerationPerformed = false,
+                    )
+                }
 
         var headReads =
             0
