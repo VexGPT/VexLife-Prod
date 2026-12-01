@@ -8693,14 +8693,16 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.jumpLatest.hidden = false;
               };
 
-              const conversationDomInteractionPinned = () => {
+              const conversationNativeSelectionActive = () => {
                 const selection = window.getSelection?.();
-                const nativeSelectionActive =
-                  Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
+                return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
+              };
+
+              const conversationDomInteractionPinned = () => {
                 const timelineOwnsFocus =
                   Boolean(ui.timeline && document.activeElement && ui.timeline.contains(document.activeElement));
                 return (
-                  nativeSelectionActive ||
+                  conversationNativeSelectionActive() ||
                   timelineOwnsFocus ||
                   state.sendInFlight ||
                   Boolean(state.pending)
@@ -8724,6 +8726,12 @@ object VexLifeWebP1RuntimeArtifacts {
                   isPrivate() ||
                   isVexLabs()
                 ) return false;
+
+                if (state.timelineFollowTail) {
+                  const mounted = mountConversationTail();
+                  if (mounted) applyTimelineViewport();
+                  return mounted;
+                }
 
                 const messages = loadedCanonicalMessages();
                 if (messages.length <= CONVERSATION_DOM_DEVELOPMENT_MESSAGES) return false;
@@ -8799,6 +8807,77 @@ object VexLifeWebP1RuntimeArtifacts {
                 return true;
               };
 
+              const expandConversationDomInPlace = (direction) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  !ui.timeline ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                const messages = loadedCanonicalMessages();
+                const { start, end } = conversationDomIndexes(messages);
+                if (!messages.length) return false;
+                const anchor = captureTimelineAnchor();
+                let added = [];
+                let spacer = null;
+
+                if (direction === 'older-loaded' && start > 0) {
+                  const nextStart = Math.max(0, start - CONVERSATION_DOM_SHIFT_MESSAGES);
+                  added = messages.slice(nextStart, start);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.after(...nodes);
+                  else ui.timeline.prepend(...nodes);
+                  state.conversationDomStartSequence = Number(messages[nextStart].sequence);
+                  if (spacer) {
+                    if (nextStart === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(nextStart * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else if (direction === 'newer-loaded' && end < messages.length - 1) {
+                  const nextEnd = Math.min(
+                    messages.length - 1,
+                    end + CONVERSATION_DOM_SHIFT_MESSAGES
+                  );
+                  added = messages.slice(end + 1, nextEnd + 1);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.before(...nodes);
+                  else ui.timeline.append(...nodes);
+                  state.conversationDomEndSequence = Number(messages[nextEnd].sequence);
+                  if (spacer) {
+                    const remaining = messages.length - nextEnd - 1;
+                    if (remaining === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(remaining * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else {
+                  return false;
+                }
+
+                if (added.length > 0) {
+                  restoreReasoningViewports();
+                  measureConversationDomHeights();
+                  markReading();
+                  restoreTimelineAnchor(anchor);
+                  return true;
+                }
+                return false;
+              };
+
               const mountConversationTail = () => {
                 if (state.sendInFlight || state.pending || isPrivate() || isVexLabs()) return false;
                 const messages = loadedCanonicalMessages();
@@ -8808,8 +8887,13 @@ object VexLifeWebP1RuntimeArtifacts {
                   0,
                   end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
                 );
-                setConversationDomRangeByIndexes(messages, start, end);
-                renderTimeline({ restoreViewport: false });
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, start, end);
+                  renderTimeline({ restoreViewport: false });
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
                 return true;
               };
 
@@ -10019,7 +10103,11 @@ object VexLifeWebP1RuntimeArtifacts {
                   topSpacer &&
                   ui.timeline.scrollTop <= topSpacer.offsetHeight + threshold
                 ) {
-                  shiftConversationDom('older-loaded');
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('older-loaded');
+                  } else {
+                    shiftConversationDom('older-loaded');
+                  }
                   return;
                 }
                 if (
@@ -10027,7 +10115,11 @@ object VexLifeWebP1RuntimeArtifacts {
                   ui.timeline.scrollTop + ui.timeline.clientHeight >=
                     bottomSpacer.offsetTop - threshold
                 ) {
-                  shiftConversationDom('newer-loaded');
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('newer-loaded');
+                  } else {
+                    shiftConversationDom('newer-loaded');
+                  }
                   return;
                 }
                 if (
