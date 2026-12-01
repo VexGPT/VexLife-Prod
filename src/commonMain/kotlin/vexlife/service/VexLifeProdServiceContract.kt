@@ -1258,6 +1258,9 @@ object VexLifeProdServiceContract {
         val oldestReturned: ConversationCompletedTurnCoordinateProjection?,
         val newestReturned: ConversationCompletedTurnCoordinateProjection?,
         val hasOlder: Boolean,
+        val exactEventFileReadCount: Int,
+        val exactHeadFileReadCount: Int,
+        val wholeHistoryEventEnumerationPerformed: Boolean,
         val effectsPerformed: Boolean,
     ) {
         init {
@@ -1267,6 +1270,11 @@ object VexLifeProdServiceContract {
                     messages.size %
                     2 ==
                     0 &&
+                    exactEventFileReadCount >=
+                    0 &&
+                    exactHeadFileReadCount >=
+                    0 &&
+                    !wholeHistoryEventEnumerationPerformed &&
                     !effectsPerformed
             ) {
                 "Conversation window projection is invalid"
