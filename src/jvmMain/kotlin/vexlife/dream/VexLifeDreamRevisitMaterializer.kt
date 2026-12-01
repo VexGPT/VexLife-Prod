@@ -89,20 +89,20 @@ object VexLifeDreamRevisitMaterializer {
         productHome: Path,
         companionLineageRef: String,
         threadRef: String,
-        sha256: String,
+        expectedSha256: String,
     ): VexLifeDreamRevisitContract.DreamRevisitResult? {
-        requireSha256(sha256, "Dream revisit result SHA-256")
+        requireSha256(expectedSha256, "Dream revisit result SHA-256")
         val home = VexOwnedPath.requireRoot(productHome, "Dream revisit Vex Home")
         val value =
             VexDurableContractFile.read<VexLifeDreamRevisitContract.DreamRevisitResult>(
                 ownedRoot = home,
                 path =
                     root(home, companionLineageRef, threadRef)
-                        .resolve("results/$sha256.json"),
+                        .resolve("results/$expectedSha256.json"),
             )
                 ?: return null
         VexLifeDreamRevisitContract.validateResult(value)
-        require(sha256(VexContractJson.canonicalEncode(value)) == sha256) {
+        require(sha256(VexContractJson.canonicalEncode(value)) == expectedSha256) {
             "Dream revisit result content does not match its addressed SHA-256"
         }
         return value
@@ -112,20 +112,20 @@ object VexLifeDreamRevisitMaterializer {
         productHome: Path,
         companionLineageRef: String,
         threadRef: String,
-        sha256: String,
+        expectedSha256: String,
     ): VexLifeDreamRevisitContract.DreamSeed? {
-        requireSha256(sha256, "Dream Seed SHA-256")
+        requireSha256(expectedSha256, "Dream Seed SHA-256")
         val home = VexOwnedPath.requireRoot(productHome, "Dream revisit Vex Home")
         val value =
             VexDurableContractFile.read<VexLifeDreamRevisitContract.DreamSeed>(
                 ownedRoot = home,
                 path =
                     root(home, companionLineageRef, threadRef)
-                        .resolve("seeds/$sha256.json"),
+                        .resolve("seeds/$expectedSha256.json"),
             )
                 ?: return null
         VexLifeDreamRevisitContract.validateSeed(value)
-        require(sha256(VexContractJson.canonicalEncode(value)) == sha256) {
+        require(sha256(VexContractJson.canonicalEncode(value)) == expectedSha256) {
             "Dream Seed content does not match its addressed SHA-256"
         }
         val result =
@@ -134,7 +134,7 @@ object VexLifeDreamRevisitMaterializer {
                     productHome = home,
                     companionLineageRef = value.companionLineageRef,
                     threadRef = value.threadRef,
-                    sha256 = value.sourceDreamRevisitResultSha256,
+                    expectedSha256 = value.sourceDreamRevisitResultSha256,
                 ),
             ) {
                 "Dream Seed source Dream revisit result is missing"
