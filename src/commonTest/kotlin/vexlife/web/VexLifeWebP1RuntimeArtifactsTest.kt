@@ -1792,6 +1792,27 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
+                "timelineSelectionPointerId: null",
+            ) &&
+                javascript.contains(
+                    "const timelineSelectionPointerTarget = (target) =>",
+                ) &&
+                javascript.contains(
+                    "state.timelineSelectionPointerId = Number(event.pointerId);",
+                ) &&
+                javascript.contains(
+                    "state.timelineSelectionPointerId !== null",
+                ) &&
+                javascript.contains(
+                    "document.addEventListener('pointerup', releaseTimelineSelectionPointer);",
+                ) &&
+                javascript.contains(
+                    "document.addEventListener('pointercancel', releaseTimelineSelectionPointer);",
+                ),
+            "a real pointer-started text Selection must pin mounted DOM before the browser forms a non-collapsed range",
+        )
+        assertTrue(
+            javascript.contains(
                 "state.timelineFollowTail =",
             ) &&
                 javascript.contains(

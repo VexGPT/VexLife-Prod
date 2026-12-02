@@ -902,6 +902,10 @@ object VexLifeWebP1RuntimeArtifacts {
                 expandedThoughts: new Set(),
                 timelineFollowTail: true,
                 timelineScrollTop: 0,
+                // Native Selection becomes non-collapsed only after a pointer drag begins. Pin the
+                // mounted timeline from pointer-down so a selectionchange collapse/recycle cannot
+                // replace the exact text node the human started from before the new range exists.
+                timelineSelectionPointerId: null,
                 reasoningViewports: new Map(),
                 theme: null
               };
@@ -8808,6 +8812,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 const timelineOwnsFocus =
                   Boolean(ui.timeline && document.activeElement && ui.timeline.contains(document.activeElement));
                 return (
+                  state.timelineSelectionPointerId !== null ||
                   conversationNativeSelectionActive() ||
                   timelineOwnsFocus ||
                   state.sendInFlight ||
@@ -10303,6 +10308,41 @@ object VexLifeWebP1RuntimeArtifacts {
                 state.timelineFollowTail = true;
                 applyTimelineViewport();
               });
+
+              const timelineSelectionPointerTarget = (target) =>
+                Boolean(
+                  target instanceof Element &&
+                  target.closest('.message[data-event-ref]') &&
+                  !target.closest(
+                    'button, input, textarea, select, a, [contenteditable="true"]'
+                  )
+                );
+
+              const releaseTimelineSelectionPointer = (event = null) => {
+                if (state.timelineSelectionPointerId === null) return;
+                if (
+                  event?.pointerId != null &&
+                  Number(event.pointerId) !== Number(state.timelineSelectionPointerId)
+                ) return;
+                state.timelineSelectionPointerId = null;
+                window.setTimeout(() => {
+                  if (!conversationNativeSelectionActive()) {
+                    recycleConversationDom(captureTimelineAnchor());
+                  }
+                }, 0);
+              };
+
+              ui.timeline.addEventListener('pointerdown', (event) => {
+                if (
+                  event.button !== 0 ||
+                  event.isPrimary === false ||
+                  !timelineSelectionPointerTarget(event.target)
+                ) return;
+                state.timelineSelectionPointerId = Number(event.pointerId);
+              });
+              document.addEventListener('pointerup', releaseTimelineSelectionPointer);
+              document.addEventListener('pointercancel', releaseTimelineSelectionPointer);
+              window.addEventListener('blur', () => releaseTimelineSelectionPointer());
 
               document.addEventListener('selectionchange', () => {
                 const selection = window.getSelection?.();

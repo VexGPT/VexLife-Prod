@@ -555,6 +555,168 @@ async function runFull(cdp, session) {
   record('selection_release_returns_to_bounded_residency', released.count <= 128, released);
   evidence.metrics.selection = { initial: selection, pinned, extended: copySelection, copied, released };
 
+  // Real pointer-start regression: a prior Selection collapses on mouse-down before the new
+  // native range is non-collapsed. The pointer gesture itself must pin DOM so the scheduled
+  // selectionchange recycle / virtual scroll pressure cannot replace the exact start node.
+  const pointerSelectionSetup = await evalJs(cdp, session, `(() => {
+    const timeline = document.querySelector('#timeline');
+    const messages = Array.from(timeline?.querySelectorAll('.message[data-event-ref]') || []);
+    if (!timeline || messages.length < 8) return null;
+    const visible = messages.filter((node) => {
+      const tr = timeline.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
+      return rect.bottom >= tr.top && rect.top <= tr.bottom;
+    });
+    const startEl = visible[Math.min(2, visible.length - 1)] || messages[Math.floor(messages.length / 2)];
+    const endEl = visible[Math.min(4, visible.length - 1)] || messages[Math.min(messages.length - 1, Math.floor(messages.length / 2) + 2)];
+    const firstText = (root) => {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) if (n.nodeValue?.trim().length) return n;
+      return null;
+    };
+    const startText = firstText(startEl);
+    const endText = firstText(endEl);
+    if (!startText || !endText) return null;
+
+    // Existing Selection ensures mouse-down produces the collapse -> selectionchange race.
+    const oldRange = document.createRange();
+    oldRange.setStart(endText, 0);
+    oldRange.setEnd(endText, Math.min(2, endText.nodeValue.length));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(oldRange);
+
+    const startRange = document.createRange();
+    const startOffset = Math.min(
+      Math.max(1, Math.floor(startText.nodeValue.length / 3)),
+      Math.max(0, startText.nodeValue.length - 1)
+    );
+    startRange.setStart(startText, startOffset);
+    startRange.setEnd(startText, Math.min(startText.nodeValue.length, startOffset + 1));
+    const startRect = startRange.getBoundingClientRect();
+
+    const endRange = document.createRange();
+    const endOffset = Math.min(
+      Math.max(1, Math.floor(endText.nodeValue.length * 0.7)),
+      Math.max(0, endText.nodeValue.length - 1)
+    );
+    endRange.setStart(endText, endOffset);
+    endRange.setEnd(endText, Math.min(endText.nodeValue.length, endOffset + 1));
+    const endRect = endRange.getBoundingClientRect();
+
+    window.__l6PointerSelectionStartElement = startEl;
+    window.__l6PointerSelectionStartRef = startEl.dataset.eventRef;
+    window.__l6PointerSelectionStartText = startText.nodeValue;
+    return {
+      startRef: startEl.dataset.eventRef,
+      endRef: endEl.dataset.eventRef,
+      startX: startRect.left + Math.max(1, startRect.width / 2),
+      startY: startRect.top + Math.max(1, startRect.height / 2),
+      endX: endRect.left + Math.max(1, endRect.width / 2),
+      endY: endRect.top + Math.max(1, endRect.height / 2),
+      topSpacer: Boolean(timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]')),
+      bottomSpacer: Boolean(timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]'))
+    };
+  })()`);
+  record('pointer_selection_start_fixture_ready', Boolean(pointerSelectionSetup?.startRef), pointerSelectionSetup);
+
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mousePressed',
+    x:Number(pointerSelectionSetup.startX),
+    y:Number(pointerSelectionSetup.startY),
+    button:'left',
+    buttons:1,
+    clickCount:1
+  }, session);
+
+  // Let the native mouse-down collapse the prior Selection, then deliberately create one scroll
+  // event inside the exact race window before the new drag range is established.
+  await delay(20);
+  const pointerStartDuringPressure = await evalJs(cdp, session, `(() => {
+    const timeline = document.querySelector('#timeline');
+    if (!timeline) return null;
+    const beforeConnected = Boolean(window.__l6PointerSelectionStartElement?.isConnected);
+    const topSpacer = timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+    const bottomSpacer = timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+    if (topSpacer) timeline.scrollTop = Math.max(0, topSpacer.offsetHeight - 1);
+    else if (bottomSpacer) timeline.scrollTop = Math.max(0, bottomSpacer.offsetTop - timeline.clientHeight + 1);
+    timeline.dispatchEvent(new Event('scroll'));
+    return {
+      beforeConnected,
+      eventRef: window.__l6PointerSelectionStartRef,
+      selectionCollapsed: Boolean(window.getSelection()?.isCollapsed)
+    };
+  })()`);
+  await delay(80);
+  const pointerStartAfterPressure = await evalJs(cdp, session, `(() => ({
+    connected: Boolean(window.__l6PointerSelectionStartElement?.isConnected),
+    eventRef: window.__l6PointerSelectionStartElement?.dataset?.eventRef || null,
+    expectedRef: window.__l6PointerSelectionStartRef || null
+  }))()`);
+  record(
+    'pointer_selection_start_node_survives_collapse_recycle_race',
+    pointerStartDuringPressure?.beforeConnected === true &&
+      pointerStartAfterPressure?.connected === true &&
+      pointerStartAfterPressure?.eventRef === pointerStartAfterPressure?.expectedRef,
+    { setup:pointerSelectionSetup, during:pointerStartDuringPressure, after:pointerStartAfterPressure }
+  );
+
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mouseMoved',
+    x:Number(pointerSelectionSetup.endX),
+    y:Number(pointerSelectionSetup.endY),
+    button:'left',
+    buttons:1
+  }, session);
+  await delay(40);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mouseReleased',
+    x:Number(pointerSelectionSetup.endX),
+    y:Number(pointerSelectionSetup.endY),
+    button:'left',
+    buttons:0,
+    clickCount:1
+  }, session);
+  await delay(80);
+
+  const pointerSelectionResult = await evalJs(cdp, session, `(() => {
+    const sel = window.getSelection();
+    const anchorEl =
+      sel?.anchorNode?.nodeType === Node.ELEMENT_NODE
+        ? sel.anchorNode.closest?.('.message[data-event-ref]')
+        : sel?.anchorNode?.parentElement?.closest?.('.message[data-event-ref]');
+    const focusEl =
+      sel?.focusNode?.nodeType === Node.ELEMENT_NODE
+        ? sel.focusNode.closest?.('.message[data-event-ref]')
+        : sel?.focusNode?.parentElement?.closest?.('.message[data-event-ref]');
+    return {
+      collapsed: Boolean(sel?.isCollapsed),
+      length: String(sel?.toString() || '').length,
+      anchorRef: anchorEl?.dataset?.eventRef || null,
+      focusRef: focusEl?.dataset?.eventRef || null,
+      expectedStartRef: window.__l6PointerSelectionStartRef || null,
+      startConnected: Boolean(window.__l6PointerSelectionStartElement?.isConnected)
+    };
+  })()`);
+  record(
+    'pointer_selection_anchor_starts_at_human_pointer_origin',
+    pointerSelectionResult?.collapsed === false &&
+      pointerSelectionResult?.length > 0 &&
+      pointerSelectionResult?.anchorRef === pointerSelectionResult?.expectedStartRef &&
+      pointerSelectionResult?.startConnected === true,
+    pointerSelectionResult
+  );
+
+  await evalJs(cdp, session, `(() => { window.getSelection()?.removeAllRanges(); return true; })()`);
+  await waitFor(cdp, session, `document.querySelectorAll('#timeline .message[data-event-ref]').length <= 128`, 'pointer selection release re-bounds DOM', 5_000);
+  evidence.metrics.pointerSelectionStart = {
+    setup:pointerSelectionSetup,
+    during:pointerStartDuringPressure,
+    after:pointerStartAfterPressure,
+    result:pointerSelectionResult
+  };
+
   // Walk the actual browser to genesis through source loads + virtual DOM shifts.
   let loops = 0;
   let maxOrdinaryDom = released.count;
