@@ -1029,6 +1029,58 @@ tail -> deep older history -> genesis
 The browser pressure probe must fail if mounted max sequence does not advance or no mounted message
 returns to the viewport while newer loaded source remains.
 
+#### L5C — pointer-start native Selection pinning from human acceptance
+
+Human acceptance found a second virtualization/Selection interaction that the prior L6 Selection test
+did not cover. The existing probe formed a Range programmatically, so it began only after Selection
+was already non-collapsed.
+
+A real mouse drag has an earlier state:
+
+~~~text
+existing/empty native Selection
+-> pointer-down at visible text
+-> browser may collapse the prior range
+-> selectionchange fires while the new range is still collapsed
+-> scheduled DOM recycle / autoscroll can run
+-> start node is replaced before Chromium establishes the new range
+-> highlight reanchors to an older surviving DOM boundary
+~~~
+
+The browser now treats the active primary pointer text-selection gesture as presentation residency
+ownership before the Selection object becomes non-collapsed:
+
+~~~text
+pointer-down inside selectable Conversation message text
+-> pin mounted DOM
+-> virtual-boundary scroll uses in-place expansion/prepend
+-> exact pointer-start node stays connected
+-> pointer-up / pointer-cancel ends gesture pin
+-> if native Selection remains non-collapsed, existing Selection pin continues
+-> clearing Selection permits ordinary bounded recycling
+~~~
+
+This is browser-session presentation state only. It creates no Conversation source, range ledger,
+persistent selection identity or alternate history owner.
+
+The real-Chromium pressure probe now separates machine and lived responsibility:
+
+~~~text
+machine:
+  qualify that CDP/Chrome can form a native mouse-drag Selection
+  -> reproduce mouse-down Selection collapse
+  -> force recycle / virtual-scroll pressure
+  -> require the exact pointer-start message node + event identity remain connected
+
+human:
+  perform the actual drag gesture
+  -> require the visible highlight to begin exactly at the human pointer origin
+~~~
+
+A synthetic sequence that programmatically changes scrollTop before any mouse movement has established
+the browser's native Selection anchor is diagnostic only. It is not a Product release gate and must
+not drive further Product mutation.
+
 ### L6 pressure questions still owed
 
 The next execution surface must measure the whole lived path, not only DOM count:
