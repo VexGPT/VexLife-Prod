@@ -31,7 +31,6 @@ import vexlife.artifact.VexLifeLocalArtifactReader
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.diagnostics.VexLifeDiagnostics
-import vexlife.logging.VexLogger
 import vexlife.text.VexLifeStrings
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.browser.VexLifeProdFrameHost
@@ -364,6 +363,11 @@ class VexLifeProdLocalService private constructor(
         VexLifeDiagnostics(home = Path.of(startupSetup.productHome), sourceSha = sourceSha).also {
             it.startObserving()
         }
+    private val diagnosticsServiceRoutes =
+        VexLifeDiagnosticsServiceRoutes(
+            httpBoundary = httpBoundary,
+            diagnostics = diagnostics,
+        )
 
     /** Settings → Models projects the current serving Session; runtime effects stay outside it. */
     private val models =
@@ -2720,12 +2724,15 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.DiagnosticsPath -> {
-                    httpBoundary.requireMethod(exchange, "GET")
-                    httpBoundary.respondJson(exchange = exchange, status = 200, value = diagnostics.projection())
-                }
+                VexLifeProdServiceContract.DiagnosticsPath ->
+                    diagnosticsServiceRoutes.handleDiagnostics(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.DiagnosticsControlPath -> handleDiagnosticsControl(exchange)
+                VexLifeProdServiceContract.DiagnosticsControlPath ->
+                    diagnosticsServiceRoutes.handleDiagnosticsControl(
+                        exchange,
+                    )
 
                 VexLifeProdServiceContract.ModelsPath -> {
                     httpBoundary.requireMethod(exchange, "GET")
@@ -2810,9 +2817,15 @@ class VexLifeProdLocalService private constructor(
                     httpBoundary.respondJson(exchange = exchange, status = 200, value = models.addCheckedImport(request.importRef))
                 }
 
-                VexLifeProdServiceContract.DiagnosticsExportPath -> handleDiagnosticsExport(exchange)
+                VexLifeProdServiceContract.DiagnosticsExportPath ->
+                    diagnosticsServiceRoutes.handleDiagnosticsExport(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.ChronologyPath -> handlePresentationFact(exchange)
+                VexLifeProdServiceContract.ChronologyPath ->
+                    diagnosticsServiceRoutes.handlePresentationFact(
+                        exchange,
+                    )
 
                 VexLifeProdServiceContract.WorkspaceStringsPath -> handleStrings(exchange, scope = "workspace")
 
@@ -3717,9 +3730,6 @@ class VexLifeProdLocalService private constructor(
     }
 
     @kotlinx.serialization.Serializable
-    private data class DiagnosticsControlRequest(val controlRef: String)
-
-    @kotlinx.serialization.Serializable
     private data class ModelControlRequest(
         val controlRef: String,
         val handle: String,
@@ -3731,49 +3741,6 @@ class VexLifeProdLocalService private constructor(
 
     @kotlinx.serialization.Serializable
     private data class ModelImportAddRequest(val importRef: String)
-
-    private fun handleDiagnosticsControl(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "POST")
-        httpBoundary.requireJson(exchange)
-        val request = httpBoundary.decodeRequest<DiagnosticsControlRequest>(exchange)
-        httpBoundary.respondJson(exchange = exchange, status = 200, value = diagnostics.control(request.controlRef))
-    }
-
-    private fun handleDiagnosticsExport(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "GET")
-        val bytes = diagnostics.export()
-        val stamp = java.time.Instant.now().toString().replace(":", "").substringBefore('.')
-        exchange.responseHeaders.set("content-type", "application/zip")
-        exchange.responseHeaders.set("content-disposition", "attachment; filename=\"vexlife-debug-$stamp.zip\"")
-        exchange.responseHeaders.set("cache-control", "no-store")
-        exchange.sendResponseHeaders(200, bytes.size.toLong())
-        exchange.responseBody.write(bytes)
-    }
-
-    @kotlinx.serialization.Serializable
-    private data class PresentationFact(val fact: String, val refs: Map<String, String> = emptyMap())
-
-    /**
-     * Facts the web presentation itself observed: what it actually showed and what it could prove
-     * about the visible page. Only Browser and Presentation facts are admitted from it; the
-     * presentation cannot report a Conversation, runtime or setup fact it does not own.
-     */
-    private fun handlePresentationFact(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "POST")
-        httpBoundary.requireJson(exchange)
-        val reported = httpBoundary.decodeRequest<PresentationFact>(exchange)
-        val fact = VexLogger.Fact.fromWire(reported.fact)
-        if (
-            fact == null ||
-                fact.owner !in setOf(VexLogger.Owner.Browser, VexLogger.Owner.Presentation) ||
-                reported.refs.size > 12
-        ) {
-            httpBoundary.respondError(exchange, 422, "FACT_NOT_ADMITTED", "the presentation may report only Browser or Presentation facts")
-            return
-        }
-        VexLogger.record(fact, reported.refs + ("reportedBy" to "web-presentation"))
-        exchange.sendResponseHeaders(204, -1)
-    }
 
     @kotlinx.serialization.Serializable
     private data class StringsProjection(

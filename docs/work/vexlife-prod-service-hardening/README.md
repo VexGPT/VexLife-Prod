@@ -965,4 +965,43 @@ catalog independently.
 No release provider, Product release/install, localization, READY, approval or merge authority is
 moved into the adapter.
 
+
+
+## Round 13 — Diagnostics service braid — AUTHORED / PROOF NEXT
+
+Round 12 Release Alerts is SourceOwner A021 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is Diagnostics:
+
+~~~text
+VexLifeDiagnosticsFamily
+= debug-history Control meaning
+
+VexLifeDiagnostics
+= one service-lifetime realization of debug material, enhanced capture, export and liveness observation
+
+VexLogger
+= bounded chronology fact vocabulary/sink
+
+VexLifeDiagnosticsServiceRoutes
+= local HTTP adapter only
+~~~
+
+Permanent:
+
+~~~text
+DIAGNOSTICS != CONVERSATION
+DEBUG HISTORY != MEMORY
+PRESENTATION FACT != RUNTIME / SETUP / CONVERSATION FACT
+EXPORT != ARBITRARY HOME ACCESS
+HTTP ROUTE != DIAGNOSTICS LIFETIME OWNER
+~~~
+
+The Browser/Presentation chronology endpoint moves with the Diagnostics adapter because it is already
+admitted only for those two VexLogger owners and feeds the same bounded chronology that Diagnostics
+projects/exports. The Product host retains Diagnostics construction, observer start and close order.
+
+No Conversation, Memory, runtime, setup, Product lifecycle, READY, approval or merge authority is
+moved into the adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

@@ -688,4 +688,47 @@ after R11  5488 lines / 21 handle methods
 after R12  5434 lines / 20 handle methods
 ~~~
 
+
+
+### Round 13 — Diagnostics service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeDiagnosticsServiceRoutes
+  GET Diagnostics projection
+  POST Diagnostics Control
+  GET bounded debug export
+  POST Browser / Presentation chronology fact
+~~~
+
+Preserved relationship split:
+
+~~~text
+VexLifeDiagnosticsFamily
+= lawful Start Enhanced / Stop Enhanced / Clear History meaning
+
+VexLifeDiagnostics
+= debug chronology/material + enhanced capture + bounded export + observer lifetime
+
+VexLogger
+= chronology sink/fact vocabulary
+
+VexLifeDiagnosticsServiceRoutes
+= HTTP admission/projection + bounded Browser/Presentation fact ingress
+
+Conversation / Memory / runtime / setup truth
+= separate owners; not writable through the chronology route
+~~~
+
+The Product host still constructs, starts and closes the same `VexLifeDiagnostics` instance. The
+adapter does not own its scheduler or lifetime. Debug export remains bounded and still excludes
+Conversation text, prompt text and model reasoning by the existing Diagnostics implementation/tests.
+
+Current locality:
+
+~~~text
+historical 9423 lines / 61 handle methods
+after R12  5434 lines / 20 handle methods
+after R13  5401 lines / 17 handle methods
+~~~
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
