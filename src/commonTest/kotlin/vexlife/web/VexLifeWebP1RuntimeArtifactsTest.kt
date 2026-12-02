@@ -2811,7 +2811,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
         assertTrue(
             bundle.javascript.contains("const companionStatusSnapshot = () =>") &&
                 bundle.javascript.contains("restoreCompanionStatusIfPending(") &&
-                bundle.javascript.contains("else if (!navigationCompleted)") &&
+                bundle.javascript.contains("!navigationCompleted &&") &&
+                bundle.javascript.contains("!reconciliationNeeded") &&
                 bundle.javascript.contains("else if (!reachCompleted)"),
             "failed Conversation transitions should restore the last visible status instead of leaving stale pending copy",
         )
