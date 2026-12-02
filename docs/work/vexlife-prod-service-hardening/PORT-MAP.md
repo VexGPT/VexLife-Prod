@@ -917,4 +917,43 @@ DAILY MEMORY DREAM != GENERATIVE DREAM / TRAINING / RHYTHM / MODEL CHANGE
 The same explicit execution seam remains injectable for deterministic service tests. This extraction
 does not change the Memory-Depth hot path or provider KV/prompt-cache policy.
 
+
+### Round 18 — Partner Connection service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifePartnerConnectionServiceRoutes
+  availability projection
+  Connect / Replace / Remove / Recover / UpdateScope carriage
+  bounded credential-secret decode + zeroization
+  recovery-required transport projection
+~~~
+
+Preserved:
+
+~~~text
+Partner settings / credential custody / configured-currentness
+= existing Partner owners
+
+VexLifeProdPartnerInference
+= existing Partner composition/realization
+
+Models target + serving admission
+= separate model/inference relationships
+
+ordinary / streaming Partner Send
+= later Send braid
+~~~
+
+Permanent:
+
+~~~text
+HTTP SECRET != CREDENTIAL OWNER
+CONFIGURED PARTNER != SERVING PARTNER
+PARTNER CONNECTION CONTROL != MODEL CONTROL
+PARTNER CONNECTION CONTROL != PARTNER TURN
+~~~
+
+This round moves the remaining connection-specific transport/effect wiring only. It does not move
+Partner serving admission, inference execution or the Product's model-source composition.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

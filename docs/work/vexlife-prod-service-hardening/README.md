@@ -1190,4 +1190,73 @@ private handle methods          13
 No prompt Memory selection, Memory hot-path policy, semantic acceptance, Score append, model call,
 generative Dream, training, lifecycle, READY, approval or merge authority is added.
 
+
+## Round 18 — Partner Connection service braid — AUTHORED / PROOF NEXT
+
+Round 17 Memory Dream is SourceOwner A027 PASS + fresh affected Assurance CLEAR.
+
+The next real locality defect is the Partner credential/configuration carriage that remained embedded in
+the Product host:
+
+~~~text
+Partner connection availability
++ Connect / Replace / Remove / Recover / UpdateScope HTTP admission
++ bounded secret decode/zeroization
++ configuration recovery error projection
+~~~
+
+New source locality:
+
+~~~text
+VexLifePartnerConnectionServiceRoutes
+  GET connection availability
+  POST connection Controls
+  bounded secret carriage / zeroization
+  recovery-required HTTP projection
+
+VexLifeProdPartnerInference
+  existing Partner configuration/realization composition
+  remains owner/composer of connect/replace/remove/recover/scope effects
+
+Partner credential/settings/currentness owners
+  remain unchanged
+~~~
+
+Permanent:
+
+~~~text
+PARTNER CONNECTION CONFIGURATION != MODEL SELECTION
+PARTNER CONNECTION CONFIGURATION != SERVING ADMISSION
+PARTNER CONNECTION CONFIGURATION != PARTNER SEND
+HTTP SECRET CARRIAGE != CREDENTIAL CUSTODY
+FUNDING HELD != CREDENTIAL ABSENT
+RECOVERY REQUIRED != PROVIDER FAILURE
+~~~
+
+The adapter preserves the release funding gate before any secret is read, requires octet-stream
+credential input, zeroizes temporary byte/char buffers, preserves empty-body laws for non-secret
+Controls and keeps RecoveryRequiredException projected as the same bounded 409 result.
+
+Existing tests already pin:
+- funding-held availability + zero protected-host calls;
+- wrong content type rejection;
+- Connect and Replace never project the supplied secret;
+- old credential retirement on Replace;
+- Remove retirement;
+- provider account-scope update;
+- empty Recover is effect-free.
+
+Partner serving admission and ordinary/streaming Send remain in their existing later braid; this round
+does not move model selection, current serving truth or provider inference execution.
+
+Current locality after authoring:
+
+~~~text
+VexLifeProdLocalService.kt 4689 lines
+private handle methods          12
+~~~
+
+No credential-custody ownership, provider-call authority beyond the existing enabled gate, model
+selection, Send, READY, approval, merge or lifecycle authority is added.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
