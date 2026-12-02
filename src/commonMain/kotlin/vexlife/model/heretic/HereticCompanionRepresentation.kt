@@ -84,33 +84,44 @@ object HereticCompanionRepresentation {
         }
 
     /**
-     * Actual Vex Reach availability for one exact model/runtime representation.
+     * VexLife Reach is a Product capability relationship, not a model entitlement.
      *
-     * A statically QUALIFIED profile keeps its already-earned relationship. A
-     * HELD_PROVIDER_BRIDGE profile remains fail-closed unless this exact runtime carries the
-     * separately-earned Vex Reach qualification ref. Provider-native tool qualification is not
-     * consulted here.
+     * Every valid Companion profile already has one Product-owned carriage: provider-native tools
+     * when that representation is active, otherwise [CapabilityRepresentation.VEXLIFE_CONTROL_TEXT].
+     * Runtime/model qualification may prove or optimize one provider representation, but missing
+     * qualification evidence must never hide Web, Sources, Home, Memory, or other VexLife
+     * capabilities from Vex. Their own owners and current permission/resource facts still decide
+     * what is AVAILABLE, HELD, UNAVAILABLE, or UNKNOWN.
+     *
+     * [qualification] remains an evidence input while historical profile standings are retained for
+     * compatibility; it does not gate VexLife Reach.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun vexReachActive(
         profile: Profile,
         qualification: HereticRuntimeQualification?,
     ): Boolean =
-        when (profile.reachRepresentationStanding) {
-            ReachRepresentationStanding.QUALIFIED ->
+        when (profile.capabilityRepresentation) {
+            CapabilityRepresentation.VEXLIFE_CONTROL_TEXT,
+            CapabilityRepresentation.PROVIDER_NATIVE_TOOLS ->
                 true
-
-            ReachRepresentationStanding.HELD_PROVIDER_BRIDGE ->
-                qualification?.vexReachQualificationRef ==
-                    HereticRuntimeQualification.VexReachQualificationRef
         }
 
+    /**
+     * Historical/model-specific evidence standing for a provider representation.
+     *
+     * This standing may describe whether a model/provider round trip was separately qualified. It
+     * never grants or removes Product capability availability; VexLife's baseline text-control
+     * carriage remains usable while optional representation evidence is held.
+     */
     enum class ReachRepresentationStanding {
-        /** This provider representation of Vex reach is qualified for ordinary Companion use. */
+        /** Model/provider-specific reach representation evidence has already been earned. */
         QUALIFIED,
 
         /**
-         * Semantic VexLife reach exists, but this model/provider representation has not earned
-         * ordinary Product use. The prompt must not advertise reach as available while held.
+         * Historical name for held model/provider-specific bridge evidence.
+         *
+         * VexLife Reach itself remains active through the Product-owned text-control baseline.
          */
         HELD_PROVIDER_BRIDGE,
     }
@@ -335,9 +346,9 @@ object HereticCompanionRepresentation {
          *
          * Import inspection records whether the exact pinned chat template exposes Qwen's native
          * tool grammar. Recognition alone does not activate provider-native carriage. The imported
-         * model keeps the VexLife text-control representation, but reach itself remains held until
-         * that exact model/provider relationship earns its own reach qualification. VexLife's bridge
-         * still owns admission and effects in either representation.
+         * model always keeps VexLife's text-control baseline, so Product capabilities remain
+         * reachable while optional native/model-specific representation evidence is absent or held.
+         * VexLife's Bridge and each rightful capability owner still own admission and effects.
          */
         fun importedQwen(
             profileRef: String,

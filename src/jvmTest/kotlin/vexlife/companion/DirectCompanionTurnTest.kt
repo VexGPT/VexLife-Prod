@@ -393,7 +393,7 @@ class DirectCompanionTurnTest {
     }
 
     @Test
-    fun held4BReachKeepsExactSourceReturnWithoutAdvertisingGenericCapabilityBridge() {
+    fun unqualified4BStillReceivesVexLifeReachThroughTextControlBaseline() {
         val home =
             productHome()
         var calls =
@@ -403,20 +403,38 @@ class DirectCompanionTurnTest {
                 call ->
                 calls +=
                     1
+                val request =
+                    Json.parseToJsonElement(
+                        call.body,
+                    )
+                        .jsonObject
+                assertFalse(
+                    request.containsKey(
+                        "tools",
+                    ),
+                    "4B may use the Product text-control baseline without provider-native tools",
+                )
                 assertTrue(
                     call.body.contains(
-                        "No outside-source capability reach is admitted in this turn.",
+                        "text-control fallback instead of provider-native tools",
                     ),
+                )
+                assertTrue(
+                    call.body.contains(
+                        VexLifeCapabilityRequest.RequestHeader,
+                    ),
+                    "VexLife capabilities must not disappear because this model lacks optional reach qualification",
                 )
                 assertFalse(
                     call.body.contains(
-                        "VEXLIFE_CAPABILITY_REQUEST/v1",
+                        "No outside-source capability reach is admitted in this turn.",
                     ),
                 )
                 assertTrue(
                     call.body.contains(
                         DirectConversationSourceReturn.ProtocolHeader,
                     ),
+                    "Conversation source return remains independently available beside text-control Reach",
                 )
                 DirectCompanionConnection.HttpResult(
                     status = 200,
@@ -428,7 +446,7 @@ class DirectCompanionTurnTest {
                             {
                               "message": {
                                 "role": "assistant",
-                                "content": "4B text-control response"
+                                "content": "4B text-control baseline response"
                               }
                             }
                           ]
@@ -448,16 +466,16 @@ class DirectCompanionTurnTest {
                     intent =
                         DirectCompanionTurn.Intent(
                             idempotencyKey =
-                                "send.self-development.text-control-initial-boundary.001",
+                                "send.self-development.text-control-model-agnostic-baseline.001",
                             content =
-                                "Use the current text-control representation.",
+                                "Use the VexLife capability relationship when it helps.",
                         ),
                     hooks =
                         DirectCompanionTurn.Hooks(
                             transport = transport,
                             now = {
                                 Instant.parse(
-                                    "2026-11-19T16:00:00Z",
+                                    "2026-12-02T19:10:00Z",
                                 )
                             },
                         ),
@@ -472,12 +490,13 @@ class DirectCompanionTurnTest {
                 result.state,
             )
             assertEquals(
-                "4B text-control response",
+                "4B text-control baseline response",
                 result.content,
             )
-            assertEquals(
-                0,
-                result.promptContextReceipt.capabilityExchangeAllowanceTokens,
+            assertTrue(
+                result.promptContextReceipt.capabilityExchangeAllowanceTokens >
+                    0,
+                "VexLife Reach headroom belongs to the Product turn, not model qualification",
             )
             assertTrue(
                 result.promptContextReceipt.sourceReturnProtocolEnabled,
@@ -486,11 +505,11 @@ class DirectCompanionTurnTest {
                 requireNotNull(
                     result.promptContextReceipt.capabilityFrameSnapshot,
                 )
-            assertFalse(
+            assertTrue(
                 "capability.vexlife.continuity.revisit" in
                     frame.availableCapabilityRefs,
             )
-            assertFalse(
+            assertTrue(
                 "capability.vexlife.web.read" in
                     frame.availableCapabilityRefs,
             )
@@ -960,7 +979,7 @@ class DirectCompanionTurnTest {
     }
 
     @Test
-    fun importedNativeToolQualificationDoesNotBypassHeldVexReach() {
+    fun importedNativeToolQualificationChangesCarriageWithoutGatingVexLifeReach() {
         fun requestBody(
             nativeToolsQualified: Boolean,
         ): Pair<kotlinx.serialization.json.JsonObject, DirectCompanionTurn.Result> {
@@ -1042,52 +1061,52 @@ class DirectCompanionTurnTest {
             }
         }
 
-        val (heldRequest, heldResult) =
+        val (textControlRequest, textControlResult) =
             requestBody(
                 nativeToolsQualified = false,
             )
         assertFalse(
-            heldRequest.containsKey(
+            textControlRequest.containsKey(
                 "tools",
             ),
             "recognized-but-unqualified imported model must keep text-control carriage",
         )
-        assertFalse(
-            heldRequest
+        assertTrue(
+            textControlRequest
                 .toString()
                 .contains(
                     "text-control fallback",
                 ),
-            "held imported reach must not advertise the unqualified text-control route",
+            "recognized-but-unqualified imported models must retain VexLife's text-control capability hand",
         )
-        assertTrue(
-            heldRequest
+        assertFalse(
+            textControlRequest
                 .toString()
                 .contains(
                     "No outside-source capability reach is admitted in this turn.",
                 ),
-            "held imported reach must project the bounded capability frame instead of callable reach instructions",
+            "missing optional native-tool qualification must not remove Product-owned capability reach",
         )
         assertTrue(
-            heldRequest
+            textControlRequest
                 .toString()
                 .contains(
                     DirectConversationSourceReturn.ProtocolHeader,
                 ),
         )
         assertTrue(
-            heldResult.promptContextReceipt.sourceReturnProtocolEnabled,
+            textControlResult.promptContextReceipt.sourceReturnProtocolEnabled,
         )
 
         val (nativeQualifiedRequest, nativeQualifiedResult) =
             requestBody(
                 nativeToolsQualified = true,
             )
-        assertFalse(
+        assertTrue(
             nativeQualifiedRequest.containsKey(
                 "tools",
             ),
-            "provider-native tool qualification must not bypass held Vex Reach",
+            "provider-native tool qualification may promote carriage without granting the underlying VexLife capabilities",
         )
         assertFalse(
             nativeQualifiedRequest
@@ -1095,15 +1114,15 @@ class DirectCompanionTurnTest {
                 .contains(
                     "text-control fallback",
                 ),
-            "held imported reach must not advertise the unqualified text-control route",
+            "qualified native carriage should replace the baseline text-control representation for this runtime",
         )
-        assertTrue(
+        assertFalse(
             nativeQualifiedRequest
                 .toString()
                 .contains(
                     "No outside-source capability reach is admitted in this turn.",
                 ),
-            "provider-native carriage qualification must preserve the held reach frame",
+            "native carriage qualification must not change the already-available Product reach relationship",
         )
         assertFalse(
             nativeQualifiedRequest
@@ -1111,11 +1130,11 @@ class DirectCompanionTurnTest {
                 .contains(
                     DirectConversationSourceReturn.ProtocolHeader,
                 ),
-            "provider-native carriage keeps source-return representation disabled even while Vex Reach remains held",
+            "provider-native carriage keeps source-return representation disabled while VexLife Reach remains available",
         )
         assertFalse(
             nativeQualifiedResult.promptContextReceipt.sourceReturnProtocolEnabled,
-            "provider-native carriage qualification and Vex Reach authority remain independent",
+            "provider-native carriage and Product-owned capability availability remain separate relationships",
         )
     }
 
@@ -1417,7 +1436,7 @@ class DirectCompanionTurnTest {
                 memoryContext =
                     memory,
                 capabilityRequestsAdmitted =
-                    false,
+                    true,
                 providerNativeTools =
                     false,
             )
