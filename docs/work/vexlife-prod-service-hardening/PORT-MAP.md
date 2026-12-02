@@ -823,4 +823,20 @@ after R14  5372 lines / 16 handle methods
 after R15  5281 lines / 15 handle methods
 ~~~
 
+
+Round-15 A024 proof correction:
+
+~~~text
+VexLifeFoundationalFieldServiceProjection
+= shared service-wire mapping for Foundational Field Evidence
+
+current Foundation GET
+-> owner read/project -> shared wire mapping
+
+historical Conversation Context receipt
+-> already-recorded Evidence -> shared wire mapping
+~~~
+
+The mapper is shared because both surfaces use the same stable service contract. It does not read
+Foundation source or turn history and therefore is neither the Foundation owner nor the HTTP owner.
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

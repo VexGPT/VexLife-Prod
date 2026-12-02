@@ -1070,4 +1070,16 @@ Existing Product tests already pin:
 No Context Profile, prompt preparation, turn, Memory, Product lifecycle, READY, approval or merge
 authority is moved into the adapter.
 
+
+A024 SourceOwner reached the exact Product compiler and found one stale shared projection reference:
+the completed-turn Context receipt still projected its already-recorded Foundational Field Evidence
+through foundationalFieldProjection(...).
+
+The correction keeps that mapping outside the HTTP adapter as
+VexLifeFoundationalFieldServiceProjection, consumed by both:
+- the current Foundational Field GET projection; and
+- the historical Conversation Context receipt projection.
+
+This preserves the intended distinction: shared wire mapping does not make current Foundation
+observation and completed-turn supply the same truth.
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

@@ -5228,7 +5228,10 @@ class VexLifeProdLocalService private constructor(
             replyLanguage = receipt.personContext?.replyLanguage,
             replyLanguageName = receipt.personContext?.replyLanguageName,
             privateConversationsNotRemembered = receipt.personContext?.privateConversations?.size ?: 0,
-            foundationalField = receipt.foundationalField?.let(::foundationalFieldProjection),
+            foundationalField =
+                receipt.foundationalField?.let(
+                    VexLifeFoundationalFieldServiceProjection::project,
+                ),
             contextProfileRef = receipt.contextProfileRef,
             contextProfileRevision = receipt.contextProfileRevision,
             contextProfileFingerprint = receipt.contextProfileFingerprint,
