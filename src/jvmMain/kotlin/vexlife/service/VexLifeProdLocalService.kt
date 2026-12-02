@@ -291,16 +291,6 @@ class VexLifeProdLocalService private constructor(
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
 
-    private val conversationRetirementExecution =
-        VexLifeConversationRetirementExecution(
-            productHome =
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            attachmentDraft = attachmentDraft,
-            executionGate = conversationExecutionGate,
-        )
-
     private val localSources =
         VexLifeLocalSourceStore(
             Path.of(
@@ -369,10 +359,21 @@ class VexLifeProdLocalService private constructor(
     private val inferenceControlLock =
         Any()
 
-    private val conversationTurnHost =
-        VexLifeConversationTurnServiceHost(
+    private val conversationServiceHost =
+        VexLifeConversationServiceHost(
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            attachmentDraft = attachmentDraft,
+            executionGate = conversationExecutionGate,
             promptPreparation = promptPreparation,
             followUpReadiness = ::followUpReadinessProjection,
+        )
+
+    private val conversationNavigationServiceProjection =
+        VexLifeConversationNavigationServiceProjection(
+            conversationServiceHost,
         )
 
     private val conversationTurnResponseProjection =
@@ -3381,7 +3382,7 @@ class VexLifeProdLocalService private constructor(
 
     private fun conversationTurnState():
         VexLifeConversationTurnFamily.State =
-        conversationTurnHost.state()
+        conversationServiceHost.turnHost.state()
 
     private fun followUpReadinessProjection(
         active: Boolean,
@@ -3514,7 +3515,7 @@ class VexLifeProdLocalService private constructor(
 
     private fun conversationTurnProjection():
         VexLifeProdServiceContract.ConversationTurnProjection =
-        conversationTurnHost.projection()
+        conversationServiceHost.turnHost.projection()
 
     private fun handleConversationTurn(
         exchange: HttpExchange,
@@ -3531,108 +3532,12 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun conversationNavigationProjection():
-        VexLifeProdServiceContract.ConversationNavigationProjection {
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val state =
-            VexLifeConversationNavigationOwner.observe(
-                productHome,
-            )
-        val selected =
-            state.address
-        val addresses =
-            DirectConversationAddressDirectory.list(
-                productHome,
-            )
-        val titleStore =
-            VexLifeConversationTitleStore(
-                productHome,
-            )
-
-        return VexLifeProdServiceContract.ConversationNavigationProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
-            state =
-                when (
-                    state
-                ) {
-                    is VexLifeConversationNavigationFamily.Current ->
-                        "CURRENT"
-
-                    is VexLifeConversationNavigationFamily.Held ->
-                        "HELD"
-                },
-            heldReason =
-                (
-                    state as?
-                        VexLifeConversationNavigationFamily.Held
-                    )
-                    ?.reason,
-            selectedThreadRef =
-                selected.threadRef,
-            selectedChannelRef =
-                selected.channelRef,
-            conversations =
-                addresses.map {
-                    address ->
-                    VexLifeProdServiceContract.ConversationAddressProjection(
-                        threadRef =
-                            address.threadRef,
-                        channelRef =
-                            address.channelRef,
-                        formedAt =
-                            address.formedAt,
-                        title =
-                            titleStore
-                                .read(
-                                    VexLifeConversationTitleFamily.Address(
-                                        threadRef =
-                                            address.threadRef,
-                                        channelRef =
-                                            address.channelRef,
-                                    ),
-                                )
-                                .titleOrNull,
-                        addressSource =
-                            address.source,
-                        selected =
-                            address.threadRef ==
-                                selected.threadRef &&
-                                address.channelRef ==
-                                selected.channelRef,
-                        historicalReachAllowed =
-                            VexLifeConversationHistoricalReachStore(
-                                productHome,
-                            )
-                                .read(
-                                    address.threadRef,
-                                )
-                                .allowed,
-                    )
-                },
-            effectsPerformed =
-                false,
-        )
-    }
+        VexLifeProdServiceContract.ConversationNavigationProjection =
+        conversationNavigationServiceProjection.project()
 
     private fun selectedConversationAddressOrNull():
         VexLifeConversationSelection.Address? =
-        when (
-            val state =
-                VexLifeConversationNavigationOwner.observe(
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                )
-        ) {
-            is VexLifeConversationNavigationFamily.Current ->
-                state.address.selection()
-
-            is VexLifeConversationNavigationFamily.Held ->
-                null
-        }
+        conversationServiceHost.selectedAddressOrNull()
 
     private fun requireSelectedConversationAddress(
         exchange: HttpExchange,
@@ -3744,13 +3649,8 @@ class VexLifeProdLocalService private constructor(
                         )
                 }
             val result =
-                VexLifeConversationNavigationOwner.realize(
-                    productHome =
-                        Path.of(
-                            startupSetup.productHome,
-                        ),
-                    control =
-                        control,
+                conversationServiceHost.realizeNavigation(
+                    control,
                 )
             // Conversation selection is already authoritative at this point. Prompt Preparation is
             // best-effort acceleration only; a stale/slow/uncurrent preparation must never turn a
@@ -3806,11 +3706,7 @@ class VexLifeProdLocalService private constructor(
                 channelRef = request.channelRef,
             )
         val store =
-            VexLifeConversationTitleStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
+            conversationServiceHost.titleStore
         val before =
             store.read(
                 address,
@@ -3925,9 +3821,8 @@ class VexLifeProdLocalService private constructor(
             }
 
             val selected =
-                VexLifeConversationNavigationOwner.observe(
-                    home,
-                )
+                conversationServiceHost
+                    .observeNavigation()
                     .address
             if (
                 selected.threadRef ==
@@ -3971,7 +3866,7 @@ class VexLifeProdLocalService private constructor(
         }
 
         val admission =
-            conversationRetirementExecution.submitNonSelected(
+            conversationServiceHost.retirementExecution.submitNonSelected(
                 address =
                     VexLifeConversationRetirementFamily.Address(
                         threadRef = request.threadRef,
@@ -4197,11 +4092,8 @@ class VexLifeProdLocalService private constructor(
                     )
             }
         val reading =
-            VexLifeConversationHistoricalReachStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
+            conversationServiceHost
+                .historicalReachStore
                 .realize(
                     control,
                 )
@@ -6408,7 +6300,7 @@ class VexLifeProdLocalService private constructor(
                 request.attemptRef,
             )
         val realized =
-            conversationTurnHost.requestCancel(
+            conversationServiceHost.turnHost.requestCancel(
                 attempt,
             )
 
@@ -7740,11 +7632,7 @@ class VexLifeProdLocalService private constructor(
         val conversationAddress =
             when (
                 val navigation =
-                    VexLifeConversationNavigationOwner.observe(
-                        Path.of(
-                            startupSetup.productHome,
-                        ),
-                    )
+                    conversationServiceHost.observeNavigation()
             ) {
                 is VexLifeConversationNavigationFamily.Current ->
                     navigation.address.selection()
@@ -7970,7 +7858,7 @@ class VexLifeProdLocalService private constructor(
                 partnerTextTurn ==
                 null
             ) {
-                conversationTurnHost.consumeInitialLocalStartPresentation()
+                conversationServiceHost.turnHost.consumeInitialLocalStartPresentation()
             }
             val result =
                 if (
@@ -8106,7 +7994,7 @@ class VexLifeProdLocalService private constructor(
         }
 
         val streamingSession =
-            conversationTurnHost.beginStreamingSession(
+            conversationServiceHost.turnHost.beginStreamingSession(
                 attempt = begin.attempt,
                 localTurn = localTurn,
             )
