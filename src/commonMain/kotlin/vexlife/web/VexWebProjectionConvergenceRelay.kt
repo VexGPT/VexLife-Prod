@@ -107,7 +107,11 @@ internal object VexWebProjectionConvergenceRelay {
               prior.state === 'UNOBSERVED'
                 ? 'OBSERVED_INITIAL'
                 : prior.state === 'UNAVAILABLE'
-                  ? (changed ? 'RECOVERED_CHANGED' : 'RECOVERED_UNCHANGED')
+                  ? (
+                      prior.observedIdentity == null
+                        ? 'RECOVERED_INITIAL'
+                        : (changed ? 'RECOVERED_CHANGED' : 'RECOVERED_UNCHANGED')
+                    )
                   : (changed ? 'OBSERVED_CHANGED' : 'OBSERVED_UNCHANGED');
 
             current = Object.freeze({
@@ -126,7 +130,9 @@ internal object VexWebProjectionConvergenceRelay {
             const transition =
               current.state === 'UNAVAILABLE'
                 ? 'STILL_UNAVAILABLE'
-                : 'BECAME_UNAVAILABLE';
+                : current.state === 'UNOBSERVED'
+                  ? 'INITIAL_OBSERVATION_UNAVAILABLE'
+                  : 'BECAME_UNAVAILABLE';
             current = Object.freeze({
               relayRef: String(relayRef),
               state: 'UNAVAILABLE',
