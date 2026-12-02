@@ -8696,7 +8696,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (state.app === apps.archives) renderArchives();
               };
 
-              const applyConversationNavigationControl = async (body) => {
+              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0) => {
                 if (
                   state.conversationNavigationInFlight ||
                   state.sendInFlight ||
@@ -8731,6 +8731,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 renderCompanionHead();
                 if (state.app === apps.archives) renderArchives();
                 let navigationCompleted = false;
+                let reconciliationNeeded = false;
                 try {
                   const response = await effectFetch(
                     service.conversationNavigationControlPath,
@@ -8748,12 +8749,31 @@ object VexLifeWebP1RuntimeArtifacts {
                   await refreshSelectedConversation();
                   navigationCompleted = true;
                 } catch (error) {
-                  renderCompanionHead();
-                  notify(
-                    error instanceof Error
-                      ? error.message
-                      : workspaceText('workspace.status.local-service-not-ready')
-                  );
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const outcomeUnresolved =
+                    !code ||
+                    code === 'CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW';
+
+                  // Product Navigation is authoritative even when this control response is lost.
+                  // Re-observe it before deciding what the browser may continue to present.
+                  await loadConversationNavigation(false).catch(() => {});
+
+                  if (
+                    outcomeUnresolved &&
+                    reconciliationAttempt === 0
+                  ) {
+                    // Both SELECT and START_NEW_FRESH are safe to re-drive with the exact same
+                    // control identity: Select is idempotent and Start New is deterministic from
+                    // requestRef. Keep this bounded so the browser never becomes a lifecycle owner.
+                    reconciliationNeeded = true;
+                  } else {
+                    renderCompanionHead();
+                    notify(
+                      error instanceof Error
+                        ? error.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } finally {
                   state.conversationNavigationInFlight = false;
                   state.conversationNavigationPendingKind = null;
@@ -8768,7 +8788,10 @@ object VexLifeWebP1RuntimeArtifacts {
                       workspaceText('workspace.status.conversation-ready'),
                       servingModelLabel() || ui.companionStatusModel.textContent
                     );
-                  } else if (!navigationCompleted) {
+                  } else if (
+                    !navigationCompleted &&
+                    !reconciliationNeeded
+                  ) {
                     restoreCompanionStatusIfPending(
                       priorCompanionStatus,
                       pendingStatusText
@@ -8776,6 +8799,13 @@ object VexLifeWebP1RuntimeArtifacts {
                   }
                   renderCompanionHead();
                   if (state.app === apps.archives) renderArchives();
+                }
+
+                if (reconciliationNeeded) {
+                  return applyConversationNavigationControl(
+                    body,
+                    1
+                  );
                 }
                 return navigationCompleted;
               };
