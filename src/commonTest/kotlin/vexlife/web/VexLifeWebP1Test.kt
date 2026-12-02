@@ -843,8 +843,14 @@ class VexLifeWebP1Test {
                 ) &&
                 javascript.contains(
                     "relay.vexlife.web.conversation-navigation-projection",
+                ) &&
+                javascript.contains(
+                    "selection:",
+                ) &&
+                javascript.contains(
+                    "selectedConversationAddressKey()",
                 ),
-            "Conversation Navigation currentness must be one explicit Relay-shaped relationship",
+            "Conversation Navigation currentness must be one explicit Relay-shaped relationship with a bounded selected-coordinate dimension",
         )
         assertTrue(
             javascript.contains(
@@ -890,9 +896,9 @@ class VexLifeWebP1Test {
                     "navigationObservation.state === 'UNAVAILABLE'",
                 ) &&
                 javascript.contains(
-                    "navigationObservation.meaningChanged",
+                    "navigationObservation.changedDimensions.includes('selection')",
                 ),
-            "Navigation ambiguity must consume typed currentness/transition output instead of a naked boolean or swallowed observation failure",
+            "Navigation ambiguity must consume the Relay's selected-coordinate dimension instead of treating every Navigation projection change as selection movement",
         )
         assertFalse(
             javascript.contains(
@@ -962,9 +968,9 @@ class VexLifeWebP1Test {
                 ".then((navigationObservation) =>",
             ) &&
                 javascript.contains(
-                    "navigationObservation.meaningChanged &&",
+                    "navigationObservation.changedDimensions.includes('selection') &&",
                 ),
-            "background polling must consume Relay output instead of reimplementing projection comparison",
+            "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
         )
     }
 
