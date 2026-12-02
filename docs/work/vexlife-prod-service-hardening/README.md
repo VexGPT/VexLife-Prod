@@ -616,6 +616,86 @@ HTTP response lost
 -> explain only what Product truth supports
 ~~~
 
+#### Product-projection Convergence Relay
+
+Threshold-E work exposed one repeated relationship that should not remain consumer folklore:
+
+~~~text
+authoritative Product response / Product GET
++
+last accepted projection identity/currentness
+-> Product-projection Convergence Relay
+-> CURRENT / UNAVAILABLE relationship state
+-> named observation transition
+-> consumer-specific presentation / bounded Control retry
+~~~
+
+This is a concrete VexArchitecture Relay realization, not a new architecture root.
+
+The reusable browser Relay owns only:
+
+- whether authoritative Product projection truth has been observed;
+- the identity/fingerprint of the last accepted observation;
+- whether the latest observation changed meaning;
+- whether observation became unavailable or recovered;
+- which Product observation surface supplied the current relationship state.
+
+It deliberately does **not** own:
+
+- the Product projection itself;
+- Family/Store/service semantic truth;
+- browser effect retry policy;
+- a persistent event/history ledger;
+- snackbar/UI rendering;
+- a generic lifecycle manager.
+
+Current transition vocabulary:
+
+~~~text
+UNOBSERVED
+-> OBSERVED_INITIAL
+
+CURRENT + same identity
+-> OBSERVED_UNCHANGED
+
+CURRENT + different identity
+-> OBSERVED_CHANGED
+
+CURRENT/UNOBSERVED + observation failure
+-> BECAME_UNAVAILABLE
+
+UNAVAILABLE + observation failure
+-> STILL_UNAVAILABLE
+
+UNAVAILABLE + same recovered identity
+-> RECOVERED_UNCHANGED
+
+UNAVAILABLE + changed recovered identity
+-> RECOVERED_CHANGED
+~~~
+
+Permanent distinction:
+
+~~~text
+PRODUCT_PROJECTION_CHANGED
+!=
+PRODUCT_PROJECTION_OBSERVATION_BECAME_UNAVAILABLE
+
+PRODUCT_PROJECTION_RECOVERED
+!=
+PRODUCT_MEANING_CHANGED
+
+CONVERGENCE_RELATIONSHIP_STATE
+!=
+PRODUCT_TRUTH_STORE
+!=
+EVENT_LEDGER
+~~~
+
+Navigation is the first consumer because its ambiguity matrix earned the abstraction. Title, Retirement,
+Historical Reach and polling already share the same Navigation projection observation surface; they
+admit/re-observe through the Relay while retaining their own effect semantics.
+
 ### Threshold F — adversarial proof
 
 Preserve existing proof floor and add only proof earned by changed relationships.
