@@ -202,10 +202,15 @@ async function timelineSnapshot(cdp, session) {
     const messages = Array.from(t.querySelectorAll('.message[data-event-ref]'));
     const seq = messages.map(node => Number(node.dataset.sequence)).filter(Number.isFinite);
     const tr = t.getBoundingClientRect();
-    const firstVisible = messages.find(node => node.getBoundingClientRect().bottom >= tr.top) || null;
+    const visibleMessages = messages.filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom >= tr.top && rect.top <= tr.bottom;
+    });
+    const firstVisible = visibleMessages[0] || null;
     const firstRect = firstVisible?.getBoundingClientRect();
     return {
       count: messages.length,
+      visibleCount: visibleMessages.length,
       minSequence: seq.length ? Math.min(...seq) : null,
       maxSequence: seq.length ? Math.max(...seq) : null,
       firstEventRef: messages[0]?.dataset.eventRef || null,
@@ -325,6 +330,16 @@ async function forceScrollTop(cdp, session) {
     const t = document.querySelector('#timeline');
     if (!t) return false;
     t.scrollTop = 0;
+    t.dispatchEvent(new Event('scroll'));
+    return true;
+  })()`);
+}
+
+async function forceScrollBottom(cdp, session) {
+  return evalJs(cdp, session, `(() => {
+    const t = document.querySelector('#timeline');
+    if (!t) return false;
+    t.scrollTop = t.scrollHeight;
     t.dispatchEvent(new Event('scroll'));
     return true;
   })()`);
@@ -577,9 +592,109 @@ async function runFull(cdp, session) {
   await cdp.send('HeapProfiler.collectGarbage', {}, session).catch(() => ({}));
   evidence.metrics.genesisPerformanceAfterGc = await performanceMetrics(cdp, session);
 
-  // Jump to the true tail, then A -> B -> A through the visible Product selector.
+  // Reverse direction and naturally traverse already-loaded newer terrain. This intentionally
+  // does not click Jump Latest: ordinary scrolling must not strand the person inside a blank spacer.
+  const downwardStart = performance.now();
+  let downwardLoops = 0;
+  let lastDownwardMax = snap.maxSequence;
+  while (snap.maxSequence !== expectedATurns * 2 - 1) {
+    if (downwardLoops > 300) fail('BROWSER_DOWNWARD_TRAVERSAL_LOOP_EXCEEDED', snap);
+    const priorMax = snap.maxSequence;
+    await forceScrollBottom(cdp, session);
+    const end = Date.now() + 4_000;
+    let progressed = false;
+    while (Date.now() < end) {
+      await delay(35);
+      const next = await timelineSnapshot(cdp, session);
+      if (
+        Number(next.maxSequence) > Number(priorMax) &&
+        Number(next.visibleCount) > 0
+      ) {
+        snap = next;
+        progressed = true;
+        break;
+      }
+    }
+    if (!progressed) {
+      fail(
+        'BROWSER_DOWNWARD_TRAVERSAL_NO_PROGRESS',
+        JSON.stringify({ priorMax, snap: await timelineSnapshot(cdp, session) })
+      );
+    }
+    record(
+      `browser_downward_traversal_monotone_${downwardLoops}`,
+      lastDownwardMax === null || Number(snap.maxSequence) > Number(lastDownwardMax),
+      { prior:lastDownwardMax, next:snap.maxSequence, visibleCount:snap.visibleCount }
+    );
+    record(
+      `browser_downward_traversal_visible_${downwardLoops}`,
+      Number(snap.visibleCount) > 0,
+      snap
+    );
+    lastDownwardMax = snap.maxSequence;
+    downwardLoops += 1;
+  }
+  const mountedTail = snap;
+  record(
+    'browser_downward_traversal_mounts_tail_without_jump_latest',
+    mountedTail.maxSequence === expectedATurns * 2 - 1 &&
+      mountedTail.bottomSpacer === false &&
+      mountedTail.visibleCount > 0,
+    mountedTail
+  );
+
+  // Mounting the final bounded neighborhood and physically reaching its bottom are distinct
+  // human-scroll states. Once the bottom spacer is gone, one ordinary downward gesture inside
+  // that mounted tail neighborhood must restore true tail-follow without invoking Jump Latest.
+  await forceScrollBottom(cdp, session);
+  await waitFor(
+    cdp,
+    session,
+    `(() => {
+      const t=document.querySelector('#timeline');
+      const messages=Array.from(t?.querySelectorAll('.message[data-event-ref]') || []);
+      const seq=messages.map((node)=>Number(node.dataset.sequence)).filter(Number.isFinite);
+      const tr=t?.getBoundingClientRect();
+      const visible=messages.filter((node)=>{
+        const rect=node.getBoundingClientRect();
+        return tr && rect.bottom >= tr.top && rect.top <= tr.bottom;
+      });
+      return t &&
+        (seq.length ? Math.max(...seq) : -1) === ${expectedATurns * 2 - 1} &&
+        !t.querySelector('.timeline-spacer[data-direction="newer-loaded"]') &&
+        visible.length > 0 &&
+        document.querySelector('#jump-latest')?.hidden === true;
+    })()`,
+    'natural downward traversal reaches physical true tail',
+    10_000
+  );
+  snap = await timelineSnapshot(cdp, session);
+  const downwardMs = performance.now() - downwardStart;
+  record(
+    'browser_downward_traversal_reaches_tail_without_jump_latest',
+    snap.maxSequence === expectedATurns * 2 - 1 &&
+      snap.bottomSpacer === false &&
+      snap.visibleCount > 0 &&
+      snap.jumpHidden === true,
+    snap
+  );
+  evidence.metrics.browserNaturalDownwardTraversal = {
+    loops: downwardLoops,
+    durationMs: downwardMs,
+    mountedTail,
+    timeline: snap
+  };
+
+  // Jump Latest remains an optional distance shortcut, not the only route back down.
+  await forceScrollTop(cdp, session);
+  await waitFor(
+    cdp,
+    session,
+    `document.querySelector('#jump-latest')?.hidden === false`,
+    'jump latest becomes available after leaving tail'
+  );
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
-  await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true`, 'jump latest after genesis');
+  await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true`, 'jump latest after natural downward traversal');
   snap = await timelineSnapshot(cdp, session);
   record('jump_latest_recovers_seed_tail', snap.maxSequence === expectedATurns * 2 - 1 && snap.jumpHidden === true, snap);
   evidence.metrics.switchToBMs = await selectThread(cdp, session, args['thread-b'], expectedBTurns * 2 - 1, 'L6-B');
