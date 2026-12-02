@@ -348,13 +348,38 @@ object VexLifeCapabilityBridge {
         estimateTokens: (String) -> Int,
     ): Exchange {
         val startedAt = ownerBindings.now()
-        val call = (parsed as? VexLifeCapabilityRequest.Parsed.Request)?.call
-        val definition = call?.let { VexLifeCapabilityAtlas.resolveHandle(it.capability) }
+        val observedCall =
+            (parsed as? VexLifeCapabilityRequest.Parsed.Request)
+                ?.call
+        val recovery =
+            observedCall
+                ?.let {
+                    recoverUniqueAvailableRelationship(
+                        call = it,
+                        admission = admission,
+                    )
+                }
+        val call =
+            recovery
+                ?.call
+                ?: observedCall
+        val definition =
+            call
+                ?.let {
+                    VexLifeCapabilityAtlas.resolveHandle(
+                        it.capability,
+                    )
+                }
+        val assistantControlContent =
+            recovery
+                ?.canonicalControl
+                ?: parsed.controlContent
         val callRef =
             "call.vexlife-prod.capability." +
                 parsed.controlSha256.take(24) +
                 "." +
                 admission.requestNumber
+
         VexLogger.record(
             VexLogger.Fact.CapabilityRequestObserved,
             refs =
@@ -384,13 +409,40 @@ object VexLifeCapabilityBridge {
                                 it.joinToString(","),
                             )
                         }
+                    recovery?.let {
+                        put(
+                            "observedHandle",
+                            it.observedCall.capability,
+                        )
+                        put(
+                            "observedAction",
+                            it.observedCall.action,
+                        )
+                        put(
+                            "requestResolution",
+                            it.classification,
+                        )
+                        put(
+                            "canonicalRelationship",
+                            it.definition.relationship(
+                                it.action,
+                            )
+                                .ref,
+                        )
+                        put(
+                            "canonicalControlSha256",
+                            VexLifeCapabilityRequest.sha256(
+                                it.canonicalControl,
+                            ),
+                        )
+                    }
                 },
             detail =
                 (parsed as? VexLifeCapabilityRequest.Parsed.Malformed)
                     ?.reason,
         )
 
-        val body: Body =
+        val rawBody: Body =
             when {
                 parsed is VexLifeCapabilityRequest.Parsed.Malformed ->
                     Body(
@@ -404,7 +456,15 @@ object VexLifeCapabilityBridge {
                     Body(
                         ResultState.INVALID_REQUEST,
                         null,
-                        "No capability is named \"${requireNotNull(call).capability}\". " + handlesLine(),
+                        "No capability is named \"${requireNotNull(call).capability}\". " +
+                            handlesLine() +
+                            recoveryGuidance(
+                                call =
+                                    requireNotNull(
+                                        observedCall,
+                                    ),
+                                admission = admission,
+                            ),
                         untrusted = false,
                         diagnosticReason = "UNKNOWN_CAPABILITY_HANDLE",
                     )
@@ -427,19 +487,55 @@ object VexLifeCapabilityBridge {
                 else ->
                     dispatch(
                         definition = definition,
-                        call = call!!,
+                        call =
+                            requireNotNull(
+                                call,
+                            ),
                         admission = admission,
                         ownerBindings = ownerBindings,
                         estimateTokens = estimateTokens,
                     )
             }
+        val body =
+            recovery
+                ?.let {
+                    rawBody.copy(
+                        facts =
+                            rawBody.facts +
+                                mapOf(
+                                    "requestResolution" to
+                                        it.classification,
+                                    "observedRelationship" to
+                                        (
+                                            it.observedCall.capability +
+                                                "." +
+                                                it.observedCall.action
+                                        ),
+                                    "canonicalRelationship" to
+                                        it.definition.relationship(
+                                            it.action,
+                                        )
+                                            .ref,
+                                ),
+                    )
+                }
+                ?: rawBody
 
         val maximumTokens =
             minOf(
                 MaximumResultTokens,
-                admission.tokensAvailable - estimateTokens(parsed.controlContent),
+                admission.tokensAvailable -
+                    estimateTokens(
+                        assistantControlContent,
+                    ),
             )
-        val (content, truncatedForRoom, state) = fit(body, admission, maximumTokens, estimateTokens)
+        val (content, truncatedForRoom, state) =
+            fit(
+                body,
+                admission,
+                maximumTokens,
+                estimateTokens,
+            )
         val completedAt = ownerBindings.now()
         val entry =
             TraceEntry(
@@ -450,13 +546,25 @@ object VexLifeCapabilityBridge {
                 action = call?.action ?: "unreadable",
                 argumentSha256 =
                     VexLifeCapabilityRequest.sha256(
-                        call?.arguments?.let { VexContractJson.canonicalEncodeElement(it) } ?: ""
+                        call?.arguments
+                            ?.let {
+                                VexContractJson.canonicalEncodeElement(
+                                    it,
+                                )
+                            }
+                            ?: "",
                     ),
                 controlSha256 = parsed.controlSha256,
                 state = state,
                 target = body.target,
-                resultSha256 = VexLifeCapabilityRequest.sha256(content),
-                resultEstimatedTokens = estimateTokens(content),
+                resultSha256 =
+                    VexLifeCapabilityRequest.sha256(
+                        content,
+                    ),
+                resultEstimatedTokens =
+                    estimateTokens(
+                        content,
+                    ),
                 contentTruncated = body.truncated || truncatedForRoom,
                 untrustedContent = body.untrusted,
                 ownerSourcePath = definition?.sourcePath,
@@ -466,8 +574,28 @@ object VexLifeCapabilityBridge {
                 externalEffectsExecuted = body.externalEffectsExecuted,
                 effectAuthorityGranted = body.effectAuthorityGranted,
                 externalEffectMayHaveExecuted = body.externalEffectMayHaveExecuted,
-                sourceRefs = if (state == body.state) body.sourceRefs else emptyList(),
-                frontierRefs = if (state == body.state) body.frontierRefs else (body.frontierRefs + body.sourceRefs).distinct(),
+                sourceRefs =
+                    if (
+                        state ==
+                            body.state
+                    ) {
+                        body.sourceRefs
+                    } else {
+                        emptyList()
+                    },
+                frontierRefs =
+                    if (
+                        state ==
+                            body.state
+                    ) {
+                        body.frontierRefs
+                    } else {
+                        (
+                            body.frontierRefs +
+                                body.sourceRefs
+                        )
+                            .distinct()
+                    },
                 hostScan = body.hostScan,
             )
         VexLogger.record(
@@ -478,23 +606,60 @@ object VexLifeCapabilityBridge {
                     put("state", state.name)
                     put("tokens", entry.resultEstimatedTokens.toString())
                     put("truncated", entry.contentTruncated.toString())
-                    if (state == body.state) {
-                        body.facts["disposition"]?.let {
-                            put("disposition", it)
+                    body.facts[
+                        "requestResolution"
+                    ]?.let {
+                        put(
+                            "requestResolution",
+                            it,
+                        )
+                    }
+                    body.facts[
+                        "canonicalRelationship"
+                    ]?.let {
+                        put(
+                            "canonicalRelationship",
+                            it,
+                        )
+                    }
+                    if (
+                        state ==
+                            body.state
+                    ) {
+                        body.facts[
+                            "disposition"
+                        ]?.let {
+                            put(
+                                "disposition",
+                                it,
+                            )
                         }
                     }
                 },
             detail =
-                if (state == body.state) {
-                    body.diagnosticReason ?: body.facts["reason"]
+                if (
+                    state ==
+                        body.state
+                ) {
+                    body.diagnosticReason
+                        ?: body.facts[
+                            "reason"
+                        ]
                 } else {
                     "RESULT_HELD_TOKEN_BUDGET"
                 },
         )
         return Exchange(
             assistantMessage =
-                CompanionProviderMessage(role = "assistant", content = parsed.controlContent),
-            resultMessage = CompanionProviderMessage(role = "user", content = content),
+                CompanionProviderMessage(
+                    role = "assistant",
+                    content = assistantControlContent,
+                ),
+            resultMessage =
+                CompanionProviderMessage(
+                    role = "user",
+                    content = content,
+                ),
             entry = entry,
             use =
                 Use(
@@ -505,6 +670,276 @@ object VexLifeCapabilityBridge {
                 ),
         )
     }
+
+    private data class RelationshipRecovery(
+        val observedCall: VexLifeCapabilityRequest.Call,
+        val call: VexLifeCapabilityRequest.Call,
+        val definition: VexLifeCapabilityAtlas.Definition,
+        val action: VexLifeCapabilityAtlas.Action,
+        val classification: String,
+        val strength: Int,
+        val canonicalControl: String,
+    )
+
+    private data class RelationshipCandidate(
+        val definition: VexLifeCapabilityAtlas.Definition,
+        val action: VexLifeCapabilityAtlas.Action,
+        val classification: String,
+        val strength: Int,
+    )
+
+    private fun recoverUniqueAvailableRelationship(
+        call: VexLifeCapabilityRequest.Call,
+        admission: Admission,
+    ): RelationshipRecovery? {
+        val exactDefinition =
+            VexLifeCapabilityAtlas.resolveHandle(
+                call.capability,
+            )
+        val exactAction =
+            exactDefinition
+                ?.actions
+                ?.firstOrNull {
+                    it.action ==
+                        call.action
+                }
+        if (
+            exactAction !=
+                null &&
+            validateArguments(
+                action = exactAction,
+                arguments = call.arguments,
+            ) ==
+                null
+        ) {
+            return null
+        }
+
+        val candidates =
+            relationshipCandidates(
+                call = call,
+                admission = admission,
+            )
+        val strongest =
+            candidates
+                .maxOfOrNull(
+                    RelationshipCandidate::strength,
+                )
+                ?: return null
+        val strongestCandidates =
+            candidates
+                .filter {
+                    it.strength ==
+                        strongest
+                }
+        val candidate =
+            strongestCandidates
+                .singleOrNull()
+                ?: return null
+        val recoveredCall =
+            VexLifeCapabilityRequest.Call(
+                capability =
+                    candidate.definition.handle,
+                action =
+                    candidate.action.action,
+                arguments =
+                    call.arguments,
+            )
+
+        return RelationshipRecovery(
+            observedCall = call,
+            call = recoveredCall,
+            definition = candidate.definition,
+            action = candidate.action,
+            classification = candidate.classification,
+            strength = candidate.strength,
+            canonicalControl =
+                canonicalControl(
+                    recoveredCall,
+                ),
+        )
+    }
+
+    private fun relationshipCandidates(
+        call: VexLifeCapabilityRequest.Call,
+        admission: Admission,
+    ): List<RelationshipCandidate> {
+        val observedTokens =
+            relationshipTokens(
+                call.capability,
+            ) +
+                relationshipTokens(
+                    call.action,
+                )
+
+        return RequestEnvelopeCapabilityRefs
+            .mapNotNull(
+                VexLifeCapabilityAtlas::resolve,
+            )
+            .filter {
+                it.capabilityRef in
+                    admission.availableCapabilityRefs
+            }
+            .flatMap {
+                definition ->
+                definition.actions.mapNotNull {
+                    action ->
+                    if (
+                        validateArguments(
+                            action = action,
+                            arguments = call.arguments,
+                        ) !=
+                        null
+                    ) {
+                        return@mapNotNull null
+                    }
+
+                    val canonicalTokens =
+                        relationshipTokens(
+                            definition.handle,
+                        ) +
+                            relationshipTokens(
+                                action.action,
+                            )
+                    val classification =
+                        when {
+                            canonicalTokens.isNotEmpty() &&
+                                observedTokens.containsAll(
+                                    canonicalTokens,
+                                ) ->
+                                "EMBEDDED_CANONICAL_RELATIONSHIP"
+
+                            call.capability ==
+                                definition.handle ->
+                                "SAME_SCOPE_TYPED_ACTION"
+
+                            call.action ==
+                                action.action &&
+                                definition.capabilityRef !in
+                                EffectCapabilityRefs ->
+                                "SAME_READ_ACTION_TYPED_SCOPE"
+
+                            else ->
+                                null
+                        }
+                            ?: return@mapNotNull null
+                    val strength =
+                        when (
+                            classification
+                        ) {
+                            "EMBEDDED_CANONICAL_RELATIONSHIP" ->
+                                3
+
+                            "SAME_SCOPE_TYPED_ACTION" ->
+                                2
+
+                            else ->
+                                1
+                        }
+
+                    RelationshipCandidate(
+                        definition = definition,
+                        action = action,
+                        classification = classification,
+                        strength = strength,
+                    )
+                }
+            }
+    }
+
+    private fun recoveryGuidance(
+        call: VexLifeCapabilityRequest.Call,
+        admission: Admission,
+    ): String {
+        val candidates =
+            relationshipCandidates(
+                call = call,
+                admission = admission,
+            )
+                .sortedWith(
+                    compareByDescending<RelationshipCandidate> {
+                        it.strength
+                    }
+                        .thenBy {
+                            it.definition.priority
+                        }
+                        .thenBy {
+                            it.definition.handle
+                        }
+                        .thenBy {
+                            it.action.action
+                        },
+                )
+                .map {
+                    it.definition.relationship(
+                        it.action,
+                    )
+                        .ref
+                }
+                .distinct()
+                .take(
+                    5,
+                )
+        return if (
+            candidates.isEmpty()
+        ) {
+            ""
+        } else {
+            " Closest current typed relationship" +
+                if (
+                    candidates.size ==
+                        1
+                ) {
+                    ": "
+                } else {
+                    "s: "
+                } +
+                candidates.joinToString(
+                    ", ",
+                ) +
+                ". Reissue one exact canonical request; no effect was performed by this rejected request."
+        }
+    }
+
+    private fun canonicalControl(
+        call: VexLifeCapabilityRequest.Call,
+    ): String {
+        val request =
+            JsonObject(
+                linkedMapOf(
+                    "capability" to
+                        JsonPrimitive(
+                            call.capability,
+                        ),
+                    "action" to
+                        JsonPrimitive(
+                            call.action,
+                        ),
+                    "arguments" to
+                        call.arguments,
+                ),
+            )
+        return VexLifeCapabilityRequest.RequestHeader +
+            "\n" +
+            VexContractJson.canonicalEncodeElement(
+                request,
+            )
+    }
+
+    private fun relationshipTokens(
+        value: String,
+    ): Set<String> =
+        value
+            .lowercase()
+            .split(
+                Regex(
+                    "[^a-z0-9]+",
+                ),
+            )
+            .filter(
+                String::isNotBlank,
+            )
+            .toSet()
 
     private data class Body(
         val state: ResultState,
@@ -536,6 +971,13 @@ object VexLifeCapabilityBridge {
                 VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
             )
 
+    private val EffectCapabilityRefs: Set<String> =
+        setOf(
+            VexLifeWorkspaceEffectDefinitions.WriteRef,
+            VexLifeWorkspaceCheckDefinitions.CapabilityRef,
+            VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
+        )
+
     private const val FormReminder =
         "The top-level \"capability\" names the capability being invoked; action-specific targets stay inside \"arguments\". " +
             "The exact form is the header line VEXLIFE_CAPABILITY_REQUEST/v1, then one JSON object such as " +
@@ -563,7 +1005,11 @@ object VexLifeCapabilityBridge {
                     null,
                     "${definition.handle} has no action \"${call.action}\". Its actions: " +
                         definition.actions.joinToString(", ") { it.action } +
-                        ".",
+                        "." +
+                        recoveryGuidance(
+                            call = call,
+                            admission = admission,
+                        ),
                     untrusted = false,
                     diagnosticReason = "UNKNOWN_ACTION_FOR_HANDLE",
                 )
@@ -578,7 +1024,11 @@ object VexLifeCapabilityBridge {
                 null,
                 "${definition.handle} ${action.action} arguments are invalid: $argumentProblem. " +
                     "Example arguments: " +
-                    action.exampleArguments,
+                    action.exampleArguments +
+                    recoveryGuidance(
+                        call = call,
+                        admission = admission,
+                    ),
                 untrusted = false,
                 diagnosticReason = argumentProblem,
             )
@@ -647,8 +1097,8 @@ object VexLifeCapabilityBridge {
                     (error.message ?: error.javaClass.simpleName),
                 untrusted = false,
                 diagnosticReason =
-                    error.message
-                        ?: error.javaClass.simpleName,
+                    "OWNER_EXCEPTION:" +
+                        error.javaClass.simpleName,
             )
         }
     }
