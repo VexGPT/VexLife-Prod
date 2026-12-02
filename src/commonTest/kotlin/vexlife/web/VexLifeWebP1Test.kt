@@ -913,18 +913,24 @@ class VexLifeWebP1Test {
         )
         assertTrue(
             javascript.contains(
-                "const selectedConversationChanged =",
+                "let selectedConversationChanged = false;",
             ) &&
                 javascript.contains(
-                    "await loadConversationNavigation(false).catch(() => false)",
+                    "selectedConversationChanged =",
                 ) &&
                 javascript.contains(
-                    "if (selectedConversationChanged)",
+                    "await loadConversationNavigation(false);",
+                ) &&
+                javascript.contains(
+                    "catch (navigationObservationError)",
                 ) &&
                 javascript.contains(
                     "projectionUnavailable = true",
+                ) &&
+                javascript.contains(
+                    "if (selectedConversationChanged)",
                 ),
-            "an ambiguous control response that already changed Product selection must refresh that authoritative coordinate before retrying",
+            "Navigation ambiguity must distinguish authoritative Product re-observation failure from an observed unchanged selection",
         )
         assertTrue(
             javascript.contains(
