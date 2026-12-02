@@ -26,6 +26,7 @@ import vexlife.model.VexLifeInferenceSessionAdmission
 import vexlife.model.VexLifeModels
 import vexlife.model.VexLifeVisualInputQualification
 import vexlife.model.heretic.HereticModelConfiguration
+import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.service.VexLifeProdLocalService.PartnerTurnExecutor
 import vexlife.service.VexLifeProdLocalService.StreamingPartnerTurnExecutor
 import vexlife.service.VexLifeProdLocalService.StreamingTurnExecutor
