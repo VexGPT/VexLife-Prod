@@ -31,36 +31,47 @@ Completion state:
 This is structural hardening followed by bounded presentation reconciliation. It is not a new semantic
 architecture.
 
-## Starting point
+## Current checkpoint
 
-This work is stacked on PR #719.
+This work is stacked on the now-currentized PR #719 body.
 
 ~~~text
 PR719
-head  ccfff80b2d10f08ef971ba0c423801f7c259688b
-tree  fa41a19ce7073639266cc092e9122ca22758406b
+head  90cd754adcc52f61b819316dada5ad89dad9fa25
+tree  e8409e2f7e07ceab4c26477f20a65645aa594f68
 
-SourceOwner A019 PASS
+SourceOwner A023 PASS
 fresh affected Assurance CLEAR_ON_EXACT_HEAD
-hardened A014 machine replay 103 / 103 PASS
+PR715 bidirectional residency correction propagated
+current-Conversation Delete restoration authored
+human presentation acceptance A003 formed / still human-gated
 ~~~
 
-That machine evidence remains valuable, but human acceptance later found two presentation defects:
-
-1. PR715-owned downward long-thread residency/remount dead zone.
-2. current Conversation Delete is absent from Archives even though existing retirement ownership
-   correctly requires replacement selection before retiring the selected Conversation.
-
-Therefore:
+PR #736 has been ordinary-forward currentized onto that exact parent and has completed the first
+production relationship seam:
 
 ~~~text
-CURRENT PR719 MACHINE BODY = STRONG
-CURRENT PR719 HUMAN ACCEPTANCE = CORRECTION_REQUIRED
+PR736
+base  90cd754adcc52f61b819316dada5ad89dad9fa25
+head  edb770198e585458b5894f9b673838d5f3dd6ff0
+tree  1dec13e6b24abd0ebd57b66dae59e2fd33234293
+paths 5
+
+Conversation Turn active-attempt / cancellation / first-local-start custody
+-> extracted into VexLifeConversationTurnServiceHost
+
+SourceOwner A003 PASS
+candidate findings   0
+harness findings     0
+environment findings 0
+unknown findings     0
+
+fresh affected Assurance
+-> pending on the exact source after this current-state documentation correction
 ~~~
 
-Do not begin production-byte decomposition from a stale child stack. This first commit is completion-
-state source only. Production movement begins only after the PR715 correction is settled and propagated
-through PR717 / PR719 and the resulting exact parent is re-grounded here.
+The production refactor is therefore active. It proceeds only from exact proved/assured seams and
+must continue to preserve the current PR719 Product behavior.
 
 ## Architecture law
 
@@ -401,29 +412,38 @@ No global ErrorManager, FailureStore, or browser-owned lifecycle truth is earned
 
 ## Structural migration sequence
 
-### Threshold A — completion-state map
+### Threshold A — completion-state map — COMPLETE
 
-This document only. No production behavior changes.
+The relationship completion map and port ledger are durable source for this effort.
 
-### Threshold B — parent currentness
+### Threshold B — parent currentness — COMPLETE FOR CURRENT ROUND
 
-Before production movement:
+The settled PR715 bidirectional residency correction and PR719 current-Conversation Delete restoration
+are propagated into PR719 head `90cd754a...`, and PR736 is currentized onto that exact parent.
 
-1. settle PR715 bidirectional residency proof;
-2. propagate PR715 -> PR717 -> PR719;
-3. restore/prove current-Conversation Delete orchestration on the child stack;
-4. re-ground exact PR719 head/tree and human-acceptance state;
-5. ordinary-forward currentize this PR from that exact parent.
+Future parent movement still follows ordinary currentization. A newer parent does not retroactively
+invalidate an exact SourceOwner proof when the fixed evidence base remains an ancestor; integration
+currentness is re-grounded before the next dependent source/lifecycle effect.
 
-If parent movement contains unrelated disjoint work, preserve it through ordinary currentization rather
-than replaying this architecture from stale source.
+### Threshold C — expose sustained host relationships — IN PROGRESS
 
-### Threshold C — expose sustained host relationships
+The first production seam is complete at SourceOwner:
 
-First production refactor makes current service lifetime/custody relationships discoverable without
-moving semantics.
+~~~text
+VexLifeConversationTurnServiceHost
+-> active-attempt custody
+-> cancellation realization
+-> first-local-start presentation fact
+-> ConversationTurn Family projection observation
+~~~
 
-Start with Conversation Turn because it exercises:
+The existing ConversationTurn Family, ConversationExecutionGate, DirectCompanionTurn, durable
+Conversation owners, runtime/provider relationships and wire contracts remain in place.
+
+SourceOwner A003 on `edb77019... / 1dec13e6...` is PASS. Fresh affected Assurance is the current
+gate before widening the seam into Send/stream realization.
+
+Conversation Turn remains the first relationship because it exercises:
 
 ~~~text
 Family
@@ -567,17 +587,18 @@ No:
 
 ## Next edge
 
-Current next edge remains parent lifecycle completion, not production decomposition:
-
 ~~~text
-PR715 SourceOwner/proof correction
--> source-owned L6 A004
--> settle PR715
--> propagate through PR717 / PR719
--> restore current-Conversation Delete
--> human acceptance
--> currentize this hardening child
--> begin Threshold C from the exact accepted parent body
+fresh affected Assurance on exact PR736 head edb770198e585458b5894f9b673838d5f3dd6ff0
+-> if CLEAR, widen Conversation Turn host to the existing Send / streaming realization boundary
+-> keep Family / Execution / DirectCompanionTurn / Store / provider ownership unchanged
+-> fresh SourceOwner proof for that bounded round
+-> continue relationship-by-relationship decomposition
+-> projection reconciliation + keyed snackbar legibility
+-> adversarial/lived proof
 ~~~
+
+PR719 human presentation acceptance remains its own parent lifecycle gate. It does not authorize
+PR736 READY/merge and it does not require this source-hardening lane to stop while source paths remain
+non-overlapping and currentness is re-grounded before dependent effects.
 
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
