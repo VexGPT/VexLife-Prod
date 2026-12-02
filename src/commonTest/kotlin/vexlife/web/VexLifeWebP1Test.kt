@@ -826,6 +826,55 @@ class VexLifeWebP1Test {
         )
     }
 
+
+    @Test
+    fun ambiguousConversationNavigationReobservesProductAndRetriesTheExactControlOnce() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0)",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "code === 'CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW'",
+            ) &&
+                javascript.contains(
+                    "await loadConversationNavigation(false).catch(() => {})",
+                ),
+            "ambiguous Navigation must re-observe authoritative Product selection before browser presentation settles",
+        )
+        assertTrue(
+            javascript.contains(
+                "reconciliationAttempt === 0",
+            ) &&
+                javascript.contains(
+                    "return applyConversationNavigationControl(",
+                ) &&
+                javascript.contains(
+                    "body,",
+                ) &&
+                javascript.contains(
+                    "1",
+                ),
+            "Navigation reconciliation must re-drive the exact same control at most once",
+        )
+        assertTrue(
+            javascript.contains(
+                "!navigationCompleted &&",
+            ) &&
+                javascript.contains(
+                    "!reconciliationNeeded",
+                ),
+            "the browser must not restore stale pre-control status while exact Product reconciliation is still in progress",
+        )
+    }
+
+
 }
 
 // [VXG RealForever]
