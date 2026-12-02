@@ -53,8 +53,26 @@ class VexWebProjectionConvergenceRelayTest {
                 ) &&
                 javascript.contains(
                     "observedIdentity",
+                ) &&
+                javascript.contains(
+                    "observedDimensions",
+                ) &&
+                javascript.contains(
+                    "changedDimensions",
                 ),
-            "Relay output must expose relationship currentness rather than forcing consumers to re-derive it",
+            "Relay output must expose relationship currentness and bounded changed dimensions rather than forcing consumers to re-derive them",
+        )
+        assertTrue(
+            javascript.contains(
+                "dimensionsOfCurrentProjection = () => ({})",
+            ) &&
+                javascript.contains(
+                    "const normalizedDimensions = () =>",
+                ) &&
+                javascript.contains(
+                    "changedDimensions: Object.freeze(changedDimensions)",
+                ),
+            "named identity dimensions must be generic Relay metadata rather than consumer-local comparison folklore",
         )
         assertFalse(
             javascript.contains(
