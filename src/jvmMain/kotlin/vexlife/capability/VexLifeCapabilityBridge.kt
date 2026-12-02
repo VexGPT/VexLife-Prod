@@ -686,6 +686,7 @@ object VexLifeCapabilityBridge {
         val action: VexLifeCapabilityAtlas.Action,
         val classification: String,
         val strength: Int,
+        val autoRecoverable: Boolean,
     )
 
     private fun recoverUniqueAvailableRelationship(
@@ -720,6 +721,9 @@ object VexLifeCapabilityBridge {
                 call = call,
                 admission = admission,
             )
+                .filter(
+                    RelationshipCandidate::autoRecoverable,
+                )
         val strongest =
             candidates
                 .maxOfOrNull(
@@ -764,13 +768,10 @@ object VexLifeCapabilityBridge {
         call: VexLifeCapabilityRequest.Call,
         admission: Admission,
     ): List<RelationshipCandidate> {
-        val observedTokens =
+        val observedCapabilityTokens =
             relationshipTokens(
                 call.capability,
-            ) +
-                relationshipTokens(
-                    call.action,
-                )
+            )
 
         return RequestEnvelopeCapabilityRefs
             .mapNotNull(
@@ -804,9 +805,8 @@ object VexLifeCapabilityBridge {
                     val classification =
                         when {
                             canonicalTokens.isNotEmpty() &&
-                                observedTokens.containsAll(
-                                    canonicalTokens,
-                                ) ->
+                                observedCapabilityTokens ==
+                                canonicalTokens ->
                                 "EMBEDDED_CANONICAL_RELATIONSHIP"
 
                             call.capability ==
@@ -836,12 +836,16 @@ object VexLifeCapabilityBridge {
                             else ->
                                 1
                         }
+                    val autoRecoverable =
+                        classification !=
+                            "SAME_SCOPE_TYPED_ACTION"
 
                     RelationshipCandidate(
                         definition = definition,
                         action = action,
                         classification = classification,
                         strength = strength,
+                        autoRecoverable = autoRecoverable,
                     )
                 }
             }
