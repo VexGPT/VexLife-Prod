@@ -8787,6 +8787,7 @@ object VexLifeWebP1RuntimeArtifacts {
                   try {
                     selectedConversationChanged =
                       await loadConversationNavigation(false);
+                    projectionUnavailable = false;
                   } catch (navigationObservationError) {
                     projectionUnavailable = true;
                     setCompanionStatus(
