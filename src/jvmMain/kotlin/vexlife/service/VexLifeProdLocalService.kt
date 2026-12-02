@@ -2598,7 +2598,7 @@ class VexLifeProdLocalService private constructor(
                         status = 200,
                         value =
                             vexLabs.control(
-                                decodeRequest(
+                                httpBoundary.decodeRequest(
                                     exchange,
                                 ),
                             ),
@@ -2619,7 +2619,7 @@ class VexLifeProdLocalService private constructor(
                             status = 200,
                             value =
                                 vexLabs.send(
-                                    decodeRequest(
+                                    httpBoundary.decodeRequest(
                                         exchange,
                                     ),
                                 ),
