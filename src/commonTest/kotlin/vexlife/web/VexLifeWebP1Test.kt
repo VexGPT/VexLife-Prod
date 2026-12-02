@@ -884,6 +884,33 @@ class VexLifeWebP1Test {
                 ),
             "the browser must not restore stale pre-control status while exact Product reconciliation is still in progress",
         )
+        assertTrue(
+            javascript.contains(
+                "await Promise.allSettled([",
+            ) &&
+                javascript.contains(
+                    "const projectionFailure =",
+                ) &&
+                javascript.contains(
+                    "if (projectionFailure) throw projectionFailure.reason",
+                ),
+            "selected Conversation projections must settle and render before downstream refresh failure is surfaced",
+        )
+        assertTrue(
+            javascript.indexOf(
+                "navigationCompleted = true;",
+            ) <
+                javascript.indexOf(
+                    "await refreshSelectedConversation();",
+                ) &&
+                javascript.contains(
+                    "let projectionRefreshFailed = false;",
+                ) &&
+                javascript.contains(
+                    "!projectionRefreshFailed",
+                ),
+            "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
+        )
     }
 
 
