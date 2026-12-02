@@ -25,7 +25,6 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.text.VexLifeText
 import vexlife.artifact.VexLifeLocalArtifactStore
@@ -194,6 +193,13 @@ class VexLifeProdLocalService private constructor(
         )
 
     private val privateConversation = VexLifePrivateConversation(Path.of(startupSetup.productHome))
+
+    private val httpBoundary =
+        VexLifeProdHttpBoundary(
+            sourceSha = sourceSha,
+            port = server.address.port,
+            sourceShaPattern = SourceShaPattern,
+        )
     private val personSettings = VexLifePersonSettingsStore(Path.of(startupSetup.productHome))
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
     private val localAsrProductHome =
@@ -564,14 +570,14 @@ class VexLifeProdLocalService private constructor(
     private fun handlePartnerConnectionControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
         if (
             !partnerConnectionLiveEffectsEnabled
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "PARTNER_CONNECTION_LIVE_TESTING_HELD",
@@ -739,7 +745,7 @@ class VexLifeProdLocalService private constructor(
             } catch (
                 recovery: VexLifePartnerConnectionConfiguration.RecoveryRequiredException,
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "PARTNER_CONNECTION_RECOVERY_REQUIRED",
@@ -753,7 +759,7 @@ class VexLifeProdLocalService private constructor(
                 return
             }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -780,12 +786,12 @@ class VexLifeProdLocalService private constructor(
     private fun readPartnerConnectionSecret(
         exchange: HttpExchange,
     ): CharArray {
-        requireContentType(
+        httpBoundary.requireContentType(
             exchange,
             "application/octet-stream",
         )
         val bytes =
-            requestBytes(
+            httpBoundary.requestBytes(
                 exchange,
                 vexlife.partner.VexLifePartnerCredentialCustody.MaximumSecretBytes,
             )
@@ -840,7 +846,7 @@ class VexLifeProdLocalService private constructor(
         exchange: HttpExchange,
     ) {
         require(
-            requestBytes(
+            httpBoundary.requestBytes(
                 exchange,
                 0,
             )
@@ -918,9 +924,6 @@ class VexLifeProdLocalService private constructor(
         private const val PartnerConnectionLiveEffectsEnabledForThisRelease =
             false
 
-        private const val MaxRequestBytes =
-            256 * 1024
-
         // ~2.5 minutes of 48 kHz mono 16-bit PCM WAV; raw audio remains request-scoped in memory.
         private const val MaxLocalAsrRequestBytes =
             16 * 1024 * 1024
@@ -932,16 +935,6 @@ class VexLifeProdLocalService private constructor(
             Regex(
                 "[0-9a-f]{40,64}",
             )
-
-        private val JsonCodec =
-            Json {
-                encodeDefaults = true
-                explicitNulls = true
-                ignoreUnknownKeys = false
-                isLenient = false
-                allowSpecialFloatingPointValues = false
-                allowStructuredMapKeys = false
-            }
 
         private const val PrivateIntervalProjectionLimit = 50
         private const val PrivateGapRecentDays = 14L
@@ -2406,11 +2399,11 @@ class VexLifeProdLocalService private constructor(
     ) {
         try {
             if (
-                !requestHostAdmitted(
+                !httpBoundary.requestHostAdmitted(
                     exchange,
                 )
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 421,
                     code = "HOST_NOT_ADMITTED",
@@ -2420,11 +2413,11 @@ class VexLifeProdLocalService private constructor(
             }
 
             if (
-                !browserEffectRequestAdmitted(
+                !httpBoundary.browserEffectRequestAdmitted(
                     exchange,
                 )
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 403,
                     code = "CROSS_ORIGIN_EFFECT_NOT_ADMITTED",
@@ -2434,14 +2427,14 @@ class VexLifeProdLocalService private constructor(
             }
 
             val stalePresentationDetail =
-                browserPresentationCurrentnessFailure(
+                httpBoundary.browserPresentationCurrentnessFailure(
                     exchange,
                 )
             if (
                 stalePresentationDetail !=
                 null
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = VexLifeProdServiceContract.StalePresentationCode,
@@ -2454,7 +2447,7 @@ class VexLifeProdLocalService private constructor(
                 exchange.requestURI.rawQuery !=
                 null
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 400,
                     code = "QUERY_NOT_ADMITTED",
@@ -2580,11 +2573,11 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.VexLabsPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "GET",
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2593,14 +2586,14 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.VexLabsControlPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "POST",
                     )
-                    requireJson(
+                    httpBoundary.requireJson(
                         exchange,
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2613,15 +2606,15 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.VexLabsSendPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "POST",
                     )
-                    requireJson(
+                    httpBoundary.requireJson(
                         exchange,
                     )
                     try {
-                        respondJson(
+                        httpBoundary.respondJson(
                             exchange = exchange,
                             status = 200,
                             value =
@@ -2634,7 +2627,7 @@ class VexLifeProdLocalService private constructor(
                     } catch (
                         unavailable: DirectCompanionConnection.ConnectionException,
                     ) {
-                        respondError(
+                        httpBoundary.respondError(
                             exchange,
                             503,
                             "VEX_LABS_MODEL_UNAVAILABLE",
@@ -2646,8 +2639,8 @@ class VexLifeProdLocalService private constructor(
                 VexLifeProdServiceContract.MemoryPath -> handleMemory(exchange)
 
                 VexLifeProdServiceContract.ReleaseAlertsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2700,20 +2693,20 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.DiagnosticsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(exchange = exchange, status = 200, value = diagnostics.projection())
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = diagnostics.projection())
                 }
 
                 VexLifeProdServiceContract.DiagnosticsControlPath -> handleDiagnosticsControl(exchange)
 
                 VexLifeProdServiceContract.ModelsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(exchange = exchange, status = 200, value = models.projection())
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.projection())
                 }
 
                 VexLifeProdServiceContract.ModelsSourcesPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2722,16 +2715,16 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.ModelsSourcesControlPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelControlRequest>(exchange)
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelControlRequest>(exchange)
                     require(
                         request.promptCacheEntries ==
                             null,
                     ) {
                         "source-aware Models control does not own Local runtime configuration"
                     }
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2743,11 +2736,11 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.PartnerConnectionsPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "GET",
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value = partnerConnectionAvailability(),
@@ -2760,10 +2753,10 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ModelsControlPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelControlRequest>(exchange)
-                    respondJson(
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelControlRequest>(exchange)
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2776,17 +2769,17 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.ModelsImportCheckPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelImportCheckRequest>(exchange)
-                    respondJson(exchange = exchange, status = 200, value = models.checkImport(request.sourceUrl))
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelImportCheckRequest>(exchange)
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.checkImport(request.sourceUrl))
                 }
 
                 VexLifeProdServiceContract.ModelsImportAddPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelImportAddRequest>(exchange)
-                    respondJson(exchange = exchange, status = 200, value = models.addCheckedImport(request.importRef))
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelImportAddRequest>(exchange)
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.addCheckedImport(request.importRef))
                 }
 
                 VexLifeProdServiceContract.DiagnosticsExportPath -> handleDiagnosticsExport(exchange)
@@ -2911,7 +2904,7 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 else ->
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 404,
                         code = "ROUTE_NOT_FOUND",
@@ -2921,7 +2914,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 409,
                 value =
@@ -2934,9 +2927,9 @@ class VexLifeProdLocalService private constructor(
                     ),
             )
         } catch (
-            error: RequestJsonInvalid,
+            error: VexLifeProdHttpBoundary.RequestJsonInvalid,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 400,
                 code = "REQUEST_JSON_INVALID",
@@ -2945,7 +2938,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: SerializationException,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 500,
                 code = "PRODUCT_CONTRACT_SERIALIZATION_FAILED",
@@ -2954,7 +2947,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: IllegalArgumentException,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 400,
                 code = "REQUEST_NOT_ADMITTED",
@@ -2964,7 +2957,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             _: Throwable,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 500,
                 code = "SERVICE_FAILURE",
@@ -2978,7 +2971,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleSourceCurrentness(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -3005,7 +2998,7 @@ class VexLifeProdLocalService private constructor(
                         ?.conversationHeadSha256
                 }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3032,12 +3025,12 @@ class VexLifeProdLocalService private constructor(
     private fun handleCurrentState(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3055,7 +3048,7 @@ class VexLifeProdLocalService private constructor(
         artifactPath: String,
         contentType: String,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -3090,22 +3083,22 @@ class VexLifeProdLocalService private constructor(
     private fun handleReleaseAlertsControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.ReleaseAlertsControlRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.ReleaseAlertsControlRequest>(exchange)
         val result =
             releaseAlertsControl(
                 request.controlRef,
                 request.release,
             )
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3138,8 +3131,8 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun handleVision(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeVision())
+        httpBoundary.requireMethod(exchange, "GET")
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = observeVision())
     }
 
     /**
@@ -3173,10 +3166,10 @@ class VexLifeProdLocalService private constructor(
      * is lawful now, realize at most one runtime command, observe again.
      */
     private fun handleVisionControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
         val request =
-            decodeRequest<VexLifeProdServiceContract.VisionControlRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionControlRequest>(exchange)
         val control = requireNotNull(VexLifeVisionFamily.controlForRef(request.controlRef))
         val runtime = visionRuntime
         val act = VexLifeVisionFamily.resolve(currentState = observedVisionState(), control = control)
@@ -3192,7 +3185,7 @@ class VexLifeProdLocalService private constructor(
             )
 
         if (act == null || runtime == null) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 409,
                 value = result(VexLifeProdServiceContract.VisionControlNotLawfulNow),
@@ -3209,7 +3202,7 @@ class VexLifeProdLocalService private constructor(
             "Vision runtime result does not match the exact Product request"
         }
         if (response != null && !response.ok) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -3220,7 +3213,7 @@ class VexLifeProdLocalService private constructor(
             )
             return
         }
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = result(VexLifeProdServiceContract.VisionControlRealized),
@@ -3230,7 +3223,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleVisionScope(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -3242,7 +3235,7 @@ class VexLifeProdLocalService private constructor(
             currentVisionRuntime ==
                 null
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "VISION_HELD",
@@ -3251,7 +3244,7 @@ class VexLifeProdLocalService private constructor(
             return
         }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3262,11 +3255,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleVisionScopeEngage(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
 
@@ -3277,7 +3270,7 @@ class VexLifeProdLocalService private constructor(
             currentVisionRuntime ==
                 null
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "VISION_HELD",
@@ -3287,7 +3280,7 @@ class VexLifeProdLocalService private constructor(
         }
 
         val request =
-            decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
         val result =
             currentVisionRuntime.engage(
                 request.requestRef,
@@ -3302,7 +3295,7 @@ class VexLifeProdLocalService private constructor(
             "Vision ENGAGE result does not match the exact Product request"
         }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = result,
@@ -3312,11 +3305,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleVisionScopeStop(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
 
@@ -3327,7 +3320,7 @@ class VexLifeProdLocalService private constructor(
             currentVisionRuntime ==
                 null
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "VISION_HELD",
@@ -3337,7 +3330,7 @@ class VexLifeProdLocalService private constructor(
         }
 
         val request =
-            decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
         val result =
             currentVisionRuntime.stop(
                 request.requestRef,
@@ -3352,7 +3345,7 @@ class VexLifeProdLocalService private constructor(
             "Vision STOP result does not match the exact Product request"
         }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = result,
@@ -3362,17 +3355,17 @@ class VexLifeProdLocalService private constructor(
     private fun handleVisionLookNow(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
 
-        decodeRequest<VexLifeProdServiceContract.VisionLookNowRequest>(exchange)
+        httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionLookNowRequest>(exchange)
 
-        respondError(
+        httpBoundary.respondError(
             exchange = exchange,
             status = 409,
             code = "VISION_LOOK_NOT_YET_ADMITTED_FROM_PERSISTENT_SCOPE",
@@ -3520,11 +3513,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationTurn(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = conversationTurnProjection(),
@@ -3550,7 +3543,7 @@ class VexLifeProdLocalService private constructor(
         ) {
             val navigation =
                 conversationNavigationProjection()
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code =
@@ -3570,11 +3563,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationNavigation(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3585,15 +3578,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationNavigationControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
                 exchange,
             )
         val executionLease =
@@ -3606,7 +3599,7 @@ class VexLifeProdLocalService private constructor(
                         ?: request.controlRef,
             )
                 ?: run {
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 409,
                         code = "CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW",
@@ -3664,7 +3657,7 @@ class VexLifeProdLocalService private constructor(
                             "CONVERSATION_NAVIGATION",
                     )
             }
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -3689,15 +3682,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationTitleControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationTitleControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.ConversationTitleControlRequest>(
                 exchange,
             )
         val address =
@@ -3740,7 +3733,7 @@ class VexLifeProdLocalService private constructor(
             store.realize(
                 control,
             )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3765,15 +3758,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationRetirementControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationRetirementControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.ConversationRetirementControlRequest>(
                 exchange,
             )
         val home =
@@ -3799,7 +3792,7 @@ class VexLifeProdLocalService private constructor(
                 source ==
                 null
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 404,
                     code = "CONVERSATION_RETIREMENT_TARGET_NOT_FOUND",
@@ -3811,7 +3804,7 @@ class VexLifeProdLocalService private constructor(
                 source.channelRef !=
                 request.channelRef
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
@@ -3830,7 +3823,7 @@ class VexLifeProdLocalService private constructor(
                 selected.channelRef ==
                     request.channelRef
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
@@ -3843,7 +3836,7 @@ class VexLifeProdLocalService private constructor(
                 frontier.channelRef !=
                 request.channelRef
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
@@ -3855,7 +3848,7 @@ class VexLifeProdLocalService private constructor(
                 frontier.retirementRef !=
                 request.retirementRef
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT",
@@ -3885,7 +3878,7 @@ class VexLifeProdLocalService private constructor(
             accepted ==
             null
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW",
@@ -3903,7 +3896,7 @@ class VexLifeProdLocalService private constructor(
             } catch (
                 _: TimeoutException,
             ) {
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 202,
                     value =
@@ -3928,7 +3921,7 @@ class VexLifeProdLocalService private constructor(
             } catch (
                 failure: ExecutionException,
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 500,
                     code = "CONVERSATION_RETIREMENT_EXECUTION_FAILED",
@@ -3949,7 +3942,7 @@ class VexLifeProdLocalService private constructor(
             result.state
         ) {
             VexLifeConversationRetirementExecution.State.COMPLETED ->
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value =
@@ -3960,7 +3953,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             VexLifeConversationRetirementExecution.State.HELD ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code =
@@ -3981,7 +3974,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             VexLifeConversationRetirementExecution.State.CANCELLED ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_RETIREMENT_CANCELLED",
@@ -3989,7 +3982,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             VexLifeConversationRetirementExecution.State.FAILED ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 500,
                     code = "CONVERSATION_RETIREMENT_FAILED",
@@ -4057,15 +4050,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationHistoricalReachControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationHistoricalReachControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.ConversationHistoricalReachControlRequest>(
                 exchange,
             )
         val threadRef =
@@ -4097,7 +4090,7 @@ class VexLifeProdLocalService private constructor(
                 .realize(
                     control,
                 )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4119,7 +4112,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationWindow(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4214,7 +4207,7 @@ class VexLifeProdLocalService private constructor(
                 null
             }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4236,7 +4229,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversation(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4246,7 +4239,7 @@ class VexLifeProdLocalService private constructor(
                 exchange,
             )
                 ?: return
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4330,7 +4323,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationResourceMetadata(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4356,14 +4349,14 @@ class VexLifeProdLocalService private constructor(
                 )
         ) {
             is VexLifeSentResourceReview.Lookup.Found ->
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value = lookup.value,
                 )
 
             is VexLifeSentResourceReview.Lookup.NotFound ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 404,
                     code = "CONVERSATION_RESOURCE_NOT_FOUND",
@@ -4371,7 +4364,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             is VexLifeSentResourceReview.Lookup.Refused ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_RESOURCE_NOT_ADMITTED",
@@ -4383,7 +4376,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationResourceContent(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4409,7 +4402,7 @@ class VexLifeProdLocalService private constructor(
                 )
         ) {
             is VexLifeSentResourceReview.Lookup.Found ->
-                respondBytes(
+                httpBoundary.respondBytes(
                     exchange = exchange,
                     status = 200,
                     bytes = lookup.value.bytes,
@@ -4417,7 +4410,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             is VexLifeSentResourceReview.Lookup.NotFound ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 404,
                     code = "CONVERSATION_RESOURCE_NOT_FOUND",
@@ -4425,7 +4418,7 @@ class VexLifeProdLocalService private constructor(
                 )
 
             is VexLifeSentResourceReview.Lookup.Refused ->
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_RESOURCE_NOT_AVAILABLE",
@@ -4437,7 +4430,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleContext(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4447,7 +4440,7 @@ class VexLifeProdLocalService private constructor(
                 exchange,
             )
                 ?: return
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4572,11 +4565,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleContextProfiles(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = contextProfilesProjection(),
@@ -4586,16 +4579,16 @@ class VexLifeProdLocalService private constructor(
     private fun handleContextProfileControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.ContextProfileControlRequest>(
-                requestText(
+            httpBoundary.jsonCodec.decodeFromString<VexLifeProdServiceContract.ContextProfileControlRequest>(
+                httpBoundary.requestText(
                     exchange,
                 ),
             )
@@ -4678,7 +4671,7 @@ class VexLifeProdLocalService private constructor(
             act ==
                 null
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -4757,7 +4750,7 @@ class VexLifeProdLocalService private constructor(
                 Unit
         }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4778,7 +4771,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleContextProfileHomeReveal(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
@@ -4826,7 +4819,7 @@ class VexLifeProdLocalService private constructor(
                 .getOrElse {
                     false
                 }
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -4849,7 +4842,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleContextProfileExport(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -4863,7 +4856,7 @@ class VexLifeProdLocalService private constructor(
             )
         val bytes =
             (
-                JsonCodec.encodeToString(
+                httpBoundary.jsonCodec.encodeToString(
                     portable,
                 ) +
                     "\n"
@@ -4953,14 +4946,14 @@ class VexLifeProdLocalService private constructor(
     private data class ModelImportAddRequest(val importRef: String)
 
     private fun handleDiagnosticsControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<DiagnosticsControlRequest>(exchange)
-        respondJson(exchange = exchange, status = 200, value = diagnostics.control(request.controlRef))
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
+        val request = httpBoundary.decodeRequest<DiagnosticsControlRequest>(exchange)
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = diagnostics.control(request.controlRef))
     }
 
     private fun handleDiagnosticsExport(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
+        httpBoundary.requireMethod(exchange, "GET")
         val bytes = diagnostics.export()
         val stamp = java.time.Instant.now().toString().replace(":", "").substringBefore('.')
         exchange.responseHeaders.set("content-type", "application/zip")
@@ -4979,16 +4972,16 @@ class VexLifeProdLocalService private constructor(
      * presentation cannot report a Conversation, runtime or setup fact it does not own.
      */
     private fun handlePresentationFact(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val reported = decodeRequest<PresentationFact>(exchange)
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
+        val reported = httpBoundary.decodeRequest<PresentationFact>(exchange)
         val fact = VexLogger.Fact.fromWire(reported.fact)
         if (
             fact == null ||
                 fact.owner !in setOf(VexLogger.Owner.Browser, VexLogger.Owner.Presentation) ||
                 reported.refs.size > 12
         ) {
-            respondError(exchange, 422, "FACT_NOT_ADMITTED", "the presentation may report only Browser or Presentation facts")
+            httpBoundary.respondError(exchange, 422, "FACT_NOT_ADMITTED", "the presentation may report only Browser or Presentation facts")
             return
         }
         VexLogger.record(fact, reported.refs + ("reportedBy" to "web-presentation"))
@@ -5009,7 +5002,7 @@ class VexLifeProdLocalService private constructor(
      * LOCALIZATION.md, "A language is offered only when complete").
      */
     private fun handleStrings(exchange: HttpExchange, scope: String) {
-        requireMethod(exchange, "GET")
+        httpBoundary.requireMethod(exchange, "GET")
         require(scope in VexLifeStrings.Scopes) { "unknown string scope" }
         val requested =
             VexLifePersonSettings.screenLanguageFor(
@@ -5017,7 +5010,7 @@ class VexLifeProdLocalService private constructor(
             )
         val language = VexLifeStrings.selectLanguage(scope, requested)
         val catalog = VexLifeStrings.catalog
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -5032,10 +5025,10 @@ class VexLifeProdLocalService private constructor(
 
     private fun handleSettings(exchange: HttpExchange) {
         when (exchange.requestMethod) {
-            "GET" -> respondJson(exchange = exchange, status = 200, value = settingsProjection())
+            "GET" -> httpBoundary.respondJson(exchange = exchange, status = 200, value = settingsProjection())
             "POST" -> {
-                requireJson(exchange)
-                val update = decodeRequest<VexLifeProdServiceContract.SettingsUpdate>(exchange)
+                httpBoundary.requireJson(exchange)
+                val update = httpBoundary.decodeRequest<VexLifeProdServiceContract.SettingsUpdate>(exchange)
                 // One update names one choice; VexLifeLanguageFamily decides how it moves, and the
                 // other choice is never part of the Control.
                 val control =
@@ -5060,9 +5053,9 @@ class VexLifeProdLocalService private constructor(
                         null -> Unit
                     }
                 }
-                respondJson(exchange = exchange, status = 200, value = settingsProjection())
+                httpBoundary.respondJson(exchange = exchange, status = 200, value = settingsProjection())
             }
-            else -> respondError(exchange, 405, "METHOD_NOT_ALLOWED", "settings accepts GET or POST")
+            else -> httpBoundary.respondError(exchange, 405, "METHOD_NOT_ALLOWED", "settings accepts GET or POST")
         }
     }
 
@@ -5299,18 +5292,18 @@ class VexLifeProdLocalService private constructor(
             exchange.requestMethod
         ) {
             "GET" ->
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value = localAsrProjection(),
                 )
 
             "POST" -> {
-                requireJson(
+                httpBoundary.requireJson(
                     exchange,
                 )
                 val update =
-                    decodeRequest<VexLifeProdServiceContract.LocalAsrSelectionUpdate>(exchange)
+                    httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrSelectionUpdate>(exchange)
                 val value =
                     VexLifeLocalAsrSelection.Value(
                         schemaVersion =
@@ -5349,7 +5342,7 @@ class VexLifeProdLocalService private constructor(
                             value.modelRef,
                     )
                 }
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value = localAsrProjection(),
@@ -5357,7 +5350,7 @@ class VexLifeProdLocalService private constructor(
             }
 
             else ->
-                respondError(
+                httpBoundary.respondError(
                     exchange,
                     405,
                     "METHOD_NOT_ALLOWED",
@@ -5369,15 +5362,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalAsrModelControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.LocalAsrModelControlRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrModelControlRequest>(exchange)
         if (
             request.controlRef ==
                 VexLifeLocalAsrModelsFamily.ControlUse
@@ -5399,7 +5392,7 @@ class VexLifeProdLocalService private constructor(
             modelRef =
                 request.modelRef,
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = localAsrProjection(),
@@ -5409,15 +5402,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalAsrSpokenLanguage(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val update =
-            decodeRequest<VexLifeProdServiceContract.LocalAsrSpokenLanguageUpdate>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrSpokenLanguageUpdate>(exchange)
         val value =
             VexLifeLocalAsrSpokenLanguage.Value(
                 schemaVersion =
@@ -5464,7 +5457,7 @@ class VexLifeProdLocalService private constructor(
                     "languageCode" to (value.languageCode ?: ""),
                 ),
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = localAsrProjection(),
@@ -5474,16 +5467,16 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalAsrComposerOutput(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val update =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.LocalAsrComposerOutputUpdate>(
-                requestText(
+            httpBoundary.jsonCodec.decodeFromString<VexLifeProdServiceContract.LocalAsrComposerOutputUpdate>(
+                httpBoundary.requestText(
                     exchange,
                 ),
             )
@@ -5516,7 +5509,7 @@ class VexLifeProdLocalService private constructor(
                     "mode" to value.mode,
                 ),
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = localAsrProjection(),
@@ -5526,7 +5519,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalAsrPrepare(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
@@ -5571,7 +5564,7 @@ class VexLifeProdLocalService private constructor(
                 selected.modelRef ||
             !current.ready
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 409,
                 "LOCAL_ASR_NOT_CURRENT",
@@ -5585,7 +5578,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: Throwable,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 503,
                 "LOCAL_ASR_PREPARE_FAILED",
@@ -5603,11 +5596,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalAsrTranscribe(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireContentType(
+        httpBoundary.requireContentType(
             exchange = exchange,
             expected = "audio/wav",
         )
@@ -5697,7 +5690,7 @@ class VexLifeProdLocalService private constructor(
                 selected.modelRef ||
             !current.ready
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 409,
                 "LOCAL_ASR_NOT_CURRENT",
@@ -5707,7 +5700,7 @@ class VexLifeProdLocalService private constructor(
         }
 
         val wav =
-            requestBytes(
+            httpBoundary.requestBytes(
                 exchange = exchange,
                 maximumBytes =
                     MaxLocalAsrRequestBytes,
@@ -5787,7 +5780,7 @@ class VexLifeProdLocalService private constructor(
                             "failureType" to error.javaClass.simpleName,
                         ),
                 )
-                respondError(
+                httpBoundary.respondError(
                     exchange,
                     503,
                     "LOCAL_ASR_FAILED",
@@ -5810,7 +5803,7 @@ class VexLifeProdLocalService private constructor(
                 ),
         )
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -5884,14 +5877,14 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun handlePrivate(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observePrivate())
+        httpBoundary.requireMethod(exchange, "GET")
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = observePrivate())
     }
 
     private fun handlePrivateControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateControlRequest>(exchange)
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
+        val request = httpBoundary.decodeRequest<VexLifeProdServiceContract.PrivateControlRequest>(exchange)
         val control = requireNotNull(VexLifePrivateModeFamily.controlForRef(request.controlRef))
         val act = VexLifePrivateModeFamily.resolve(privateConversation.state(), control)
         val outcome =
@@ -5906,7 +5899,7 @@ class VexLifeProdLocalService private constructor(
                 }
                 null -> VexLifeProdServiceContract.PrivateNotLawfulNow
             }
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = if (outcome == VexLifeProdServiceContract.PrivateRealized) 200 else 409,
             value =
@@ -5925,28 +5918,28 @@ class VexLifeProdLocalService private constructor(
         try {
             effect()
         } catch (_: DirectCompanionConnection.ConnectionException) {
-            respondError(exchange, 503, "VEX_UNAVAILABLE", "Vex couldn't reply just now. Nothing was kept.")
+            httpBoundary.respondError(exchange, 503, "VEX_UNAVAILABLE", "Vex couldn't reply just now. Nothing was kept.")
             return
         } catch (conflict: IllegalStateException) {
-            respondError(exchange, 409, "PRIVATE_NOT_NOW", conflict.message ?: "That isn't possible in Private mode right now.")
+            httpBoundary.respondError(exchange, 409, "PRIVATE_NOT_NOW", conflict.message ?: "That isn't possible in Private mode right now.")
             return
         }
-        respondJson(exchange = exchange, status = 200, value = observePrivate())
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = observePrivate())
     }
 
     private fun requirePrivateOpen(exchange: HttpExchange): Boolean {
         if (privateConversation.state() is VexLifePrivateModeFamily.Private) return true
-        respondError(exchange, 409, "PRIVATE_MODE_NOT_OPEN", "Private mode is not on.")
+        httpBoundary.respondError(exchange, 409, "PRIVATE_MODE_NOT_OPEN", "Private mode is not on.")
         return false
     }
 
     private fun handlePrivateSend(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
+        httpBoundary.requireMethod(exchange, "POST")
         if (
             models.switchInProgress() ||
                 models.switchHeld()
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 409,
                 "MODEL_SWITCH_NOT_CURRENT",
@@ -5954,8 +5947,8 @@ class VexLifeProdLocalService private constructor(
             )
             return
         }
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateSendRequest>(exchange)
+        httpBoundary.requireJson(exchange)
+        val request = httpBoundary.decodeRequest<VexLifeProdServiceContract.PrivateSendRequest>(exchange)
         if (!requirePrivateOpen(exchange)) return
         val memory = runCatching { memoryReader(Path.of(startupSetup.productHome)) }.getOrNull()
         val memoryMessage = memory?.let { runCatching { DirectPromptContext.memorySystemMessage(it) }.getOrNull() }
@@ -5978,28 +5971,28 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun handlePrivateNotePropose(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
+        httpBoundary.requireMethod(exchange, "POST")
         if (!requirePrivateOpen(exchange)) return
         privateEffect(exchange) { privateConversation.proposeNote(privateCompletion) }
     }
 
     private fun handlePrivateNoteKeep(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateNoteKeepRequest>(exchange)
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
+        val request = httpBoundary.decodeRequest<VexLifeProdServiceContract.PrivateNoteKeepRequest>(exchange)
         if (!requirePrivateOpen(exchange)) return
         privateEffect(exchange) { privateConversation.keepNote(request.text) }
     }
 
     private fun handlePrivateNoteDecline(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
+        httpBoundary.requireMethod(exchange, "POST")
         if (!requirePrivateOpen(exchange)) return
         privateEffect(exchange) { privateConversation.declineNote() }
     }
 
     private fun handleFoundationalField(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeFoundationalField())
+        httpBoundary.requireMethod(exchange, "GET")
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = observeFoundationalField())
     }
 
     /**
@@ -6096,8 +6089,8 @@ class VexLifeProdLocalService private constructor(
         )
 
     private fun handleMemory(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeMemory())
+        httpBoundary.requireMethod(exchange, "GET")
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = observeMemory())
     }
 
     /**
@@ -6167,18 +6160,18 @@ class VexLifeProdLocalService private constructor(
             exchange.requestMethod
         ) {
             "GET" ->
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value = executor.observe(startupSetup),
                 )
 
             "POST" -> {
-                requireJson(
+                httpBoundary.requireJson(
                     exchange,
                 )
                 val request =
-                    decodeRequest<VexLifeProdServiceContract.MemoryDreamRunRequest>(exchange)
+                    httpBoundary.decodeRequest<VexLifeProdServiceContract.MemoryDreamRunRequest>(exchange)
                 val before =
                     executor.observe(
                         startupSetup,
@@ -6245,7 +6238,7 @@ class VexLifeProdLocalService private constructor(
                 val mutated =
                     result.state ==
                         "COMMITTED"
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value =
@@ -6282,16 +6275,16 @@ class VexLifeProdLocalService private constructor(
     private fun handleConversationCancel(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.ConversationCancelRequest>(
-                requestText(
+            httpBoundary.jsonCodec.decodeFromString<VexLifeProdServiceContract.ConversationCancelRequest>(
+                httpBoundary.requestText(
                     exchange,
                 ),
             )
@@ -6315,7 +6308,7 @@ class VexLifeProdLocalService private constructor(
                 VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW
             }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -6351,11 +6344,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalSources(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = localSourcesProjection(),
@@ -6365,15 +6358,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleLocalSourcesControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.LocalSourcesControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalSourcesControlRequest>(
                 exchange,
             )
         val control =
@@ -6390,7 +6383,7 @@ class VexLifeProdLocalService private constructor(
             message: String? = null,
             sourceRef: String? = request.sourceRef,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -6586,11 +6579,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleWorkspaceEffects(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = workspaceEffectsProjection(),
@@ -6600,15 +6593,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleWorkspaceEffectsControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceEffectsControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceEffectsControlRequest>(
                 exchange,
             )
         val control =
@@ -6635,7 +6628,7 @@ class VexLifeProdLocalService private constructor(
             outcome: VexLifeProdServiceContract.WorkspaceEffectsControlOutcome,
             reasonKey: String? = null,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -6763,11 +6756,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleWorkspaceChecks(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = workspaceChecksProjection(),
@@ -6777,15 +6770,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleWorkspaceChecksControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceChecksControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceChecksControlRequest>(
                 exchange,
             )
         val control =
@@ -6808,7 +6801,7 @@ class VexLifeProdLocalService private constructor(
             outcome: VexLifeProdServiceContract.WorkspaceChecksControlOutcome,
             reasonKey: String? = null,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -6912,8 +6905,8 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun handleWorkspaceRuns(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(
+        httpBoundary.requireMethod(exchange, "GET")
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = workspaceRunsProjection(),
@@ -6921,10 +6914,10 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun handleWorkspaceRunsControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
+        httpBoundary.requireMethod(exchange, "POST")
+        httpBoundary.requireJson(exchange)
         val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceRunsControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceRunsControlRequest>(
                 exchange,
             )
         val control =
@@ -6940,7 +6933,7 @@ class VexLifeProdLocalService private constructor(
             outcome: VexLifeProdServiceContract.WorkspaceRunsControlOutcome,
             reasonKey: String? = null,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -7047,11 +7040,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleAttachmentDraft(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value = attachmentDraftProjection(),
@@ -7061,15 +7054,15 @@ class VexLifeProdLocalService private constructor(
     private fun handleAttachmentControl(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
         val request =
-            decodeRequest<VexLifeProdServiceContract.AttachmentControlRequest>(
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.AttachmentControlRequest>(
                 exchange,
             )
         val control =
@@ -7112,7 +7105,7 @@ class VexLifeProdLocalService private constructor(
                     false
             }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -7138,11 +7131,11 @@ class VexLifeProdLocalService private constructor(
     private fun handleAttachmentStage(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
-        requireContentType(
+        httpBoundary.requireContentType(
             exchange = exchange,
             expected = "application/octet-stream",
         )
@@ -7150,7 +7143,7 @@ class VexLifeProdLocalService private constructor(
         if (
             !attachmentDraftMutableNow()
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "ATTACHMENT_DRAFT_NOT_EDITABLE_NOW",
@@ -7200,7 +7193,7 @@ class VexLifeProdLocalService private constructor(
             contentLength >
                 VexLifeLocalArtifact.MaximumOriginalBytes
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 413,
                 code = "ATTACHMENT_TOO_LARGE",
@@ -7222,7 +7215,7 @@ class VexLifeProdLocalService private constructor(
                 totalBytesOrNull = contentLength,
             )
                 ?: run {
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 409,
                         code = "ATTACHMENT_DRAFT_NOT_EDITABLE_NOW",
@@ -7251,7 +7244,7 @@ class VexLifeProdLocalService private constructor(
                     attachmentDraft.cancelled(
                         draftRef,
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -7295,7 +7288,7 @@ class VexLifeProdLocalService private constructor(
                         completedBytes =
                             VexLifeLocalArtifact.MaximumOriginalBytes.toLong(),
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -7340,7 +7333,7 @@ class VexLifeProdLocalService private constructor(
                 attachmentDraft.cancelled(
                     draftRef,
                 )
-                respondJson(
+                httpBoundary.respondJson(
                     exchange = exchange,
                     status = 200,
                     value =
@@ -7377,7 +7370,7 @@ class VexLifeProdLocalService private constructor(
                         projectionRef = staged.projection.projectionRef,
                         completedBytes = bytes.size.toLong(),
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -7403,7 +7396,7 @@ class VexLifeProdLocalService private constructor(
                             projectionRef = staged.projection.projectionRef,
                             completedBytes = bytes.size.toLong(),
                         )
-                        respondJson(
+                        httpBoundary.respondJson(
                             exchange = exchange,
                             status = 200,
                             value =
@@ -7423,7 +7416,7 @@ class VexLifeProdLocalService private constructor(
                             reasonKey = staged.reasonKey,
                             completedBytes = bytes.size.toLong(),
                         )
-                        respondJson(
+                        httpBoundary.respondJson(
                             exchange = exchange,
                             status = 200,
                             value =
@@ -7447,7 +7440,7 @@ class VexLifeProdLocalService private constructor(
                         reasonKey = staged.reasonKey,
                         completedBytes = bytes.size.toLong(),
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -7573,14 +7566,14 @@ class VexLifeProdLocalService private constructor(
     private fun handleSend(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "POST",
         )
         if (
             models.switchInProgress()
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 409,
                 "MODEL_SWITCH_IN_PROGRESS",
@@ -7591,7 +7584,7 @@ class VexLifeProdLocalService private constructor(
         if (
             models.switchHeld()
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange,
                 409,
                 "MODEL_SWITCH_HELD",
@@ -7601,15 +7594,15 @@ class VexLifeProdLocalService private constructor(
         }
         // A message written while Private mode is on must never reach canonical Conversation.
         if (privateConversation.state() is VexLifePrivateModeFamily.Private) {
-            respondError(exchange, 409, "PRIVATE_MODE_ON", "Private mode is on; this message was not kept.")
+            httpBoundary.respondError(exchange, 409, "PRIVATE_MODE_ON", "Private mode is on; this message was not kept.")
             return
         }
-        requireJson(
+        httpBoundary.requireJson(
             exchange,
         )
 
         val request =
-            decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
+            httpBoundary.decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
 
         val executionLease =
             conversationExecutionGate.tryAcquire(
@@ -7619,7 +7612,7 @@ class VexLifeProdLocalService private constructor(
                     request.idempotencyKey,
             )
                 ?: run {
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 409,
                         code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
@@ -7638,7 +7631,7 @@ class VexLifeProdLocalService private constructor(
                     navigation.address.selection()
 
                 is VexLifeConversationNavigationFamily.Held -> {
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 409,
                         code =
@@ -7674,7 +7667,7 @@ class VexLifeProdLocalService private constructor(
             } catch (
                 held: PartnerServingNotCurrent,
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "PARTNER_SERVING_NOT_CURRENT",
@@ -7692,7 +7685,7 @@ class VexLifeProdLocalService private constructor(
             draftLeaseAttachments ==
                 null
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "ATTACHMENT_DRAFT_NOT_READY",
@@ -7729,7 +7722,7 @@ class VexLifeProdLocalService private constructor(
             attachmentDraft.releaseSend(
                 draftLeaseAttachments,
             )
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "PARTNER_TEXT_ATTACHMENTS_NOT_ADMITTED",
@@ -7751,7 +7744,7 @@ class VexLifeProdLocalService private constructor(
             attachmentDraft.releaseSend(
                 draftLeaseAttachments,
             )
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 409,
                 code = "ATTACHMENT_VISUAL_INPUT_NOT_CURRENT",
@@ -7826,7 +7819,7 @@ class VexLifeProdLocalService private constructor(
                 attachmentDraft.releaseSend(
                     draftLeaseAttachments,
                 )
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
@@ -7891,7 +7884,7 @@ class VexLifeProdLocalService private constructor(
             draftCompleted =
                 true
 
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 200,
                 value =
@@ -8002,7 +7995,7 @@ class VexLifeProdLocalService private constructor(
                     attachmentDraft.releaseSend(
                         draftLeaseAttachments,
                     )
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 409,
                         code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
@@ -8061,7 +8054,7 @@ class VexLifeProdLocalService private constructor(
             event: VexLifeProdServiceContract.SendStreamEvent,
         ) {
             val payload =
-                JsonCodec.encodeToString(
+                httpBoundary.jsonCodec.encodeToString(
                     event,
                 )
             val bytes =
@@ -8711,354 +8704,6 @@ class VexLifeProdLocalService private constructor(
                 address,
         )
 
-    private fun requestHostAdmitted(
-        exchange: HttpExchange,
-    ): Boolean {
-        val expected =
-            VexLifeProdServiceContract.Host +
-                ":" +
-                server.address.port
-        val actual =
-            exchange.requestHeaders
-                .getFirst(
-                    "Host",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        return actual ==
-            expected
-    }
-
-    /**
-     * Browser-originated effect requests must remain same-origin with the exact Product presentation.
-     * Non-browser local clients may omit browser provenance headers.
-     */
-    private fun browserEffectRequestAdmitted(
-        exchange: HttpExchange,
-    ): Boolean {
-        if (
-            exchange.requestMethod ==
-                "GET" ||
-            exchange.requestMethod ==
-                "HEAD"
-        ) {
-            return true
-        }
-
-        val expectedOrigin =
-            "http://" +
-                VexLifeProdServiceContract.Host +
-                ":" +
-                server.address.port
-        val origin =
-            exchange.requestHeaders
-                .getFirst(
-                    "Origin",
-                )
-                ?.trim()
-
-        if (
-            origin !=
-                null &&
-            origin !=
-                expectedOrigin
-        ) {
-            return false
-        }
-
-        val fetchSite =
-            exchange.requestHeaders
-                .getFirst(
-                    "Sec-Fetch-Site",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        return fetchSite ==
-            null ||
-            fetchSite ==
-                "same-origin" ||
-            fetchSite ==
-                "none"
-    }
-
-    /**
-     * Browser pages are source-bound manifestations of this exact Product service. A browser page
-     * that survived a service replacement must not observe Product state or perform an Effect
-     * against the newer/different service. Presentation assets remain freely loadable so a current
-     * service can supply the replacement page; non-browser local clients retain their separate
-     * admission path.
-     */
-    private fun browserPresentationCurrentnessFailure(
-        exchange: HttpExchange,
-    ): String? {
-        if (
-            !exchange.requestURI.path.startsWith(
-                "/api/v1/",
-            )
-        ) {
-            return null
-        }
-
-        val browserOriginated =
-            exchange.requestHeaders
-                .getFirst(
-                    "Origin",
-                ) !=
-                null ||
-                exchange.requestHeaders
-                    .getFirst(
-                        "Sec-Fetch-Site",
-                    ) !=
-                null
-
-        if (
-            !browserOriginated
-        ) {
-            return null
-        }
-
-        val presentationSource =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.PresentationSourceHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-
-        val serviceShort =
-            sourceSha.take(
-                8,
-            )
-
-        if (
-            presentationSource ==
-                null
-        ) {
-            return "This browser page is from an older VexLife presentation that does not identify its source. " +
-                "The running VexLife service is $serviceShort. Reload this VexLife page to continue."
-        }
-
-        if (
-            !SourceShaPattern.matches(
-                presentationSource,
-            )
-        ) {
-            return "This browser page reported an unrecognized VexLife source identity. " +
-                "The running VexLife service is $serviceShort. Reload this VexLife page to continue."
-        }
-
-        if (
-            presentationSource !=
-                sourceSha
-        ) {
-            return "This browser page was generated by VexLife ${presentationSource.take(8)}, " +
-                "but the running service is $serviceShort. They are different VexLife builds. " +
-                "Reload this VexLife page to continue."
-        }
-
-        return null
-    }
-
-    private fun requireMethod(
-        exchange: HttpExchange,
-        expected: String,
-    ) {
-        require(
-            exchange.requestMethod ==
-                expected,
-        ) {
-            "route requires HTTP $expected"
-        }
-    }
-
-    private fun requireJson(
-        exchange: HttpExchange,
-    ) {
-        val contentType =
-            exchange.requestHeaders
-                .getFirst(
-                    "content-type",
-                )
-                ?.substringBefore(
-                    ";",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        require(
-            contentType ==
-                "application/json",
-        ) {
-            "Send requires application/json"
-        }
-    }
-
-    private fun requireContentType(
-        exchange: HttpExchange,
-        expected: String,
-    ) {
-        val contentType =
-            exchange.requestHeaders
-                .getFirst(
-                    "content-type",
-                )
-                ?.substringBefore(
-                    ";",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        require(
-            contentType ==
-                expected,
-        ) {
-            "route requires content-type $expected"
-        }
-    }
-
-    private fun requestBytes(
-        exchange: HttpExchange,
-        maximumBytes: Int,
-    ): ByteArray {
-        val bytes =
-            exchange.requestBody.readNBytes(
-                maximumBytes +
-                    1,
-            )
-        require(
-            bytes.size <=
-                maximumBytes,
-        ) {
-            "request body exceeds bounded local service size"
-        }
-        return bytes
-    }
-
-    private class RequestJsonInvalid(
-        cause: SerializationException,
-    ) : RuntimeException(
-            cause,
-        )
-
-    private inline fun <reified T> decodeRequest(
-        exchange: HttpExchange,
-    ): T =
-        try {
-            JsonCodec.decodeFromString<T>(
-                requestText(
-                    exchange,
-                ),
-            )
-        } catch (
-            error: SerializationException,
-        ) {
-            throw RequestJsonInvalid(
-                error,
-            )
-        }
-
-    private fun requestText(
-        exchange: HttpExchange,
-    ): String {
-        val bytes =
-            requestBytes(
-                exchange = exchange,
-                maximumBytes = MaxRequestBytes,
-            )
-
-        return bytes.toString(
-            StandardCharsets.UTF_8,
-        )
-    }
-
-    private fun respondBytes(
-        exchange: HttpExchange,
-        status: Int,
-        bytes: ByteArray,
-        contentType: String,
-    ) {
-        require(
-            bytes.isNotEmpty() &&
-                contentType.isNotBlank(),
-        ) {
-            "byte response requires content and content type"
-        }
-        exchange.responseHeaders.set(
-            "content-type",
-            contentType,
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.responseHeaders.set(
-            "x-content-type-options",
-            "nosniff",
-        )
-        exchange.sendResponseHeaders(
-            status,
-            bytes.size.toLong(),
-        )
-        exchange.responseBody.write(
-            bytes,
-        )
-    }
-
-    private inline fun <reified T> respondJson(
-        exchange: HttpExchange,
-        status: Int,
-        value: T,
-    ) {
-        val bytes =
-            JsonCodec
-                .encodeToString(
-                    value,
-                )
-                .toByteArray(
-                    StandardCharsets.UTF_8,
-                )
-
-        exchange.responseHeaders.set(
-            "content-type",
-            "application/json; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.sendResponseHeaders(
-            status,
-            bytes.size
-                .toLong(),
-        )
-        exchange.responseBody.write(
-            bytes,
-        )
-    }
-
-    private fun respondError(
-        exchange: HttpExchange,
-        status: Int,
-        code: String,
-        message: String,
-    ) {
-        respondJson(
-            exchange = exchange,
-            status = status,
-            value =
-                VexLifeProdServiceContract.ErrorResponse(
-                    schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                    code = code,
-                    message = message,
-                    retrySameSendAttemptAllowed = null,
-                    exactNextSafeRoute = null,
-                ),
-        )
-    }
 }
 
 // [VXG RealForever]
