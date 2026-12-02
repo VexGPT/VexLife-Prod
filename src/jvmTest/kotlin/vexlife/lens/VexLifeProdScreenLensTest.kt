@@ -490,10 +490,10 @@ class VexLifeProdScreenLensTest {
         val browser = presence.getValue("presence.vexlife-workspace.browser.app-selection")
         assertEquals("SELECTION", browser.string("kind"))
         assertEquals(VexLifeWorkspaceBlueprint.Browser.ref, browser.string("subjectRef"))
-        assertEquals(VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref, browser.string("defaultRef"))
+        assertEquals(VexLifeWorkspaceBlueprint.BrowserViewport.ref, browser.string("defaultRef"))
         assertEquals(
             setOf(
-                VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref,
+                VexLifeWorkspaceBlueprint.BrowserViewport.ref,
                 VexLifeWorkspaceBlueprint.Archives.ref,
                 VexLifeWorkspaceBlueprint.VexContext.ref,
                 VexLifeWorkspaceBlueprint.BrowserViewport.ref,
@@ -557,7 +557,7 @@ class VexLifeProdScreenLensTest {
         assertEquals(VexLifeWorkspaceBlueprint.AppSelector.ref, select.string("elementRef"))
         assertEquals(
             setOf(
-                VexLifeWorkspaceApp.SourceTemplate.key to VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref,
+                VexLifeWorkspaceApp.SourceTemplate.key to VexLifeWorkspaceBlueprint.BrowserViewport.ref,
                 VexLifeWorkspaceApp.Archives.key to VexLifeWorkspaceBlueprint.Archives.ref,
                 VexLifeWorkspaceApp.VexContext.key to VexLifeWorkspaceBlueprint.VexContext.ref,
                 VexLifeWorkspaceApp.Browser.key to VexLifeWorkspaceBlueprint.BrowserViewport.ref,
