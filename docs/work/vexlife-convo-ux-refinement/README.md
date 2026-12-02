@@ -1389,6 +1389,39 @@ DATE NAVIGATION
 != Memory
 ~~~
 
+#### Same-minute Conversation label collisions — identity stays exact, presentation becomes distinguishable
+
+Human lived acceptance created several fresh Conversations within the same minute. Their fallback labels
+were all minute-precision timestamps, while the directory order came from canonical thread-ref order.
+The machine identity remained exact, but the person could not reliably tell which visually identical row
+was newest.
+
+The correction stays presentation-only:
+
+~~~text
+canonical identity
+= threadRef + channelRef
+!= title
+!= timestamp label
+
+human order
+= formedAt newest first
+-> exact address tie-break only when time is equal/invalid
+
+untitled same-minute collision
+-> keep normal minute label ordinarily
+-> show seconds only for the colliding rows
+~~~
+
+Selection, open-menu residency, Historical Reach, retirement, restart and semantic source retrieval
+continue to use exact canonical Conversation refs. No timestamp/title becomes a source, deletion,
+Memory or continuity key.
+
+The human harness also intentionally used a fixed deterministic streaming clock on Nov 30 while fresh
+Conversation addresses were created at host time on Dec 1. Therefore a floating Nov 30 day label in
+that harness was message-source time, not Product date corruption. Future human overlays should align
+their synthetic message clock with the lived fixture day to avoid that misleading test-only mismatch.
+
 ### L6 pressure questions still owed
 
 The next execution surface must measure the whole lived path, not only DOM count:

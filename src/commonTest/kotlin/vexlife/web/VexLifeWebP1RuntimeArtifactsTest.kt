@@ -2504,7 +2504,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "const title = String(entry?.title ?? '').trim();",
             ) &&
                 javascript.contains(
-                    "return title || conversationTimeLabel(entry);",
+                    "return title || conversationTimeLabel(entry, minuteCollisions);",
                 ),
             "a human title should lead while formed time remains the fallback",
         )
@@ -2583,6 +2583,54 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 bundle.html.contains(
                     "id=\"archives-timeline\" data-vex-aria-label=\"workspace.nav.archives-timeline\" aria-label=\"workspace.nav.archives-timeline\" hidden",
                 ),
+        )
+    }
+
+    @Test
+    fun archivesOrderNewestFirstAndDisambiguateSameMinuteFallbackLabels() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "const conversationPresentationOrder = (entries) =>",
+            ) &&
+                javascript.contains(
+                    "if (leftValid && rightValid && leftTime !== rightTime) return rightTime - leftTime;",
+                ) &&
+                javascript.contains(
+                    "conversationPresentationOrder(navigation?.conversations ?? [])",
+                ) &&
+                javascript.contains(
+                    "conversationPresentationOrder(projection.conversations ?? [])",
+                ),
+            "Conversation directory/select presentation should be newest-first without changing canonical address identity",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationMinuteCollisionCounts = (entries) =>",
+            ) &&
+                javascript.contains(
+                    "options.second = '2-digit';",
+                ) &&
+                javascript.contains(
+                    "conversationOptionLabel(entry, minuteCollisions)",
+                ),
+            "untitled Conversations that collide in the same displayed minute should gain second-level presentation detail",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationAddressKey = (threadRef, channelRef) =>",
+            ) &&
+                javascript.contains(
+                    "option.value = conversationAddressKey(entry.threadRef, entry.channelRef);",
+                ) &&
+                javascript.contains(
+                    "actions.dataset.conversationKey = entryKey;",
+                ),
+            "human ordering/detail must not replace exact thread/channel identity for selection or actions",
         )
     }
 
