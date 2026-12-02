@@ -7,34 +7,22 @@ import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import java.time.DateTimeException
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.text.VexLifeText
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.artifact.VexLifeLocalArtifactReader
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.diagnostics.VexLifeDiagnostics
-import vexlife.logging.VexLogger
-import vexlife.text.VexLifeStrings
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.browser.VexLifeProdFrameHost
 import vexlife.companion.DirectCompanionCancellation
@@ -66,20 +54,9 @@ import vexlife.local.VexLifeProdMacRuntimeHandoff
 import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.local.VexLifeProdRuntimeSessionFactory
 import vexlife.local.VexLifeProdSetupProgress
-import vexlife.localasr.VexLifeLocalAsrComposerOutput
-import vexlife.localasr.VexLifeLocalAsrComposerOutputStore
-import vexlife.localasr.VexLifeLocalAsrModels
-import vexlife.localasr.VexLifeLocalAsrModelsFamily
-import vexlife.localasr.VexLifeLocalAsrProvider
-import vexlife.localasr.VexLifeLocalAsrRuntime
-import vexlife.localasr.VexLifeLocalAsrSelection
-import vexlife.localasr.VexLifeLocalAsrSelectionStore
-import vexlife.localasr.VexLifeLocalAsrSpokenLanguage
-import vexlife.localasr.VexLifeLocalAsrSpokenLanguageStore
 import vexlife.labs.VexLabsNativeTest
 import vexlife.model.VexLifeInferenceCurrentState
 import vexlife.model.VexLifeInferenceSelection
-import vexlife.model.VexLifeInferenceSessionAdmission
 import vexlife.model.VexLifeModelSourceProjection
 import vexlife.model.VexLifeModels
 import vexlife.model.VexLifeModelsFamily
@@ -104,26 +81,18 @@ import vexlife.continuity.VexLifePrivateConversation
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
-import vexlife.context.VexLifeContextProfileFamily
 import vexlife.context.VexLifeContextProfileStore
-import vexlife.memory.VexLifeDailyMemoryDream
-import vexlife.person.VexLifeLanguageFamily
 import vexlife.person.VexLifePersonSettings
 import vexlife.person.VexLifePersonSettingsStore
 import vexlife.memory.VexLifeMemoryContract
 import vexlife.release.VexLifeReleaseIdentity
 import vexlife.release.VexLifeReleaseInboxFamily
 import vexlife.release.VexLifeReleaseUpdates
-import vexlife.memory.VexLifeMemoryFamily
 import vexlife.sources.VexLifeLocalFolderPicker
 import vexlife.sources.VexLifeLocalSourceStore
-import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectStore
-import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceCheckStore
-import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunStore
-import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.capability.VexLifeWorkspaceTextCheck
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeCapabilityBridge
@@ -154,8 +123,8 @@ class VexLifeProdLocalService private constructor(
     private val streamingTurnExecutor: StreamingTurnExecutor?,
     private val partnerTurnExecutor: PartnerTurnExecutor?,
     private val streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor?,
-    private val dreamExecutor: DreamExecutor?,
-    private val visionRuntime: VisionRuntime?,
+    dreamExecutor: VexLifeMemoryDreamServiceExecution?,
+    private val visionRuntime: VexLifeVisionServiceRuntime?,
     private val currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
     private val memoryReader: (Path) -> VexLifeMemoryContract.Context,
     private val memoryProviderSelectionAtCap:
@@ -186,51 +155,93 @@ class VexLifeProdLocalService private constructor(
         ) -> VexLifeReleaseUpdates.ControlResult,
     privateCompletionOverride: VexLifePrivateConversation.Completion? = null,
 ) : AutoCloseable {
-    private data class ActiveTurn(
-        val attempt: VexLifeConversationTurnFamily.Attempt,
-        val cancellation: DirectCompanionCancellation,
-        /**
-         * Presentation-only truth for the one first canonical local Send. This does not mirror
-         * preparation lifetime and is never re-armed by later model/runtime switches.
-         */
-        val initialPromptPreparationTurn: Boolean,
-    )
-
-    private class PartnerServingNotCurrent(
-        val reason: VexLifeInferenceSessionAdmission.HoldReason,
-    ) : IllegalStateException(
-            "Partner serving admission is not current: " +
-                reason.name,
-        )
-
     private val privateConversation = VexLifePrivateConversation(Path.of(startupSetup.productHome))
+
+    private val httpBoundary =
+        VexLifeProdHttpBoundary(
+            sourceSha = sourceSha,
+            port = server.address.port,
+            sourceShaPattern = SourceShaPattern,
+        )
+    private val partnerConnectionServiceRoutes =
+        VexLifePartnerConnectionServiceRoutes(
+            httpBoundary = httpBoundary,
+            liveEffectsEnabled = partnerConnectionLiveEffectsEnabled,
+            composition = partnerInference,
+        )
+
+    private val visionServiceRoutes =
+        VexLifeVisionServiceRoutes(
+            httpBoundary = httpBoundary,
+            runtime = visionRuntime,
+        )
     private val personSettings = VexLifePersonSettingsStore(Path.of(startupSetup.productHome))
+
+
+    private val languageServiceRoutes =
+        VexLifeLanguageServiceRoutes(
+            httpBoundary = httpBoundary,
+            personSettings = personSettings,
+        )
+    private val stringsServiceRoutes =
+        VexLifeStringsServiceRoutes(
+            httpBoundary = httpBoundary,
+            personSettings = personSettings,
+        )
+    private val releaseAlertsServiceRoutes =
+        VexLifeReleaseAlertsServiceRoutes(
+            httpBoundary = httpBoundary,
+            releaseAlertsProjection = releaseAlertsProjection,
+            releaseAlertsControl = releaseAlertsControl,
+        )
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
-    private val localAsrProductHome =
-        Path.of(
-            startupSetup.productHome,
+
+
+    private val contextProfileServiceRoutes =
+        VexLifeContextProfileServiceRoutes(
+            httpBoundary = httpBoundary,
+            contextProfiles = contextProfiles,
+            productFoundationIdentity = ::productFoundationIdentity,
         )
-    private val localAsrSelection =
-        VexLifeLocalAsrSelectionStore(
-            localAsrProductHome,
+    private val foundationalFieldServiceRoutes =
+        VexLifeFoundationalFieldServiceRoutes(
+            httpBoundary = httpBoundary,
         )
-    private val localAsrSpokenLanguage =
-        VexLifeLocalAsrSpokenLanguageStore(
-            localAsrProductHome,
-        )
-    private val localAsrComposerOutput =
-        VexLifeLocalAsrComposerOutputStore(
-            localAsrProductHome,
-        )
-    private val localAsrModels =
-        VexLifeLocalAsrModels(
+    private val memoryServiceRoutes =
+        VexLifeMemoryServiceRoutes(
+            httpBoundary = httpBoundary,
             productHome =
-                localAsrProductHome,
-            selectionStore =
-                localAsrSelection,
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            selectedConversationThreadRef = {
+                selectedConversationAddressOrNull()
+                    ?.threadRef
+            },
+            memoryReader = memoryReader,
         )
-    private val localAsrRuntime =
-        VexLifeLocalAsrRuntime()
+    private val memoryDreamServiceRoutes =
+        VexLifeMemoryDreamServiceRoutes(
+            httpBoundary = httpBoundary,
+            execution = dreamExecutor,
+        )
+    private val localAsrServiceHost =
+        VexLifeLocalAsrServiceHost(
+            Path.of(
+                startupSetup.productHome,
+            ),
+        )
+
+    private val localAsrServiceRoutes =
+        VexLifeLocalAsrServiceRoutes(
+            httpBoundary = httpBoundary,
+            host = localAsrServiceHost,
+            sourceSha = sourceSha,
+            replyLanguage = {
+                personSettings.read()
+                    .replyLanguage
+            },
+        )
 
     private val vexLabs =
         VexLabsNativeTest(
@@ -267,32 +278,8 @@ class VexLifeProdLocalService private constructor(
             },
         )
 
-    private fun localAsrProvider(
-        selection: VexLifeLocalAsrSelection.Value,
-    ): VexLifeLocalAsrProvider =
-        VexLifeLocalAsrProvider.fromHome(
-            productHome = localAsrProductHome,
-            selection = selection,
-            runtime = localAsrRuntime,
-        )
-
-    private val activeTurn =
-        AtomicReference<ActiveTurn?>(
-            null,
-        )
-
     private val conversationExecutionGate =
         VexLifeConversationExecutionGate()
-
-    /**
-     * One-way presentation history only. Prompt Preparation may re-arm for every future local
-     * Session; this bit never re-arms, so a later model switch cannot masquerade as first startup.
-     */
-    private val initialLocalStartPresentationPending =
-        AtomicBoolean(
-            promptPreparation !=
-                null,
-        )
 
     private val localArtifactStore =
         VexLifeLocalArtifactStore(
@@ -301,30 +288,8 @@ class VexLifeProdLocalService private constructor(
             ),
         )
 
-    private fun sentResourceReview(
-        address: VexLifeConversationSelection.Address,
-    ): VexLifeSentResourceReview =
-        VexLifeSentResourceReview(
-            productHome =
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            address =
-                address,
-        )
-
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
-
-    private val conversationRetirementExecution =
-        VexLifeConversationRetirementExecution(
-            productHome =
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            attachmentDraft = attachmentDraft,
-            executionGate = conversationExecutionGate,
-        )
 
     private val localSources =
         VexLifeLocalSourceStore(
@@ -366,10 +331,45 @@ class VexLifeProdLocalService private constructor(
     private val localSourcesMutationLock =
         Any()
 
+
+    private val localSourcesServiceRoutes =
+        VexLifeLocalSourcesServiceRoutes(
+            httpBoundary = httpBoundary,
+            localSources = localSources,
+            localFolderPicker = localFolderPicker,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceEffectsServiceRoutes =
+        VexLifeWorkspaceEffectsServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceEffects = workspaceEffects,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceChecksServiceRoutes =
+        VexLifeWorkspaceChecksServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceChecks = workspaceChecks,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceRunsServiceRoutes =
+        VexLifeWorkspaceRunsServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceRuns = workspaceRuns,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
     private val diagnostics =
         VexLifeDiagnostics(home = Path.of(startupSetup.productHome), sourceSha = sourceSha).also {
             it.startObserving()
         }
+    private val diagnosticsServiceRoutes =
+        VexLifeDiagnosticsServiceRoutes(
+            httpBoundary = httpBoundary,
+            diagnostics = diagnostics,
+        )
 
     /** Settings → Models projects the current serving Session; runtime effects stay outside it. */
     private val models =
@@ -393,6 +393,94 @@ class VexLifeProdLocalService private constructor(
 
     private val inferenceControlLock =
         Any()
+
+    private val conversationServiceHost =
+        VexLifeConversationServiceHost(
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            attachmentDraft = attachmentDraft,
+            executionGate = conversationExecutionGate,
+            promptPreparation = promptPreparation,
+            followUpReadiness = ::followUpReadinessProjection,
+        )
+
+    private val conversationNavigationServiceProjection =
+        VexLifeConversationNavigationServiceProjection(
+            conversationServiceHost,
+        )
+
+    private val conversationServiceRoutes =
+        VexLifeConversationServiceRoutes(
+            httpBoundary = httpBoundary,
+            host = conversationServiceHost,
+            navigationProjection =
+                conversationNavigationServiceProjection,
+            executionGate = conversationExecutionGate,
+            afterNavigationRealized = {
+                runCatching {
+                    promptPreparation
+                        ?.refreshCurrent(
+                            runtime =
+                                currentQualifiedRuntimeEvidence(),
+                            reasonRef =
+                                "CONVERSATION_NAVIGATION",
+                        )
+                }
+            },
+        )
+    private val conversationReadServiceRoutes =
+        VexLifeConversationReadServiceRoutes(
+            httpBoundary = httpBoundary,
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            selectedAddress =
+                conversationServiceHost::selectedAddressOrNull,
+            navigationProjection =
+                conversationNavigationServiceProjection::project,
+        )
+
+    private val conversationTurnResponseProjection =
+        VexLifeConversationTurnResponseProjection(
+            promptContextProjection =
+                VexLifePromptContextServiceProjection::project,
+        )
+
+    private val conversationTurnServiceRoutes =
+        VexLifeConversationTurnServiceRoutes(
+            httpBoundary = httpBoundary,
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            startupSetup = startupSetup,
+            executor = executor,
+            turnExecutor = turnExecutor,
+            streamingTurnExecutor = streamingTurnExecutor,
+            partnerTurnExecutor = partnerTurnExecutor,
+            streamingPartnerTurnExecutor = streamingPartnerTurnExecutor,
+            models = models,
+            partnerInference = partnerInference,
+            currentQualifiedRuntimeEvidence = currentQualifiedRuntimeEvidence,
+            privateConversation = privateConversation,
+            conversationExecutionGate = conversationExecutionGate,
+            conversationServiceHost = conversationServiceHost,
+            attachmentDraft = attachmentDraft,
+            localArtifactStore = localArtifactStore,
+            currentVisualInputEvidenceOrNull =
+                ::currentVisualInputEvidenceOrNull,
+            conversationAttemptIndex = conversationAttemptIndex,
+            conversationAttemptIndexForThread =
+                conversationAttemptIndexForThread,
+            contextProfiles = contextProfiles,
+            productFoundationIdentity = ::productFoundationIdentity,
+            personContext = ::personContext,
+            conversationTurnResponseProjection =
+                conversationTurnResponseProjection,
+        )
 
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
         val composition =
@@ -553,360 +641,6 @@ class VexLifeProdLocalService private constructor(
             sourceAwareModelsProjection()
         }
 
-    private fun partnerConnectionAvailability():
-        VexLifeProdServiceContract.PartnerConnectionAvailabilityProjection =
-        VexLifeProdServiceContract.PartnerConnectionAvailabilityProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.PartnerConnectionAvailabilitySchema,
-            state =
-                if (
-                    partnerConnectionLiveEffectsEnabled
-                ) {
-                    VexLifeProdServiceContract.PartnerConnectionAvailabilityReady
-                } else {
-                    VexLifeProdServiceContract.PartnerConnectionAvailabilityHeldFunding
-                },
-            connectEnabled =
-                partnerConnectionLiveEffectsEnabled,
-            liveProviderTestingFunded =
-                partnerConnectionLiveEffectsEnabled,
-            effectsPerformed = false,
-        )
-
-    private fun handlePartnerConnectionControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        if (
-            !partnerConnectionLiveEffectsEnabled
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "PARTNER_CONNECTION_LIVE_TESTING_HELD",
-                message =
-                    "Partner API connection is built but live provider testing is paused for this phase while funding is unavailable.",
-            )
-            return
-        }
-        val composition =
-            requireNotNull(
-                partnerInference,
-            ) {
-                "Partner connection configuration is unavailable on this service realization"
-            }
-        val controlWire =
-            requireNotNull(
-                exchange.requestHeaders
-                    .getFirst(
-                        VexLifeProdServiceContract.PartnerConnectionControlHeader,
-                    )
-                    ?.trim()
-                    ?.takeIf(
-                        String::isNotEmpty,
-                    ),
-            ) {
-                "Partner connection control requires one control header"
-            }
-        val control =
-            requireNotNull(
-                VexLifeProdServiceContract.PartnerConnectionControl.forWire(
-                    controlWire,
-                ),
-            ) {
-                "Partner connection control is not recognized"
-            }
-        val providerRef =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.PartnerConnectionProviderRefHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-        val workspaceId =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.PartnerConnectionWorkspaceIdHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-
-        val results =
-            try {
-                when (
-                    control
-                ) {
-                    VexLifeProdServiceContract.PartnerConnectionControl.Connect -> {
-                        val provider =
-                            requireNotNull(
-                                providerRef,
-                            ) {
-                                "Partner connect requires one providerRef header"
-                            }
-                        val secret =
-                            readPartnerConnectionSecret(
-                                exchange,
-                            )
-                        try {
-                            listOf(
-                                composition.connect(
-                                    providerRef = provider,
-                                    workspaceId = workspaceId,
-                                    secret = secret,
-                                ),
-                            )
-                        } finally {
-                            secret.fill(
-                                '\u0000',
-                            )
-                        }
-                    }
-
-                    VexLifeProdServiceContract.PartnerConnectionControl.Replace -> {
-                        val provider =
-                            requireNotNull(
-                                providerRef,
-                            ) {
-                                "Partner replace requires one providerRef header"
-                            }
-                        val secret =
-                            readPartnerConnectionSecret(
-                                exchange,
-                            )
-                        try {
-                            listOf(
-                                composition.replace(
-                                    providerRef = provider,
-                                    workspaceId = workspaceId,
-                                    secret = secret,
-                                ),
-                            )
-                        } finally {
-                            secret.fill(
-                                '\u0000',
-                            )
-                        }
-                    }
-
-                    VexLifeProdServiceContract.PartnerConnectionControl.Remove -> {
-                        require(
-                            workspaceId ==
-                                null,
-                        ) {
-                            "Partner remove does not accept an account-scope header"
-                        }
-                        requireEmptyRequestBody(
-                            exchange,
-                        )
-                        listOf(
-                            composition.remove(
-                                requireNotNull(
-                                    providerRef,
-                                ) {
-                                    "Partner remove requires one providerRef header"
-                                },
-                            ),
-                        )
-                    }
-
-                    VexLifeProdServiceContract.PartnerConnectionControl.Recover -> {
-                        require(
-                            providerRef ==
-                                null &&
-                                workspaceId ==
-                                null,
-                        ) {
-                            "Partner recover does not accept provider/account headers"
-                        }
-                        requireEmptyRequestBody(
-                            exchange,
-                        )
-                        composition.recoverConnections()
-                    }
-
-                    VexLifeProdServiceContract.PartnerConnectionControl.UpdateScope -> {
-                        requireEmptyRequestBody(
-                            exchange,
-                        )
-                        listOf(
-                            composition.updateAccountScope(
-                                providerRef =
-                                    requireNotNull(
-                                        providerRef,
-                                    ) {
-                                        "Partner account-scope update requires one providerRef header"
-                                    },
-                                workspaceId = workspaceId,
-                            ),
-                        )
-                    }
-                }
-            } catch (
-                recovery: VexLifePartnerConnectionConfiguration.RecoveryRequiredException,
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "PARTNER_CONNECTION_RECOVERY_REQUIRED",
-                    message =
-                        "Partner connection recovery is required for " +
-                            recovery.providerRef +
-                            " (" +
-                            recovery.transitionKind.name +
-                            ").",
-                )
-                return
-            }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.PartnerConnectionControlResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.PartnerConnectionControlSchema,
-                    control = control.wire,
-                    results =
-                        results.map {
-                            result ->
-                            VexLifeProdServiceContract.PartnerConnectionControlResult(
-                                providerRef = result.providerRef,
-                                state = result.state.name,
-                                credentialRef = result.credentialRef,
-                                recoveryPerformed = result.recoveryPerformed,
-                            )
-                        },
-                    effectsPerformed =
-                        results.isNotEmpty(),
-                ),
-        )
-    }
-
-    private fun readPartnerConnectionSecret(
-        exchange: HttpExchange,
-    ): CharArray {
-        requireContentType(
-            exchange,
-            "application/octet-stream",
-        )
-        val bytes =
-            requestBytes(
-                exchange,
-                vexlife.partner.VexLifePartnerCredentialCustody.MaximumSecretBytes,
-            )
-        require(
-            bytes.isNotEmpty(),
-        ) {
-            "Partner credential secret must not be empty"
-        }
-
-        return try {
-            val decoder =
-                StandardCharsets.UTF_8
-                    .newDecoder()
-                    .onMalformedInput(
-                        java.nio.charset.CodingErrorAction.REPORT,
-                    )
-                    .onUnmappableCharacter(
-                        java.nio.charset.CodingErrorAction.REPORT,
-                    )
-            val buffer =
-                decoder.decode(
-                    java.nio.ByteBuffer.wrap(
-                        bytes,
-                    ),
-                )
-            val secret =
-                CharArray(
-                    buffer.remaining(),
-                )
-            buffer.get(
-                secret,
-            )
-            for (
-                index in
-                0 until
-                    buffer.limit()
-            ) {
-                buffer.put(
-                    index,
-                    '\u0000',
-                )
-            }
-            secret
-        } finally {
-            bytes.fill(
-                0,
-            )
-        }
-    }
-
-    private fun requireEmptyRequestBody(
-        exchange: HttpExchange,
-    ) {
-        require(
-            requestBytes(
-                exchange,
-                0,
-            )
-                .isEmpty(),
-        ) {
-            "Partner connection control does not accept a request body"
-        }
-    }
-
-    private fun currentPartnerTextTurnOrNull(): DirectCompanionTurn.PartnerTextTurn? {
-        val serving =
-            models.partnerServing()
-                ?: return null
-        val composition =
-            requireNotNull(
-                partnerInference,
-            ) {
-                "Partner serving truth requires one current Partner service realization"
-            }
-        val snapshot =
-            composition.observe(
-                local = models.projection(),
-                stagedTarget = models.stagedInferenceTarget(),
-                partnerServing = serving,
-                localRuntimeEvidence =
-                    runCatching {
-                        currentQualifiedRuntimeEvidence()
-                    }
-                        .getOrNull(),
-            )
-
-        if (
-            snapshot.admission.standing !=
-            VexLifeInferenceSessionAdmission.Standing.QUALIFIED
-        ) {
-            throw PartnerServingNotCurrent(
-                requireNotNull(
-                    snapshot.admission.holdReason,
-                ),
-            )
-        }
-        require(
-            snapshot.admission.qualified
-                ?.coordinate ==
-                serving.coordinate,
-        ) {
-            "Partner serving admission does not bind Models-owned serving truth"
-        }
-
-        return composition.partnerTextTurn(
-            snapshot,
-        )
-    }
-
     private val privateCompletion =
         privateCompletionOverride
             ?: VexLifePrivateConversation.Completion { messages ->
@@ -917,6 +651,21 @@ class VexLifeProdLocalService private constructor(
                     )
                     .let { it.content to it.sealedHumanReasoning }
             }
+
+
+    private val privateServiceRoutes =
+        VexLifePrivateServiceRoutes(
+            httpBoundary = httpBoundary,
+            privateConversation = privateConversation,
+            modelSwitchInProgress = models::switchInProgress,
+            modelSwitchHeld = models::switchHeld,
+            productHome = Path.of(startupSetup.productHome),
+            memoryReader = memoryReader,
+            replyLanguage = {
+                personSettings.read().replyLanguage
+            },
+            completion = privateCompletion,
+        )
 
     companion object {
         /**
@@ -930,32 +679,11 @@ class VexLifeProdLocalService private constructor(
         private const val PartnerConnectionLiveEffectsEnabledForThisRelease =
             false
 
-        private const val MaxRequestBytes =
-            256 * 1024
-
-        // ~2.5 minutes of 48 kHz mono 16-bit PCM WAV; raw audio remains request-scoped in memory.
-        private const val MaxLocalAsrRequestBytes =
-            16 * 1024 * 1024
-
-        private const val ConversationRetirementAwaitSeconds =
-            120L
-
         private val SourceShaPattern =
             Regex(
                 "[0-9a-f]{40,64}",
             )
 
-        private val JsonCodec =
-            Json {
-                encodeDefaults = true
-                explicitNulls = true
-                ignoreUnknownKeys = false
-                isLenient = false
-                allowSpecialFloatingPointValues = false
-                allowStructuredMapKeys = false
-            }
-
-        private const val PrivateIntervalProjectionLimit = 50
         private const val PrivateGapRecentDays = 14L
 
         private val ProductMemoryReader: (Path) -> VexLifeMemoryContract.Context = {
@@ -1029,119 +757,6 @@ class VexLifeProdLocalService private constructor(
                     )
             }
 
-        private val ProductDreamExecutor =
-            object : DreamExecutor {
-                override fun observe(
-                    setup: VexLifeProdRuntimeSession.Foundation,
-                ): VexLifeProdServiceContract.MemoryDreamProjection =
-                    Path.of(
-                        setup.productHome,
-                    )
-                        .let {
-                            productHome ->
-                            VexLifeCurrentMemoryReader
-                                .readDreamSourceFrontier(
-                                    productHome = productHome,
-                                    threadRef =
-                                        selectedConversationThreadRef(
-                                            productHome,
-                                        ),
-                                )
-                        }
-                        .let(
-                            ::memoryDreamProjection,
-                        )
-
-                override fun perform(
-                    setup: VexLifeProdRuntimeSession.Foundation,
-                    request: VexLifeProdServiceContract.MemoryDreamRunRequest,
-                ): VexLifeDailyMemoryDream.Result {
-                    val observedAt =
-                        try {
-                            Instant.parse(
-                                request.observedAt,
-                            )
-                        } catch (
-                            _: DateTimeException,
-                        ) {
-                            throw IllegalArgumentException(
-                                "memory Dream observedAt must be one ISO-8601 instant",
-                            )
-                        }
-                    try {
-                        LocalDate.parse(
-                            request.calendarDateRef,
-                        )
-                        ZoneId.of(
-                            request.timeZoneRef,
-                        )
-                    } catch (
-                        _: DateTimeException,
-                    ) {
-                        throw IllegalArgumentException(
-                            "memory Dream calendarDateRef/timeZoneRef is invalid",
-                        )
-                    }
-
-                    val productHome =
-                        Path.of(
-                            setup.productHome,
-                        )
-                    return VexLifeDailyMemoryDream.commit(
-                        productHome =
-                            productHome,
-                        invocation =
-                            VexLifeDailyMemoryDream.Invocation(
-                                instanceRef =
-                                    "instance.vexlife-prod.memory-dream." +
-                                        ProcessHandle.current()
-                                            .pid(),
-                                restInvocationAuthorityRef = request.restInvocationAuthorityRef,
-                                dayRef = request.dayRef,
-                                dayIndex = request.dayIndex,
-                                calendarDateRef = request.calendarDateRef,
-                                timeZoneRef = request.timeZoneRef,
-                                observedAt = observedAt,
-                                expectedConversationHeadSha256 = request.expectedConversationHeadSha256,
-                                expectedScoreHeadSha256 = request.expectedScoreHeadSha256,
-                                expectedDailyDreamHeadSha256 = request.expectedDailyDreamHeadSha256,
-                            ),
-                        threadRef =
-                            selectedConversationThreadRef(
-                                productHome,
-                            ),
-                    )
-                }
-            }
-
-        private fun memoryDreamProjection(
-            frontier: VexLifeCurrentMemoryReader.DreamSourceFrontier,
-        ): VexLifeProdServiceContract.MemoryDreamProjection {
-            val prior = frontier.priorDaily
-            return VexLifeProdServiceContract.MemoryDreamProjection(
-                schemaVersion = VexLifeProdServiceContract.MemoryDreamProjectionSchema,
-                state =
-                    if (frontier.scoreSourceConversationHeadSha256 == frontier.conversationHeadSha256) {
-                        "SOURCE_FRONTIER_READY"
-                    } else {
-                        "SCORE_NOT_CAUGHT_UP"
-                    },
-                sourceConversationHeadSha256 = frontier.conversationHeadSha256,
-                sourceScoreHeadSha256 = frontier.scoreHeadSha256,
-                scoreSourceConversationHeadSha256 = frontier.scoreSourceConversationHeadSha256,
-                sourceSemanticAuthorityHeadSha256 = frontier.semanticAuthorityHeadSha256,
-                currentDailyDreamHeadSha256 = prior?.dailyDreamHeadSha256,
-                currentDailyStratumSha256 = prior?.dailyStratumSha256,
-                currentDayRef = prior?.dayRef,
-                currentDayIndex = prior?.dayIndex,
-                nextDayIndex = prior?.dayIndex?.plus(1) ?: 0L,
-                activeStatementCount = frontier.activeStatementBindings.size,
-                heldStatementCount = frontier.heldStatementBindings.size,
-                openLoopCount = frontier.openLoopBindings.size,
-                effectsPerformed = false,
-            )
-        }
-
         /**
          * Ordinary product entry consumes the already-qualified Session at the fixed source-owned
          * loopback coordinate. Each new Send re-observes runtime currentness through the Session;
@@ -1164,7 +779,7 @@ class VexLifeProdLocalService private constructor(
                                 ),
                             )
                         object :
-                            VisionRuntime {
+                            VexLifeVisionServiceRuntime {
                             override fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse =
                                 runtime.project()
 
@@ -1237,6 +852,15 @@ class VexLifeProdLocalService private constructor(
             val currentMemoryHotPath =
                 VexLifeCurrentMemoryHotPath(
                     serviceProductHome,
+                )
+            val memoryDreamExecution =
+                VexLifeMemoryDreamProductExecution(
+                    productHome = serviceProductHome,
+                    selectedConversationThreadRef = {
+                        selectedConversationThreadRef(
+                            serviceProductHome,
+                        )
+                    },
                 )
             val memoryHotPaths =
                 ConcurrentHashMap<String, VexLifeCurrentMemoryHotPath>()
@@ -1752,7 +1376,7 @@ class VexLifeProdLocalService private constructor(
                             )
                         }
                     },
-                dreamExecutor = ProductDreamExecutor,
+                dreamExecutor = memoryDreamExecution,
                 memoryReader = {
                     currentMemoryHotPath.readContext()
                 },
@@ -1874,9 +1498,9 @@ class VexLifeProdLocalService private constructor(
                 null,
             streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor? =
                 null,
-            dreamExecutor: DreamExecutor? =
+            dreamExecutor: VexLifeMemoryDreamServiceExecution? =
                 null,
-            visionRuntime: VisionRuntime? =
+            visionRuntime: VexLifeVisionServiceRuntime? =
                 null,
             currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)? =
                 null,
@@ -1992,8 +1616,8 @@ class VexLifeProdLocalService private constructor(
             streamingTurnExecutor: StreamingTurnExecutor?,
             partnerTurnExecutor: PartnerTurnExecutor? = null,
             streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor? = null,
-            dreamExecutor: DreamExecutor?,
-            visionRuntime: VisionRuntime?,
+            dreamExecutor: VexLifeMemoryDreamServiceExecution?,
+            visionRuntime: VexLifeVisionServiceRuntime?,
             currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
             memoryReader: (Path) -> VexLifeMemoryContract.Context = ProductMemoryReader,
             memoryProviderSelectionAtCap:
@@ -2274,30 +1898,6 @@ class VexLifeProdLocalService private constructor(
         ): DirectCompanionTurn.Result
     }
 
-    internal interface DreamExecutor {
-        fun observe(
-            setup: VexLifeProdRuntimeSession.Foundation,
-        ): VexLifeProdServiceContract.MemoryDreamProjection
-
-        fun perform(
-            setup: VexLifeProdRuntimeSession.Foundation,
-            request: VexLifeProdServiceContract.MemoryDreamRunRequest,
-        ): VexLifeDailyMemoryDream.Result
-    }
-
-    internal interface VisionRuntime :
-        AutoCloseable {
-        fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-
-        fun engage(
-            requestRef: String,
-        ): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-
-        fun stop(
-            requestRef: String,
-        ): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-    }
-
     val origin: String
         get() =
             "http://" +
@@ -2321,8 +1921,8 @@ class VexLifeProdLocalService private constructor(
         runCatching { vexLabs.close() }
         runCatching { diagnostics.close() }
         runCatching { models.close() }
-        runCatching { localAsrModels.close() }
-        runCatching { localAsrRuntime.close() }
+        runCatching { localAsrServiceHost.closeModels() }
+        runCatching { localAsrServiceHost.closeRuntime() }
         var visionCloseFailure: Throwable? =
             null
         var semanticRuntimeCloseFailure: Throwable? =
@@ -2418,11 +2018,11 @@ class VexLifeProdLocalService private constructor(
     ) {
         try {
             if (
-                !requestHostAdmitted(
+                !httpBoundary.requestHostAdmitted(
                     exchange,
                 )
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 421,
                     code = "HOST_NOT_ADMITTED",
@@ -2432,11 +2032,11 @@ class VexLifeProdLocalService private constructor(
             }
 
             if (
-                !browserEffectRequestAdmitted(
+                !httpBoundary.browserEffectRequestAdmitted(
                     exchange,
                 )
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 403,
                     code = "CROSS_ORIGIN_EFFECT_NOT_ADMITTED",
@@ -2446,14 +2046,14 @@ class VexLifeProdLocalService private constructor(
             }
 
             val stalePresentationDetail =
-                browserPresentationCurrentnessFailure(
+                httpBoundary.browserPresentationCurrentnessFailure(
                     exchange,
                 )
             if (
                 stalePresentationDetail !=
                 null
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 409,
                     code = VexLifeProdServiceContract.StalePresentationCode,
@@ -2466,7 +2066,7 @@ class VexLifeProdLocalService private constructor(
                 exchange.requestURI.rawQuery !=
                 null
             ) {
-                respondError(
+                httpBoundary.respondError(
                     exchange = exchange,
                     status = 400,
                     code = "QUERY_NOT_ADMITTED",
@@ -2517,86 +2117,86 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationTurnPath ->
-                    handleConversationTurn(
+                    conversationTurnServiceRoutes.handleConversationTurn(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationPath ->
-                    handleConversation(
+                    conversationReadServiceRoutes.handleConversation(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationWindowPath ->
-                    handleConversationWindow(
+                    conversationReadServiceRoutes.handleConversationWindow(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationNavigationPath ->
-                    handleConversationNavigation(
+                    conversationServiceRoutes.handleNavigation(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationNavigationControlPath ->
-                    handleConversationNavigationControl(
+                    conversationServiceRoutes.handleNavigationControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationTitleControlPath ->
-                    handleConversationTitleControl(
+                    conversationServiceRoutes.handleTitleControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationRetirementControlPath ->
-                    handleConversationRetirementControl(
+                    conversationServiceRoutes.handleRetirementControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationHistoricalReachControlPath ->
-                    handleConversationHistoricalReachControl(
+                    conversationServiceRoutes.handleHistoricalReachControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationResourceMetadataPath ->
-                    handleConversationResourceMetadata(
+                    conversationReadServiceRoutes.handleResourceMetadata(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationResourceContentPath ->
-                    handleConversationResourceContent(
+                    conversationReadServiceRoutes.handleResourceContent(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ContextPath ->
-                    handleContext(
+                    conversationReadServiceRoutes.handleContext(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ContextProfilesPath ->
-                    handleContextProfiles(
+                    contextProfileServiceRoutes.handleContextProfiles(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ContextProfilesControlPath ->
-                    handleContextProfileControl(
+                    contextProfileServiceRoutes.handleContextProfileControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ContextProfileHomeRevealPath ->
-                    handleContextProfileHomeReveal(
+                    contextProfileServiceRoutes.handleContextProfileHomeReveal(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ContextProfileExportPath ->
-                    handleContextProfileExport(
+                    contextProfileServiceRoutes.handleContextProfileExport(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VexLabsPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "GET",
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2605,19 +2205,19 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.VexLabsControlPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "POST",
                     )
-                    requireJson(
+                    httpBoundary.requireJson(
                         exchange,
                     )
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
                             vexLabs.control(
-                                decodeRequest(
+                                httpBoundary.decodeRequest(
                                     exchange,
                                 ),
                             ),
@@ -2625,20 +2225,20 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.VexLabsSendPath -> {
-                    requireMethod(
+                    httpBoundary.requireMethod(
                         exchange,
                         "POST",
                     )
-                    requireJson(
+                    httpBoundary.requireJson(
                         exchange,
                     )
                     try {
-                        respondJson(
+                        httpBoundary.respondJson(
                             exchange = exchange,
                             status = 200,
                             value =
                                 vexLabs.send(
-                                    decodeRequest(
+                                    httpBoundary.decodeRequest(
                                         exchange,
                                     ),
                                 ),
@@ -2646,7 +2246,7 @@ class VexLifeProdLocalService private constructor(
                     } catch (
                         unavailable: DirectCompanionConnection.ConnectionException,
                     ) {
-                        respondError(
+                        httpBoundary.respondError(
                             exchange,
                             503,
                             "VEX_LABS_MODEL_UNAVAILABLE",
@@ -2655,77 +2255,76 @@ class VexLifeProdLocalService private constructor(
                     }
                 }
 
-                VexLifeProdServiceContract.MemoryPath -> handleMemory(exchange)
-
-                VexLifeProdServiceContract.ReleaseAlertsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.ReleaseAlertsProjection(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.ReleaseAlertsProjectionSchema,
-                                display = releaseAlertsProjection(),
-                                effectsPerformed = false,
-                            ),
-                    )
-                }
-
-                VexLifeProdServiceContract.ReleaseAlertsControlPath ->
-                    handleReleaseAlertsControl(
+                VexLifeProdServiceContract.MemoryPath ->
+                    memoryServiceRoutes.handleMemory(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.FoundationalFieldPath -> handleFoundationalField(exchange)
+                VexLifeProdServiceContract.ReleaseAlertsPath ->
+                    releaseAlertsServiceRoutes.handleReleaseAlerts(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.SettingsPath -> handleSettings(exchange)
+                VexLifeProdServiceContract.ReleaseAlertsControlPath ->
+                    releaseAlertsServiceRoutes.handleReleaseAlertsControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.FoundationalFieldPath ->
+                    foundationalFieldServiceRoutes.handleFoundationalField(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.SettingsPath -> languageServiceRoutes.handleSettings(exchange)
 
                 VexLifeProdServiceContract.LocalAsrPath ->
-                    handleLocalAsr(
+                    localAsrServiceRoutes.handleLocalAsr(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrSpokenLanguagePath ->
-                    handleLocalAsrSpokenLanguage(
+                    localAsrServiceRoutes.handleSpokenLanguage(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrComposerOutputPath ->
-                    handleLocalAsrComposerOutput(
+                    localAsrServiceRoutes.handleComposerOutput(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrModelControlPath ->
-                    handleLocalAsrModelControl(
+                    localAsrServiceRoutes.handleModelControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrPreparePath ->
-                    handleLocalAsrPrepare(
+                    localAsrServiceRoutes.handlePrepare(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrTranscribePath ->
-                    handleLocalAsrTranscribe(
+                    localAsrServiceRoutes.handleTranscribe(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.DiagnosticsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(exchange = exchange, status = 200, value = diagnostics.projection())
-                }
+                VexLifeProdServiceContract.DiagnosticsPath ->
+                    diagnosticsServiceRoutes.handleDiagnostics(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.DiagnosticsControlPath -> handleDiagnosticsControl(exchange)
+                VexLifeProdServiceContract.DiagnosticsControlPath ->
+                    diagnosticsServiceRoutes.handleDiagnosticsControl(
+                        exchange,
+                    )
 
                 VexLifeProdServiceContract.ModelsPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(exchange = exchange, status = 200, value = models.projection())
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.projection())
                 }
 
                 VexLifeProdServiceContract.ModelsSourcesPath -> {
-                    requireMethod(exchange, "GET")
-                    respondJson(
+                    httpBoundary.requireMethod(exchange, "GET")
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2734,16 +2333,16 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.ModelsSourcesControlPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelControlRequest>(exchange)
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelControlRequest>(exchange)
                     require(
                         request.promptCacheEntries ==
                             null,
                     ) {
                         "source-aware Models control does not own Local runtime configuration"
                     }
-                    respondJson(
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2754,28 +2353,21 @@ class VexLifeProdLocalService private constructor(
                     )
                 }
 
-                VexLifeProdServiceContract.PartnerConnectionsPath -> {
-                    requireMethod(
+                VexLifeProdServiceContract.PartnerConnectionsPath ->
+                    partnerConnectionServiceRoutes.handleAvailability(
                         exchange,
-                        "GET",
                     )
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value = partnerConnectionAvailability(),
-                    )
-                }
 
                 VexLifeProdServiceContract.PartnerConnectionsControlPath ->
-                    handlePartnerConnectionControl(
+                    partnerConnectionServiceRoutes.handleControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ModelsControlPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelControlRequest>(exchange)
-                    respondJson(
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelControlRequest>(exchange)
+                    httpBoundary.respondJson(
                         exchange = exchange,
                         status = 200,
                         value =
@@ -2788,142 +2380,150 @@ class VexLifeProdLocalService private constructor(
                 }
 
                 VexLifeProdServiceContract.ModelsImportCheckPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelImportCheckRequest>(exchange)
-                    respondJson(exchange = exchange, status = 200, value = models.checkImport(request.sourceUrl))
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelImportCheckRequest>(exchange)
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.checkImport(request.sourceUrl))
                 }
 
                 VexLifeProdServiceContract.ModelsImportAddPath -> {
-                    requireMethod(exchange, "POST")
-                    requireJson(exchange)
-                    val request = decodeRequest<ModelImportAddRequest>(exchange)
-                    respondJson(exchange = exchange, status = 200, value = models.addCheckedImport(request.importRef))
+                    httpBoundary.requireMethod(exchange, "POST")
+                    httpBoundary.requireJson(exchange)
+                    val request = httpBoundary.decodeRequest<ModelImportAddRequest>(exchange)
+                    httpBoundary.respondJson(exchange = exchange, status = 200, value = models.addCheckedImport(request.importRef))
                 }
 
-                VexLifeProdServiceContract.DiagnosticsExportPath -> handleDiagnosticsExport(exchange)
-
-                VexLifeProdServiceContract.ChronologyPath -> handlePresentationFact(exchange)
-
-                VexLifeProdServiceContract.WorkspaceStringsPath -> handleStrings(exchange, scope = "workspace")
-
-                VexLifeProdServiceContract.ReleaseAlertsStringsPath ->
-                    handleStrings(
+                VexLifeProdServiceContract.DiagnosticsExportPath ->
+                    diagnosticsServiceRoutes.handleDiagnosticsExport(
                         exchange,
-                        scope = "release-alerts",
                     )
 
-                VexLifeProdServiceContract.PrivatePath -> handlePrivate(exchange)
+                VexLifeProdServiceContract.ChronologyPath ->
+                    diagnosticsServiceRoutes.handlePresentationFact(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.PrivateControlPath -> handlePrivateControl(exchange)
+                VexLifeProdServiceContract.WorkspaceStringsPath ->
+                    stringsServiceRoutes.handleWorkspaceStrings(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.PrivateSendPath -> handlePrivateSend(exchange)
+                VexLifeProdServiceContract.ReleaseAlertsStringsPath ->
+                    stringsServiceRoutes.handleReleaseAlertsStrings(
+                        exchange,
+                    )
 
-                VexLifeProdServiceContract.PrivateNoteProposePath -> handlePrivateNotePropose(exchange)
+                VexLifeProdServiceContract.PrivatePath -> privateServiceRoutes.handlePrivate(exchange)
 
-                VexLifeProdServiceContract.PrivateNoteKeepPath -> handlePrivateNoteKeep(exchange)
+                VexLifeProdServiceContract.PrivateControlPath -> privateServiceRoutes.handlePrivateControl(exchange)
 
-                VexLifeProdServiceContract.PrivateNoteDeclinePath -> handlePrivateNoteDecline(exchange)
+                VexLifeProdServiceContract.PrivateSendPath -> privateServiceRoutes.handlePrivateSend(exchange)
+
+                VexLifeProdServiceContract.PrivateNoteProposePath -> privateServiceRoutes.handlePrivateNotePropose(exchange)
+
+                VexLifeProdServiceContract.PrivateNoteKeepPath -> privateServiceRoutes.handlePrivateNoteKeep(exchange)
+
+                VexLifeProdServiceContract.PrivateNoteDeclinePath -> privateServiceRoutes.handlePrivateNoteDecline(exchange)
 
                 VexLifeProdServiceContract.MemoryDreamPath ->
-                    handleMemoryDream(
+                    memoryDreamServiceRoutes.handleMemoryDream(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionPath ->
-                    handleVision(
+                    visionServiceRoutes.handleVision(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionScopePath ->
-                    handleVisionScope(
+                    visionServiceRoutes.handleVisionScope(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.VisionControlPath -> handleVisionControl(exchange)
+                VexLifeProdServiceContract.VisionControlPath -> visionServiceRoutes.handleVisionControl(exchange)
 
                 VexLifeProdServiceContract.VisionScopeEngagePath ->
-                    handleVisionScopeEngage(
+                    visionServiceRoutes.handleVisionScopeEngage(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionScopeStopPath ->
-                    handleVisionScopeStop(
+                    visionServiceRoutes.handleVisionScopeStop(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionLookNowPath ->
-                    handleVisionLookNow(
+                    visionServiceRoutes.handleVisionLookNow(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationCancelPath ->
-                    handleConversationCancel(
+                    conversationTurnServiceRoutes.handleConversationCancel(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.AttachmentDraftPath ->
-                    handleAttachmentDraft(
+                    attachmentDraftServiceRoutes.handleAttachmentDraft(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.AttachmentStagePath ->
-                    handleAttachmentStage(
+                    attachmentDraftServiceRoutes.handleAttachmentStage(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.AttachmentControlPath ->
-                    handleAttachmentControl(
+                    attachmentDraftServiceRoutes.handleAttachmentControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalSourcesPath ->
-                    handleLocalSources(
+                    localSourcesServiceRoutes.handleLocalSources(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalSourcesControlPath ->
-                    handleLocalSourcesControl(
+                    localSourcesServiceRoutes.handleLocalSourcesControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceEffectsPath ->
-                    handleWorkspaceEffects(
+                    workspaceEffectsServiceRoutes.handleWorkspaceEffects(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceEffectsControlPath ->
-                    handleWorkspaceEffectsControl(
+                    workspaceEffectsServiceRoutes.handleWorkspaceEffectsControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceChecksPath ->
-                    handleWorkspaceChecks(
+                    workspaceChecksServiceRoutes.handleWorkspaceChecks(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceChecksControlPath ->
-                    handleWorkspaceChecksControl(
+                    workspaceChecksServiceRoutes.handleWorkspaceChecksControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceRunsPath ->
-                    handleWorkspaceRuns(
+                    workspaceRunsServiceRoutes.handleWorkspaceRuns(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceRunsControlPath ->
-                    handleWorkspaceRunsControl(
+                    workspaceRunsServiceRoutes.handleWorkspaceRunsControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationSendPath ->
-                    handleSend(
+                    conversationTurnServiceRoutes.handleSend(
                         exchange,
                     )
 
                 else ->
-                    respondError(
+                    httpBoundary.respondError(
                         exchange = exchange,
                         status = 404,
                         code = "ROUTE_NOT_FOUND",
@@ -2933,7 +2533,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
-            respondJson(
+            httpBoundary.respondJson(
                 exchange = exchange,
                 status = 409,
                 value =
@@ -2946,9 +2546,9 @@ class VexLifeProdLocalService private constructor(
                     ),
             )
         } catch (
-            error: RequestJsonInvalid,
+            error: VexLifeProdHttpBoundary.RequestJsonInvalid,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 400,
                 code = "REQUEST_JSON_INVALID",
@@ -2957,7 +2557,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: SerializationException,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 500,
                 code = "PRODUCT_CONTRACT_SERIALIZATION_FAILED",
@@ -2966,7 +2566,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             error: IllegalArgumentException,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 400,
                 code = "REQUEST_NOT_ADMITTED",
@@ -2976,7 +2576,7 @@ class VexLifeProdLocalService private constructor(
         } catch (
             _: Throwable,
         ) {
-            respondError(
+            httpBoundary.respondError(
                 exchange = exchange,
                 status = 500,
                 code = "SERVICE_FAILURE",
@@ -2990,7 +2590,7 @@ class VexLifeProdLocalService private constructor(
     private fun handleSourceCurrentness(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -3017,7 +2617,7 @@ class VexLifeProdLocalService private constructor(
                         ?.conversationHeadSha256
                 }
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3044,12 +2644,12 @@ class VexLifeProdLocalService private constructor(
     private fun handleCurrentState(
         exchange: HttpExchange,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
 
-        respondJson(
+        httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
             value =
@@ -3067,7 +2667,7 @@ class VexLifeProdLocalService private constructor(
         artifactPath: String,
         contentType: String,
     ) {
-        requireMethod(
+        httpBoundary.requireMethod(
             exchange,
             "GET",
         )
@@ -3099,318 +2699,12 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun handleReleaseAlertsControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.ReleaseAlertsControlRequest>(exchange)
-        val result =
-            releaseAlertsControl(
-                request.controlRef,
-                request.release,
-            )
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ReleaseAlertsControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ReleaseAlertsControlResultSchema,
-                    controlRef = request.controlRef,
-                    outcome =
-                        when (
-                            result.outcome
-                        ) {
-                            VexLifeReleaseUpdates.ControlOutcome.Realized ->
-                                VexLifeProdServiceContract.ReleaseAlertsControlRealized
-
-                            VexLifeReleaseUpdates.ControlOutcome.NotLawfulNow ->
-                                VexLifeProdServiceContract.ReleaseAlertsControlNotLawfulNow
-                        },
-                    releaseAlerts =
-                        VexLifeProdServiceContract.ReleaseAlertsProjection(
-                            schemaVersion =
-                                VexLifeProdServiceContract.ReleaseAlertsProjectionSchema,
-                            display = result.display,
-                            effectsPerformed = false,
-                        ),
-                    pageToOpenOrNull =
-                        result.pageToOpenOrNull
-                            ?.value,
-                ),
-        )
-    }
-
-    private fun handleVision(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeVision())
-    }
-
-    /**
-     * Fresh no-effect Vision observation: Product route reachability + the runtime's content-absent
-     * selected-scope PROJECT, reconciled by [VexLifeVisionFamily.observe]. A PROJECT that fails or
-     * cannot be read becomes a held State, never a guessed one.
-     */
-    private fun observedVisionState(): VexLifeVisionFamily.State {
-        val runtime = visionRuntime
-        val projected = runtime?.let { runCatching { it.project() }.getOrNull() }
-        return VexLifeVisionFamily.observe(
-            routeReachable = runtime != null,
-            runtimeReadable = projected?.ok == true,
-            scopeState = VexLifeVisionFamily.ScopeState.fromWire(projected?.projectionOrNull?.state),
-        )
-    }
-
-    private fun observeVision(): VexLifeProdServiceContract.VisionProjection {
-        val state = observedVisionState()
-        return VexLifeProdServiceContract.VisionProjection(
-            schemaVersion = VexLifeProdServiceContract.VisionProjectionSchema,
-            state = state.stateRef,
-            routeReachable = visionRuntime != null,
-            display = VexLifeVisionFamily.displayStateFor(state),
-            effectsPerformed = false,
-        )
-    }
-
-    /**
-     * Same activation shape as Product entry: re-observe, let the Family decide whether the Control
-     * is lawful now, realize at most one runtime command, observe again.
-     */
-    private fun handleVisionControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request =
-            decodeRequest<VexLifeProdServiceContract.VisionControlRequest>(exchange)
-        val control = requireNotNull(VexLifeVisionFamily.controlForRef(request.controlRef))
-        val runtime = visionRuntime
-        val act = VexLifeVisionFamily.resolve(currentState = observedVisionState(), control = control)
-
-        fun result(outcome: String, errorCode: String? = null) =
-            VexLifeProdServiceContract.VisionControlResult(
-                schemaVersion = VexLifeProdServiceContract.VisionControlResultSchema,
-                requestRef = request.requestRef,
-                controlRef = control.controlRef,
-                outcome = outcome,
-                runtimeErrorCodeOrNull = errorCode,
-                vision = observeVision(),
-            )
-
-        if (act == null || runtime == null) {
-            respondJson(
-                exchange = exchange,
-                status = 409,
-                value = result(VexLifeProdServiceContract.VisionControlNotLawfulNow),
-            )
-            return
-        }
-        val response =
-            when (act.effect) {
-                VexLifeVisionFamily.Effect.EngageScope -> runtime.engage(request.requestRef)
-                VexLifeVisionFamily.Effect.StopScope -> runtime.stop(request.requestRef)
-                null -> null
-            }
-        check(response == null || response.commandRef == request.requestRef) {
-            "Vision runtime result does not match the exact Product request"
-        }
-        if (response != null && !response.ok) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    result(
-                        VexLifeProdServiceContract.VisionControlRuntimeRefused,
-                        requireNotNull(response.errorCodeOrNull),
-                    ),
-            )
-            return
-        }
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result(VexLifeProdServiceContract.VisionControlRealized),
-        )
-    }
-
-    private fun handleVisionScope(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                currentVisionRuntime.project(),
-        )
-    }
-
-    private fun handleVisionScopeEngage(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        val request =
-            decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
-        val result =
-            currentVisionRuntime.engage(
-                request.requestRef,
-            )
-
-        check(
-            result.commandRef ==
-                request.requestRef &&
-                result.commandType ==
-                "ENGAGE",
-        ) {
-            "Vision ENGAGE result does not match the exact Product request"
-        }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result,
-        )
-    }
-
-    private fun handleVisionScopeStop(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        val request =
-            decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
-        val result =
-            currentVisionRuntime.stop(
-                request.requestRef,
-            )
-
-        check(
-            result.commandRef ==
-                request.requestRef &&
-                result.commandType ==
-                "STOP",
-        ) {
-            "Vision STOP result does not match the exact Product request"
-        }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result,
-        )
-    }
-
-    private fun handleVisionLookNow(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-
-        decodeRequest<VexLifeProdServiceContract.VisionLookNowRequest>(exchange)
-
-        respondError(
-            exchange = exchange,
-            status = 409,
-            code = "VISION_LOOK_NOT_YET_ADMITTED_FROM_PERSISTENT_SCOPE",
-            message = "VexLife Vision LOOK remains held until the persistent-scope LOOK executor is accepted",
-        )
-    }
-
     private fun conversationTurnState():
-        VexLifeConversationTurnFamily.State {
-        val active =
-            activeTurn.get()
-        return VexLifeConversationTurnFamily.observe(
-            activeAttemptRef =
-                active
-                    ?.attempt
-                    ?.ref,
-            cancellationRequested =
-                active
-                    ?.cancellation
-                    ?.cancellationRequested
-                    ?: false,
-        )
-    }
+        VexLifeConversationTurnFamily.State =
+        conversationServiceHost.turnHost.state()
 
     private fun followUpReadinessProjection(
-        active: ActiveTurn?,
+        active: Boolean,
     ): VexLifeProdServiceContract.FollowUpReadinessProjection {
         if (
             models.partnerServing() !=
@@ -3519,8 +2813,7 @@ class VexLifeProdLocalService private constructor(
                 promptCacheEntryLimit < 2 ->
                     VexLifeProdServiceContract.FollowUpReadinessLowerMemory
 
-                active !=
-                    null ||
+                active ||
                     exactPreparationPending ->
                     VexLifeProdServiceContract.FollowUpReadinessPreparing
 
@@ -3539,1085 +2832,9 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun conversationTurnProjection():
-        VexLifeProdServiceContract.ConversationTurnProjection {
-        val state =
-            conversationTurnState()
-        val active =
-            activeTurn.get()
-        return VexLifeProdServiceContract.ConversationTurnProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ConversationTurnProjectionSchema,
-            state = state.stateRef,
-            display =
-                VexLifeConversationTurnFamily.displayStateFor(
-                    state,
-                ),
-            effectsPerformed = false,
-            initialPromptPreparationPendingForNextTurn =
-                initialLocalStartPresentationPending.get() &&
-                    promptPreparation
-                        ?.nextTurnPreparationPending() ==
-                    true,
-            initialPromptPreparationForActiveTurn =
-                active
-                    ?.initialPromptPreparationTurn ==
-                    true,
-            followUpReadiness =
-                followUpReadinessProjection(
-                    active,
-                ),
-        )
-    }
-
-    private fun handleConversationTurn(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = conversationTurnProjection(),
-        )
-    }
-
-    private fun conversationNavigationProjection():
-        VexLifeProdServiceContract.ConversationNavigationProjection {
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val state =
-            VexLifeConversationNavigationOwner.observe(
-                productHome,
-            )
-        val selected =
-            state.address
-        val addresses =
-            DirectConversationAddressDirectory.list(
-                productHome,
-            )
-        val titleStore =
-            VexLifeConversationTitleStore(
-                productHome,
-            )
-
-        return VexLifeProdServiceContract.ConversationNavigationProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
-            state =
-                when (
-                    state
-                ) {
-                    is VexLifeConversationNavigationFamily.Current ->
-                        "CURRENT"
-
-                    is VexLifeConversationNavigationFamily.Held ->
-                        "HELD"
-                },
-            heldReason =
-                (
-                    state as?
-                        VexLifeConversationNavigationFamily.Held
-                    )
-                    ?.reason,
-            selectedThreadRef =
-                selected.threadRef,
-            selectedChannelRef =
-                selected.channelRef,
-            conversations =
-                addresses.map {
-                    address ->
-                    VexLifeProdServiceContract.ConversationAddressProjection(
-                        threadRef =
-                            address.threadRef,
-                        channelRef =
-                            address.channelRef,
-                        formedAt =
-                            address.formedAt,
-                        title =
-                            titleStore
-                                .read(
-                                    VexLifeConversationTitleFamily.Address(
-                                        threadRef =
-                                            address.threadRef,
-                                        channelRef =
-                                            address.channelRef,
-                                    ),
-                                )
-                                .titleOrNull,
-                        addressSource =
-                            address.source,
-                        selected =
-                            address.threadRef ==
-                                selected.threadRef &&
-                                address.channelRef ==
-                                selected.channelRef,
-                        historicalReachAllowed =
-                            VexLifeConversationHistoricalReachStore(
-                                productHome,
-                            )
-                                .read(
-                                    address.threadRef,
-                                )
-                                .allowed,
-                    )
-                },
-            effectsPerformed =
-                false,
-        )
-    }
-
     private fun selectedConversationAddressOrNull():
         VexLifeConversationSelection.Address? =
-        when (
-            val state =
-                VexLifeConversationNavigationOwner.observe(
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                )
-        ) {
-            is VexLifeConversationNavigationFamily.Current ->
-                state.address.selection()
-
-            is VexLifeConversationNavigationFamily.Held ->
-                null
-        }
-
-    private fun requireSelectedConversationAddress(
-        exchange: HttpExchange,
-    ): VexLifeConversationSelection.Address? {
-        val address =
-            selectedConversationAddressOrNull()
-        if (
-            address ==
-                null
-        ) {
-            val navigation =
-                conversationNavigationProjection()
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code =
-                    "CONVERSATION_SELECTION_HELD",
-                message =
-                    "The selected conversation is not currently available (" +
-                        (
-                            navigation.heldReason
-                                ?: "UNKNOWN"
-                            ) +
-                        "). Select an available conversation.",
-            )
-        }
-        return address
-    }
-
-    private fun handleConversationNavigation(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                conversationNavigationProjection(),
-        )
-    }
-
-    private fun handleConversationNavigationControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
-                exchange,
-            )
-        val executionLease =
-            conversationExecutionGate.tryAcquire(
-                kind =
-                    VexLifeConversationExecutionGate.Kind.NAVIGATION,
-                executionRef =
-                    request.requestRef
-                        ?: request.threadRef
-                        ?: request.controlRef,
-            )
-                ?: run {
-                    respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code = "CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW",
-                        message = "Another Conversation effect is active; retry this exact navigation control.",
-                    )
-                    return
-                }
-
-        try {
-            val control =
-                when (
-                    request.controlRef
-                ) {
-                    VexLifeConversationNavigationFamily.ControlSelect ->
-                        VexLifeConversationNavigationFamily.Select(
-                            VexLifeConversationNavigationFamily.Address(
-                                threadRef =
-                                    requireNotNull(
-                                        request.threadRef,
-                                    ),
-                                channelRef =
-                                    requireNotNull(
-                                        request.channelRef,
-                                    ),
-                            ),
-                        )
-
-                    VexLifeConversationNavigationFamily.ControlStartNewFresh ->
-                        VexLifeConversationNavigationFamily.StartNewFresh(
-                            VexLifeConversationNavigationFamily.StartRequestRef(
-                                requireNotNull(
-                                    request.requestRef,
-                                ),
-                            ),
-                        )
-
-                    else ->
-                        error(
-                            "unsupported Conversation navigation Control",
-                        )
-                }
-            val result =
-                VexLifeConversationNavigationOwner.realize(
-                    productHome =
-                        Path.of(
-                            startupSetup.productHome,
-                        ),
-                    control =
-                        control,
-                )
-            // Conversation selection is already authoritative at this point. Prompt Preparation is
-            // best-effort acceleration only; a stale/slow/uncurrent preparation must never turn a
-            // realized navigation into an HTTP failure that leaves presentation behind Product truth.
-            runCatching {
-                promptPreparation
-                    ?.refreshCurrent(
-                        runtime =
-                            currentQualifiedRuntimeEvidence(),
-                        reasonRef =
-                            "CONVERSATION_NAVIGATION",
-                    )
-            }
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.ConversationNavigationControlResult(
-                        schemaVersion =
-                            VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
-                        controlRef =
-                            request.controlRef,
-                        sourceMutationPerformed =
-                            result.sourceMutationPerformed,
-                        selectionMutationPerformed =
-                            result.selectionMutationPerformed,
-                        navigation =
-                            conversationNavigationProjection(),
-                    ),
-            )
-        } finally {
-            executionLease.close()
-        }
-    }
-
-    private fun handleConversationTitleControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationTitleControlRequest>(
-                exchange,
-            )
-        val address =
-            VexLifeConversationTitleFamily.Address(
-                threadRef = request.threadRef,
-                channelRef = request.channelRef,
-            )
-        val store =
-            VexLifeConversationTitleStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
-        val before =
-            store.read(
-                address,
-            )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeConversationTitleFamily.ControlRename ->
-                    VexLifeConversationTitleFamily.Rename(
-                        address = address,
-                        title =
-                            VexLifeConversationTitleFamily.Title(
-                                requireNotNull(
-                                    request.title,
-                                ),
-                            ),
-                    )
-
-                VexLifeConversationTitleFamily.ControlClear ->
-                    VexLifeConversationTitleFamily.Clear(
-                        address,
-                    )
-
-                else ->
-                    error(
-                        "unsupported Conversation title Control",
-                    )
-            }
-        val after =
-            store.realize(
-                control,
-            )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationTitleControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationTitleControlResultSchema,
-                    controlRef =
-                        request.controlRef,
-                    threadRef =
-                        request.threadRef,
-                    title =
-                        after.titleOrNull,
-                    titleMutationPerformed =
-                        before.titleOrNull !=
-                        after.titleOrNull,
-                    navigation =
-                        conversationNavigationProjection(),
-                ),
-        )
-    }
-
-    private fun handleConversationRetirementControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationRetirementControlRequest>(
-                exchange,
-            )
-        val home =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val frontier =
-            VexLifeConversationRetirementFrontier.readCurrent(
-                productHome = home,
-                threadRef = request.threadRef,
-            )
-
-        if (
-            frontier ==
-            null
-        ) {
-            val source =
-                DirectConversationAddressDirectory.resolve(
-                    productHome = home,
-                    threadRef = request.threadRef,
-                )
-            if (
-                source ==
-                null
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 404,
-                    code = "CONVERSATION_RETIREMENT_TARGET_NOT_FOUND",
-                    message = "The requested Conversation is not present in the current Home.",
-                )
-                return
-            }
-            if (
-                source.channelRef !=
-                request.channelRef
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
-                    message = "The requested Conversation channel differs from current source truth.",
-                )
-                return
-            }
-
-            val selected =
-                VexLifeConversationNavigationOwner.observe(
-                    home,
-                )
-                    .address
-            if (
-                selected.threadRef ==
-                    request.threadRef &&
-                selected.channelRef ==
-                    request.channelRef
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
-                    message = "Select or create a replacement Conversation before deleting the current Conversation.",
-                )
-                return
-            }
-        } else {
-            if (
-                frontier.channelRef !=
-                request.channelRef
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
-                    message = "The retirement frontier belongs to another Conversation channel.",
-                )
-                return
-            }
-            if (
-                frontier.retirementRef !=
-                request.retirementRef
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT",
-                    message = "This Conversation already has a different retirement operation.",
-                )
-                return
-            }
-        }
-
-        val admission =
-            conversationRetirementExecution.submitNonSelected(
-                address =
-                    VexLifeConversationRetirementFamily.Address(
-                        threadRef = request.threadRef,
-                        channelRef = request.channelRef,
-                    ),
-                instanceRef =
-                    "instance.vexlife-prod.conversation-retirement." +
-                        ProcessHandle.current()
-                            .pid(),
-                retirementRef = request.retirementRef,
-            )
-        val accepted =
-            admission as?
-                VexLifeConversationRetirementExecution.Admission.Accepted
-        if (
-            accepted ==
-            null
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW",
-                message = "Another Conversation effect is active; retry this exact retirement operation.",
-            )
-            return
-        }
-
-        val result =
-            try {
-                accepted.handle.await(
-                    ConversationRetirementAwaitSeconds,
-                    TimeUnit.SECONDS,
-                )
-            } catch (
-                _: TimeoutException,
-            ) {
-                respondJson(
-                    exchange = exchange,
-                    status = 202,
-                    value =
-                        VexLifeProdServiceContract.ConversationRetirementControlResult(
-                            schemaVersion =
-                                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
-                            controlRef = request.controlRef,
-                            retirementRef = request.retirementRef,
-                            state =
-                                VexLifeProdServiceContract.ConversationRetirementStateInProgress,
-                            navigation =
-                                conversationNavigationProjection(),
-                        ),
-                )
-                return
-            } catch (
-                _: InterruptedException,
-            ) {
-                Thread.currentThread()
-                    .interrupt()
-                return
-            } catch (
-                failure: ExecutionException,
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 500,
-                    code = "CONVERSATION_RETIREMENT_EXECUTION_FAILED",
-                    message =
-                        "Conversation retirement execution failed outside its recovery-safe result boundary (" +
-                            (
-                                failure.cause
-                                    ?.javaClass
-                                    ?.simpleName
-                                    ?: "UNKNOWN"
-                                ) +
-                            ").",
-                )
-                return
-            }
-
-        when (
-            result.state
-        ) {
-            VexLifeConversationRetirementExecution.State.COMPLETED ->
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value =
-                        conversationRetirementResult(
-                            request = request,
-                            result = result,
-                        ),
-                )
-
-            VexLifeConversationRetirementExecution.State.HELD ->
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code =
-                        if (
-                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT" in
-                            result.heldReasons
-                        ) {
-                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT"
-                        } else {
-                            "CONVERSATION_RETIREMENT_HELD"
-                        },
-                    message =
-                        "Conversation retirement is held (" +
-                            result.heldReasons.joinToString(
-                                ",",
-                            ) +
-                            ").",
-                )
-
-            VexLifeConversationRetirementExecution.State.CANCELLED ->
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_RETIREMENT_CANCELLED",
-                    message = "Conversation retirement stopped at a recovery-safe boundary; retry the exact retirement operation to continue.",
-                )
-
-            VexLifeConversationRetirementExecution.State.FAILED ->
-                respondError(
-                    exchange = exchange,
-                    status = 500,
-                    code = "CONVERSATION_RETIREMENT_FAILED",
-                    message =
-                        "Conversation retirement failed without a terminal completion result (" +
-                            (
-                                result.failureClassOrNull
-                                    ?: "UNKNOWN"
-                                ) +
-                            ").",
-                )
-        }
-    }
-
-    private fun conversationRetirementResult(
-        request: VexLifeProdServiceContract.ConversationRetirementControlRequest,
-        result: VexLifeConversationRetirementExecution.Result,
-    ): VexLifeProdServiceContract.ConversationRetirementControlResult {
-        val workload =
-            requireNotNull(
-                result.workloadOrNull,
-            ) {
-                "completed Conversation retirement lost its workload observation"
-            }
-        return VexLifeProdServiceContract.ConversationRetirementControlResult(
-            schemaVersion =
-                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
-            controlRef = request.controlRef,
-            retirementRef = request.retirementRef,
-            state =
-                VexLifeProdServiceContract.ConversationRetirementStateCompleted,
-            completedPhase =
-                result.completedPhase.name,
-            resumedFromFrontier =
-                result.resumedFromFrontier,
-            workload =
-                VexLifeProdServiceContract.ConversationRetirementWorkloadProjection(
-                    addressDirectoryCount =
-                        workload.addressDirectoryCount,
-                    targetTurnCount =
-                        workload.targetTurnCount,
-                    targetRequestResourceCount =
-                        workload.targetRequestResourceCount,
-                ),
-            timing =
-                VexLifeProdServiceContract.ConversationRetirementTimingProjection(
-                    planningNanos =
-                        result.timing.planningNanos,
-                    frontierNanos =
-                        result.timing.frontierNanos,
-                    relationshipQuarantineNanos =
-                        result.timing.relationshipQuarantineNanos,
-                    artifactCustodyNanos =
-                        result.timing.artifactCustodyNanos,
-                    totalNanos =
-                        result.timing.totalNanos,
-                ),
-            effectsPerformedNow =
-                result.effectsPerformedNow,
-            navigation =
-                conversationNavigationProjection(),
-        )
-    }
-
-    private fun handleConversationHistoricalReachControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.ConversationHistoricalReachControlRequest>(
-                exchange,
-            )
-        val threadRef =
-            VexLifeConversationHistoricalReachFamily.ThreadRef(
-                request.threadRef,
-            )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeConversationHistoricalReachFamily.ControlAllow ->
-                    VexLifeConversationHistoricalReachFamily.Allow(
-                        threadRef,
-                    )
-
-                VexLifeConversationHistoricalReachFamily.ControlExclude ->
-                    VexLifeConversationHistoricalReachFamily.Exclude(
-                        threadRef,
-                    )
-
-                else ->
-                    error(
-                        "unsupported historical Conversation reach Control",
-                    )
-            }
-        val reading =
-            VexLifeConversationHistoricalReachStore(
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            )
-                .realize(
-                    control,
-                )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationHistoricalReachControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationHistoricalReachControlResultSchema,
-                    controlRef =
-                        request.controlRef,
-                    threadRef =
-                        reading.threadRef,
-                    allowed =
-                        reading.allowed,
-                    navigation =
-                        conversationNavigationProjection(),
-                ),
-        )
-    }
-
-    private fun handleConversationWindow(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        val address =
-            requireSelectedConversationAddress(
-                exchange,
-            )
-                ?: return
-        val maxCompletedTurns =
-            requireNotNull(
-                exchange.requestHeaders
-                    .getFirst(
-                        VexLifeProdServiceContract.ConversationWindowTurnLimitHeader,
-                    )
-                    ?.toIntOrNull(),
-            ) {
-                "Conversation window requires one integer completed-turn limit header"
-            }
-        require(
-            maxCompletedTurns in
-                1..VexLifeProdServiceContract.ConversationWindowMaximumCompletedTurns
-        ) {
-            "Conversation window completed-turn limit is outside the admitted range"
-        }
-
-        val beforeHead =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-        val beforeTurn =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-        val beforeSequence =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-                ?.toLongOrNull()
-        val beforePartsPresent =
-            listOf(
-                beforeHead,
-                beforeTurn,
-                beforeSequence,
-            )
-                .count {
-                    it !=
-                        null
-                }
-        require(
-            beforePartsPresent ==
-                0 ||
-                beforePartsPresent ==
-                3
-        ) {
-            "Conversation window before boundary requires head, turn and response-sequence together"
-        }
-        val before =
-            if (
-                beforePartsPresent ==
-                    3
-            ) {
-                DirectConversationStore.CompletedTurnCoordinate(
-                    conversationHeadSha256 =
-                        requireNotNull(
-                            beforeHead,
-                        ),
-                    turnRef =
-                        requireNotNull(
-                            beforeTurn,
-                        ),
-                    responseSequence =
-                        requireNotNull(
-                            beforeSequence,
-                        ),
-                )
-            } else {
-                null
-            }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeConversationServiceProjection.observeWindow(
-                    productHome =
-                        Path.of(
-                            startupSetup.productHome,
-                        ),
-                    address =
-                        address,
-                    maxCompletedTurns =
-                        maxCompletedTurns,
-                    before =
-                        before,
-                ),
-        )
-    }
-
-    private fun handleConversation(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-
-        val address =
-            requireSelectedConversationAddress(
-                exchange,
-            )
-                ?: return
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                conversationProjection(
-                    address,
-                ),
-        )
-    }
-
-    private data class ConversationResourceRequestIdentity(
-        val requestSequence: Long,
-        val requestEventRef: String,
-        val requestEventHash: String,
-        val resourceRef: String,
-    )
-
-    private fun conversationResourceRequestIdentity(
-        exchange: HttpExchange,
-    ): ConversationResourceRequestIdentity {
-        fun requiredHeader(
-            name: String,
-        ): String =
-            exchange.requestHeaders
-                .getFirst(
-                    name,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-                ?: throw IllegalArgumentException(
-                    "historical resource review requires $name",
-                )
-
-        val requestSequence =
-            requiredHeader(
-                VexLifeProdServiceContract.ConversationResourceSequenceHeader,
-            )
-                .toLongOrNull()
-                ?.takeIf {
-                    it >=
-                        0
-                }
-                ?: throw IllegalArgumentException(
-                    "historical resource review requires one non-negative request sequence",
-                )
-        val requestEventRef =
-            requiredHeader(
-                VexLifeProdServiceContract.ConversationResourceEventRefHeader,
-            )
-        val requestEventHash =
-            requiredHeader(
-                VexLifeProdServiceContract.ConversationResourceEventHashHeader,
-            )
-        require(
-            requestEventHash.matches(
-                Regex(
-                    "[0-9a-f]{64}",
-                ),
-            ),
-        ) {
-            "historical resource review request event hash must be one lowercase SHA-256"
-        }
-        val resourceRef =
-            requiredHeader(
-                VexLifeProdServiceContract.ConversationResourceRefHeader,
-            )
-        VexLifeProdServiceContract.requirePortableRef(
-            resourceRef,
-            "resourceRef",
-        )
-
-        return ConversationResourceRequestIdentity(
-            requestSequence = requestSequence,
-            requestEventRef = requestEventRef,
-            requestEventHash = requestEventHash,
-            resourceRef = resourceRef,
-        )
-    }
-
-    private fun handleConversationResourceMetadata(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        val address =
-            requireSelectedConversationAddress(
-                exchange,
-            )
-                ?: return
-        val identity =
-            conversationResourceRequestIdentity(
-                exchange,
-            )
-        when (
-            val lookup =
-                sentResourceReview(
-                    address,
-                )
-                    .metadata(
-                    requestSequence = identity.requestSequence,
-                    requestEventRef = identity.requestEventRef,
-                    requestEventHash = identity.requestEventHash,
-                    resourceRef = identity.resourceRef,
-                )
-        ) {
-            is VexLifeSentResourceReview.Lookup.Found ->
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = lookup.value,
-                )
-
-            is VexLifeSentResourceReview.Lookup.NotFound ->
-                respondError(
-                    exchange = exchange,
-                    status = 404,
-                    code = "CONVERSATION_RESOURCE_NOT_FOUND",
-                    message = lookup.reason,
-                )
-
-            is VexLifeSentResourceReview.Lookup.Refused ->
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_RESOURCE_NOT_ADMITTED",
-                    message = lookup.reason,
-                )
-        }
-    }
-
-    private fun handleConversationResourceContent(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        val address =
-            requireSelectedConversationAddress(
-                exchange,
-            )
-                ?: return
-        val identity =
-            conversationResourceRequestIdentity(
-                exchange,
-            )
-        when (
-            val lookup =
-                sentResourceReview(
-                    address,
-                )
-                    .content(
-                    requestSequence = identity.requestSequence,
-                    requestEventRef = identity.requestEventRef,
-                    requestEventHash = identity.requestEventHash,
-                    resourceRef = identity.resourceRef,
-                )
-        ) {
-            is VexLifeSentResourceReview.Lookup.Found ->
-                respondBytes(
-                    exchange = exchange,
-                    status = 200,
-                    bytes = lookup.value.bytes,
-                    contentType = lookup.value.contentType,
-                )
-
-            is VexLifeSentResourceReview.Lookup.NotFound ->
-                respondError(
-                    exchange = exchange,
-                    status = 404,
-                    code = "CONVERSATION_RESOURCE_NOT_FOUND",
-                    message = lookup.reason,
-                )
-
-            is VexLifeSentResourceReview.Lookup.Refused ->
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_RESOURCE_NOT_AVAILABLE",
-                    message = lookup.reason,
-                )
-        }
-    }
-
-    private fun handleContext(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-
-        val address =
-            requireSelectedConversationAddress(
-                exchange,
-            )
-                ?: return
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                contextProjection(
-                    address,
-                ),
-        )
-    }
+        conversationServiceHost.selectedAddressOrNull()
 
     private fun productFoundationIdentity(): VexLifeContextProfile.ProductFoundationIdentity {
         val reading =
@@ -4699,408 +2916,6 @@ class VexLifeProdLocalService private constructor(
             )
     }
 
-    private fun contextProfilesProjection(
-        effectsPerformed: Boolean = false,
-    ): VexLifeProdServiceContract.ContextProfilesProjection {
-        val productFoundation =
-            productFoundationIdentity()
-        val active =
-            contextProfiles.readActive(
-                productFoundation,
-            )
-        val state =
-            VexLifeContextProfileFamily.stateFor(
-                active,
-            )
-        return VexLifeProdServiceContract.ContextProfilesProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ContextProfilesProjectionSchema,
-            active = active,
-            saved =
-                contextProfiles.listSaved(
-                    productFoundation,
-                ),
-            display =
-                VexLifeContextProfileFamily.displayStateFor(
-                    state,
-                ),
-            productFoundation = productFoundation,
-            homeRelativePath =
-                VexLifeContextProfileStore.RootRelativePath,
-            effectsPerformed = effectsPerformed,
-        )
-    }
-
-    private fun handleContextProfiles(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = contextProfilesProjection(),
-        )
-    }
-
-    private fun handleContextProfileControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.ContextProfileControlRequest>(
-                requestText(
-                    exchange,
-                ),
-            )
-        val productFoundation =
-            productFoundationIdentity()
-        val before =
-            contextProfiles.readActive(
-                productFoundation,
-            )
-        val currentState =
-            VexLifeContextProfileFamily.stateFor(
-                before,
-            )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeContextProfileFamily.ControlUse ->
-                    VexLifeContextProfileFamily.Use(
-                        profileRef =
-                            requireNotNull(
-                                request.profileRef,
-                            ) {
-                                "using a saved Context Profile requires its profile ref"
-                            },
-                    )
-
-                VexLifeContextProfileFamily.ControlSave ->
-                    VexLifeContextProfileFamily.Save(
-                        profileRef =
-                            request.profileRef
-                                ?: before
-                                    .takeUnless {
-                                        it.productDefault
-                                    }
-                                    ?.profileRef,
-                        definition =
-                            requireNotNull(
-                                request.definition,
-                            ) {
-                                "saving a Context Profile requires its definition"
-                            },
-                    )
-
-                VexLifeContextProfileFamily.ControlSaveAs ->
-                    VexLifeContextProfileFamily.SaveAs(
-                        definition =
-                            requireNotNull(
-                                request.definition,
-                            ) {
-                                "saving a new Context Profile requires its definition"
-                            },
-                    )
-
-                VexLifeContextProfileFamily.ControlRestoreDefault ->
-                    VexLifeContextProfileFamily.RestoreProductDefault
-
-                VexLifeContextProfileFamily.ControlImport ->
-                    VexLifeContextProfileFamily.Import(
-                        profile =
-                            requireNotNull(
-                                request.portable,
-                            ) {
-                                "importing a Context Profile requires its portable configuration"
-                            },
-                    )
-
-
-                else ->
-                    throw IllegalArgumentException(
-                        "unknown Context Profile Control",
-                    )
-            }
-        val act =
-            VexLifeContextProfileFamily.resolve(
-                currentState = currentState,
-                control = control,
-            )
-        if (
-            act ==
-                null
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.ContextProfileControlResult(
-                        schemaVersion =
-                            VexLifeProdServiceContract.ContextProfileControlResultSchema,
-                        controlRef = request.controlRef,
-                        outcome = "NOT_LAWFUL_NOW",
-                        effectPerformed = false,
-                        profiles = contextProfilesProjection(),
-                    ),
-            )
-            return
-        }
-
-        var effectPerformed =
-            false
-        var outcome =
-            "REALIZED"
-        when (
-            val effect = act.effect
-        ) {
-            is VexLifeContextProfileFamily.Effect.SelectSaved -> {
-                contextProfiles.selectSaved(
-                    profileRef = effect.profileRef,
-                    productFoundation = productFoundation,
-                )
-                effectPerformed =
-                    true
-            }
-
-            is VexLifeContextProfileFamily.Effect.Persist -> {
-                val profileRef =
-                    requireNotNull(
-                        effect.profileRef,
-                    ) {
-                        "saving the active Product default requires Save as"
-                    }
-                contextProfiles.save(
-                    profileRef = profileRef,
-                    definition = effect.definition,
-                    productFoundation = productFoundation,
-                )
-                effectPerformed =
-                    true
-            }
-
-            is VexLifeContextProfileFamily.Effect.PersistAsNew -> {
-                contextProfiles.save(
-                    profileRef = null,
-                    definition = effect.definition,
-                    productFoundation = productFoundation,
-                )
-                effectPerformed =
-                    true
-            }
-
-            VexLifeContextProfileFamily.Effect.SelectProductDefault -> {
-                contextProfiles.restoreProductDefault(
-                    productFoundation,
-                )
-                effectPerformed =
-                    true
-            }
-
-            is VexLifeContextProfileFamily.Effect.ImportAsNew -> {
-                contextProfiles.importAsNew(
-                    portable = effect.profile,
-                    productFoundation = productFoundation,
-                )
-                effectPerformed =
-                    true
-            }
-
-            null ->
-                Unit
-        }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ContextProfileControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ContextProfileControlResultSchema,
-                    controlRef = request.controlRef,
-                    outcome = outcome,
-                    effectPerformed = effectPerformed,
-                    profiles =
-                        contextProfilesProjection(
-                            effectsPerformed = effectPerformed,
-                        ),
-                ),
-        )
-    }
-
-    private fun handleContextProfileHomeReveal(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        val directory =
-            contextProfiles.ensureDirectory()
-        val performed =
-            runCatching {
-                val osName =
-                    System.getProperty(
-                        "os.name",
-                        "",
-                    )
-                        .lowercase()
-                val command =
-                    when {
-                        osName.contains("mac") ->
-                            listOf(
-                                "/usr/bin/open",
-                                directory.toString(),
-                            )
-
-                        osName.contains("win") ->
-                            listOf(
-                                "explorer.exe",
-                                directory.toString(),
-                            )
-
-                        osName.contains("linux") ->
-                            listOf(
-                                "xdg-open",
-                                directory.toString(),
-                            )
-
-                        else ->
-                            error(
-                                "this host has no admitted Vex Home file-manager command",
-                            )
-                    }
-                ProcessBuilder(
-                    command,
-                )
-                    .start()
-                true
-            }
-                .getOrElse {
-                    false
-                }
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ContextProfileHomeRevealResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ContextProfileHomeRevealResultSchema,
-                    outcome =
-                        if (performed) {
-                            "REALIZED"
-                        } else {
-                            "HELD_HOST_FILE_MANAGER_UNAVAILABLE"
-                        },
-                    effectPerformed = performed,
-                    homeRelativePath =
-                        VexLifeContextProfileStore.RootRelativePath,
-                ),
-        )
-    }
-
-    private fun handleContextProfileExport(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        val active =
-            contextProfiles.readActive(
-                productFoundationIdentity(),
-            )
-        val portable =
-            contextProfiles.portable(
-                active,
-            )
-        val bytes =
-            (
-                JsonCodec.encodeToString(
-                    portable,
-                ) +
-                    "\n"
-                )
-                .toByteArray(
-                    StandardCharsets.UTF_8,
-                )
-        val filename =
-            active.definition.name
-                .lowercase()
-                .replace(
-                    Regex("[^a-z0-9]+"),
-                    "-",
-                )
-                .trim('-')
-                .ifBlank {
-                    "vex-context"
-                } +
-                ".vexcontext.json"
-        exchange.responseHeaders.set(
-            "content-type",
-            "application/json; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "content-disposition",
-            "attachment; filename=\"$filename\"",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.sendResponseHeaders(
-            200,
-            bytes.size.toLong(),
-        )
-        exchange.responseBody.write(
-            bytes,
-        )
-    }
-
-    /** Observes the person's language choices as VexLifeLanguageFamily State, fresh from the Home. */
-    private fun languageState(): VexLifeLanguageFamily.State =
-        VexLifeLanguageFamily.stateFor(personSettings.read())
-
-    private fun settingsProjection(): VexLifeProdServiceContract.SettingsProjection {
-        val state = languageState()
-        val display = VexLifeLanguageFamily.displayStateFor(state)
-        return VexLifeProdServiceContract.SettingsProjection(
-            schemaVersion = VexLifeProdServiceContract.SettingsSchema,
-            replyLanguage = display.replyLanguage,
-            languages =
-                VexLifePersonSettings.ReplyLanguages.map {
-                    VexLifeProdServiceContract.SettingsLanguage(
-                        it.first,
-                        it.second,
-                    )
-                },
-            screenLanguage = (state as? VexLifeLanguageFamily.ScreenChosen)?.screenLanguage,
-            screenLanguageShown = VexLifeStrings.selectLanguage("workspace", display.screenLanguage),
-            screenLanguages =
-                offeredScreenLanguages().map {
-                    VexLifeProdServiceContract.SettingsLanguage(it.first, it.second)
-                },
-        )
-    }
-
-    /** Screen languages every scope is complete in: the only ones the screens may be set to. */
-    private fun offeredScreenLanguages(): List<Pair<String, String>> {
-        val complete = VexLifeStrings.ScreenLanguageScopes.map { VexLifeStrings.catalog.completeLanguages(it).toSet() }
-        return VexLifePersonSettings.ScreenLanguages.filter { language -> complete.all { language.first in it } }
-    }
-
-    @kotlinx.serialization.Serializable
-    private data class DiagnosticsControlRequest(val controlRef: String)
-
     @kotlinx.serialization.Serializable
     private data class ModelControlRequest(
         val controlRef: String,
@@ -5113,882 +2928,6 @@ class VexLifeProdLocalService private constructor(
 
     @kotlinx.serialization.Serializable
     private data class ModelImportAddRequest(val importRef: String)
-
-    private fun handleDiagnosticsControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<DiagnosticsControlRequest>(exchange)
-        respondJson(exchange = exchange, status = 200, value = diagnostics.control(request.controlRef))
-    }
-
-    private fun handleDiagnosticsExport(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        val bytes = diagnostics.export()
-        val stamp = java.time.Instant.now().toString().replace(":", "").substringBefore('.')
-        exchange.responseHeaders.set("content-type", "application/zip")
-        exchange.responseHeaders.set("content-disposition", "attachment; filename=\"vexlife-debug-$stamp.zip\"")
-        exchange.responseHeaders.set("cache-control", "no-store")
-        exchange.sendResponseHeaders(200, bytes.size.toLong())
-        exchange.responseBody.write(bytes)
-    }
-
-    @kotlinx.serialization.Serializable
-    private data class PresentationFact(val fact: String, val refs: Map<String, String> = emptyMap())
-
-    /**
-     * Facts the web presentation itself observed: what it actually showed and what it could prove
-     * about the visible page. Only Browser and Presentation facts are admitted from it; the
-     * presentation cannot report a Conversation, runtime or setup fact it does not own.
-     */
-    private fun handlePresentationFact(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val reported = decodeRequest<PresentationFact>(exchange)
-        val fact = VexLogger.Fact.fromWire(reported.fact)
-        if (
-            fact == null ||
-                fact.owner !in setOf(VexLogger.Owner.Browser, VexLogger.Owner.Presentation) ||
-                reported.refs.size > 12
-        ) {
-            respondError(exchange, 422, "FACT_NOT_ADMITTED", "the presentation may report only Browser or Presentation facts")
-            return
-        }
-        VexLogger.record(fact, reported.refs + ("reportedBy" to "web-presentation"))
-        exchange.sendResponseHeaders(204, -1)
-    }
-
-    @kotlinx.serialization.Serializable
-    private data class StringsProjection(
-        val schemaVersion: String,
-        val scope: String,
-        val language: String,
-        val strings: Map<String, String>,
-    )
-
-    /**
-     * The keyed words of one scope in the person's language when that scope is complete in it,
-     * otherwise English: a partially translated scope is never shown mixed (docs/foundation/
-     * LOCALIZATION.md, "A language is offered only when complete").
-     */
-    private fun handleStrings(exchange: HttpExchange, scope: String) {
-        requireMethod(exchange, "GET")
-        require(scope in VexLifeStrings.Scopes) { "unknown string scope" }
-        val requested =
-            VexLifePersonSettings.screenLanguageFor(
-                runCatching { personSettings.read() }.getOrDefault(VexLifePersonSettings.Default),
-            )
-        val language = VexLifeStrings.selectLanguage(scope, requested)
-        val catalog = VexLifeStrings.catalog
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                StringsProjection(
-                    schemaVersion = "vexlife-prod.strings/v1",
-                    scope = scope,
-                    language = language,
-                    strings = catalog.keys.filter { it.startsWith("$scope.") }.sorted().associateWith { catalog.text(it, language) },
-                ),
-        )
-    }
-
-    private fun handleSettings(exchange: HttpExchange) {
-        when (exchange.requestMethod) {
-            "GET" -> respondJson(exchange = exchange, status = 200, value = settingsProjection())
-            "POST" -> {
-                requireJson(exchange)
-                val update = decodeRequest<VexLifeProdServiceContract.SettingsUpdate>(exchange)
-                // One update names one choice; VexLifeLanguageFamily decides how it moves, and the
-                // other choice is never part of the Control.
-                val control =
-                    when (val screen = update.screenLanguage) {
-                        null -> VexLifeLanguageFamily.ChooseReplyLanguage(requireNotNull(update.replyLanguage))
-                        VexLifePersonSettings.FollowReplyLanguage -> VexLifeLanguageFamily.FollowReplyLanguage
-                        else -> {
-                            require(offeredScreenLanguages().any { it.first == screen }) {
-                                "screen language $screen is not complete"
-                            }
-                            VexLifeLanguageFamily.ChooseScreenLanguage(screen)
-                        }
-                    }
-                val act =
-                    requireNotNull(VexLifeLanguageFamily.resolve(languageState(), control)) {
-                        "language control is not lawful now"
-                    }
-                act.admittedState?.let { admitted ->
-                    when (act.effect) {
-                        VexLifeLanguageFamily.Effect.SaveChoices ->
-                            personSettings.write(VexLifeLanguageFamily.valueFor(admitted))
-                        null -> Unit
-                    }
-                }
-                respondJson(exchange = exchange, status = 200, value = settingsProjection())
-            }
-            else -> respondError(exchange, 405, "METHOD_NOT_ALLOWED", "settings accepts GET or POST")
-        }
-    }
-
-    private fun localAsrProjection(): VexLifeProdServiceContract.LocalAsrProjection {
-        val selected =
-            localAsrSelection.read()
-        val selectedOption =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val spokenLanguage =
-            localAsrSpokenLanguage.read()
-        val composerOutput =
-            localAsrComposerOutput.read()
-        val replyLanguage =
-            personSettings.read()
-                .replyLanguage
-        val resolvedSpokenLanguage =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value = spokenLanguage,
-                replyLanguage = replyLanguage,
-            )
-
-        fun supports(
-            mode: String,
-            languageCode: String?,
-        ): Boolean =
-            when (mode) {
-                VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage ->
-                    VexLifePersonSettings.spokenLanguageCodeForReply(
-                        replyLanguage,
-                    ) in
-                        selectedOption.languageCodes
-
-                VexLifeLocalAsrSpokenLanguage.AutoDetect ->
-                    selectedOption.languageCodes.size >
-                        1
-
-                VexLifeLocalAsrSpokenLanguage.Fixed ->
-                    languageCode in
-                        selectedOption.languageCodes
-
-                else ->
-                    false
-            }
-
-        val spokenLanguageChoices =
-            buildList {
-                add(
-                    VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                        mode =
-                            VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                        languageCode =
-                            null,
-                        labelKey =
-                            "workspace.label.local-asr-spoken-language-follow",
-                        languageLabel =
-                            VexLifePersonSettings.replyLanguageName(
-                                replyLanguage,
-                            ),
-                        selected =
-                            spokenLanguage.mode ==
-                            VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                        supportedBySelectedModel =
-                            supports(
-                                VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                                null,
-                            ),
-                    ),
-                )
-                add(
-                    VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                        mode =
-                            VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                        languageCode =
-                            null,
-                        labelKey =
-                            "workspace.label.local-asr-spoken-language-auto",
-                        languageLabel =
-                            null,
-                        selected =
-                            spokenLanguage.mode ==
-                            VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                        supportedBySelectedModel =
-                            supports(
-                                VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                                null,
-                            ),
-                    ),
-                )
-                VexLifePersonSettings.Languages.forEach {
-                    language ->
-                    add(
-                        VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                            mode =
-                                VexLifeLocalAsrSpokenLanguage.Fixed,
-                            languageCode =
-                                language.first,
-                            labelKey =
-                                null,
-                            languageLabel =
-                                language.second,
-                            selected =
-                                spokenLanguage.mode ==
-                                    VexLifeLocalAsrSpokenLanguage.Fixed &&
-                                    spokenLanguage.languageCode ==
-                                    language.first,
-                            supportedBySelectedModel =
-                                supports(
-                                    VexLifeLocalAsrSpokenLanguage.Fixed,
-                                    language.first,
-                                ),
-                        ),
-                    )
-                }
-            }
-
-        return VexLifeProdServiceContract.LocalAsrProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.LocalAsrProjectionSchema,
-            selectedProviderRef = selected.providerRef,
-            selectedModelRef = selected.modelRef,
-            spokenLanguageMode =
-                spokenLanguage.mode,
-            spokenLanguageCode =
-                spokenLanguage.languageCode,
-            resolvedSpokenLanguageCode =
-                resolvedSpokenLanguage,
-            spokenLanguageChoices =
-                spokenLanguageChoices,
-            composerOutputMode =
-                composerOutput.mode,
-            composerOutputChoices =
-                VexLifeLocalAsrComposerOutput.Modes.map {
-                    mode ->
-                    VexLifeProdServiceContract.LocalAsrComposerOutputChoice(
-                        mode =
-                            mode,
-                        labelKey =
-                            VexLifeLocalAsrComposerOutput.labelKey(
-                                mode,
-                            ),
-                        selected =
-                            composerOutput.mode ==
-                                mode,
-                        supportedBySelectedModel =
-                            VexLifeLocalAsrComposerOutput.supportedBy(
-                                modelRef =
-                                    selected.modelRef,
-                                mode =
-                                    mode,
-                            ),
-                    )
-                },
-            freeStorageBytes =
-                localAsrModels.freeStorageBytes(),
-            options =
-                VexLifeLocalAsrSelection.Options.map {
-                    option ->
-                    val modelStatus =
-                        localAsrModels.status(
-                            option.modelRef,
-                        )
-                    val optionSelection =
-                        VexLifeLocalAsrSelection.Value(
-                            schemaVersion =
-                                VexLifeLocalAsrSelection.Schema,
-                            providerRef =
-                                option.providerRef,
-                            modelRef =
-                                option.modelRef,
-                        )
-                    val current =
-                        localAsrProvider(
-                            optionSelection,
-                        )
-                            .current()
-                    VexLifeProdServiceContract.LocalAsrOption(
-                        providerRef = option.providerRef,
-                        modelRef = option.modelRef,
-                        providerLabel = option.providerLabel,
-                        modelLabel = option.modelLabel,
-                        languageCodes = option.languageCodes,
-                        modelBytes = option.modelBytes,
-                        standing = option.standing,
-                        selected =
-                            option.providerRef ==
-                                selected.providerRef &&
-                                option.modelRef ==
-                                selected.modelRef,
-                        artifactState =
-                            modelStatus.artifactState,
-                        presentBytes =
-                            modelStatus.presentBytes,
-                        downloadedBytes =
-                            modelStatus.downloadedBytes,
-                        controls =
-                            modelStatus.controls
-                                .filter {
-                                    controlRef ->
-                                    controlRef !=
-                                        VexLifeLocalAsrModelsFamily.ControlUse ||
-                                        VexLifeLocalAsrComposerOutput.supportedBy(
-                                            modelRef =
-                                                option.modelRef,
-                                            mode =
-                                                composerOutput.mode,
-                                        )
-                                }
-                                .map {
-                                    controlRef ->
-                                    VexLifeProdServiceContract.LocalAsrModelControl(
-                                    controlRef =
-                                        controlRef,
-                                    labelKey =
-                                        VexLifeLocalAsrModelsFamily.labelKey(
-                                            controlRef,
-                                        ),
-                                )
-                            },
-                        currentState =
-                            current.state,
-                        currentDetailRef =
-                            current.detailRef,
-                    )
-                },
-        )
-    }
-
-    private fun handleLocalAsr(
-        exchange: HttpExchange,
-    ) {
-        when (
-            exchange.requestMethod
-        ) {
-            "GET" ->
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = localAsrProjection(),
-                )
-
-            "POST" -> {
-                requireJson(
-                    exchange,
-                )
-                val update =
-                    decodeRequest<VexLifeProdServiceContract.LocalAsrSelectionUpdate>(exchange)
-                val value =
-                    VexLifeLocalAsrSelection.Value(
-                        schemaVersion =
-                            VexLifeLocalAsrSelection.Schema,
-                        providerRef =
-                            update.providerRef,
-                        modelRef =
-                            update.modelRef,
-                    )
-                require(
-                    VexLifeLocalAsrComposerOutput.supportedBy(
-                        modelRef =
-                            value.modelRef,
-                        mode =
-                            localAsrComposerOutput.read().mode,
-                    ),
-                ) {
-                    "selected speech model does not support the current Composer output"
-                }
-                val currentSelection =
-                    localAsrSelection.read()
-                if (
-                    currentSelection !=
-                    value
-                ) {
-                    require(
-                        value.providerRef ==
-                            VexLifeLocalAsrSelection.WhisperCppProviderRef,
-                    ) {
-                        "local ASR provider is not offered"
-                    }
-                    localAsrModels.control(
-                        controlRef =
-                            VexLifeLocalAsrModelsFamily.ControlUse,
-                        modelRef =
-                            value.modelRef,
-                    )
-                }
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = localAsrProjection(),
-                )
-            }
-
-            else ->
-                respondError(
-                    exchange,
-                    405,
-                    "METHOD_NOT_ALLOWED",
-                    "local ASR accepts GET or POST",
-                )
-        }
-    }
-
-    private fun handleLocalAsrModelControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.LocalAsrModelControlRequest>(exchange)
-        if (
-            request.controlRef ==
-                VexLifeLocalAsrModelsFamily.ControlUse
-        ) {
-            require(
-                VexLifeLocalAsrComposerOutput.supportedBy(
-                    modelRef =
-                        request.modelRef,
-                    mode =
-                        localAsrComposerOutput.read().mode,
-                ),
-            ) {
-                "selected speech model does not support the current Composer output"
-            }
-        }
-        localAsrModels.control(
-            controlRef =
-                request.controlRef,
-            modelRef =
-                request.modelRef,
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrSpokenLanguage(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val update =
-            decodeRequest<VexLifeProdServiceContract.LocalAsrSpokenLanguageUpdate>(exchange)
-        val value =
-            VexLifeLocalAsrSpokenLanguage.Value(
-                schemaVersion =
-                    VexLifeLocalAsrSpokenLanguage.Schema,
-                mode =
-                    update.mode,
-                languageCode =
-                    update.languageCode,
-            )
-
-        val selectedOption =
-            VexLifeLocalAsrSelection.option(
-                localAsrSelection.read(),
-            )
-        val replyLanguage =
-            personSettings.read()
-                .replyLanguage
-        val resolved =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value = value,
-                replyLanguage = replyLanguage,
-            )
-        require(
-            (
-                resolved ==
-                    "auto" &&
-                    selectedOption.languageCodes.size >
-                    1
-            ) ||
-                resolved in
-                    selectedOption.languageCodes,
-        ) {
-            "selected local ASR model does not support the chosen spoken language"
-        }
-
-        localAsrSpokenLanguage.write(
-            value,
-        )
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrSpokenLanguageSaved,
-            refs =
-                mapOf(
-                    "mode" to value.mode,
-                    "languageCode" to (value.languageCode ?: ""),
-                ),
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrComposerOutput(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val update =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.LocalAsrComposerOutputUpdate>(
-                requestText(
-                    exchange,
-                ),
-            )
-        val value =
-            VexLifeLocalAsrComposerOutput.Value(
-                schemaVersion =
-                    VexLifeLocalAsrComposerOutput.Schema,
-                mode =
-                    update.mode,
-            )
-        val selected =
-            localAsrSelection.read()
-        require(
-            VexLifeLocalAsrComposerOutput.supportedBy(
-                modelRef =
-                    selected.modelRef,
-                mode =
-                    value.mode,
-            ),
-        ) {
-            "selected speech model does not support the chosen Composer output"
-        }
-        localAsrComposerOutput.write(
-            value,
-        )
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrComposerOutputSaved,
-            refs =
-                mapOf(
-                    "mode" to value.mode,
-                ),
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrPrepare(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-
-        val selected =
-            localAsrSelection.read()
-        val option =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val language =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value =
-                    localAsrSpokenLanguage.read(),
-                replyLanguage =
-                    personSettings.read()
-                        .replyLanguage,
-            )
-        require(
-            (
-                language ==
-                    "auto" &&
-                    option.languageCodes.size >
-                    1
-            ) ||
-                language in
-                    option.languageCodes,
-        ) {
-            "selected local ASR model does not support the current microphone language"
-        }
-
-        val provider =
-            localAsrProvider(
-                selected,
-            )
-        val current =
-            provider.current()
-        if (
-            current.providerRef !=
-                selected.providerRef ||
-            current.modelRef !=
-                selected.modelRef ||
-            !current.ready
-        ) {
-            respondError(
-                exchange,
-                409,
-                "LOCAL_ASR_NOT_CURRENT",
-                "the selected local speech recognizer is not current on this VexLife service",
-            )
-            return
-        }
-
-        try {
-            provider.prepare()
-        } catch (
-            error: Throwable,
-        ) {
-            respondError(
-                exchange,
-                503,
-                "LOCAL_ASR_PREPARE_FAILED",
-                "local speech recognition did not become ready",
-            )
-            return
-        }
-
-        exchange.sendResponseHeaders(
-            204,
-            -1,
-        )
-    }
-
-    private fun handleLocalAsrTranscribe(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireContentType(
-            exchange = exchange,
-            expected = "audio/wav",
-        )
-
-        val selected =
-            localAsrSelection.read()
-        val option =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val requestedLanguage =
-            exchange.requestHeaders
-                .getFirst(
-                    "x-vexlife-language",
-                )
-                ?.trim()
-                ?.lowercase()
-                ?: throw IllegalArgumentException(
-                    "local ASR requires x-vexlife-language",
-                )
-        val configuredLanguage =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value =
-                    localAsrSpokenLanguage.read(),
-                replyLanguage =
-                    personSettings.read()
-                        .replyLanguage,
-            )
-        require(
-            requestedLanguage ==
-                configuredLanguage,
-        ) {
-            "local ASR request language does not match the current microphone-language setting"
-        }
-        require(
-            (
-                configuredLanguage ==
-                    "auto" &&
-                    option.languageCodes.size >
-                    1
-            ) ||
-                configuredLanguage in
-                    option.languageCodes,
-        ) {
-            "selected local ASR model does not support the requested language"
-        }
-        val language =
-            configuredLanguage
-        val composerOutputMode =
-            localAsrComposerOutput.read()
-                .mode
-        require(
-            VexLifeLocalAsrComposerOutput.supportedBy(
-                modelRef =
-                    selected.modelRef,
-                mode =
-                    composerOutputMode,
-            ),
-        ) {
-            "selected local ASR model does not support the current Composer output"
-        }
-
-        val dictationPass =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.LocalAsrDictationPassHeader,
-                )
-                ?.trim()
-                ?.lowercase()
-                ?.let {
-                    VexLifeProdServiceContract.LocalAsrDictationPass.forWire(
-                        it,
-                    )
-                }
-                ?: VexLifeProdServiceContract.LocalAsrDictationPass.Final
-
-        val provider =
-            localAsrProvider(
-                selected,
-            )
-        val current =
-            provider.current()
-        if (
-            current.providerRef !=
-                selected.providerRef ||
-            current.modelRef !=
-                selected.modelRef ||
-            !current.ready
-        ) {
-            respondError(
-                exchange,
-                409,
-                "LOCAL_ASR_NOT_CURRENT",
-                "the selected local speech recognizer is not current on this VexLife service",
-            )
-            return
-        }
-
-        val wav =
-            requestBytes(
-                exchange = exchange,
-                maximumBytes =
-                    MaxLocalAsrRequestBytes,
-            )
-        require(
-            wav.size >=
-                44 &&
-                wav.copyOfRange(
-                    0,
-                    4,
-                )
-                    .toString(
-                        StandardCharsets.US_ASCII,
-                    ) ==
-                "RIFF" &&
-                wav.copyOfRange(
-                    8,
-                    12,
-                )
-                    .toString(
-                        StandardCharsets.US_ASCII,
-                    ) ==
-                "WAVE",
-        ) {
-            "local ASR request must be one PCM WAV"
-        }
-
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrInferenceStarted,
-            refs =
-                mapOf(
-                    "sourceSha" to sourceSha,
-                            "providerRef" to selected.providerRef,
-                    "modelRef" to selected.modelRef,
-                    "language" to language,
-                    "composerOutputMode" to composerOutputMode,
-                    "dictationPass" to dictationPass.wire,
-                    "audioBytes" to wav.size.toString(),
-                ),
-        )
-
-        val result =
-            try {
-                provider.transcribe(
-                    wavBytes = wav,
-                    languageCode = language,
-                    composerOutputMode =
-                        composerOutputMode,
-                    timeout =
-                        when (
-                            dictationPass
-                        ) {
-                            VexLifeProdServiceContract.LocalAsrDictationPass.Partial ->
-                                Duration.ofSeconds(
-                                    8,
-                                )
-
-                            VexLifeProdServiceContract.LocalAsrDictationPass.Final ->
-                                Duration.ofSeconds(
-                                    45,
-                                )
-                        },
-                )
-            } catch (
-                error: Throwable,
-            ) {
-                VexLogger.record(
-                    VexLogger.Fact.LocalAsrInferenceFailed,
-                    refs =
-                        mapOf(
-                            "sourceSha" to sourceSha,
-                            "providerRef" to selected.providerRef,
-                            "modelRef" to selected.modelRef,
-                            "language" to language,
-                            "composerOutputMode" to composerOutputMode,
-                            "dictationPass" to dictationPass.wire,
-                            "failureType" to error.javaClass.simpleName,
-                        ),
-                )
-                respondError(
-                    exchange,
-                    503,
-                    "LOCAL_ASR_FAILED",
-                    "local speech recognition did not complete",
-                )
-                return
-            }
-
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrInferenceCompleted,
-            refs =
-                mapOf(
-                    "sourceSha" to sourceSha,
-                            "providerRef" to result.providerRef,
-                    "modelRef" to result.modelRef,
-                    "language" to language,
-                    "composerOutputMode" to composerOutputMode,
-                    "dictationPass" to dictationPass.wire,
-                    "inferenceMillis" to result.inferenceMillis.toString(),
-                ),
-        )
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.LocalAsrTranscriptionResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.LocalAsrTranscriptionResponseSchema,
-                    providerRef = result.providerRef,
-                    modelRef = result.modelRef,
-                    transcript = result.transcript,
-                    composerOutputMode =
-                        composerOutputMode,
-                    inferenceMillis = result.inferenceMillis,
-                    effectsPerformed = true,
-                ),
-        )
-    }
 
     /**
      * What every ordinary prompt tells Vex about the person: the reply language from their Home
@@ -6018,1228 +2957,6 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun observePrivate(): VexLifeProdServiceContract.PrivateProjection {
-        val state = privateConversation.state()
-        val snapshot = privateConversation.snapshot()
-        return VexLifeProdServiceContract.PrivateProjection(
-            schemaVersion = VexLifeProdServiceContract.PrivateProjectionSchema,
-            state = state.stateRef,
-            display = VexLifePrivateModeFamily.displayStateFor(state),
-            startedAtOrNull = snapshot?.startedAt?.toString(),
-            exchanges =
-                snapshot?.exchanges.orEmpty().map {
-                    VexLifeProdServiceContract.PrivateExchange(
-                        human = it.human,
-                        vex = it.vex,
-                        sealedHumanReasoning = it.sealedHumanReasoning,
-                        at = it.at.toString(),
-                    )
-                },
-            keptNotes = snapshot?.keptNotes.orEmpty(),
-            proposedNoteOrNull = snapshot?.proposedNote,
-            intervals =
-                privateConversation.intervals().takeLast(PrivateIntervalProjectionLimit).map {
-                    VexLifeProdServiceContract.PrivateInterval(it.intervalRef, it.startedAt, it.endedAt, it.exchangeCount, it.keptNotes)
-                },
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handlePrivate(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observePrivate())
-    }
-
-    private fun handlePrivateControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateControlRequest>(exchange)
-        val control = requireNotNull(VexLifePrivateModeFamily.controlForRef(request.controlRef))
-        val act = VexLifePrivateModeFamily.resolve(privateConversation.state(), control)
-        val outcome =
-            when (act?.effect) {
-                VexLifePrivateModeFamily.Effect.BeginPrivate -> {
-                    privateConversation.begin()
-                    VexLifeProdServiceContract.PrivateRealized
-                }
-                VexLifePrivateModeFamily.Effect.EndPrivate -> {
-                    privateConversation.end()
-                    VexLifeProdServiceContract.PrivateRealized
-                }
-                null -> VexLifeProdServiceContract.PrivateNotLawfulNow
-            }
-        respondJson(
-            exchange = exchange,
-            status = if (outcome == VexLifeProdServiceContract.PrivateRealized) 200 else 409,
-            value =
-                VexLifeProdServiceContract.PrivateControlResult(
-                    schemaVersion = VexLifeProdServiceContract.PrivateControlResultSchema,
-                    requestRef = request.requestRef,
-                    controlRef = request.controlRef,
-                    outcome = outcome,
-                    private = observePrivate(),
-                ),
-        )
-    }
-
-    /** Runs one private effect; a state conflict or an unreachable Vex is reported, never a 500. */
-    private fun privateEffect(exchange: HttpExchange, effect: () -> Unit) {
-        try {
-            effect()
-        } catch (_: DirectCompanionConnection.ConnectionException) {
-            respondError(exchange, 503, "VEX_UNAVAILABLE", "Vex couldn't reply just now. Nothing was kept.")
-            return
-        } catch (conflict: IllegalStateException) {
-            respondError(exchange, 409, "PRIVATE_NOT_NOW", conflict.message ?: "That isn't possible in Private mode right now.")
-            return
-        }
-        respondJson(exchange = exchange, status = 200, value = observePrivate())
-    }
-
-    private fun requirePrivateOpen(exchange: HttpExchange): Boolean {
-        if (privateConversation.state() is VexLifePrivateModeFamily.Private) return true
-        respondError(exchange, 409, "PRIVATE_MODE_NOT_OPEN", "Private mode is not on.")
-        return false
-    }
-
-    private fun handlePrivateSend(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        if (
-            models.switchInProgress() ||
-                models.switchHeld()
-        ) {
-            respondError(
-                exchange,
-                409,
-                "MODEL_SWITCH_NOT_CURRENT",
-                "Vex's local model is changing or held; this Private message was not sent.",
-            )
-            return
-        }
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateSendRequest>(exchange)
-        if (!requirePrivateOpen(exchange)) return
-        val memory = runCatching { memoryReader(Path.of(startupSetup.productHome)) }.getOrNull()
-        val memoryMessage = memory?.let { runCatching { DirectPromptContext.memorySystemMessage(it) }.getOrNull() }
-        val language = runCatching { personSettings.read().replyLanguage }.getOrDefault(VexLifePersonSettings.DefaultLanguage)
-        val languageNote = "Reply in " + VexLifePersonSettings.replyLanguageName(language) + " ($language) unless the person clearly wants another language."
-        // A private conversation is not kept, but Vex is still standing on the same ground in it.
-        val foundationalMessage =
-            VexLifeFoundationalField.project(
-                    VexLifeFoundationalField.readCurrent(),
-                    VexLifeFoundationalField.KernelTokenBudget,
-                )
-                .systemContent
-        privateEffect(exchange) {
-            privateConversation.send(
-                request.content,
-                listOfNotNull(foundationalMessage, languageNote, memoryMessage).joinToString("\n\n"),
-                privateCompletion,
-            )
-        }
-    }
-
-    private fun handlePrivateNotePropose(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        if (!requirePrivateOpen(exchange)) return
-        privateEffect(exchange) { privateConversation.proposeNote(privateCompletion) }
-    }
-
-    private fun handlePrivateNoteKeep(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request = decodeRequest<VexLifeProdServiceContract.PrivateNoteKeepRequest>(exchange)
-        if (!requirePrivateOpen(exchange)) return
-        privateEffect(exchange) { privateConversation.keepNote(request.text) }
-    }
-
-    private fun handlePrivateNoteDecline(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        if (!requirePrivateOpen(exchange)) return
-        privateEffect(exchange) { privateConversation.declineNote() }
-    }
-
-    private fun handleFoundationalField(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeFoundationalField())
-    }
-
-    /**
-     * The field read through its owner exactly as a turn reads it, projected with its whole budget.
-     * This reports what Vex would be given now; what a completed turn was given is on that turn's
-     * receipt and is never re-formed from here.
-     */
-    private fun observeFoundationalField(): VexLifeProdServiceContract.FoundationalFieldCurrentProjection {
-        val reading = VexLifeFoundationalField.readCurrent()
-        val projection = VexLifeFoundationalField.project(reading, VexLifeFoundationalField.KernelTokenBudget)
-        val current = reading as? VexLifeFoundationalField.Reading.Current
-        return VexLifeProdServiceContract.FoundationalFieldCurrentProjection(
-            schemaVersion = VexLifeProdServiceContract.FoundationalFieldSchema,
-            foundationalField = foundationalFieldProjection(projection.evidence),
-            kernelText = projection.systemContent,
-            unavailableDetail = (reading as? VexLifeFoundationalField.Reading.Unavailable)?.detail,
-            purpose = current?.body?.purpose,
-            parts =
-                current?.body?.modules.orEmpty().map {
-                    VexLifeProdServiceContract.FoundationalFieldPartProjection(
-                        moduleRef = it.moduleRef,
-                        title = it.title,
-                        question = it.question,
-                        origins = it.origins.map { origin -> origin.name },
-                        standing = it.standing.name,
-                        provenance = it.provenance,
-                        sourceRefs = it.sourceRefs,
-                        kernel = it.kernel,
-                        depth = it.depth,
-                    )
-                },
-            sources =
-                current?.body?.sources.orEmpty().map {
-                    VexLifeProdServiceContract.FoundationalFieldSourceProjection(
-                        sourceRef = it.sourceRef,
-                        repository = it.repository,
-                        commit = it.commit,
-                        path = it.path,
-                        blob = it.blob,
-                        coverage = it.coverage,
-                    )
-                },
-            unresolved =
-                current?.body?.unresolved.orEmpty().map {
-                    VexLifeProdServiceContract.FoundationalFieldUnresolvedProjection(
-                        unresolvedRef = it.unresolvedRef,
-                        moduleRefs = it.moduleRefs,
-                        summary = it.summary,
-                        note = it.note,
-                    )
-                },
-            revisions =
-                current?.revisions.orEmpty().map {
-                    VexLifeProdServiceContract.FoundationalFieldRevisionProjection(
-                        version = it.version,
-                        bodySha256 = it.bodySha256,
-                        recordedOn = it.recordedOn,
-                        recordedBy = it.recordedBy,
-                        summary = it.summary,
-                        why = it.why,
-                    )
-                },
-            effectsPerformed = false,
-        )
-    }
-
-    private fun foundationalFieldProjection(
-        evidence: VexLifeFoundationalField.Evidence,
-    ): VexLifeProdServiceContract.FoundationalFieldProjection =
-        VexLifeProdServiceContract.FoundationalFieldProjection(
-            state = evidence.state.name,
-            heldReason = evidence.heldReason?.name,
-            fieldRef = evidence.fieldRef,
-            fieldVersion = evidence.fieldVersion,
-            bodySha256 = evidence.bodySha256,
-            systemMessageSha256 = evidence.systemMessageSha256,
-            estimatedSystemMessageTokens = evidence.estimatedSystemMessageTokens,
-            tokenBudget = evidence.tokenBudget,
-            carriedModules =
-                evidence.carriedModules.map {
-                    VexLifeProdServiceContract.FoundationalFieldModuleProjection(
-                        moduleRef = it.moduleRef,
-                        origins = it.origins.map { origin -> origin.name },
-                        standing = it.standing.name,
-                        depthInSource = it.depthInSource,
-                    )
-                },
-            omittedModuleRefs = evidence.omittedModuleRefs,
-            omissionReasons = evidence.omissionReasons,
-            depthNotCarriedModuleRefs = evidence.depthNotCarriedModuleRefs,
-            sourceRefs = evidence.sourceRefs,
-            unresolvedRefs = evidence.unresolvedRefs,
-            effectAuthorityGranted = evidence.effectAuthorityGranted,
-        )
-
-    private fun handleMemory(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(exchange = exchange, status = 200, value = observeMemory())
-    }
-
-    /**
-     * Fresh no-effect Memory observation through the same reader prompt materialization uses, so
-     * what the person is told is what Vex is actually given. A read failure is Unreadable, never a
-     * guess.
-     */
-    private fun observeMemory(): VexLifeProdServiceContract.MemoryProjection {
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val selectedThreadRef =
-            selectedConversationAddressOrNull()
-                ?.threadRef
-        val context =
-            selectedThreadRef
-                ?.let {
-                    threadRef ->
-                    runCatching {
-                        if (
-                            threadRef ==
-                                DirectConversationIdentity.ThreadRef
-                        ) {
-                            memoryReader(
-                                productHome,
-                            )
-                        } else {
-                            VexLifeCurrentMemoryReader.readCurrent(
-                                productHome = productHome,
-                                threadRef = threadRef,
-                            )
-                        }
-                    }
-                        .getOrNull()
-                }
-        val state =
-            VexLifeMemoryFamily.observe(
-                readable = context != null,
-                current = context?.projectionCurrentness == "CURRENT",
-                heldReasons = context?.reasons.orEmpty(),
-                rememberedCount = context?.pages?.size ?: 0,
-            )
-        return VexLifeProdServiceContract.MemoryProjection(
-            schemaVersion = VexLifeProdServiceContract.MemoryProjectionSchema,
-            state = state.stateRef,
-            display = VexLifeMemoryFamily.displayStateFor(state),
-            memoryContextRef = context?.memoryContextRef,
-            memoryContextFingerprint = context?.semanticFingerprint,
-            currentDailyStratumRef = context?.currentDailyStratumRef,
-            rememberedCount = context?.pages?.size ?: 0,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleMemoryDream(
-        exchange: HttpExchange,
-    ) {
-        val executor =
-            requireNotNull(
-                dreamExecutor,
-            ) {
-                "memory Dream route is not configured"
-            }
-
-        when (
-            exchange.requestMethod
-        ) {
-            "GET" ->
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = executor.observe(startupSetup),
-                )
-
-            "POST" -> {
-                requireJson(
-                    exchange,
-                )
-                val request =
-                    decodeRequest<VexLifeProdServiceContract.MemoryDreamRunRequest>(exchange)
-                val before =
-                    executor.observe(
-                        startupSetup,
-                    )
-                val sameCommittedDay =
-                    before.currentDayRef ==
-                        request.dayRef
-                if (
-                    !sameCommittedDay
-                ) {
-                    require(
-                        before.state ==
-                            "SOURCE_FRONTIER_READY" &&
-                            before.sourceConversationHeadSha256 ==
-                            request.expectedConversationHeadSha256 &&
-                            before.sourceScoreHeadSha256 ==
-                            request.expectedScoreHeadSha256 &&
-                            before.currentDailyDreamHeadSha256 ==
-                            request.expectedDailyDreamHeadSha256,
-                    ) {
-                        "new memory Dream request does not bind the currently ready source frontier"
-                    }
-                }
-                val result =
-                    executor.perform(
-                        setup = startupSetup,
-                        request = request,
-                    )
-                val after =
-                    executor.observe(
-                        startupSetup,
-                    )
-                require(
-                    after.currentDailyDreamHeadSha256 == result.dailyDreamHeadSha256 &&
-                        after.currentDailyStratumSha256 == result.dailyStratumSha256,
-                ) {
-                    "memory Dream result does not match the observed durable post-Dream head"
-                }
-                if (
-                    result.state ==
-                        "COMMITTED"
-                ) {
-                    require(
-                        result.sourceConversationHeadSha256 == before.sourceConversationHeadSha256 &&
-                            result.sourceScoreHeadSha256 == before.sourceScoreHeadSha256 &&
-                            result.sourceSemanticAuthorityHeadSha256 == before.sourceSemanticAuthorityHeadSha256,
-                    ) {
-                        "new memory Dream result does not bind the observed pre-Dream source frontier"
-                    }
-                }
-                require(
-                    !result.lineageAwareGenerativeDreamRan &&
-                        !result.rhythmLearned &&
-                        !result.trainingRan &&
-                        !result.modelWeightsChanged &&
-                        !result.adapterChanged &&
-                        !result.synchronizationActivated &&
-                        !result.poweredDown &&
-                        !result.publicationPerformed &&
-                        !result.firstPersonAuthorityGranted,
-                ) {
-                    "memory Dream crossed one of its held later-effect boundaries"
-                }
-                val mutated =
-                    result.state ==
-                        "COMMITTED"
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value =
-                        VexLifeProdServiceContract.MemoryDreamRunResponse(
-                            schemaVersion = VexLifeProdServiceContract.MemoryDreamRunResponseSchema,
-                            state = result.state,
-                            before = before,
-                            after = after,
-                            dailyDreamHeadSha256 = result.dailyDreamHeadSha256,
-                            dailyStratumSha256 = result.dailyStratumSha256,
-                            memoryFrontierMutationPerformed = mutated,
-                            systemMemoryConsolidationPerformedNow = mutated && result.systemMemoryConsolidationRan,
-                            modelCallPerformed = false,
-                            lineageAwareGenerativeDreamRan = false,
-                            rhythmLearned = false,
-                            trainingRan = false,
-                            modelWeightsChanged = false,
-                            adapterChanged = false,
-                            synchronizationActivated = false,
-                            poweredDown = false,
-                            publicationPerformed = false,
-                            firstPersonAuthorityGranted = false,
-                            effectsPerformed = mutated,
-                        ),
-                )
-            }
-
-            else ->
-                throw IllegalArgumentException(
-                    "memory Dream route requires HTTP GET or POST",
-                )
-        }
-    }
-    private fun handleConversationCancel(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            JsonCodec.decodeFromString<VexLifeProdServiceContract.ConversationCancelRequest>(
-                requestText(
-                    exchange,
-                ),
-            )
-        val attempt =
-            VexLifeConversationTurnFamily.Attempt(
-                request.attemptRef,
-            )
-        val act =
-            VexLifeConversationTurnFamily.resolve(
-                currentState =
-                    conversationTurnState(),
-                control =
-                    VexLifeConversationTurnFamily.Stop(
-                        attempt,
-                    ),
-            )
-        val effect =
-            act
-                ?.effect as?
-                VexLifeConversationTurnFamily.RequestCancel
-
-        if (
-            effect ==
-                null
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.ConversationCancelResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.ConversationCancelResponseSchema,
-                        controlRef =
-                            VexLifeConversationTurnFamily.ControlStop,
-                        attemptRef = attempt.ref,
-                        outcome =
-                            VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW,
-                        turn = conversationTurnProjection(),
-                        effectsPerformed = false,
-                    ),
-            )
-            return
-        }
-
-        val active =
-            activeTurn.get()
-        val realized =
-            active !=
-                null &&
-                active.attempt ==
-                effect.attempt &&
-                active.cancellation.request()
-
-        val projection =
-            conversationTurnProjection()
-        val outcome =
-            if (
-                realized
-            ) {
-                VexLifeProdServiceContract.ConversationControlOutcome.REALIZED
-            } else {
-                VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW
-            }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationCancelResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationCancelResponseSchema,
-                    controlRef =
-                        VexLifeConversationTurnFamily.ControlStop,
-                    attemptRef = attempt.ref,
-                    outcome = outcome,
-                    turn = projection,
-                    effectsPerformed = realized,
-                ),
-        )
-    }
-
-    private fun localSourcesProjection(): VexLifeProdServiceContract.LocalSourcesProjection {
-        val state =
-            localSources.state()
-        return VexLifeProdServiceContract.LocalSourcesProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.LocalSourcesProjectionSchema,
-            state = state.stateRef,
-            display =
-                VexLifeLocalSourcesFamily.displayStateFor(
-                    state,
-                ),
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleLocalSources(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localSourcesProjection(),
-        )
-    }
-
-    private fun handleLocalSourcesControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.LocalSourcesControlRequest>(
-                exchange,
-            )
-        val control =
-            requireNotNull(
-                VexLifeLocalSourcesFamily.controlForRef(
-                    controlRef = request.controlRef,
-                    sourceRef = request.sourceRef,
-                ),
-            )
-
-        fun response(
-            outcome: VexLifeProdServiceContract.LocalSourcesControlOutcome,
-            reasonKey: String? = null,
-            message: String? = null,
-            sourceRef: String? = request.sourceRef,
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.LocalSourcesControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.LocalSourcesControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        message = message,
-                        sources = localSourcesProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        when (
-            control
-        ) {
-            VexLifeLocalSourcesFamily.AddFolder -> {
-                val addLawful =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        VexLifeLocalSourcesFamily.resolve(
-                            currentState = localSources.state(),
-                            control = control,
-                        ) !=
-                            null
-                    }
-                if (
-                    !addLawful
-                ) {
-                    response(
-                        outcome =
-                            VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                        reasonKey =
-                            VexLifeLocalSourceStore.RefusedLimitReached,
-                    )
-                    return
-                }
-
-                when (
-                    val picked =
-                        localFolderPicker.chooseFolder()
-                ) {
-                    VexLifeLocalFolderPicker.Result.Cancelled ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.CANCELLED,
-                            reasonKey =
-                                "workspace.status.local-sources-cancelled",
-                        )
-
-                    is VexLifeLocalFolderPicker.Result.Unavailable ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.UNAVAILABLE,
-                            reasonKey =
-                                "workspace.status.local-sources-picker-unavailable",
-                            message = picked.reason,
-                        )
-
-                    is VexLifeLocalFolderPicker.Result.Selected -> {
-                        val outcome =
-                            synchronized(
-                                localSourcesMutationLock,
-                            ) {
-                                val current =
-                                    localSources.state()
-                                if (
-                                    VexLifeLocalSourcesFamily.resolve(
-                                        currentState = current,
-                                        control = control,
-                                    ) ==
-                                        null
-                                ) {
-                                    null
-                                } else {
-                                    localSources.add(
-                                        picked.path,
-                                    )
-                                }
-                            }
-
-                        when (
-                            outcome
-                        ) {
-                            null ->
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                                    reasonKey =
-                                        VexLifeLocalSourceStore.RefusedLimitReached,
-                                )
-
-                            is VexLifeLocalSourceStore.Outcome.Realized -> {
-                                val added =
-                                    outcome.grants.lastOrNull()
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                                    reasonKey =
-                                        "workspace.status.local-sources-added",
-                                    sourceRef =
-                                        added
-                                            ?.sourceRef,
-                                )
-                            }
-
-                            is VexLifeLocalSourceStore.Outcome.Refused ->
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.REFUSED,
-                                    reasonKey =
-                                        outcome.reasonKey,
-                                )
-                        }
-                    }
-                }
-            }
-
-            is VexLifeLocalSourcesFamily.Remove -> {
-                val effect =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        VexLifeLocalSourcesFamily.resolve(
-                            currentState = localSources.state(),
-                            control = control,
-                        )
-                            ?.effect
-                    }
-                if (
-                    effect !is
-                    VexLifeLocalSourcesFamily.Effect.RemoveGrant
-                ) {
-                    response(
-                        outcome =
-                            VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                        reasonKey =
-                            VexLifeLocalSourceStore.RefusedNotGranted,
-                    )
-                    return
-                }
-
-                val outcome =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        localSources.remove(
-                            effect.sourceRef,
-                        )
-                    }
-                when (
-                    outcome
-                ) {
-                    is VexLifeLocalSourceStore.Outcome.Realized ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                            reasonKey =
-                                "workspace.status.local-sources-removed",
-                        )
-
-                    is VexLifeLocalSourceStore.Outcome.Refused ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REFUSED,
-                            reasonKey =
-                                outcome.reasonKey,
-                        )
-                }
-            }
-        }
-    }
-
-    private fun workspaceEffectsProjection(): VexLifeProdServiceContract.WorkspaceEffectsProjection {
-        val state =
-            workspaceEffects.state()
-        return VexLifeProdServiceContract.WorkspaceEffectsProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.WorkspaceEffectsProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceEffects(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceEffectsProjection(),
-        )
-    }
-
-    private fun handleWorkspaceEffectsControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceEffectsControlRequest>(
-                exchange,
-            )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeWorkspaceEffectsFamily.ControlAllow ->
-                    VexLifeWorkspaceEffectsFamily.Allow(
-                        request.sourceRef,
-                    )
-
-                VexLifeWorkspaceEffectsFamily.ControlRevoke ->
-                    VexLifeWorkspaceEffectsFamily.Revoke(
-                        request.sourceRef,
-                    )
-
-                else ->
-                    error(
-                        "Workspace Effects Control is unknown",
-                    )
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceEffectsControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceEffectsControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceEffectsControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        effects = workspaceEffectsProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                VexLifeWorkspaceEffectsFamily.resolve(
-                    currentState =
-                        workspaceEffects.state(),
-                    control =
-                        control,
-                )
-                    ?.effect
-            }
-        if (
-            semanticEffect ==
-                null
-        ) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (
-                        control is
-                            VexLifeWorkspaceEffectsFamily.Allow
-                    ) {
-                        "workspace.status.workspace-effects-already-granted"
-                    } else {
-                        "workspace.status.workspace-effects-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                when (
-                    semanticEffect
-                ) {
-                    is VexLifeWorkspaceEffectsFamily.Effect.GrantWorkspace ->
-                        workspaceEffects.grant(
-                            semanticEffect.sourceRef,
-                        )
-
-                    is VexLifeWorkspaceEffectsFamily.Effect.RevokeWorkspace ->
-                        workspaceEffects.revoke(
-                            semanticEffect.sourceRef,
-                        )
-                }
-            }
-
-        when (
-            realized
-        ) {
-            is VexLifeWorkspaceEffectStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REALIZED,
-                    reasonKey =
-                        if (
-                            control is
-                                VexLifeWorkspaceEffectsFamily.Allow
-                        ) {
-                            "workspace.status.workspace-effects-granted"
-                        } else {
-                            "workspace.status.workspace-effects-revoked"
-                        },
-                )
-
-            is VexLifeWorkspaceEffectStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REFUSED,
-                    reasonKey =
-                        when (
-                            realized.reason
-                        ) {
-                            VexLifeWorkspaceEffectStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-effects-source-not-current"
-
-                            VexLifeWorkspaceEffectStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-effects-already-granted"
-
-                            VexLifeWorkspaceEffectStore.RefusedLimitReached ->
-                                "workspace.status.workspace-effects-limit-reached"
-
-                            else ->
-                                "workspace.status.workspace-effects-not-granted"
-                        },
-                )
-        }
-    }
-
-
-    private fun workspaceChecksProjection(): VexLifeProdServiceContract.WorkspaceChecksProjection {
-        val state =
-            workspaceChecks.state()
-        return VexLifeProdServiceContract.WorkspaceChecksProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.WorkspaceChecksProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceChecks(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
-        )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceChecksProjection(),
-        )
-    }
-
-    private fun handleWorkspaceChecksControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceChecksControlRequest>(
-                exchange,
-            )
-        val control =
-            when (request.controlRef) {
-                VexLifeWorkspaceChecksFamily.ControlAllow ->
-                    VexLifeWorkspaceChecksFamily.Allow(
-                        request.sourceRef,
-                    )
-                VexLifeWorkspaceChecksFamily.ControlRevoke ->
-                    VexLifeWorkspaceChecksFamily.Revoke(
-                        request.sourceRef,
-                    )
-                else ->
-                    error(
-                        "Workspace Checks Control is unknown",
-                    )
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceChecksControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceChecksControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceChecksControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        checks = workspaceChecksProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                VexLifeWorkspaceChecksFamily.resolve(
-                    currentState =
-                        workspaceChecks.state(),
-                    control =
-                        control,
-                )
-                    ?.effect
-            }
-        if (semanticEffect == null) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceChecksControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (control is VexLifeWorkspaceChecksFamily.Allow) {
-                        "workspace.status.workspace-checks-already-granted"
-                    } else {
-                        "workspace.status.workspace-checks-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                when (semanticEffect) {
-                    is VexLifeWorkspaceChecksFamily.Effect.GrantChecks ->
-                        workspaceChecks.grant(
-                            semanticEffect.sourceRef,
-                        )
-                    is VexLifeWorkspaceChecksFamily.Effect.RevokeChecks ->
-                        workspaceChecks.revoke(
-                            semanticEffect.sourceRef,
-                        )
-                }
-            }
-
-        when (realized) {
-            is VexLifeWorkspaceCheckStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REALIZED,
-                    reasonKey =
-                        if (control is VexLifeWorkspaceChecksFamily.Allow) {
-                            "workspace.status.workspace-checks-granted"
-                        } else {
-                            "workspace.status.workspace-checks-revoked"
-                        },
-                )
-
-            is VexLifeWorkspaceCheckStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REFUSED,
-                    reasonKey =
-                        when (realized.reason) {
-                            VexLifeWorkspaceCheckStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-checks-source-not-current"
-                            VexLifeWorkspaceCheckStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-checks-already-granted"
-                            VexLifeWorkspaceCheckStore.RefusedLimitReached ->
-                                "workspace.status.workspace-checks-limit-reached"
-                            else ->
-                                "workspace.status.workspace-checks-not-granted"
-                        },
-                )
-        }
-    }
-
-    private fun workspaceRunsProjection(): VexLifeProdServiceContract.WorkspaceRunsProjection {
-        val state = workspaceRuns.state()
-        return VexLifeProdServiceContract.WorkspaceRunsProjection(
-            schemaVersion = VexLifeProdServiceContract.WorkspaceRunsProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceRuns(exchange: HttpExchange) {
-        requireMethod(exchange, "GET")
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceRunsProjection(),
-        )
-    }
-
-    private fun handleWorkspaceRunsControl(exchange: HttpExchange) {
-        requireMethod(exchange, "POST")
-        requireJson(exchange)
-        val request =
-            decodeRequest<VexLifeProdServiceContract.WorkspaceRunsControlRequest>(
-                exchange,
-            )
-        val control =
-            when (request.controlRef) {
-                VexLifeWorkspaceRunsFamily.ControlAllow ->
-                    VexLifeWorkspaceRunsFamily.Allow(request.sourceRef)
-                VexLifeWorkspaceRunsFamily.ControlRevoke ->
-                    VexLifeWorkspaceRunsFamily.Revoke(request.sourceRef)
-                else -> error("Workspace Runs Control is unknown")
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceRunsControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceRunsControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceRunsControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        runs = workspaceRunsProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(localSourcesMutationLock) {
-                VexLifeWorkspaceRunsFamily.resolve(
-                    currentState = workspaceRuns.state(),
-                    control = control,
-                )?.effect
-            }
-        if (semanticEffect == null) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceRunsControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (control is VexLifeWorkspaceRunsFamily.Allow) {
-                        "workspace.status.workspace-runs-already-granted"
-                    } else {
-                        "workspace.status.workspace-runs-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(localSourcesMutationLock) {
-                when (semanticEffect) {
-                    is VexLifeWorkspaceRunsFamily.Effect.GrantRuns ->
-                        workspaceRuns.grant(semanticEffect.sourceRef)
-                    is VexLifeWorkspaceRunsFamily.Effect.RevokeRuns ->
-                        workspaceRuns.revoke(semanticEffect.sourceRef)
-                }
-            }
-
-        when (realized) {
-            is VexLifeWorkspaceRunStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REALIZED,
-                    reasonKey =
-                        if (control is VexLifeWorkspaceRunsFamily.Allow) {
-                            "workspace.status.workspace-runs-granted"
-                        } else {
-                            "workspace.status.workspace-runs-revoked"
-                        },
-                )
-            is VexLifeWorkspaceRunStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REFUSED,
-                    reasonKey =
-                        when (realized.reason) {
-                            VexLifeWorkspaceRunStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-runs-source-not-current"
-                            VexLifeWorkspaceRunStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-runs-already-granted"
-                            VexLifeWorkspaceRunStore.RefusedLimitReached ->
-                                "workspace.status.workspace-runs-limit-reached"
-                            else ->
-                                "workspace.status.workspace-runs-not-granted"
-                        },
-                )
-        }
-    }
-
-    private fun attachmentDraftProjection(): VexLifeProdServiceContract.AttachmentDraftProjection {
-        val state =
-            attachmentDraft.state()
-        return VexLifeProdServiceContract.AttachmentDraftProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.AttachmentDraftProjectionSchema,
-            state = state.stateRef,
-            display =
-                VexLifeAttachmentDraftFamily.displayStateFor(
-                    state,
-                ),
-            items = state.items,
-            effectsPerformed = false,
-        )
-    }
-
     private fun attachmentDraftMutableNow(): Boolean =
         conversationTurnState() ==
             VexLifeConversationTurnFamily.Ready &&
@@ -7247,434 +2964,15 @@ class VexLifeProdLocalService private constructor(
             privateConversation.state() !is
                 VexLifePrivateModeFamily.Private
 
-    private fun handleAttachmentDraft(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "GET",
+
+    private val attachmentDraftServiceRoutes =
+        VexLifeAttachmentDraftServiceRoutes(
+            httpBoundary = httpBoundary,
+            attachmentDraft = attachmentDraft,
+            localArtifactStore = localArtifactStore,
+            draftMutableNow = ::attachmentDraftMutableNow,
+            currentVisualInputEvidence = ::currentVisualInputEvidenceOrNull,
         )
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value = attachmentDraftProjection(),
-        )
-    }
-
-    private fun handleAttachmentControl(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireJson(
-            exchange,
-        )
-        val request =
-            decodeRequest<VexLifeProdServiceContract.AttachmentControlRequest>(
-                exchange,
-            )
-        val control =
-            requireNotNull(
-                VexLifeAttachmentDraftFamily.controlForRef(
-                    controlRef = request.controlRef,
-                    draftRef = request.draftRef,
-                ),
-            )
-        val effect =
-            if (
-                attachmentDraftMutableNow()
-            ) {
-                VexLifeAttachmentDraftFamily.resolve(
-                    currentState = attachmentDraft.state(),
-                    control = control,
-                )
-                    ?.effect
-            } else {
-                null
-            }
-
-        val realized =
-            when (
-                effect
-            ) {
-                is VexLifeAttachmentDraftFamily.Effect.CancelStage ->
-                    attachmentDraft.cancelStage(
-                        effect.draftRef,
-                    )
-
-                is VexLifeAttachmentDraftFamily.Effect.RemoveFromDraft ->
-                    attachmentDraft.remove(
-                        effect.draftRef,
-                    )
-
-                VexLifeAttachmentDraftFamily.Effect.RequestFiles,
-                null,
-                ->
-                    false
-            }
-
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.AttachmentControlResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.AttachmentControlResponseSchema,
-                    controlRef = request.controlRef,
-                    draftRef = request.draftRef,
-                    outcome =
-                        if (
-                            realized
-                        ) {
-                            VexLifeProdServiceContract.AttachmentControlOutcome.REALIZED
-                        } else {
-                            VexLifeProdServiceContract.AttachmentControlOutcome.NOT_LAWFUL_NOW
-                        },
-                    draft = attachmentDraftProjection(),
-                    effectsPerformed = realized,
-                ),
-        )
-    }
-
-    private fun handleAttachmentStage(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        requireContentType(
-            exchange = exchange,
-            expected = "application/octet-stream",
-        )
-
-        if (
-            !attachmentDraftMutableNow()
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "ATTACHMENT_DRAFT_NOT_EDITABLE_NOW",
-                message = "Files can be changed only while the canonical Conversation Composer is ready.",
-            )
-            return
-        }
-
-        val draftRef =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.AttachmentDraftRefHeader,
-                )
-                ?.trim()
-                .orEmpty()
-        VexLifeProdServiceContract.requirePortableRef(
-            draftRef,
-            "draftRef",
-        )
-
-        val rawName =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.AttachmentNameHeader,
-                )
-                ?.let {
-                    URLDecoder.decode(
-                        it,
-                        StandardCharsets.UTF_8,
-                    )
-                }
-                .orEmpty()
-        val contentLength =
-            exchange.requestHeaders
-                .getFirst(
-                    "content-length",
-                )
-                ?.toLongOrNull()
-                ?.takeIf {
-                    it >
-                        0
-                }
-
-        if (
-            contentLength !=
-                null &&
-            contentLength >
-                VexLifeLocalArtifact.MaximumOriginalBytes
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 413,
-                code = "ATTACHMENT_TOO_LARGE",
-                message =
-                    "This file is larger than the current " +
-                        (
-                            VexLifeLocalArtifact.MaximumOriginalBytes /
-                                (1024 * 1024)
-                        ) +
-                        " MB Local Artifacts bound.",
-            )
-            return
-        }
-
-        val admission =
-            attachmentDraft.beginStage(
-                draftRef = draftRef,
-                rawName = rawName,
-                totalBytesOrNull = contentLength,
-            )
-                ?: run {
-                    respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code = "ATTACHMENT_DRAFT_NOT_EDITABLE_NOW",
-                        message = "Files cannot change while this draft is being sent or while its file limit is reached.",
-                    )
-                    return
-                }
-        val output =
-            ByteArrayOutputStream()
-        val buffer =
-            ByteArray(
-                64 * 1024,
-            )
-        var total =
-            0L
-
-        try {
-            while (
-                true
-            ) {
-                if (
-                    attachmentDraft.cancellationRequested(
-                        draftRef,
-                    )
-                ) {
-                    attachmentDraft.cancelled(
-                        draftRef,
-                    )
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.AttachmentStageResponse(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                draftRef = draftRef,
-                                outcome =
-                                    VexLifeProdServiceContract.AttachmentStageOutcome.CANCELLED,
-                                message =
-                                    VexLifeText(
-                                        "workspace.status.attachment-staging-cancelled",
-                                    ),
-                                draft = attachmentDraftProjection(),
-                            ),
-                    )
-                    return
-                }
-
-                val read =
-                    exchange.requestBody.read(
-                        buffer,
-                    )
-                if (
-                    read <
-                    0
-                ) {
-                    break
-                }
-
-                total +=
-                    read
-                if (
-                    total >
-                    VexLifeLocalArtifact.MaximumOriginalBytes
-                ) {
-                    attachmentDraft.held(
-                        draftRef = draftRef,
-                        artifactRefOrNull = null,
-                        reasonKey = "workspace.status.attachment-refused",
-                        completedBytes =
-                            VexLifeLocalArtifact.MaximumOriginalBytes.toLong(),
-                    )
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.AttachmentStageResponse(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                draftRef = draftRef,
-                                outcome =
-                                    VexLifeProdServiceContract.AttachmentStageOutcome.HELD,
-                                message =
-                                    VexLifeText.text(
-                                        "workspace.status.attachment-too-large",
-                                        "name" to admission.displayName,
-                                        "maximum" to
-                                            (
-                                                VexLifeLocalArtifact.MaximumOriginalBytes /
-                                                    (1024 * 1024)
-                                            ).toString(),
-                                    ),
-                                draft = attachmentDraftProjection(),
-                            ),
-                    )
-                    return
-                }
-
-                output.write(
-                    buffer,
-                    0,
-                    read,
-                )
-                attachmentDraft.progress(
-                    draftRef = draftRef,
-                    completedBytes = total,
-                )
-            }
-
-            if (
-                attachmentDraft.cancellationRequested(
-                    draftRef,
-                )
-            ) {
-                attachmentDraft.cancelled(
-                    draftRef,
-                )
-                respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value =
-                        VexLifeProdServiceContract.AttachmentStageResponse(
-                            schemaVersion =
-                                VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                            draftRef = draftRef,
-                            outcome =
-                                VexLifeProdServiceContract.AttachmentStageOutcome.CANCELLED,
-                            message =
-                                    VexLifeText(
-                                        "workspace.status.attachment-staging-cancelled",
-                                    ),
-                            draft = attachmentDraftProjection(),
-                        ),
-                )
-                return
-            }
-
-            val bytes =
-                output.toByteArray()
-            when (
-                val staged =
-                    VexLifeLocalArtifactReader.stage(
-                        store = localArtifactStore,
-                        rawName = admission.displayName,
-                        bytes = bytes,
-                    )
-            ) {
-                is VexLifeLocalArtifactReader.Result.Ready -> {
-                    attachmentDraft.ready(
-                        draftRef = draftRef,
-                        artifactRef = staged.original.artifactRef,
-                        projectionRef = staged.projection.projectionRef,
-                        completedBytes = bytes.size.toLong(),
-                    )
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.AttachmentStageResponse(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                draftRef = draftRef,
-                                outcome =
-                                    VexLifeProdServiceContract.AttachmentStageOutcome.READY,
-                                draft = attachmentDraftProjection(),
-                            ),
-                    )
-                }
-
-                is VexLifeLocalArtifactReader.Result.ImageAdapted -> {
-                    if (
-                        currentVisualInputEvidenceOrNull() !=
-                        null
-                    ) {
-                        attachmentDraft.ready(
-                            draftRef = draftRef,
-                            artifactRef = staged.original.artifactRef,
-                            projectionRef = staged.projection.projectionRef,
-                            completedBytes = bytes.size.toLong(),
-                        )
-                        respondJson(
-                            exchange = exchange,
-                            status = 200,
-                            value =
-                                VexLifeProdServiceContract.AttachmentStageResponse(
-                                    schemaVersion =
-                                        VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                    draftRef = draftRef,
-                                    outcome =
-                                        VexLifeProdServiceContract.AttachmentStageOutcome.READY,
-                                    draft = attachmentDraftProjection(),
-                                ),
-                        )
-                    } else {
-                        attachmentDraft.held(
-                            draftRef = draftRef,
-                            artifactRefOrNull = staged.original.artifactRef,
-                            reasonKey = staged.reasonKey,
-                            completedBytes = bytes.size.toLong(),
-                        )
-                        respondJson(
-                            exchange = exchange,
-                            status = 200,
-                            value =
-                                VexLifeProdServiceContract.AttachmentStageResponse(
-                                    schemaVersion =
-                                        VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                    draftRef = draftRef,
-                                    outcome =
-                                        VexLifeProdServiceContract.AttachmentStageOutcome.HELD,
-                                    message = staged.message,
-                                    draft = attachmentDraftProjection(),
-                                ),
-                        )
-                    }
-                }
-
-                is VexLifeLocalArtifactReader.Result.Held -> {
-                    attachmentDraft.held(
-                        draftRef = draftRef,
-                        artifactRefOrNull = staged.artifactRefOrNull,
-                        reasonKey = staged.reasonKey,
-                        completedBytes = bytes.size.toLong(),
-                    )
-                    respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.AttachmentStageResponse(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.AttachmentStageResponseSchema,
-                                draftRef = draftRef,
-                                outcome =
-                                    VexLifeProdServiceContract.AttachmentStageOutcome.HELD,
-                                message = staged.message,
-                                draft = attachmentDraftProjection(),
-                            ),
-                    )
-                }
-            }
-        } catch (
-            error: Throwable,
-        ) {
-            attachmentDraft.cancelled(
-                draftRef,
-            )
-            throw error
-        }
-    }
 
     private fun currentVisualInputEvidenceOrNull(): VexLifeVisualInputQualification.QualifiedRuntimeEvidence? =
         runCatching {
@@ -7685,1738 +2983,7 @@ class VexLifeProdLocalService private constructor(
         }
             .getOrNull()
 
-    private fun requestUsesStaticImage(
-        attachments: List<VexLifeLocalArtifact.RequestAttachment>,
-    ): Boolean =
-        attachments.any {
-            attachment ->
-            when (
-                requireNotNull(
-                    localArtifactStore.requestProjection(
-                        artifactRef = attachment.artifactRef,
-                        projectionRef = attachment.projectionRef,
-                    ),
-                ) {
-                    "READY request resource projection is not in exact Product custody"
-                }
-            ) {
-                is VexLifeLocalArtifact.StaticImageProjection ->
-                    true
 
-                is VexLifeLocalArtifact.DerivedProjection ->
-                    false
-            }
-        }
-
-    /**
-     * Existing durable request resources for one idempotency identity.
-     *
-     * null means this idempotency key has never formed a durable REQUEST. An empty list means a
-     * durable REQUEST exists and owns no Local Artifacts.
-     */
-    private fun durableRequestAttachments(
-        idempotencyKey: String,
-        conversationAddress: VexLifeConversationSelection.Address,
-    ): List<VexLifeLocalArtifact.RequestAttachment>? {
-        val requestMessageRef =
-            DirectCompanionTurn.requestMessageRefFor(
-                idempotencyKey = idempotencyKey,
-                address = conversationAddress,
-            )
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val matchingIndex =
-            conversationAttemptIndexForThread
-                ?.invoke(
-                    conversationAddress.threadRef,
-                )
-                ?: conversationAttemptIndex
-                    ?.takeIf {
-                        it.threadRef ==
-                            conversationAddress.threadRef
-                    }
-        val conversation =
-            matchingIndex
-                ?.let {
-                    index ->
-                    DirectConversationStore(
-                        productHome = productHome,
-                        attemptIndex = index,
-                        threadRef =
-                            conversationAddress.threadRef,
-                        channelRef =
-                            conversationAddress.channelRef,
-                    )
-                }
-                ?: DirectConversationStore(
-                    productHome = productHome,
-                    threadRef =
-                        conversationAddress.threadRef,
-                    channelRef =
-                        conversationAddress.channelRef,
-                )
-        val request =
-            conversation
-                .requestEventForMessageRef(
-                    requestMessageRef,
-                )
-                .requestEvent
-                ?: return null
-
-        return localArtifactStore
-            .bindingFor(
-                request.eventHash,
-            )
-            ?.attachments
-            .orEmpty()
-    }
-
-    private fun handleSend(
-        exchange: HttpExchange,
-    ) {
-        requireMethod(
-            exchange,
-            "POST",
-        )
-        if (
-            models.switchInProgress()
-        ) {
-            respondError(
-                exchange,
-                409,
-                "MODEL_SWITCH_IN_PROGRESS",
-                "Vex is switching local models; this message was not sent.",
-            )
-            return
-        }
-        if (
-            models.switchHeld()
-        ) {
-            respondError(
-                exchange,
-                409,
-                "MODEL_SWITCH_HELD",
-                "The last model switch did not complete. Retry the chosen model or choose the currently serving model.",
-            )
-            return
-        }
-        // A message written while Private mode is on must never reach canonical Conversation.
-        if (privateConversation.state() is VexLifePrivateModeFamily.Private) {
-            respondError(exchange, 409, "PRIVATE_MODE_ON", "Private mode is on; this message was not kept.")
-            return
-        }
-        requireJson(
-            exchange,
-        )
-
-        val request =
-            decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
-
-        val executionLease =
-            conversationExecutionGate.tryAcquire(
-                kind =
-                    VexLifeConversationExecutionGate.Kind.SEND,
-                executionRef =
-                    request.idempotencyKey,
-            )
-                ?: run {
-                    respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                        message = "Another Conversation effect is already active.",
-                    )
-                    return
-                }
-
-        try {
-        val conversationAddress =
-            when (
-                val navigation =
-                    VexLifeConversationNavigationOwner.observe(
-                        Path.of(
-                            startupSetup.productHome,
-                        ),
-                    )
-            ) {
-                is VexLifeConversationNavigationFamily.Current ->
-                    navigation.address.selection()
-
-                is VexLifeConversationNavigationFamily.Held -> {
-                    respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code =
-                            "CONVERSATION_SELECTION_HELD",
-                        message =
-                            "The selected conversation is not currently available (" +
-                                navigation.reason +
-                                "). Select an available conversation before sending.",
-                    )
-                    return
-                }
-            }
-
-        val partnerConnectionLease =
-            if (
-                models.partnerServing() !=
-                null
-            ) {
-                requireNotNull(
-                    partnerInference,
-                ) {
-                    "Partner serving requires one current Partner service realization"
-                }
-                    .currentConnectionLease()
-            } else {
-                null
-            }
-
-        try {
-        val partnerTextTurn =
-            try {
-                currentPartnerTextTurnOrNull()
-            } catch (
-                held: PartnerServingNotCurrent,
-            ) {
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "PARTNER_SERVING_NOT_CURRENT",
-                    message =
-                        "The selected Partner model is no longer qualified for this Send (" +
-                            held.reason.name +
-                            "). Select or use a current model before sending.",
-                )
-                return
-            }
-
-        val draftLeaseAttachments =
-            attachmentDraft.beginSend()
-        if (
-            draftLeaseAttachments ==
-                null
-        ) {
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "ATTACHMENT_DRAFT_NOT_READY",
-                message = "Finish or remove each selected file before sending.",
-            )
-            return
-        }
-
-        val durableAttachments =
-            durableRequestAttachments(
-                idempotencyKey =
-                    request.idempotencyKey,
-                conversationAddress =
-                    conversationAddress,
-            )
-        val requestAttachments =
-            if (
-                durableAttachments !=
-                    null &&
-                draftLeaseAttachments.isEmpty()
-            ) {
-                durableAttachments
-            } else {
-                draftLeaseAttachments
-            }
-
-        if (
-            durableAttachments ==
-                null &&
-                partnerTextTurn !=
-                    null &&
-                requestAttachments.isNotEmpty()
-        ) {
-            attachmentDraft.releaseSend(
-                draftLeaseAttachments,
-            )
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "PARTNER_TEXT_ATTACHMENTS_NOT_ADMITTED",
-                message =
-                    "The current Partner text stage does not accept selected Local Artifacts. The draft was preserved.",
-            )
-            return
-        }
-
-        if (
-            durableAttachments ==
-                null &&
-                requestUsesStaticImage(
-                    requestAttachments,
-                ) &&
-                currentVisualInputEvidenceOrNull() ==
-                null
-        ) {
-            attachmentDraft.releaseSend(
-                draftLeaseAttachments,
-            )
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "ATTACHMENT_VISUAL_INPUT_NOT_CURRENT",
-                message =
-                    "Image interpretation is not currently available for the selected local model/runtime. The draft was preserved.",
-            )
-            return
-        }
-
-        val intent =
-            sendIntent(
-                request = request,
-                requestAttachments = requestAttachments,
-                conversationAddress =
-                    conversationAddress,
-            )
-        val streaming =
-            if (
-                partnerTextTurn ==
-                null
-            ) {
-                streamingTurnExecutor
-            } else {
-                val partnerExecutor =
-                    requireNotNull(
-                        streamingPartnerTurnExecutor,
-                    ) {
-                        "Partner serving requires one streaming Partner turn executor"
-                    }
-                StreamingTurnExecutor {
-                    setup,
-                    currentIntent,
-                    observer,
-                    cancellation,
-                    ->
-                    partnerExecutor.perform(
-                        setup = setup,
-                        intent = currentIntent,
-                        partnerTextTurn = partnerTextTurn,
-                        progressObserver = observer,
-                        cancellation = cancellation,
-                    )
-                }
-            }
-        if (
-            acceptsEventStream(
-                exchange,
-            ) &&
-                streaming !=
-                null
-        ) {
-            val attempt =
-                VexLifeConversationTurnFamily.Attempt(
-                    request.idempotencyKey,
-                )
-            val begin =
-                VexLifeConversationTurnFamily.resolve(
-                    currentState =
-                        conversationTurnState(),
-                    control =
-                        VexLifeConversationTurnFamily.Send(
-                            attempt,
-                        ),
-                )
-                    ?.effect as?
-                    VexLifeConversationTurnFamily.BeginTurn
-
-            if (
-                begin ==
-                    null
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-                respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                    message = "A new Conversation Send is not lawful in the current turn state.",
-                )
-                return
-            }
-
-            handleStreamingSend(
-                exchange = exchange,
-                intent = intent,
-                draftLeaseAttachments = draftLeaseAttachments,
-                begin = begin,
-                localTurn =
-                    partnerTextTurn ==
-                    null,
-                executor = streaming,
-            )
-            return
-        }
-
-        var draftCompleted =
-            false
-        try {
-            // FirstLocalStart belongs to the first canonical Local Send, not merely the first
-            // Conversation Send. A Partner turn must leave this one-way Local presentation fact
-            // available for the first later Local turn.
-            if (
-                partnerTextTurn ==
-                null
-            ) {
-                initialLocalStartPresentationPending.set(
-                    false,
-                )
-            }
-            val result =
-                if (
-                    partnerTextTurn ==
-                    null
-                ) {
-                    turnExecutor.perform(
-                        startupSetup,
-                        intent,
-                    )
-                } else {
-                    requireNotNull(
-                        partnerTurnExecutor,
-                    ) {
-                        "Partner serving requires one Partner turn executor"
-                    }
-                        .perform(
-                            setup = startupSetup,
-                            intent = intent,
-                            partnerTextTurn = partnerTextTurn,
-                        )
-                }
-            check(
-                attachmentDraft.completeSend(
-                    draftLeaseAttachments,
-                ),
-            ) {
-                "completed canonical Send did not own the exact attachment draft lease"
-            }
-            draftCompleted =
-                true
-
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    sendResponse(
-                        result,
-                    ),
-            )
-        } finally {
-            if (
-                !draftCompleted
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            }
-        }
-        } finally {
-            partnerConnectionLease
-                ?.close()
-        }
-        } finally {
-            executionLease.close()
-        }
-    }
-
-    private fun sendIntent(
-        request: VexLifeProdServiceContract.SendRequest,
-        requestAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
-        conversationAddress: VexLifeConversationSelection.Address,
-    ): DirectCompanionTurn.Intent =
-        DirectCompanionTurn.Intent(
-            idempotencyKey = request.idempotencyKey,
-            content = request.content,
-            requestAttachments = requestAttachments,
-            personContext = personContext(),
-            contextProfile =
-                contextProfiles.readActive(
-                    productFoundationIdentity(),
-                ),
-            conversationAddress =
-                conversationAddress,
-            browserContext =
-                request.browserContext
-                    ?.let {
-                        DirectPromptContext.BrowserContext(
-                            pageUrl = it.pageUrl,
-                            title = it.title,
-                            text = it.text,
-                            capture = it.capture,
-                        )
-                    },
-        )
-
-    private fun sendResponse(
-        result: DirectCompanionTurn.Result,
-    ): VexLifeProdServiceContract.SendResponse =
-        VexLifeProdServiceContract.SendResponse(
-            schemaVersion = VexLifeProdServiceContract.SendResponseSchema,
-            state = result.state,
-            recoveredCompletedTurn = result.recoveredCompletedTurn,
-            modelCallPerformed = result.modelCallPerformed,
-            actualHttpCallPerformedNow = result.actualHttpCallPerformedNow,
-            turnRef = result.turnRef,
-            requestMessageRef = result.requestMessageRef,
-            responseMessageRef = result.responseMessageRef,
-            requestEventRef = result.requestEventRef,
-            responseEventRef = result.responseEventRef,
-            content = result.content,
-            model = result.model,
-            currentConversationHeadSha256 = result.currentConversationHeadSha256,
-            contextPath = result.contextPath,
-            promptContext =
-                promptContextProjection(
-                    result.promptContextReceipt,
-                ),
-            humanReasoning =
-                humanReasoningProjection(
-                    result,
-                ),
-            providerRequests =
-                result.providerRequests.map {
-                    request ->
-                    VexLifeProdServiceContract.ProviderRequestProjection(
-                        stageIndex = request.stageIndex,
-                        requestBodySha256 = request.requestBodySha256,
-                        requestBody = request.requestBody,
-                        persisted = false,
-                    )
-                },
-            capabilityUses =
-                result.capabilityUses.map {
-                    VexLifeProdServiceContract.CapabilityUse(
-                        handle = it.handle,
-                        action = it.action,
-                        target = it.target,
-                        state = it.state.name,
-                    )
-                },
-        )
-
-    private fun acceptsEventStream(
-        exchange: HttpExchange,
-    ): Boolean =
-        exchange.requestHeaders[
-            "accept"
-        ]
-            ?.any {
-                it
-                    .split(
-                        ",",
-                    )
-                    .any {
-                        value ->
-                        value
-                            .substringBefore(
-                                ";",
-                            )
-                            .trim()
-                            .equals(
-                                "text/event-stream",
-                                ignoreCase = true,
-                            )
-                    }
-            } ==
-            true
-
-    private fun handleStreamingSend(
-        exchange: HttpExchange,
-        intent: DirectCompanionTurn.Intent,
-        draftLeaseAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
-        begin: VexLifeConversationTurnFamily.BeginTurn,
-        localTurn: Boolean,
-        executor: StreamingTurnExecutor,
-    ) {
-        require(
-            intent.idempotencyKey ==
-                begin.attempt.ref,
-        ) {
-            "Conversation Send realization must preserve the Family attempt identity"
-        }
-
-        val cancellation =
-            DirectCompanionCancellation()
-        val initialPromptPreparationTurn =
-            localTurn &&
-                initialLocalStartPresentationPending.get() &&
-                promptPreparation
-                    ?.nextTurnPreparationPending() ==
-                true
-        val active =
-            ActiveTurn(
-                attempt = begin.attempt,
-                cancellation = cancellation,
-                initialPromptPreparationTurn =
-                    initialPromptPreparationTurn,
-            )
-        if (
-            !activeTurn.compareAndSet(
-                null,
-                active,
-            )
-        ) {
-            attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                message = "Another Conversation turn is already active.",
-            )
-            return
-        }
-
-        // Only a Local canonical Send consumes the one first-local-start presentation. Partner
-        // turns share Conversation ownership but do not consume Local startup history.
-        if (
-            localTurn
-        ) {
-            initialLocalStartPresentationPending.set(
-                false,
-            )
-        }
-
-        check(
-            conversationTurnState() ==
-                VexLifeConversationTurnFamily.Active(
-                    begin.attempt,
-                ),
-        ) {
-            "active Send realization did not return through ConversationTurn Family observation"
-        }
-
-        val executionBinding =
-            cancellation.bindCurrentThread()
-        var draftCompleted =
-            false
-
-        fun retireActiveTurn() {
-            activeTurn.compareAndSet(
-                active,
-                null,
-            )
-        }
-
-        try {
-        exchange.responseHeaders.set(
-            "content-type",
-            "text/event-stream; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.responseHeaders.set(
-            "x-accel-buffering",
-            "no",
-        )
-        exchange.sendResponseHeaders(
-            200,
-            0,
-        )
-
-        // The browser is an observer of canonical turn progress, not part of provider execution
-        // custody. DirectCompanionConnection consumes the provider stream synchronously, so writing
-        // to the browser from its progress callback would let a slow/stalled browser socket
-        // backpressure model-stream ingestion. Keep one bounded presentation queue and one separate
-        // socket writer instead. Live deltas may be lost under presentation pressure; canonical
-        // execution, durable Conversation truth, and the terminal result may not be stalled by it.
-        val projectionQueue =
-            LinkedBlockingQueue<VexLifeProdServiceContract.SendStreamEvent>(
-                16_384,
-            )
-        val projectionOpen =
-            AtomicBoolean(
-                true,
-            )
-        val producerDone =
-            AtomicBoolean(
-                false,
-            )
-
-        fun write(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            val payload =
-                JsonCodec.encodeToString(
-                    event,
-                )
-            val bytes =
-                (
-                    "data: " +
-                        payload +
-                        "\n\n"
-                )
-                    .toByteArray(
-                        StandardCharsets.UTF_8,
-                    )
-            exchange.responseBody.write(
-                bytes,
-            )
-            exchange.responseBody.flush()
-        }
-
-        fun offerProgress(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            if (
-                projectionOpen.get()
-            ) {
-                // Progress is ephemeral presentation. Queue saturation must never become provider
-                // backpressure; the final canonical response remains recoverable through the Send
-                // idempotency contract.
-                projectionQueue.offer(
-                    event,
-                )
-            }
-        }
-
-        fun offerTerminal(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            if (
-                !projectionOpen.get()
-            ) {
-                return
-            }
-
-            // If an abandoned/slow browser filled the bounded queue, prefer the terminal projection
-            // over old live deltas. This affects only what that browser observed, never turn truth.
-            while (
-                !projectionQueue.offer(
-                    event,
-                )
-            ) {
-                projectionQueue.poll()
-            }
-        }
-
-        val writer =
-            this.executor.submit {
-                try {
-                    while (
-                        true
-                    ) {
-                        val event =
-                            projectionQueue.poll(
-                                50,
-                                TimeUnit.MILLISECONDS,
-                            )
-                        if (
-                            event !=
-                                null
-                        ) {
-                            write(
-                                event,
-                            )
-                            continue
-                        }
-                        if (
-                            producerDone.get()
-                        ) {
-                            break
-                        }
-                    }
-
-                    if (
-                        projectionOpen.get()
-                    ) {
-                        exchange.responseBody.write(
-                            "data: [DONE]\n\n"
-                                .toByteArray(
-                                    StandardCharsets.UTF_8,
-                                ),
-                        )
-                        exchange.responseBody.flush()
-                    }
-                } catch (
-                    _: Throwable,
-                ) {
-                    // Presentation transport failure is observational. It must not fail, retry, or
-                    // replay the human turn.
-                    projectionOpen.set(
-                        false,
-                    )
-                    projectionQueue.clear()
-                }
-            }
-
-        try {
-            val result =
-                executor.perform(
-                    startupSetup,
-                    intent,
-                    DirectCompanionTurn.ProgressObserver {
-                        progress ->
-                        val event =
-                            when (
-                                progress.phase
-                            ) {
-                                DirectCompanionTurn.ProgressPhase.CheckingRuntime,
-                                DirectCompanionTurn.ProgressPhase.Reconnecting,
-                                DirectCompanionTurn.ProgressPhase.Generating,
-                                ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "PHASE",
-                                        phase = progress.phase.name,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Reasoning ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "REASONING_DELTA",
-                                        delta = progress.delta,
-                                        accumulatedCharacters = progress.accumulatedCharacters,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Responding ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "CONTENT_DELTA",
-                                        delta = progress.delta,
-                                        accumulatedCharacters = progress.accumulatedCharacters,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Reaching,
-                                DirectCompanionTurn.ProgressPhase.Reached,
-                                ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "REACH",
-                                        reach =
-                                            progress.reach?.let {
-                                                VexLifeProdServiceContract.CapabilityUse(
-                                                    handle = it.handle,
-                                                    action = it.action,
-                                                    target = it.target,
-                                                    state =
-                                                        if (
-                                                            progress.phase ==
-                                                                DirectCompanionTurn.ProgressPhase.Reached
-                                                        ) {
-                                                            it.state.name
-                                                        } else {
-                                                            null
-                                                        },
-                                                )
-                                            },
-                                    )
-                            }
-                        offerProgress(
-                            event,
-                        )
-                    },
-                    cancellation,
-                )
-
-            check(
-                attachmentDraft.completeSend(
-                    draftLeaseAttachments,
-                ),
-            ) {
-                "completed streaming Send did not own the exact attachment draft lease"
-            }
-            draftCompleted =
-                true
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "COMPLETED",
-                    response =
-                        sendResponse(
-                            result,
-                        ),
-                ),
-            )
-        } catch (
-            error: DirectCompanionTurn.TurnException,
-        ) {
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "FAILED",
-                    error =
-                        VexLifeProdServiceContract.ErrorResponse(
-                            schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                            code = error.failureCode,
-                            message = "direct Companion turn failed",
-                            retrySameSendAttemptAllowed = error.retrySameSendAttemptAllowed,
-                            exactNextSafeRoute = error.exactNextSafeRoute,
-                        ),
-                ),
-            )
-        } catch (
-            _: Throwable,
-        ) {
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "FAILED",
-                    error =
-                        VexLifeProdServiceContract.ErrorResponse(
-                            schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                            code = "SERVICE_FAILURE",
-                            message = "VexLife local service failed without a completed product result",
-                            retrySameSendAttemptAllowed = null,
-                            exactNextSafeRoute = null,
-                        ),
-                ),
-            )
-        } finally {
-            producerDone.set(
-                true,
-            )
-            // The canonical turn is terminal now. Clear only the interrupt issued by this exact
-            // human cancellation so the presentation writer can still deliver the terminal event.
-            if (
-                cancellation.cancellationRequested
-            ) {
-                Thread.interrupted()
-            }
-            runCatching {
-                    writer.get(
-                        5,
-                        TimeUnit.SECONDS,
-                    )
-                }
-                .onFailure {
-                    // Canonical execution is already terminal. Abandon only this presentation leg.
-                    projectionOpen.set(
-                        false,
-                    )
-                    writer.cancel(
-                        true,
-                    )
-                    runCatching {
-                        exchange.responseBody.close()
-                    }
-                }
-        }
-        } finally {
-            if (
-                !draftCompleted
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            }
-            retireActiveTurn()
-            executionBinding.close()
-        }
-    }
-
-    private fun humanReasoningProjection(
-        result: DirectCompanionTurn.Result,
-    ): VexLifeProdServiceContract.HumanReasoningProjection {
-        val localRuntimeObservation =
-            result.localRuntimeObservation
-        if (
-            localRuntimeObservation ==
-            null
-        ) {
-            require(
-                result.providerObservation.sourceKind ==
-                    vexlife.model.VexLifeModelSourceProjection.SourceKind.PARTNER &&
-                    result.localInvocationEvidence ==
-                    null &&
-                    result.humanReasoning ==
-                    null &&
-                    !result.providerObservation.rawReasoningPersisted
-            ) {
-                "Partner Send reasoning projection requires source-neutral no-raw-reasoning evidence"
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "ABSENT",
-                text = null,
-                contentSha256 = null,
-                characterCount = 0,
-                persisted = false,
-            )
-        }
-
-        val trace =
-            localRuntimeObservation.reasoningTrace
-
-        if (
-            result.recoveredCompletedTurn
-        ) {
-            if (
-                !trace.present
-            ) {
-                require(
-                    trace.contentSha256 ==
-                        null &&
-                        trace.characterCount ==
-                        0,
-                ) {
-                    "absent recovered reasoning trace carries unexpected fingerprint material"
-                }
-
-                return VexLifeProdServiceContract.HumanReasoningProjection(
-                    state = "ABSENT",
-                    text = null,
-                    contentSha256 = null,
-                    characterCount = 0,
-                    persisted = false,
-                )
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "UNAVAILABLE_AFTER_IDEMPOTENT_RECOVERY",
-                text = null,
-                contentSha256 =
-                    requireNotNull(
-                        trace.contentSha256,
-                    ) {
-                        "recovered present reasoning trace is missing its content hash"
-                    },
-                characterCount =
-                    trace.characterCount,
-                persisted = false,
-            )
-        }
-
-        val reasoning =
-            result.humanReasoning
-
-        if (
-            reasoning ==
-                null
-        ) {
-            require(
-                !trace.present &&
-                    trace.contentSha256 ==
-                    null &&
-                    trace.characterCount ==
-                    0,
-            ) {
-                "fresh human reasoning disappeared before local service projection"
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "ABSENT",
-                text = null,
-                contentSha256 = null,
-                characterCount = 0,
-                persisted = false,
-            )
-        }
-
-        require(
-            trace.present &&
-                trace.contentSha256 !=
-                null &&
-                trace.characterCount ==
-                reasoning.codePointCount(
-                    0,
-                    reasoning.length,
-                ) &&
-                !trace.rawPersisted &&
-                trace.humanProjection ==
-                "SEALED_EXPLICIT_OPEN_ONLY" &&
-                trace.modelProjection ==
-                "NONE" &&
-                trace.trainingProjection ==
-                "NONE",
-        ) {
-            "fresh human reasoning does not match the sealed runtime observation"
-        }
-
-        return VexLifeProdServiceContract.HumanReasoningProjection(
-            state = "PRESENT_EPHEMERAL",
-            text = reasoning,
-            contentSha256 =
-                trace.contentSha256,
-            characterCount =
-                trace.characterCount,
-            persisted = false,
-        )
-    }
-
-    private fun contextProjection(
-        address: VexLifeConversationSelection.Address =
-            requireNotNull(
-                selectedConversationAddressOrNull(),
-            ) {
-                "Context projection requires one current selected source"
-            },
-    ): VexLifeProdServiceContract.ContextProjection {
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val latestCompleted =
-            DirectConversationStore(
-                productHome = productHome,
-                threadRef = address.threadRef,
-                channelRef = address.channelRef,
-            )
-                .latestCompletedTurn()
-        val head =
-            latestCompleted
-                ?.head
-                ?: return VexLifeProdServiceContract.ContextProjection(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ContextProjectionSchema,
-                    state =
-                        VexLifeProdServiceContract.ContextStateEmpty,
-                    currentConversationHeadSha256 =
-                        null,
-                    turnRef =
-                        null,
-                    contextPath =
-                        null,
-                    promptContext =
-                        null,
-                    effectsPerformed =
-                        false,
-                )
-        val contextStore =
-            DirectTurnContextStore(
-                productHome = productHome,
-                threadRef = address.threadRef,
-            )
-        val compatibility =
-            contextStore.inspectPromptReceiptCompatibility(
-                head.turnRef,
-            )
-        if (
-            compatibility !=
-                null &&
-                !compatibility.readableByCurrentSource
-        ) {
-            return VexLifeProdServiceContract.ContextProjection(
-                schemaVersion =
-                    VexLifeProdServiceContract.ContextProjectionSchema,
-                state =
-                    VexLifeProdServiceContract.ContextStateHeldUnsupportedDurablePromptReceipt,
-                currentConversationHeadSha256 =
-                    head.conversationHeadSha256,
-                turnRef =
-                    head.turnRef,
-                contextPath =
-                    head.contextPath,
-                promptContext =
-                    null,
-                heldReason =
-                    VexLifeProdServiceContract.ContextHeldReasonPromptReceiptSchemaUnsupported,
-                durablePromptReceiptSchema =
-                    compatibility.promptReceiptSchema,
-                effectsPerformed =
-                    false,
-            )
-        }
-        val record =
-            contextStore
-                .read(
-                    head.turnRef,
-                )
-                ?: return VexLifeProdServiceContract.ContextProjection(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ContextProjectionSchema,
-                    state =
-                        VexLifeProdServiceContract.ContextStateHistoricalWithoutProductEvidence,
-                    currentConversationHeadSha256 =
-                        head.conversationHeadSha256,
-                    turnRef =
-                        head.turnRef,
-                    contextPath =
-                        head.contextPath,
-                    promptContext =
-                        null,
-                    effectsPerformed =
-                        false,
-                )
-        require(
-            record.turnRef ==
-                head.turnRef &&
-                record.contextSha256 ==
-                head.contextSha256 &&
-                record.contextPath ==
-                head.contextPath &&
-                record.requestEventSha256 ==
-                head.requestEventSha256 &&
-                record.responseEventSha256 ==
-                head.responseEventSha256,
-        ) {
-            "current turn Context does not match the exact completed Conversation head"
-        }
-
-        return VexLifeProdServiceContract.ContextProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ContextProjectionSchema,
-            state =
-                VexLifeProdServiceContract.ContextStateAvailable,
-            currentConversationHeadSha256 =
-                head.conversationHeadSha256,
-            turnRef =
-                head.turnRef,
-            contextPath =
-                record.contextPath,
-            promptContext =
-                promptContextProjection(
-                    record.promptContext,
-                ),
-            finalProviderRequestBodySha256 =
-                record.invocationEvidence.requestBodySha256,
-            effectsPerformed =
-                false,
-        )
-    }
-
-    private fun promptContextProjection(
-        receipt: DirectPromptContext.Receipt,
-    ): VexLifeProdServiceContract.PromptContextProjection {
-        val capabilitySnapshot =
-            receipt.capabilityFrameSnapshot
-        val capabilityFrame =
-            if (
-                receipt.capabilityFrameIncluded &&
-                capabilitySnapshot !=
-                null
-            ) {
-                VexLifeProdServiceContract.CapabilityFrameProjection(
-                    frameRef =
-                        requireNotNull(
-                            receipt.capabilityFrameRef,
-                        ) {
-                            "capability frame snapshot is missing its frame ref"
-                        },
-                    semanticFingerprint =
-                        requireNotNull(
-                            receipt.capabilityFrameFingerprint,
-                        ) {
-                            "capability frame snapshot is missing its fingerprint"
-                        },
-                    sourceRefs =
-                        receipt.capabilityFrameSourceRefs,
-                    systemMessageSha256 =
-                        requireNotNull(
-                            receipt.capabilityFrameSystemMessageSha256,
-                        ) {
-                            "capability frame snapshot is missing its system-message hash"
-                        },
-                    estimatedSystemMessageTokens =
-                        receipt.capabilityFrameEstimatedSystemMessageTokens,
-                    availableCapabilityRefs =
-                        capabilitySnapshot.availableCapabilityRefs,
-                    heldCapabilityRefs =
-                        capabilitySnapshot.heldCapabilityRefs,
-                    unavailableCapabilityRefs =
-                        capabilitySnapshot.unavailableCapabilityRefs,
-                    unknownCapabilityRefs =
-                        capabilitySnapshot.unknownCapabilityRefs,
-                    omittedCapabilityRefs =
-                        capabilitySnapshot.omittedCapabilityRefs,
-                    omissionReasons =
-                        capabilitySnapshot.omissionReasons,
-                    tokenBudget =
-                        capabilitySnapshot.tokenBudget,
-                    usedTokens =
-                        capabilitySnapshot.usedTokens,
-                    truncated =
-                        capabilitySnapshot.truncated,
-                    effectAuthorityGranted =
-                        capabilitySnapshot.effectAuthorityGranted,
-                )
-            } else {
-                null
-            }
-
-        return VexLifeProdServiceContract.PromptContextProjection(
-            receiptRef =
-                receipt.receiptRef,
-            semanticFingerprint =
-                receipt.semanticFingerprint,
-            contextMode =
-                receipt.contextMode,
-            priorConversationHeadSha256 =
-                receipt.priorConversationHeadSha256,
-            selectedConversationEventRefs =
-                receipt.selectedConversationEventRefs,
-            providerMessageSetSha256 =
-                receipt.providerMessageSetSha256,
-            providerMaterializedInputTokenEstimate =
-                receipt.providerMaterializedInputTokenEstimate,
-            inputTokenBudget =
-                receipt.inputTokenBudget,
-            reservedOutputTokens =
-                receipt.reservedOutputTokens,
-            hardTokenLimit =
-                receipt.hardTokenLimit,
-            wholeHistoryEventEnumerationPerformed =
-                receipt.wholeHistoryEventEnumerationPerformed,
-            memoryContextRef =
-                receipt.memoryContextRef,
-            memoryContextFingerprint =
-                receipt.memoryContextFingerprint,
-            memorySourceRefs =
-                receipt.memorySourceRefs,
-            memoryIncluded =
-                receipt.memoryIncluded,
-            memorySelectionPerformed =
-                receipt.memorySelectionPerformed,
-            crossThreadMemoryStatementRefs =
-                receipt.crossThreadMemoryStatementRefs,
-            crossThreadMemorySourceThreadRefs =
-                receipt.crossThreadMemorySourceThreadRefs,
-            crossThreadMemorySystemMessageSha256 =
-                receipt.crossThreadMemorySystemMessageSha256,
-            crossThreadMemoryEstimatedSystemMessageTokens =
-                receipt.crossThreadMemoryEstimatedSystemMessageTokens,
-            federatedConversationSourceState =
-                receipt.federatedConversationSourceState,
-            federatedConversationSourceThreadRefs =
-                receipt.federatedConversationSourceThreadRefs,
-            federatedConversationSourceEventRefs =
-                receipt.federatedConversationSourceEventRefs,
-            federatedConversationSourceBoundedOutTurnRefs =
-                receipt.federatedConversationSourceBoundedOutTurnRefs,
-            federatedConversationSourceBoundedOutThreadRefs =
-                receipt.federatedConversationSourceBoundedOutThreadRefs,
-            federatedConversationSourceFrontierThreadRefs =
-                receipt.federatedConversationSourceFrontierThreadRefs,
-            federatedConversationSourceFrontierThreadCount =
-                receipt.federatedConversationSourceFrontierThreadCount,
-            federatedConversationSourceFallbackThreadRefs =
-                receipt.federatedConversationSourceFallbackThreadRefs,
-            federatedConversationSourceGapThreadRefs =
-                receipt.federatedConversationSourceGapThreadRefs,
-            federatedConversationSourceSystemMessageSha256 =
-                receipt.federatedConversationSourceSystemMessageSha256,
-            federatedConversationSourceEstimatedSystemMessageTokens =
-                receipt.federatedConversationSourceEstimatedSystemMessageTokens,
-            trainingSelectionPerformed =
-                receipt.trainingSelectionPerformed,
-            browserContextIncluded =
-                receipt.browserContextIncluded,
-            browserContextRef =
-                receipt.browserContextRef,
-            browserPageUrl =
-                receipt.browserPageUrl,
-            browserTitle =
-                receipt.browserTitle,
-            browserContextSha256 =
-                receipt.browserContextSha256,
-            browserContextCharacters =
-                receipt.browserContextCharacters,
-            browserContextCapture =
-                receipt.browserContextCapture,
-            workingContinuityIncluded =
-                receipt.workingContinuityIncluded,
-            workingContinuityContextRef =
-                receipt.workingContinuityContextRef,
-            workingContinuityContextFingerprint =
-                receipt.workingContinuityContextFingerprint,
-            capabilityFrameIncluded =
-                receipt.capabilityFrameIncluded,
-            capabilityFrame =
-                capabilityFrame,
-            replyLanguage = receipt.personContext?.replyLanguage,
-            replyLanguageName = receipt.personContext?.replyLanguageName,
-            privateConversationsNotRemembered = receipt.personContext?.privateConversations?.size ?: 0,
-            foundationalField = receipt.foundationalField?.let(::foundationalFieldProjection),
-            contextProfileRef = receipt.contextProfileRef,
-            contextProfileRevision = receipt.contextProfileRevision,
-            contextProfileFingerprint = receipt.contextProfileFingerprint,
-            contextProfileFoundationMode = receipt.contextProfileFoundationMode,
-            profileFoundationState = receipt.profileFoundationState,
-            profileFoundationHeldReason = receipt.profileFoundationHeldReason,
-            profileFoundationSystemMessageSha256 = receipt.profileFoundationSystemMessageSha256,
-            profileFoundationEstimatedSystemMessageTokens =
-                receipt.profileFoundationEstimatedSystemMessageTokens,
-            profileFoundationSourceCharacters = receipt.profileFoundationSourceCharacters,
-            contextComponents =
-                receipt.contextComponents.map {
-                    component ->
-                    VexLifeProdServiceContract.ContextComponentProjection(
-                        componentRef = component.componentRef,
-                        stabilityClass = component.stabilityClass.name,
-                        placementClass = component.placementClass.name,
-                        logicalOrder = component.logicalOrder,
-                        providerMessageIndex = component.providerMessageIndex,
-                        sha256 = component.sha256,
-                        sourceRefs = component.sourceRefs,
-                    )
-                },
-            priorCompletedExchangeCount = receipt.priorCompletedExchangeCount,
-            effectsPerformed =
-                receipt.effectsPerformed,
-        )
-    }
-
-    private fun conversationProjection(
-        address: VexLifeConversationSelection.Address =
-            requireNotNull(
-                selectedConversationAddressOrNull(),
-            ) {
-                "Conversation projection requires one current selected source"
-            },
-    ): VexLifeProdServiceContract.ConversationProjection =
-        VexLifeConversationServiceProjection.observe(
-            productHome =
-                Path.of(
-                    startupSetup.productHome,
-                ),
-            address =
-                address,
-        )
-
-    private fun requestHostAdmitted(
-        exchange: HttpExchange,
-    ): Boolean {
-        val expected =
-            VexLifeProdServiceContract.Host +
-                ":" +
-                server.address.port
-        val actual =
-            exchange.requestHeaders
-                .getFirst(
-                    "Host",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        return actual ==
-            expected
-    }
-
-    /**
-     * Browser-originated effect requests must remain same-origin with the exact Product presentation.
-     * Non-browser local clients may omit browser provenance headers.
-     */
-    private fun browserEffectRequestAdmitted(
-        exchange: HttpExchange,
-    ): Boolean {
-        if (
-            exchange.requestMethod ==
-                "GET" ||
-            exchange.requestMethod ==
-                "HEAD"
-        ) {
-            return true
-        }
-
-        val expectedOrigin =
-            "http://" +
-                VexLifeProdServiceContract.Host +
-                ":" +
-                server.address.port
-        val origin =
-            exchange.requestHeaders
-                .getFirst(
-                    "Origin",
-                )
-                ?.trim()
-
-        if (
-            origin !=
-                null &&
-            origin !=
-                expectedOrigin
-        ) {
-            return false
-        }
-
-        val fetchSite =
-            exchange.requestHeaders
-                .getFirst(
-                    "Sec-Fetch-Site",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        return fetchSite ==
-            null ||
-            fetchSite ==
-                "same-origin" ||
-            fetchSite ==
-                "none"
-    }
-
-    /**
-     * Browser pages are source-bound manifestations of this exact Product service. A browser page
-     * that survived a service replacement must not observe Product state or perform an Effect
-     * against the newer/different service. Presentation assets remain freely loadable so a current
-     * service can supply the replacement page; non-browser local clients retain their separate
-     * admission path.
-     */
-    private fun browserPresentationCurrentnessFailure(
-        exchange: HttpExchange,
-    ): String? {
-        if (
-            !exchange.requestURI.path.startsWith(
-                "/api/v1/",
-            )
-        ) {
-            return null
-        }
-
-        val browserOriginated =
-            exchange.requestHeaders
-                .getFirst(
-                    "Origin",
-                ) !=
-                null ||
-                exchange.requestHeaders
-                    .getFirst(
-                        "Sec-Fetch-Site",
-                    ) !=
-                null
-
-        if (
-            !browserOriginated
-        ) {
-            return null
-        }
-
-        val presentationSource =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.PresentationSourceHeader,
-                )
-                ?.trim()
-                ?.takeIf(
-                    String::isNotEmpty,
-                )
-
-        val serviceShort =
-            sourceSha.take(
-                8,
-            )
-
-        if (
-            presentationSource ==
-                null
-        ) {
-            return "This browser page is from an older VexLife presentation that does not identify its source. " +
-                "The running VexLife service is $serviceShort. Reload this VexLife page to continue."
-        }
-
-        if (
-            !SourceShaPattern.matches(
-                presentationSource,
-            )
-        ) {
-            return "This browser page reported an unrecognized VexLife source identity. " +
-                "The running VexLife service is $serviceShort. Reload this VexLife page to continue."
-        }
-
-        if (
-            presentationSource !=
-                sourceSha
-        ) {
-            return "This browser page was generated by VexLife ${presentationSource.take(8)}, " +
-                "but the running service is $serviceShort. They are different VexLife builds. " +
-                "Reload this VexLife page to continue."
-        }
-
-        return null
-    }
-
-    private fun requireMethod(
-        exchange: HttpExchange,
-        expected: String,
-    ) {
-        require(
-            exchange.requestMethod ==
-                expected,
-        ) {
-            "route requires HTTP $expected"
-        }
-    }
-
-    private fun requireJson(
-        exchange: HttpExchange,
-    ) {
-        val contentType =
-            exchange.requestHeaders
-                .getFirst(
-                    "content-type",
-                )
-                ?.substringBefore(
-                    ";",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        require(
-            contentType ==
-                "application/json",
-        ) {
-            "Send requires application/json"
-        }
-    }
-
-    private fun requireContentType(
-        exchange: HttpExchange,
-        expected: String,
-    ) {
-        val contentType =
-            exchange.requestHeaders
-                .getFirst(
-                    "content-type",
-                )
-                ?.substringBefore(
-                    ";",
-                )
-                ?.trim()
-                ?.lowercase()
-
-        require(
-            contentType ==
-                expected,
-        ) {
-            "route requires content-type $expected"
-        }
-    }
-
-    private fun requestBytes(
-        exchange: HttpExchange,
-        maximumBytes: Int,
-    ): ByteArray {
-        val bytes =
-            exchange.requestBody.readNBytes(
-                maximumBytes +
-                    1,
-            )
-        require(
-            bytes.size <=
-                maximumBytes,
-        ) {
-            "request body exceeds bounded local service size"
-        }
-        return bytes
-    }
-
-    private class RequestJsonInvalid(
-        cause: SerializationException,
-    ) : RuntimeException(
-            cause,
-        )
-
-    private inline fun <reified T> decodeRequest(
-        exchange: HttpExchange,
-    ): T =
-        try {
-            JsonCodec.decodeFromString<T>(
-                requestText(
-                    exchange,
-                ),
-            )
-        } catch (
-            error: SerializationException,
-        ) {
-            throw RequestJsonInvalid(
-                error,
-            )
-        }
-
-    private fun requestText(
-        exchange: HttpExchange,
-    ): String {
-        val bytes =
-            requestBytes(
-                exchange = exchange,
-                maximumBytes = MaxRequestBytes,
-            )
-
-        return bytes.toString(
-            StandardCharsets.UTF_8,
-        )
-    }
-
-    private fun respondBytes(
-        exchange: HttpExchange,
-        status: Int,
-        bytes: ByteArray,
-        contentType: String,
-    ) {
-        require(
-            bytes.isNotEmpty() &&
-                contentType.isNotBlank(),
-        ) {
-            "byte response requires content and content type"
-        }
-        exchange.responseHeaders.set(
-            "content-type",
-            contentType,
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.responseHeaders.set(
-            "x-content-type-options",
-            "nosniff",
-        )
-        exchange.sendResponseHeaders(
-            status,
-            bytes.size.toLong(),
-        )
-        exchange.responseBody.write(
-            bytes,
-        )
-    }
-
-    private inline fun <reified T> respondJson(
-        exchange: HttpExchange,
-        status: Int,
-        value: T,
-    ) {
-        val bytes =
-            JsonCodec
-                .encodeToString(
-                    value,
-                )
-                .toByteArray(
-                    StandardCharsets.UTF_8,
-                )
-
-        exchange.responseHeaders.set(
-            "content-type",
-            "application/json; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.sendResponseHeaders(
-            status,
-            bytes.size
-                .toLong(),
-        )
-        exchange.responseBody.write(
-            bytes,
-        )
-    }
-
-    private fun respondError(
-        exchange: HttpExchange,
-        status: Int,
-        code: String,
-        message: String,
-    ) {
-        respondJson(
-            exchange = exchange,
-            status = status,
-            value =
-                VexLifeProdServiceContract.ErrorResponse(
-                    schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                    code = code,
-                    message = message,
-                    retrySameSendAttemptAllowed = null,
-                    exactNextSafeRoute = null,
-                ),
-        )
-    }
 }
 
 // [VXG RealForever]

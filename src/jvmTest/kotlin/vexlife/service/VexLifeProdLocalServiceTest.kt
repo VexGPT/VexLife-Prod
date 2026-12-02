@@ -3387,7 +3387,7 @@ class VexLifeProdLocalServiceTest {
             )
 
         val runtime =
-            object : VexLifeProdLocalService.VisionRuntime {
+            object : VexLifeVisionServiceRuntime {
                 override fun project() = response("command.vexlife-prod.vision.project", "PROJECT")
 
                 override fun engage(requestRef: String): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse {
@@ -3567,7 +3567,7 @@ class VexLifeProdLocalServiceTest {
 
         val visionRuntime =
             object :
-                VexLifeProdLocalService.VisionRuntime {
+                VexLifeVisionServiceRuntime {
                 override fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse {
                     projectCount +=
                         1
@@ -3849,14 +3849,11 @@ class VexLifeProdLocalServiceTest {
         try {
             bootstrapHome(root)
             val dreamExecutor =
-                object : VexLifeProdLocalService.DreamExecutor {
-                    override fun observe(
-                        setup: VexLifeProdRuntimeSession.Foundation,
-                    ): VexLifeProdServiceContract.MemoryDreamProjection =
+                object : VexLifeMemoryDreamServiceExecution {
+                    override fun observe(): VexLifeProdServiceContract.MemoryDreamProjection =
                         projection()
 
                     override fun perform(
-                        setup: VexLifeProdRuntimeSession.Foundation,
                         request: VexLifeProdServiceContract.MemoryDreamRunRequest,
                     ): VexLifeDailyMemoryDream.Result {
                         runCount += 1

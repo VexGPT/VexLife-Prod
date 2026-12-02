@@ -2495,9 +2495,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     VexLifeConversationTitleFamily.ControlClear,
                 ) &&
                 javascript.contains(
-                    "result.navigation ?? state.conversationNavigation",
+                    "conversationNavigationConvergenceRelay.acceptCurrent(",
+                ) &&
+                javascript.contains(
+                    "'TITLE_CONTROL_RESPONSE'",
                 ),
-            "title Controls must return through authoritative Product navigation",
+            "title Controls must return authoritative Product Navigation through the shared projection Convergence Relay",
         )
         assertTrue(
             javascript.contains(
@@ -2723,7 +2726,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "durable retirement recovery must not depend on a browser-session random identity",
         )
         assertTrue(
-            javascript.contains("result.navigation ?? state.conversationNavigation") &&
+            javascript.contains(
+                "conversationNavigationConvergenceRelay.acceptCurrent(",
+            ) &&
+                javascript.contains(
+                    "'RETIREMENT_CONTROL_RESPONSE'",
+                ) &&
                 javascript.contains(
                     "const deleteConversationFromArchives = async (",
                 ) &&
@@ -2739,7 +2747,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 javascript.contains(
                     "await applyConversationRetirementControl(",
                 ),
-            "current Delete must first establish an authoritative fresh replacement and only then retire the original Conversation",
+            "current Delete must first establish an authoritative fresh replacement, admit Product retirement Navigation through the Convergence Relay, and only then retire the original Conversation",
         )
         assertTrue(
             javascript.contains("\"IN_PROGRESS\"") &&
@@ -2811,7 +2819,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
         assertTrue(
             bundle.javascript.contains("const companionStatusSnapshot = () =>") &&
                 bundle.javascript.contains("restoreCompanionStatusIfPending(") &&
-                bundle.javascript.contains("else if (!navigationCompleted)") &&
+                bundle.javascript.contains("!navigationCompleted &&") &&
+                bundle.javascript.contains("!reconciliationNeeded") &&
                 bundle.javascript.contains("else if (!reachCompleted)"),
             "failed Conversation transitions should restore the last visible status instead of leaving stale pending copy",
         )
