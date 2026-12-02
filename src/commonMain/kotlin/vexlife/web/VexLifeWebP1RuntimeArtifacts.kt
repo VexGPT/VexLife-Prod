@@ -322,12 +322,20 @@ object VexLifeWebP1RuntimeArtifacts {
             voiceSemanticState(
                 VexLifeVoiceInputFamily.observeRecognitionStarted()
             )
+        val projectionConvergenceRuntime =
+            VexWebProjectionConvergenceRelay
+                .runtimeJavascript()
+                .prependIndent(
+                    "              ",
+                )
 
         return """
             // Generated VexLife-Prod A003-faithful presentation over current New-Beginnings owners.
             (() => {
               const root = document.getElementById('workspace');
               if (!root) return;
+
+${projectionConvergenceRuntime}
 
               const service = Object.freeze({
                 presentationSourceSha: ${jsNullable(presentationSourceSha)},
@@ -4675,6 +4683,15 @@ object VexLifeWebP1RuntimeArtifacts {
                   ])
                 ].join('|');
 
+              const conversationNavigationConvergenceRelay =
+                createProjectionConvergenceRelay(
+                  'relay.vexlife.web.conversation-navigation-projection',
+                  () =>
+                    state.conversationNavigation
+                      ? conversationNavigationRenderIdentity(state.conversationNavigation)
+                      : null
+                );
+
               const archiveDayKey = (date) =>
                 date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 
@@ -8656,28 +8673,40 @@ object VexLifeWebP1RuntimeArtifacts {
                 return state.attachmentDraft;
               };
 
-              const loadConversationNavigation = async (renderNow = true) => {
-                const priorSelected = selectedConversationAddressKey();
-                const priorIdentity =
-                  conversationNavigationRenderIdentity(state.conversationNavigation);
-                const response = await productFetch(service.conversationNavigationPath, {
-                  headers: { accept: 'application/json' },
-                  cache: 'no-store'
-                });
-                state.conversationNavigation = await readJson(response);
-                const nextSelected = selectedConversationAddressKey();
-                const nextIdentity =
-                  conversationNavigationRenderIdentity(state.conversationNavigation);
+              const observeConversationNavigation = async (renderNow = true) => {
+                const observation =
+                  await conversationNavigationConvergenceRelay.observe(
+                    'PRODUCT_GET',
+                    async () => {
+                      const response = await productFetch(
+                        service.conversationNavigationPath,
+                        {
+                          headers: { accept: 'application/json' },
+                          cache: 'no-store'
+                        }
+                      );
+                      state.conversationNavigation = await readJson(response);
+                    }
+                  );
                 if (renderNow) {
                   renderCompanionHead();
                   if (
                     state.app === apps.archives &&
-                    priorIdentity !== nextIdentity
+                    observation.meaningChanged
                   ) {
                     renderArchives();
                   }
                 }
-                return Boolean(priorSelected && nextSelected && priorSelected !== nextSelected);
+                return observation;
+              };
+
+              const loadConversationNavigation = async (renderNow = true) => {
+                const observation =
+                  await observeConversationNavigation(renderNow);
+                if (observation.state === 'UNAVAILABLE') {
+                  throw observation.error;
+                }
+                return observation;
               };
 
               const refreshSelectedConversation = async () => {
@@ -8751,7 +8780,12 @@ object VexLifeWebP1RuntimeArtifacts {
                     }
                   );
                   const result = await readJson(response);
-                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'NAVIGATION_CONTROL_RESPONSE'
+                    );
+                  }
                   if (startingFresh) {
                     state.freshConversationAddressKey = selectedConversationAddressKey();
                   }
@@ -8783,12 +8817,9 @@ object VexLifeWebP1RuntimeArtifacts {
 
                   // Product Navigation is authoritative even when this control response is lost.
                   // Re-observe it before deciding what the browser may continue to present.
-                  let selectedConversationChanged = false;
-                  try {
-                    selectedConversationChanged =
-                      await loadConversationNavigation(false);
-                    projectionUnavailable = false;
-                  } catch (navigationObservationError) {
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  if (navigationObservation.state === 'UNAVAILABLE') {
                     projectionUnavailable = true;
                     setCompanionStatus(
                       'Unavailable',
@@ -8796,12 +8827,14 @@ object VexLifeWebP1RuntimeArtifacts {
                       servingModelLabel() || ui.companionStatusModel.textContent
                     );
                     notify(
-                      navigationObservationError instanceof Error
-                        ? navigationObservationError.message
+                      navigationObservation.error instanceof Error
+                        ? navigationObservation.error.message
                         : workspaceText('workspace.status.local-service-not-ready')
                     );
+                  } else {
+                    projectionUnavailable = false;
                   }
-                  if (selectedConversationChanged) {
+                  if (navigationObservation.meaningChanged) {
                     try {
                       await refreshSelectedConversation();
                       projectionUnavailable = false;
@@ -8918,13 +8951,17 @@ object VexLifeWebP1RuntimeArtifacts {
                     }
                   );
                   const result = await readJson(response);
-                  state.conversationNavigation =
-                    result.navigation ?? state.conversationNavigation;
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'TITLE_CONTROL_RESPONSE'
+                    );
+                  }
                   completed = true;
                   notify(workspaceText('workspace.status.conversation-title-updated'));
                 } catch (error) {
                   notify(workspaceText('workspace.status.conversation-title-failed'));
-                  await loadConversationNavigation(false).catch(() => {});
+                  await observeConversationNavigation(false);
                 } finally {
                   state.conversationTitleRequestInFlight = false;
                   if (
@@ -9002,8 +9039,12 @@ object VexLifeWebP1RuntimeArtifacts {
                     protocolFailure.vexRetirementProtocolFailure = true;
                     throw protocolFailure;
                   }
-                  state.conversationNavigation =
-                    result.navigation ?? state.conversationNavigation;
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'RETIREMENT_CONTROL_RESPONSE'
+                    );
+                  }
                   if (
                     result.state ===
                       ${jsString(VexLifeProdServiceContract.ConversationRetirementStateCompleted)}
@@ -9056,7 +9097,7 @@ object VexLifeWebP1RuntimeArtifacts {
                       ? workspaceText('workspace.status.conversation-deleting')
                       : workspaceText('workspace.status.conversation-delete-failed')
                   );
-                  await loadConversationNavigation(false).catch(() => {});
+                  await observeConversationNavigation(false);
                 } finally {
                   state.conversationRetirementRequestInFlight = false;
                   if (
@@ -9189,7 +9230,12 @@ object VexLifeWebP1RuntimeArtifacts {
                     }
                   );
                   const result = await readJson(response);
-                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'HISTORICAL_REACH_CONTROL_RESPONSE'
+                    );
+                  }
                   reachCompleted = true;
                 } catch (error) {
                   notify(
@@ -11204,9 +11250,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!state.privateInFlight) void loadPrivate().catch(() => {});
                 if (!state.conversationNavigationInFlight) {
                   void loadConversationNavigation()
-                    .then((selectionChanged) => {
+                    .then((navigationObservation) => {
                       if (
-                        selectionChanged &&
+                        navigationObservation.meaningChanged &&
                         state.conversationNavigation?.state === 'CURRENT' &&
                         !state.pending &&
                         !state.sendInFlight &&
