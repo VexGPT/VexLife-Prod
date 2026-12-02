@@ -186,16 +186,6 @@ class VexLifeProdLocalService private constructor(
         ) -> VexLifeReleaseUpdates.ControlResult,
     privateCompletionOverride: VexLifePrivateConversation.Completion? = null,
 ) : AutoCloseable {
-    private data class ActiveTurn(
-        val attempt: VexLifeConversationTurnFamily.Attempt,
-        val cancellation: DirectCompanionCancellation,
-        /**
-         * Presentation-only truth for the one first canonical local Send. This does not mirror
-         * preparation lifetime and is never re-armed by later model/runtime switches.
-         */
-        val initialPromptPreparationTurn: Boolean,
-    )
-
     private class PartnerServingNotCurrent(
         val reason: VexLifeInferenceSessionAdmission.HoldReason,
     ) : IllegalStateException(
@@ -276,23 +266,8 @@ class VexLifeProdLocalService private constructor(
             runtime = localAsrRuntime,
         )
 
-    private val activeTurn =
-        AtomicReference<ActiveTurn?>(
-            null,
-        )
-
     private val conversationExecutionGate =
         VexLifeConversationExecutionGate()
-
-    /**
-     * One-way presentation history only. Prompt Preparation may re-arm for every future local
-     * Session; this bit never re-arms, so a later model switch cannot masquerade as first startup.
-     */
-    private val initialLocalStartPresentationPending =
-        AtomicBoolean(
-            promptPreparation !=
-                null,
-        )
 
     private val localArtifactStore =
         VexLifeLocalArtifactStore(
@@ -393,6 +368,12 @@ class VexLifeProdLocalService private constructor(
 
     private val inferenceControlLock =
         Any()
+
+    private val conversationTurnHost =
+        VexLifeConversationTurnServiceHost(
+            promptPreparation = promptPreparation,
+            followUpReadiness = ::followUpReadinessProjection,
+        )
 
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
         val composition =
@@ -3393,24 +3374,11 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun conversationTurnState():
-        VexLifeConversationTurnFamily.State {
-        val active =
-            activeTurn.get()
-        return VexLifeConversationTurnFamily.observe(
-            activeAttemptRef =
-                active
-                    ?.attempt
-                    ?.ref,
-            cancellationRequested =
-                active
-                    ?.cancellation
-                    ?.cancellationRequested
-                    ?: false,
-        )
-    }
+        VexLifeConversationTurnFamily.State =
+        conversationTurnHost.state()
 
     private fun followUpReadinessProjection(
-        active: ActiveTurn?,
+        active: Boolean,
     ): VexLifeProdServiceContract.FollowUpReadinessProjection {
         if (
             models.partnerServing() !=
@@ -3519,8 +3487,7 @@ class VexLifeProdLocalService private constructor(
                 promptCacheEntryLimit < 2 ->
                     VexLifeProdServiceContract.FollowUpReadinessLowerMemory
 
-                active !=
-                    null ||
+                active ||
                     exactPreparationPending ->
                     VexLifeProdServiceContract.FollowUpReadinessPreparing
 
@@ -3540,35 +3507,8 @@ class VexLifeProdLocalService private constructor(
     }
 
     private fun conversationTurnProjection():
-        VexLifeProdServiceContract.ConversationTurnProjection {
-        val state =
-            conversationTurnState()
-        val active =
-            activeTurn.get()
-        return VexLifeProdServiceContract.ConversationTurnProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.ConversationTurnProjectionSchema,
-            state = state.stateRef,
-            display =
-                VexLifeConversationTurnFamily.displayStateFor(
-                    state,
-                ),
-            effectsPerformed = false,
-            initialPromptPreparationPendingForNextTurn =
-                initialLocalStartPresentationPending.get() &&
-                    promptPreparation
-                        ?.nextTurnPreparationPending() ==
-                    true,
-            initialPromptPreparationForActiveTurn =
-                active
-                    ?.initialPromptPreparationTurn ==
-                    true,
-            followUpReadiness =
-                followUpReadinessProjection(
-                    active,
-                ),
-        )
-    }
+        VexLifeProdServiceContract.ConversationTurnProjection =
+        conversationTurnHost.projection()
 
     private fun handleConversationTurn(
         exchange: HttpExchange,
@@ -6461,51 +6401,10 @@ class VexLifeProdLocalService private constructor(
             VexLifeConversationTurnFamily.Attempt(
                 request.attemptRef,
             )
-        val act =
-            VexLifeConversationTurnFamily.resolve(
-                currentState =
-                    conversationTurnState(),
-                control =
-                    VexLifeConversationTurnFamily.Stop(
-                        attempt,
-                    ),
-            )
-        val effect =
-            act
-                ?.effect as?
-                VexLifeConversationTurnFamily.RequestCancel
-
-        if (
-            effect ==
-                null
-        ) {
-            respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.ConversationCancelResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.ConversationCancelResponseSchema,
-                        controlRef =
-                            VexLifeConversationTurnFamily.ControlStop,
-                        attemptRef = attempt.ref,
-                        outcome =
-                            VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW,
-                        turn = conversationTurnProjection(),
-                        effectsPerformed = false,
-                    ),
-            )
-            return
-        }
-
-        val active =
-            activeTurn.get()
         val realized =
-            active !=
-                null &&
-                active.attempt ==
-                effect.attempt &&
-                active.cancellation.request()
+            conversationTurnHost.requestCancel(
+                attempt,
+            )
 
         val projection =
             conversationTurnProjection()
@@ -8065,9 +7964,7 @@ class VexLifeProdLocalService private constructor(
                 partnerTextTurn ==
                 null
             ) {
-                initialLocalStartPresentationPending.set(
-                    false,
-                )
+                conversationTurnHost.consumeInitialLocalStartPresentation()
             }
             val result =
                 if (
@@ -8244,55 +8141,24 @@ class VexLifeProdLocalService private constructor(
 
         val cancellation =
             DirectCompanionCancellation()
-        val initialPromptPreparationTurn =
-            localTurn &&
-                initialLocalStartPresentationPending.get() &&
-                promptPreparation
-                    ?.nextTurnPreparationPending() ==
-                true
         val active =
-            ActiveTurn(
+            conversationTurnHost.beginStreaming(
                 attempt = begin.attempt,
                 cancellation = cancellation,
-                initialPromptPreparationTurn =
-                    initialPromptPreparationTurn,
+                localTurn = localTurn,
             )
-        if (
-            !activeTurn.compareAndSet(
-                null,
-                active,
-            )
-        ) {
-            attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            respondError(
-                exchange = exchange,
-                status = 409,
-                code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                message = "Another Conversation turn is already active.",
-            )
-            return
-        }
-
-        // Only a Local canonical Send consumes the one first-local-start presentation. Partner
-        // turns share Conversation ownership but do not consume Local startup history.
-        if (
-            localTurn
-        ) {
-            initialLocalStartPresentationPending.set(
-                false,
-            )
-        }
-
-        check(
-            conversationTurnState() ==
-                VexLifeConversationTurnFamily.Active(
-                    begin.attempt,
-                ),
-        ) {
-            "active Send realization did not return through ConversationTurn Family observation"
-        }
+                ?: run {
+                    attachmentDraft.releaseSend(
+                        draftLeaseAttachments,
+                    )
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
+                        message = "Another Conversation turn is already active.",
+                    )
+                    return
+                }
 
         val executionBinding =
             cancellation.bindCurrentThread()
@@ -8300,9 +8166,8 @@ class VexLifeProdLocalService private constructor(
             false
 
         fun retireActiveTurn() {
-            activeTurn.compareAndSet(
+            conversationTurnHost.retire(
                 active,
-                null,
             )
         }
 
