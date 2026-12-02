@@ -357,12 +357,37 @@ object VexLifeCapabilityBridge {
                 admission.requestNumber
         VexLogger.record(
             VexLogger.Fact.CapabilityRequestObserved,
-            mapOf(
-                "callRef" to callRef,
-                "request" to admission.requestNumber.toString(),
-                "handle" to (definition?.handle ?: call?.capability ?: "unreadable"),
-                "action" to (call?.action ?: "unreadable"),
-            ),
+            refs =
+                buildMap {
+                    put("callRef", callRef)
+                    put("request", admission.requestNumber.toString())
+                    put("handle", definition?.handle ?: call?.capability ?: "unreadable")
+                    put("action", call?.action ?: "unreadable")
+                    put("controlSha256", parsed.controlSha256)
+                    put("controlCharacters", parsed.controlContent.length.toString())
+                    put(
+                        "headerAtCanonicalPrefix",
+                        (
+                            VexLifeCapabilityRequest.controlHeaderIndexOrNull(
+                                parsed.controlContent,
+                            ) != null
+                        )
+                            .toString(),
+                    )
+                    call?.arguments
+                        ?.keys
+                        ?.sorted()
+                        ?.takeIf(List<String>::isNotEmpty)
+                        ?.let {
+                            put(
+                                "argumentKeys",
+                                it.joinToString(","),
+                            )
+                        }
+                },
+            detail =
+                (parsed as? VexLifeCapabilityRequest.Parsed.Malformed)
+                    ?.reason,
         )
 
         val body: Body =
@@ -373,6 +398,7 @@ object VexLifeCapabilityBridge {
                         null,
                         parsed.reason + ". " + FormReminder,
                         untrusted = false,
+                        diagnosticReason = parsed.reason,
                     )
                 definition == null ->
                     Body(
@@ -380,6 +406,7 @@ object VexLifeCapabilityBridge {
                         null,
                         "No capability is named \"${requireNotNull(call).capability}\". " + handlesLine(),
                         untrusted = false,
+                        diagnosticReason = "UNKNOWN_CAPABILITY_HANDLE",
                     )
                 definition.capabilityRef !in RequestEnvelopeCapabilityRefs ->
                     Body(
@@ -387,6 +414,7 @@ object VexLifeCapabilityBridge {
                         null,
                         "${definition.handle} is not requested through this envelope. ${definition.purpose}",
                         untrusted = false,
+                        diagnosticReason = "CAPABILITY_NOT_REQUESTABLE_THROUGH_ENVELOPE",
                     )
                 definition.capabilityRef !in admission.availableCapabilityRefs ->
                     Body(
@@ -394,6 +422,7 @@ object VexLifeCapabilityBridge {
                         null,
                         "${definition.handle} is not AVAILABLE in this turn's frame.",
                         untrusted = false,
+                        diagnosticReason = "CAPABILITY_NOT_AVAILABLE_IN_FRAME",
                     )
                 else ->
                     dispatch(
@@ -443,12 +472,24 @@ object VexLifeCapabilityBridge {
             )
         VexLogger.record(
             VexLogger.Fact.CapabilityResultReturned,
-            mapOf(
-                "callRef" to callRef,
-                "state" to state.name,
-                "tokens" to entry.resultEstimatedTokens.toString(),
-                "truncated" to entry.contentTruncated.toString(),
-            ),
+            refs =
+                buildMap {
+                    put("callRef", callRef)
+                    put("state", state.name)
+                    put("tokens", entry.resultEstimatedTokens.toString())
+                    put("truncated", entry.contentTruncated.toString())
+                    if (state == body.state) {
+                        body.facts["disposition"]?.let {
+                            put("disposition", it)
+                        }
+                    }
+                },
+            detail =
+                if (state == body.state) {
+                    body.diagnosticReason ?: body.facts["reason"]
+                } else {
+                    "RESULT_HELD_TOKEN_BUDGET"
+                },
         )
         return Exchange(
             assistantMessage =
@@ -470,6 +511,7 @@ object VexLifeCapabilityBridge {
         val target: String?,
         val text: String,
         val untrusted: Boolean,
+        val diagnosticReason: String? = null,
         val truncated: Boolean = false,
         val facts: Map<String, String> = emptyMap(),
         /** Owner-shaped continuation guidance; the Bridge keeps this distinct from returned source. */
@@ -523,6 +565,7 @@ object VexLifeCapabilityBridge {
                         definition.actions.joinToString(", ") { it.action } +
                         ".",
                     untrusted = false,
+                    diagnosticReason = "UNKNOWN_ACTION_FOR_HANDLE",
                 )
         val argumentProblem =
             validateArguments(
@@ -537,6 +580,7 @@ object VexLifeCapabilityBridge {
                     "Example arguments: " +
                     action.exampleArguments,
                 untrusted = false,
+                diagnosticReason = argumentProblem,
             )
         }
         val args = call.arguments
@@ -590,6 +634,7 @@ object VexLifeCapabilityBridge {
                         null,
                         "${definition.handle} has no bridge owner.",
                         untrusted = false,
+                        diagnosticReason = "BRIDGE_OWNER_MISSING",
                     )
             }
         } catch (error: Exception) {
@@ -601,6 +646,9 @@ object VexLifeCapabilityBridge {
                 "The capability owner did not complete: " +
                     (error.message ?: error.javaClass.simpleName),
                 untrusted = false,
+                diagnosticReason =
+                    error.message
+                        ?: error.javaClass.simpleName,
             )
         }
     }
@@ -805,6 +853,10 @@ object VexLifeCapabilityBridge {
                     untrusted = false,
                     facts =
                         buildMap {
+                            put(
+                                "reason",
+                                outcome.reason,
+                            )
                             outcome.intentRef
                                 ?.let {
                                     put(
