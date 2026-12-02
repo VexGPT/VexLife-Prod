@@ -8783,8 +8783,23 @@ object VexLifeWebP1RuntimeArtifacts {
 
                   // Product Navigation is authoritative even when this control response is lost.
                   // Re-observe it before deciding what the browser may continue to present.
-                  const selectedConversationChanged =
-                    await loadConversationNavigation(false).catch(() => false);
+                  let selectedConversationChanged = false;
+                  try {
+                    selectedConversationChanged =
+                      await loadConversationNavigation(false);
+                  } catch (navigationObservationError) {
+                    projectionUnavailable = true;
+                    setCompanionStatus(
+                      'Unavailable',
+                      workspaceText('workspace.status.companion-unavailable'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                    notify(
+                      navigationObservationError instanceof Error
+                        ? navigationObservationError.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                   if (selectedConversationChanged) {
                     try {
                       await refreshSelectedConversation();
