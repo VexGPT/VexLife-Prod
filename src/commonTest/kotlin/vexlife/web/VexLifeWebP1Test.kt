@@ -865,6 +865,18 @@ class VexLifeWebP1Test {
         )
         assertTrue(
             javascript.contains(
+                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null)",
+            ) &&
+                javascript.contains(
+                    "reconciliationPriorStatus ?? companionStatusSnapshot()",
+                ) &&
+                javascript.contains(
+                    "priorCompanionStatus",
+                ),
+            "the bounded retry must carry the original pre-control companion status instead of snapshotting its own temporary Checking state",
+        )
+        assertTrue(
+            javascript.contains(
                 "!navigationCompleted &&",
             ) &&
                 javascript.contains(
