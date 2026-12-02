@@ -203,6 +203,9 @@ class VexLifeConversationTurnServiceHostTest {
         assertFalse(
             laterLocal.initialPromptPreparationTurn,
         )
+        host.retire(
+            laterLocal,
+        )
         preparation.close()
     }
 
