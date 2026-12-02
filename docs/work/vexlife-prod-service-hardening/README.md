@@ -1040,4 +1040,34 @@ Existing Product tests already pin:
 No Language Control, Local ASR, Release Inbox, Product lifecycle, READY, approval or merge authority
 is moved into the adapter.
 
+
+
+## Round 15 — Foundational Field read-side service braid — AUTHORED / PROOF NEXT
+
+Round 14 String Presentation is SourceOwner A023 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is the current Foundational Field read side:
+
+~~~text
+VexLifeFoundationalField
+= owner of shipped source, validation, current Reading, prompt-budget Projection and Evidence
+
+VexLifeFoundationalFieldServiceRoutes
+= local GET projection only
+~~~
+
+The route reads through the exact same owner used by prompt formation and projects the whole
+Foundational Field budget. It reports current owner truth only; completed-turn supply remains on each
+turn's receipt and is never reconstructed from the route.
+
+Existing Product tests already pin:
+- GET returns the exact shipped field/evidence;
+- reading the route does not start a turn;
+- effectAuthorityGranted is false;
+- non-GET is rejected;
+- prompt/Private consumers still stand on the same Foundational Field owner.
+
+No Context Profile, prompt preparation, turn, Memory, Product lifecycle, READY, approval or merge
+authority is moved into the adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

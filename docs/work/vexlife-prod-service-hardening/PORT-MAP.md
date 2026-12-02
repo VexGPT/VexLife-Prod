@@ -777,4 +777,50 @@ after R13  5401 lines / 17 handle methods
 after R14  5373 lines / 16 handle methods
 ~~~
 
+
+
+### Round 15 — Foundational Field read-side service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeFoundationalFieldServiceRoutes
+  GET current Foundational Field projection
+~~~
+
+Preserved relationship split:
+
+~~~text
+VexLifeFoundationalField
+= shipped body/revision validation
+= current Reading
+= prompt-budget Projection
+= Evidence truth
+= effectAuthorityGranted=false
+
+VexLifeFoundationalFieldServiceRoutes
+= read-only HTTP projection
+
+Context Profile identity / prompt preparation / completed-turn receipt
+= separate consumers and evidence surfaces
+~~~
+
+Permanent:
+
+~~~text
+CURRENT FIELD OBSERVATION != COMPLETED TURN SUPPLY
+FIELD EVIDENCE != EFFECT AUTHORITY
+HTTP PROJECTION != FOUNDATION OWNER
+HTTP READ != PROMPT EXECUTION
+~~~
+
+The Product host continues to read VexLifeFoundationalField directly for Context Profile foundation
+identity and prompt preparation. The adapter is not inserted between those consumers and the owner.
+
+Current locality:
+
+~~~text
+historical 9423 lines / 61 handle methods
+after R14  5372 lines / 16 handle methods
+after R15  5281 lines / 15 handle methods
+~~~
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
