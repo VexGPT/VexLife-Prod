@@ -35,6 +35,7 @@ internal class VexLifeProdHttpBoundary(
             allowStructuredMapKeys = false
         }
 
+    @PublishedApi
     internal class RequestJsonInvalid(
         cause: SerializationException,
     ) : RuntimeException(
