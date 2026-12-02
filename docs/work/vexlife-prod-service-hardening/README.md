@@ -81,6 +81,48 @@ the pre-existing Families, Stores, runtime/provider relationships and durable ow
 
 The Round-4 route extraction is authored and compiler-corrected, but its broad SourceOwner proof is held by parent Product-currentness findings rather than a demonstrated service regression.
 
+## Human Product convergence carried from Conversation UX
+
+The structural service work must preserve the human model that the current Conversation UX lane established.
+
+~~~text
+Archives
+= Conversation directory / switching / management
+!= a second transcript reader
+
+Current Conversation
+= the place the person actually inhabits one Conversation
+= normal old <-> new history traversal
+= native text selection
+= floating day navigation
+~~~
+
+Three linked lived corrections define this boundary:
+
+1. **Native Selection start-point** — pointer-down on selectable message text pins the exact mounted DOM before virtualization/recycle can replace the start node. The browser still owns native Selection; Product only preserves the interaction substrate until the native range exists.
+
+2. **Stable Archives `...` actions** — unchanged navigation polling must not rebuild the Archives directory and silently close the human's open row menu. `conversationNavigationRenderIdentity` suppresses no-op rerenders and `archivesOpenActionKey` is bounded browser-session presentation state, never Conversation truth.
+
+3. **Floating transcript day** — mounted canonical messages project their existing `formedAt` as presentation day metadata. The floating day follows the top-visible message; clicking it walks the existing bounded older-window route until the start of that day can be revealed. No date ledger/index or second history owner is created.
+
+This is one coherent Product relationship:
+
+~~~text
+Archives answers: which Conversation?
+Current Conversation answers: where am I inside it?
+~~~
+
+A service extraction must therefore preserve the existing ownership split:
+
+~~~text
+Conversation source/window != Navigation != Title != Retirement != Historical Reach
+VexWeb mounted residency != canonical Conversation truth
+floating day != date truth owner
+native Selection custody != Conversation semantic State
+~~~
+
+Do not "simplify" these back into one ConversationManager/ConversationService merely because the route names share the word Conversation.
+
 ## Parent / child state separation
 
 PR736 is stacked on the Conversation UX lineage, but that lineage does not own service-hardening source meaning.
