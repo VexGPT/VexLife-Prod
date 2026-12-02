@@ -8901,7 +8901,10 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                   const result = await readJson(response);
                   if (String(result?.retirementRef ?? '') !== pending.retirementRef) {
-                    throw new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    const protocolFailure =
+                      new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    protocolFailure.vexRetirementProtocolFailure = true;
+                    throw protocolFailure;
                   }
                   state.conversationNavigation =
                     result.navigation ?? state.conversationNavigation;
@@ -8922,7 +8925,10 @@ object VexLifeWebP1RuntimeArtifacts {
                     reconciliationNeeded = true;
                     notify(workspaceText('workspace.status.conversation-deleting'));
                   } else {
-                    throw new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    const protocolFailure =
+                      new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    protocolFailure.vexRetirementProtocolFailure = true;
+                    throw protocolFailure;
                   }
                 } catch (error) {
                   const code = String(error?.vexResponse?.code ?? '');
@@ -8931,11 +8937,16 @@ object VexLifeWebP1RuntimeArtifacts {
                     code === 'CONVERSATION_RETIREMENT_ADDRESS_MISMATCH' ||
                     code === 'DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT' ||
                     code === 'SELECTED_CONVERSATION_REQUIRES_REPLACEMENT';
+                  const protocolFailure =
+                    error?.vexRetirementProtocolFailure === true;
                   const outcomeUnresolved =
-                    !code ||
-                    code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW' ||
-                    code === 'CONVERSATION_RETIREMENT_CANCELLED';
-                  if (incompatible) {
+                    !protocolFailure &&
+                    (
+                      !code ||
+                      code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW' ||
+                      code === 'CONVERSATION_RETIREMENT_CANCELLED'
+                    );
+                  if (incompatible || protocolFailure) {
                     state.conversationRetirementPending = null;
                   } else if (outcomeUnresolved) {
                     // A lost response, an execution lease still held by the first request, or a
