@@ -1280,6 +1280,63 @@ fresh replacement succeeds but retirement fails
 This does not add a delete owner and does not equate Conversation retirement with accepted-Memory
 erasure. Shared resources still in use retain their existing retirement/quarantine custody rules.
 
+#### Archives directory-only + stable action-menu residency
+
+Human acceptance found that Archives was doing two different jobs at once:
+
+~~~text
+Conversation directory
++ duplicate day-by-day transcript of the selected Conversation
+~~~
+
+The duplicate transcript is removed from the lived surface. Archives now stays a lightweight
+Conversation navigator/action directory. The current Conversation itself remains the one place where
+message history is read.
+
+The disappearing `…` menu had the same projection cause: the 2.5-second navigation poll rebuilt the
+entire Archives row tree even when Product navigation truth had not changed. The renderer now compares
+a bounded navigation presentation identity before rerendering, and retains the open action-row key
+across real navigation rerenders.
+
+~~~text
+stable provider poll
+-> no Archives DOM replacement
+-> open menu remains open / focused
+
+actual title/reach/select/retire navigation change
+-> rerender from returned Product projection
+~~~
+
+No browser menu state becomes Product Conversation truth.
+
+#### Floating Conversation day navigator
+
+The day-by-day orientation moves to the current Conversation timeline where it belongs.
+
+Each mounted canonical message projects its existing `formedAt` into browser-only day metadata. A
+small floating date at the top of the Conversation reflects the day of the topmost visible mounted
+message and updates as the person scrolls.
+
+~~~text
+topmost visible message
+-> source formedAt
+-> local day label
+-> floating date button
+~~~
+
+Clicking the date jumps to the beginning of that date. If the browser has not yet loaded the earlier
+part of that same day, the click walks the existing bounded older-source window until the previous
+day boundary is known, then uses the existing mounted-DOM residency to reveal the first message of
+the target date.
+
+~~~text
+DATE NAVIGATION
+!= date index truth
+!= Archives transcript
+!= Conversation source owner
+!= Memory
+~~~
+
 ### L6 pressure questions still owed
 
 The next execution surface must measure the whole lived path, not only DOM count:

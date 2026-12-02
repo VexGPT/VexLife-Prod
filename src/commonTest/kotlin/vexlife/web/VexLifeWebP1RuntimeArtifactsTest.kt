@@ -2520,6 +2520,99 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun archivesStayDirectoryOnlyAndOpenMenusSurviveStablePolling() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript = bundle.javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationNavigationRenderIdentity",
+            ) &&
+                javascript.contains(
+                    "priorIdentity !== nextIdentity",
+                ),
+            "stable navigation polling should not rebuild Archives rows every 2.5 seconds",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.archivesOpenActionKey = entryKey",
+            ) &&
+                javascript.contains(
+                    "actions.open = state.archivesOpenActionKey === entryKey",
+                ),
+            "an open per-Conversation action menu should survive real navigation rerenders",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.archivesTimeline.hidden = true",
+            ) &&
+                javascript.contains(
+                    "ui.archivesTimeline.replaceChildren();",
+                ) &&
+                !javascript.contains(
+                    "const items = [...days.entries()].reverse()",
+                ),
+            "Archives should remain a Conversation directory instead of duplicating the selected transcript by day",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "id=\"archives-timeline\"") &&
+                bundle.html.contains(
+                    "id=\"archives-timeline\" data-vex-aria-label=\"workspace.nav.archives-timeline\" aria-label=\"workspace.nav.archives-timeline\" hidden",
+                ),
+        )
+    }
+
+    @Test
+    fun conversationFloatingDayUsesSourceTimeWithoutCreatingDateTruth() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript = bundle.javascript
+
+        assertTrue(
+            bundle.html.contains(
+                "id=\"conversation-day-jump\"",
+            ) &&
+                bundle.css.contains(
+                    ".conversation-day-jump",
+                ),
+        )
+        assertTrue(
+            javascript.contains(
+                "item.dataset.formedAt = formedAt;",
+            ) &&
+                javascript.contains(
+                    "item.dataset.day = archiveDayKey(new Date(formedAt));",
+                ) &&
+                javascript.contains(
+                    "const updateConversationDayJump = () =>",
+                ),
+            "the floating day should be derived from exact message formedAt on mounted source",
+        )
+        assertTrue(
+            javascript.contains(
+                "const jumpConversationToDayStart = async (dayKey) =>",
+            ) &&
+                javascript.contains(
+                    "await loadOlderConversation();",
+                ) &&
+                javascript.contains(
+                    "setConversationDomRangeByIndexes(messages, start, end);",
+                ),
+            "clicking the day should use existing source-window traversal and mounted residency rather than a second date index",
+        )
+        assertFalse(
+            javascript.contains(
+                "localStorage.setItem('conversation-day",
+            ),
+            "date navigation must remain browser presentation, not durable Conversation truth",
+        )
+    }
+
+    @Test
     fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {
         val bundle =
             VexLifeWebP1RuntimeArtifacts
