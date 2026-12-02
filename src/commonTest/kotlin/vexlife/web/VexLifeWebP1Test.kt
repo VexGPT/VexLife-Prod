@@ -836,7 +836,7 @@ class VexLifeWebP1Test {
 
         assertTrue(
             javascript.contains(
-                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0)",
+                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null)",
             ),
         )
         assertTrue(
