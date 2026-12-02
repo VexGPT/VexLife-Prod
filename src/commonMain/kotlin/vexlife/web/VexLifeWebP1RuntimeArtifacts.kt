@@ -8682,18 +8682,23 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const refreshSelectedConversation = async () => {
                 resetConversationWindow();
-                await Promise.all([
-                  loadConversation(false),
-                  loadContext(),
-                  loadMemory(),
-                  loadConversationTurn().catch(() => {})
-                ]);
+                const projectionResults =
+                  await Promise.allSettled([
+                    loadConversation(false),
+                    loadContext(),
+                    loadMemory()
+                  ]);
+                await loadConversationTurn().catch(() => {});
                 state.timelineFollowTail = true;
                 renderCompanionHead();
                 renderTimeline();
                 renderComposer();
                 renderVexContext();
                 if (state.app === apps.archives) renderArchives();
+
+                const projectionFailure =
+                  projectionResults.find((result) => result.status === 'rejected');
+                if (projectionFailure) throw projectionFailure.reason;
               };
 
               const applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null) => {
@@ -8733,6 +8738,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (state.app === apps.archives) renderArchives();
                 let navigationCompleted = false;
                 let reconciliationNeeded = false;
+                let projectionRefreshFailed = false;
                 try {
                   const response = await effectFetch(
                     service.conversationNavigationControlPath,
@@ -8747,8 +8753,26 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (startingFresh) {
                     state.freshConversationAddressKey = selectedConversationAddressKey();
                   }
-                  await refreshSelectedConversation();
+
+                  // The Product effect is complete once its authoritative Navigation projection
+                  // returns. Downstream Conversation/Context/Memory refresh belongs to presentation
+                  // currentness and must never cause the Navigation Control to replay.
                   navigationCompleted = true;
+                  try {
+                    await refreshSelectedConversation();
+                  } catch (projectionError) {
+                    projectionRefreshFailed = true;
+                    setCompanionStatus(
+                      'Unavailable',
+                      workspaceText('workspace.status.companion-unavailable'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                    notify(
+                      projectionError instanceof Error
+                        ? projectionError.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } catch (error) {
                   const code = String(error?.vexResponse?.code ?? '');
                   const outcomeUnresolved =
@@ -8781,6 +8805,7 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationNavigationPendingThreadRef = null;
                   if (
                     navigationCompleted &&
+                    !projectionRefreshFailed &&
                     !state.sendInFlight &&
                     !state.conversationTurn?.display?.active
                   ) {
