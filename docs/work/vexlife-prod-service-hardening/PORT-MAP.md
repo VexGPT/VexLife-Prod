@@ -839,4 +839,41 @@ historical Conversation Context receipt
 
 The mapper is shared because both surfaces use the same stable service contract. It does not read
 Foundation source or turn history and therefore is neither the Foundation owner nor the HTTP owner.
+
+### Round 16 — Memory read-side service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeCurrentMemoryReader
+  canonical current Memory / Score / Daily source observation
+
+VexLifeCurrentMemoryHotPath
+  one volatile already-validated generation
+  bounded owner-currentness reuse
+  canonical rebuild fallback
+
+VexLifeMemoryFamily
+  human-facing Current / NotFormed / Behind / Unreadable meaning
+
+VexLifeMemoryServiceRoutes
+  GET current Memory projection
+~~~
+
+The extraction deliberately retains the existing host-supplied `memoryReader`. Production therefore
+continues through the already-earned Memory-Depth hot path for the canonical thread; cache loss and
+owner drift still fall back to canonical readers. Existing non-default thread reads remain canonical
+direct reads in this round.
+
+Permanent:
+
+~~~text
+MEMORY READ PROJECTION != MEMORY
+HOT PATH != MEMORY
+CACHE HIT != SOURCE AUTHORSHIP
+MEMORY GET != MEMORY DREAM
+MEMORY GET != PROMPT MEMORY SELECTION
+~~~
+
+No Memory Dream, Score append, semantic-acceptance writer, prompt Memory selection, Conversation,
+runtime/cache policy or durable owner moves into the route adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

@@ -98,7 +98,6 @@ import vexlife.memory.VexLifeMemoryContract
 import vexlife.release.VexLifeReleaseIdentity
 import vexlife.release.VexLifeReleaseInboxFamily
 import vexlife.release.VexLifeReleaseUpdates
-import vexlife.memory.VexLifeMemoryFamily
 import vexlife.sources.VexLifeLocalFolderPicker
 import vexlife.sources.VexLifeLocalSourceStore
 import vexlife.workspace.VexLifeWorkspaceEffectStore
@@ -218,6 +217,19 @@ class VexLifeProdLocalService private constructor(
     private val foundationalFieldServiceRoutes =
         VexLifeFoundationalFieldServiceRoutes(
             httpBoundary = httpBoundary,
+        )
+    private val memoryServiceRoutes =
+        VexLifeMemoryServiceRoutes(
+            httpBoundary = httpBoundary,
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            selectedConversationThreadRef = {
+                selectedConversationAddressOrNull()
+                    ?.threadRef
+            },
+            memoryReader = memoryReader,
         )
     private val localAsrServiceHost =
         VexLifeLocalAsrServiceHost(
@@ -2686,7 +2698,10 @@ class VexLifeProdLocalService private constructor(
                     }
                 }
 
-                VexLifeProdServiceContract.MemoryPath -> handleMemory(exchange)
+                VexLifeProdServiceContract.MemoryPath ->
+                    memoryServiceRoutes.handleMemory(
+                        exchange,
+                    )
 
                 VexLifeProdServiceContract.ReleaseAlertsPath ->
                     releaseAlertsServiceRoutes.handleReleaseAlerts(
@@ -3780,64 +3795,6 @@ class VexLifeProdLocalService private constructor(
             replyLanguage = language,
             replyLanguageName = VexLifePersonSettings.replyLanguageName(language),
             privateConversations = gaps,
-        )
-    }
-
-    private fun handleMemory(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "GET")
-        httpBoundary.respondJson(exchange = exchange, status = 200, value = observeMemory())
-    }
-
-    /**
-     * Fresh no-effect Memory observation through the same reader prompt materialization uses, so
-     * what the person is told is what Vex is actually given. A read failure is Unreadable, never a
-     * guess.
-     */
-    private fun observeMemory(): VexLifeProdServiceContract.MemoryProjection {
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val selectedThreadRef =
-            selectedConversationAddressOrNull()
-                ?.threadRef
-        val context =
-            selectedThreadRef
-                ?.let {
-                    threadRef ->
-                    runCatching {
-                        if (
-                            threadRef ==
-                                DirectConversationIdentity.ThreadRef
-                        ) {
-                            memoryReader(
-                                productHome,
-                            )
-                        } else {
-                            VexLifeCurrentMemoryReader.readCurrent(
-                                productHome = productHome,
-                                threadRef = threadRef,
-                            )
-                        }
-                    }
-                        .getOrNull()
-                }
-        val state =
-            VexLifeMemoryFamily.observe(
-                readable = context != null,
-                current = context?.projectionCurrentness == "CURRENT",
-                heldReasons = context?.reasons.orEmpty(),
-                rememberedCount = context?.pages?.size ?: 0,
-            )
-        return VexLifeProdServiceContract.MemoryProjection(
-            schemaVersion = VexLifeProdServiceContract.MemoryProjectionSchema,
-            state = state.stateRef,
-            display = VexLifeMemoryFamily.displayStateFor(state),
-            memoryContextRef = context?.memoryContextRef,
-            memoryContextFingerprint = context?.semanticFingerprint,
-            currentDailyStratumRef = context?.currentDailyStratumRef,
-            rememberedCount = context?.pages?.size ?: 0,
-            effectsPerformed = false,
         )
     }
 

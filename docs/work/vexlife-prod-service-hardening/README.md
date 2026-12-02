@@ -1082,4 +1082,57 @@ VexLifeFoundationalFieldServiceProjection, consumed by both:
 
 This preserves the intended distinction: shared wire mapping does not make current Foundation
 observation and completed-turn supply the same truth.
+
+## Round 16 — Memory read-side service braid — AUTHORED / PROOF NEXT
+
+Round 15 Foundational Field is SourceOwner A025 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is the current Memory read side:
+
+~~~text
+VexLifeCurrentMemoryReader
+= canonical current Memory / Score / Daily source observation
+
+VexLifeCurrentMemoryHotPath
+= volatile service-lifetime acceleration of already-validated Memory
+!= Memory truth
+
+VexLifeMemoryFamily
+= human-facing semantic standing of current Memory truth
+
+VexLifeMemoryServiceRoutes
+= GET projection only
+
+Memory Dream / semantic acceptance / Score append / prompt Memory selection
+= separate relationships
+~~~
+
+Permanent:
+
+~~~text
+MEMORY READ PROJECTION != MEMORY
+HOT PATH != MEMORY
+CACHE HIT != SOURCE AUTHORSHIP
+CACHE LOSS != MEMORY LOSS
+MEMORY GET != MEMORY DREAM
+MEMORY GET != PROMPT MEMORY SELECTION
+~~~
+
+The Product host supplies the exact same `memoryReader` dependency after extraction. In ordinary
+production that reader remains backed by the existing `VexLifeCurrentMemoryHotPath.readContext()`
+for the canonical thread, so source locality does not regress the Memory-Depth acceleration. Existing
+non-default thread behavior remains the same direct canonical read; this round does not silently widen
+cache semantics.
+
+Existing Product proof already pins fresh / current / unreadable Memory projections and
+`effectsPerformed=false`. No Dream, semantic-acceptance, Score, prompt, Conversation, model-runtime,
+READY, approval or merge authority moves into this adapter.
+
+Current locality after authoring:
+
+~~~text
+VexLifeProdLocalService.kt 5241 lines
+private handle methods          14
+~~~
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
