@@ -944,6 +944,15 @@ class VexLifeWebP1Test {
                 ),
             "projection unavailability observed during reconciliation must survive the bounded retry instead of restoring stale Ready presentation",
         )
+        assertTrue(
+            javascript.contains(
+                "await loadConversationNavigation(false);",
+            ) &&
+                javascript.contains(
+                    "projectionUnavailable = false;",
+                ),
+            "a later successful authoritative Navigation observation must clear stale browser unavailability before any changed-selection refresh can reassert it",
+        )
     }
 
 
