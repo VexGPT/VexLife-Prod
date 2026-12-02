@@ -511,7 +511,6 @@ object VexLifeCapabilityBridge {
         val target: String?,
         val text: String,
         val untrusted: Boolean,
-        val diagnosticReason: String? = null,
         val truncated: Boolean = false,
         val facts: Map<String, String> = emptyMap(),
         /** Owner-shaped continuation guidance; the Bridge keeps this distinct from returned source. */
@@ -525,6 +524,7 @@ object VexLifeCapabilityBridge {
         val externalEffectsExecuted: Boolean = false,
         val effectAuthorityGranted: Boolean = false,
         val externalEffectMayHaveExecuted: Boolean = false,
+        val diagnosticReason: String? = null,
     )
 
     private val RequestEnvelopeCapabilityRefs: Set<String> =
