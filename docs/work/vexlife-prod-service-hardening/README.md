@@ -893,4 +893,37 @@ outside the profile Store and is injected as a current observation.
 
 No profile manager or prompt owner is introduced.
 
+
+## Round 11 — Language / Person Settings service braid — AUTHORED / PROOF NEXT
+
+After Round 10 Context Profile SourceOwner PASS + fresh affected Assurance CLEAR, the Settings route
+is extracted as the already-earned Language relationship.
+
+~~~text
+VexLifeLanguageFamily
+= how reply-language and screen-language choices move independently
+
+VexLifePersonSettingsStore
+= durable Home settings value
+
+VexLifeStrings
+= localization catalog/completeness truth, not Language State
+~~~
+
+New source locality:
+
+~~~text
+VexLifeLanguageServiceRoutes
+  GET current Settings projection
+  POST ChooseReplyLanguage / ChooseScreenLanguage / FollowReplyLanguage
+~~~
+
+The top-level Product host keeps the exact same PersonSettingsStore because:
+- Local ASR follows reply-language when configured to do so;
+- Private and ordinary prompt context consume reply-language;
+- keyed string-scope presentation consumes screen-language.
+
+Those consumers do not become Language owners, and the Language adapter does not absorb string
+rendering or Local ASR spoken-language semantics.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

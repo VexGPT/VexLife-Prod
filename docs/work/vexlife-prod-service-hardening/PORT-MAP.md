@@ -617,4 +617,31 @@ The same `contextProfiles` store instance remains in the Product host because pr
 Vex Labs and Send are consumers of the active profile. Product Foundation identity remains a fresh
 outside observation injected into the route adapter.
 
+
+### Round 11 — Language / Person Settings service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeLanguageFamily
+  reply-language + screen-language semantic law
+
+VexLifePersonSettingsStore
+  durable Home value
+
+VexLifeLanguageServiceRoutes
+  GET Settings projection
+  POST one Language Control
+~~~
+
+Permanent:
+
+~~~text
+REPLY LANGUAGE != SCREEN LANGUAGE
+LANGUAGE CHOICE != LOCALIZATION CATALOG
+LANGUAGE SETTINGS != LOCAL ASR SPOKEN-LANGUAGE SETTING
+~~~
+
+The same `personSettings` Store remains in the Product host because Local ASR, Private/ordinary
+prompt context and keyed-string presentation consume it. String-scope rendering remains outside the
+Language adapter; catalog completeness is used only to admit screen-language choices.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

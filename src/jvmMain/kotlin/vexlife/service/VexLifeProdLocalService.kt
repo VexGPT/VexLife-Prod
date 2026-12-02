@@ -94,7 +94,6 @@ import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileStore
 import vexlife.memory.VexLifeDailyMemoryDream
-import vexlife.person.VexLifeLanguageFamily
 import vexlife.person.VexLifePersonSettings
 import vexlife.person.VexLifePersonSettingsStore
 import vexlife.memory.VexLifeMemoryContract
@@ -191,6 +190,13 @@ class VexLifeProdLocalService private constructor(
             runtime = visionRuntime,
         )
     private val personSettings = VexLifePersonSettingsStore(Path.of(startupSetup.productHome))
+
+
+    private val languageServiceRoutes =
+        VexLifeLanguageServiceRoutes(
+            httpBoundary = httpBoundary,
+            personSettings = personSettings,
+        )
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
 
 
@@ -2686,7 +2692,7 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.FoundationalFieldPath -> handleFoundationalField(exchange)
 
-                VexLifeProdServiceContract.SettingsPath -> handleSettings(exchange)
+                VexLifeProdServiceContract.SettingsPath -> languageServiceRoutes.handleSettings(exchange)
 
                 VexLifeProdServiceContract.LocalAsrPath ->
                     localAsrServiceRoutes.handleLocalAsr(
@@ -3764,38 +3770,6 @@ class VexLifeProdLocalService private constructor(
             )
     }
 
-    /** Observes the person's language choices as VexLifeLanguageFamily State, fresh from the Home. */
-    private fun languageState(): VexLifeLanguageFamily.State =
-        VexLifeLanguageFamily.stateFor(personSettings.read())
-
-    private fun settingsProjection(): VexLifeProdServiceContract.SettingsProjection {
-        val state = languageState()
-        val display = VexLifeLanguageFamily.displayStateFor(state)
-        return VexLifeProdServiceContract.SettingsProjection(
-            schemaVersion = VexLifeProdServiceContract.SettingsSchema,
-            replyLanguage = display.replyLanguage,
-            languages =
-                VexLifePersonSettings.ReplyLanguages.map {
-                    VexLifeProdServiceContract.SettingsLanguage(
-                        it.first,
-                        it.second,
-                    )
-                },
-            screenLanguage = (state as? VexLifeLanguageFamily.ScreenChosen)?.screenLanguage,
-            screenLanguageShown = VexLifeStrings.selectLanguage("workspace", display.screenLanguage),
-            screenLanguages =
-                offeredScreenLanguages().map {
-                    VexLifeProdServiceContract.SettingsLanguage(it.first, it.second)
-                },
-        )
-    }
-
-    /** Screen languages every scope is complete in: the only ones the screens may be set to. */
-    private fun offeredScreenLanguages(): List<Pair<String, String>> {
-        val complete = VexLifeStrings.ScreenLanguageScopes.map { VexLifeStrings.catalog.completeLanguages(it).toSet() }
-        return VexLifePersonSettings.ScreenLanguages.filter { language -> complete.all { language.first in it } }
-    }
-
     @kotlinx.serialization.Serializable
     private data class DiagnosticsControlRequest(val controlRef: String)
 
@@ -3888,42 +3862,6 @@ class VexLifeProdLocalService private constructor(
                     strings = catalog.keys.filter { it.startsWith("$scope.") }.sorted().associateWith { catalog.text(it, language) },
                 ),
         )
-    }
-
-    private fun handleSettings(exchange: HttpExchange) {
-        when (exchange.requestMethod) {
-            "GET" -> httpBoundary.respondJson(exchange = exchange, status = 200, value = settingsProjection())
-            "POST" -> {
-                httpBoundary.requireJson(exchange)
-                val update = httpBoundary.decodeRequest<VexLifeProdServiceContract.SettingsUpdate>(exchange)
-                // One update names one choice; VexLifeLanguageFamily decides how it moves, and the
-                // other choice is never part of the Control.
-                val control =
-                    when (val screen = update.screenLanguage) {
-                        null -> VexLifeLanguageFamily.ChooseReplyLanguage(requireNotNull(update.replyLanguage))
-                        VexLifePersonSettings.FollowReplyLanguage -> VexLifeLanguageFamily.FollowReplyLanguage
-                        else -> {
-                            require(offeredScreenLanguages().any { it.first == screen }) {
-                                "screen language $screen is not complete"
-                            }
-                            VexLifeLanguageFamily.ChooseScreenLanguage(screen)
-                        }
-                    }
-                val act =
-                    requireNotNull(VexLifeLanguageFamily.resolve(languageState(), control)) {
-                        "language control is not lawful now"
-                    }
-                act.admittedState?.let { admitted ->
-                    when (act.effect) {
-                        VexLifeLanguageFamily.Effect.SaveChoices ->
-                            personSettings.write(VexLifeLanguageFamily.valueFor(admitted))
-                        null -> Unit
-                    }
-                }
-                httpBoundary.respondJson(exchange = exchange, status = 200, value = settingsProjection())
-            }
-            else -> httpBoundary.respondError(exchange, 405, "METHOD_NOT_ALLOWED", "settings accepts GET or POST")
-        }
     }
 
     /**
