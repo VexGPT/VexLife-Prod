@@ -6,7 +6,7 @@ import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectPromptContext
 import vexlife.continuity.VexLifePrivateConversation
 import vexlife.continuity.VexLifePrivateModeFamily
-import vexlife.foundation.VexLifeFoundationalField
+import vexlife.foundational.VexLifeFoundationalField
 import vexlife.memory.VexLifeMemoryContract
 import vexlife.person.VexLifePersonSettings
 
