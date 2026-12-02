@@ -4689,7 +4689,13 @@ ${projectionConvergenceRuntime}
                   () =>
                     state.conversationNavigation
                       ? conversationNavigationRenderIdentity(state.conversationNavigation)
-                      : null
+                      : null,
+                  () => ({
+                    selection:
+                      state.conversationNavigation
+                        ? selectedConversationAddressKey()
+                        : null
+                  })
                 );
 
               const archiveDayKey = (date) =>
@@ -8834,7 +8840,9 @@ ${projectionConvergenceRuntime}
                   } else {
                     projectionUnavailable = false;
                   }
-                  if (navigationObservation.meaningChanged) {
+                  if (
+                    navigationObservation.changedDimensions.includes('selection')
+                  ) {
                     try {
                       await refreshSelectedConversation();
                       projectionUnavailable = false;
@@ -11252,7 +11260,7 @@ ${projectionConvergenceRuntime}
                   void loadConversationNavigation()
                     .then((navigationObservation) => {
                       if (
-                        navigationObservation.meaningChanged &&
+                        navigationObservation.changedDimensions.includes('selection') &&
                         state.conversationNavigation?.state === 'CURRENT' &&
                         !state.pending &&
                         !state.sendInFlight &&
