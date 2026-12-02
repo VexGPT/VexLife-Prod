@@ -1,6 +1,6 @@
 {
     "schemaVersion": "vexlife-prod.site-data/v1",
-    "sourceSha": "6c80c62e5e64a9e502405329f70e4626d361c0c4",
+    "sourceSha": "46cd2c63bb7b502c624a7bef185e2afcc2553a10",
     "mac": {
         "chip": "Apple silicon (M1 or later)",
         "minimumMemoryBytes": 8589934592
@@ -12,7 +12,7 @@
             "downloadBytes": 15153242506,
             "recommendedMemoryBytes": 34359738368,
             "standing": "CERTIFIED",
-            "startsByDefault": true,
+            "startsByDefault": false,
             "providerRepository": "donedynamics/Qwen3.8-27B-heretic-MLX-4bit",
             "providerRevision": "808b82a2bd04b2bac362b5d0b7a1197aeea59e57"
         },
@@ -32,7 +32,7 @@
             "downloadBytes": 6736900225,
             "recommendedMemoryBytes": 17179869184,
             "standing": "CANDIDATE",
-            "startsByDefault": true,
+            "startsByDefault": false,
             "providerRepository": "Foresee/Qwen3.8-9B-heretic-uncensored-5bit-MLX",
             "providerRevision": "8a3eec7d4b298cc5100a191bbb870d2fb7446bb5"
         },

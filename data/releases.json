@@ -1,8 +1,8 @@
 {
   "schemaVersion": "vexlife-prod.site-releases/v1",
   "repository": "VexGPT/VexLife-Prod",
-  "mainSha": "6c80c62e5e64a9e502405329f70e4626d361c0c4",
-  "formedAt": "2026-11-28T20:49:59+00:00",
+  "mainSha": "46cd2c63bb7b502c624a7bef185e2afcc2553a10",
+  "formedAt": "2026-12-02T18:21:42+00:00",
   "releases": [
     {
       "tag": "private-service-image-c903da4a195f2b8e9666d5ce13fadd6c77240a54",
