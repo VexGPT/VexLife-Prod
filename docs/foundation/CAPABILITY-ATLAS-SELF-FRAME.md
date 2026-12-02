@@ -136,7 +136,20 @@ AVAILABLE
 
 EXECUTABLE STAGE
 != EFFECT PERFORMED
+
+VEXLIFE CAPABILITY AVAILABILITY
+!= MODEL QUALIFICATION
+
+MODEL SWITCH
+!= PERMISSION RESET
+!= SOURCE-GRANT RESET
 ~~~
+
+Model/runtime qualification may prove or optimize a representation, but it never grants or removes
+VexLife features. Web, Sources, Home, Memory, Workspace and other capability relationships belong to
+the Product and their rightful owners. A folder grant remains a folder-owner truth across model
+switches; Vex's own Home/debug reach remains Home/Product-owned. Their actual permission, source,
+resource and containment predicates still apply exactly.
 
 Every registry entry and every frame carries:
 
@@ -241,8 +254,10 @@ reasoning. Vex asks to check its body; VexLife resolves the required current-tur
 internally and returns prompt-receipt identity, Working Focus currentness and bounded provider
 token/cache/timing evidence without prompt/provider bodies, Memory bodies or raw reasoning.
 
-The Capability Atlas is the semantic tool contract. The selected model/provider relationship compiles
-that contract into the tool channel the model was trained to use.
+The Capability Atlas is the semantic tool contract. The selected model/provider relationship chooses
+how that same contract is carried. Provider-native carriage may be used when it is available; the
+Product-owned text-control representation is the baseline fallback. Model/provider qualification can
+improve or prove a carriage path, but it cannot remove the underlying VexLife capability relationship.
 
 ~~~text
 Capability Atlas
@@ -332,10 +347,12 @@ ordinary owner-shaped result and may be corrected within the same bounded turn. 
 does not widen authority: only the exact later request that passes current Bridge/owner admission can
 perform an effect.
 
-The exact-runtime text-control qualification mirrors this Product-owned recovery relationship. It
-does not grant aliases such as invented field names, does not pretend malformed control succeeded,
-and does not require first-shot serialization perfection when ordinary VexLife itself would have
-returned corrective evidence.
+Exact-runtime text-control qualification is evidence about one model/provider representation, not a
+feature entitlement. It may prove that a particular model already completed this Product-owned
+recovery relationship, but an absent or stale qualification ref must fall back to the canonical
+text-control carriage rather than hide VexLife capabilities. It does not grant aliases such as
+invented field names, does not pretend malformed control succeeded, and does not require first-shot
+serialization perfection when ordinary VexLife itself would have returned corrective evidence.
 
 Ordinary text-control prompt projection and exact-runtime qualification consume the same
 `VexLifeCapabilityRequest.TextControlProviderInstruction`. Qualification may add only its bounded
