@@ -488,4 +488,37 @@ VoiceInput Family
 The Product service now delegates all six Local ASR routes and retains only child construction +
 close ordering for the ASR realization.
 
+
+### Round 7 — Local Sources + distinct Workspace grants — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeLocalSourcesServiceRoutes
+  readable Local Source grant + folder-selection realization
+
+VexLifeWorkspaceEffectsServiceRoutes
+  separate workspace write/effect grant
+
+VexLifeWorkspaceChecksServiceRoutes
+  separate bounded process/check grant
+
+VexLifeWorkspaceRunsServiceRoutes
+  separate bounded project-run grant
+~~~
+
+Permanent:
+
+~~~text
+LOCAL SOURCE READ GRANT
+!= WORKSPACE EFFECT GRANT
+!= WORKSPACE CHECK GRANT
+!= WORKSPACE RUN GRANT
+
+shared sourceRef
+!= shared authority
+~~~
+
+The existing LocalSourceStore plus three Workspace grant stores remain the truth owners. The same
+mutation/currentness lock is shared only to preserve exact source-generation binding while grants
+change; it is not a generic Workspace manager.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

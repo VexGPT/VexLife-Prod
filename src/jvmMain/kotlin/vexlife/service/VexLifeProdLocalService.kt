@@ -105,13 +105,9 @@ import vexlife.release.VexLifeReleaseUpdates
 import vexlife.memory.VexLifeMemoryFamily
 import vexlife.sources.VexLifeLocalFolderPicker
 import vexlife.sources.VexLifeLocalSourceStore
-import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectStore
-import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceCheckStore
-import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunStore
-import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.capability.VexLifeWorkspaceTextCheck
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeCapabilityBridge
@@ -314,6 +310,36 @@ class VexLifeProdLocalService private constructor(
 
     private val localSourcesMutationLock =
         Any()
+
+
+    private val localSourcesServiceRoutes =
+        VexLifeLocalSourcesServiceRoutes(
+            httpBoundary = httpBoundary,
+            localSources = localSources,
+            localFolderPicker = localFolderPicker,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceEffectsServiceRoutes =
+        VexLifeWorkspaceEffectsServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceEffects = workspaceEffects,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceChecksServiceRoutes =
+        VexLifeWorkspaceChecksServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceChecks = workspaceChecks,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
+
+    private val workspaceRunsServiceRoutes =
+        VexLifeWorkspaceRunsServiceRoutes(
+            httpBoundary = httpBoundary,
+            workspaceRuns = workspaceRuns,
+            localSourcesMutationLock = localSourcesMutationLock,
+        )
 
     private val diagnostics =
         VexLifeDiagnostics(home = Path.of(startupSetup.productHome), sourceSha = sourceSha).also {
@@ -2838,42 +2864,42 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.LocalSourcesPath ->
-                    handleLocalSources(
+                    localSourcesServiceRoutes.handleLocalSources(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalSourcesControlPath ->
-                    handleLocalSourcesControl(
+                    localSourcesServiceRoutes.handleLocalSourcesControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceEffectsPath ->
-                    handleWorkspaceEffects(
+                    workspaceEffectsServiceRoutes.handleWorkspaceEffects(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceEffectsControlPath ->
-                    handleWorkspaceEffectsControl(
+                    workspaceEffectsServiceRoutes.handleWorkspaceEffectsControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceChecksPath ->
-                    handleWorkspaceChecks(
+                    workspaceChecksServiceRoutes.handleWorkspaceChecks(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceChecksControlPath ->
-                    handleWorkspaceChecksControl(
+                    workspaceChecksServiceRoutes.handleWorkspaceChecksControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceRunsPath ->
-                    handleWorkspaceRuns(
+                    workspaceRunsServiceRoutes.handleWorkspaceRuns(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.WorkspaceRunsControlPath ->
-                    handleWorkspaceRunsControl(
+                    workspaceRunsServiceRoutes.handleWorkspaceRunsControl(
                         exchange,
                     )
 
@@ -4748,695 +4774,6 @@ class VexLifeProdLocalService private constructor(
                     effectsPerformed = realized,
                 ),
         )
-    }
-
-    private fun localSourcesProjection(): VexLifeProdServiceContract.LocalSourcesProjection {
-        val state =
-            localSources.state()
-        return VexLifeProdServiceContract.LocalSourcesProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.LocalSourcesProjectionSchema,
-            state = state.stateRef,
-            display =
-                VexLifeLocalSourcesFamily.displayStateFor(
-                    state,
-                ),
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleLocalSources(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localSourcesProjection(),
-        )
-    }
-
-    private fun handleLocalSourcesControl(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalSourcesControlRequest>(
-                exchange,
-            )
-        val control =
-            requireNotNull(
-                VexLifeLocalSourcesFamily.controlForRef(
-                    controlRef = request.controlRef,
-                    sourceRef = request.sourceRef,
-                ),
-            )
-
-        fun response(
-            outcome: VexLifeProdServiceContract.LocalSourcesControlOutcome,
-            reasonKey: String? = null,
-            message: String? = null,
-            sourceRef: String? = request.sourceRef,
-        ) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.LocalSourcesControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.LocalSourcesControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        message = message,
-                        sources = localSourcesProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        when (
-            control
-        ) {
-            VexLifeLocalSourcesFamily.AddFolder -> {
-                val addLawful =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        VexLifeLocalSourcesFamily.resolve(
-                            currentState = localSources.state(),
-                            control = control,
-                        ) !=
-                            null
-                    }
-                if (
-                    !addLawful
-                ) {
-                    response(
-                        outcome =
-                            VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                        reasonKey =
-                            VexLifeLocalSourceStore.RefusedLimitReached,
-                    )
-                    return
-                }
-
-                when (
-                    val picked =
-                        localFolderPicker.chooseFolder()
-                ) {
-                    VexLifeLocalFolderPicker.Result.Cancelled ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.CANCELLED,
-                            reasonKey =
-                                "workspace.status.local-sources-cancelled",
-                        )
-
-                    is VexLifeLocalFolderPicker.Result.Unavailable ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.UNAVAILABLE,
-                            reasonKey =
-                                "workspace.status.local-sources-picker-unavailable",
-                            message = picked.reason,
-                        )
-
-                    is VexLifeLocalFolderPicker.Result.Selected -> {
-                        val outcome =
-                            synchronized(
-                                localSourcesMutationLock,
-                            ) {
-                                val current =
-                                    localSources.state()
-                                if (
-                                    VexLifeLocalSourcesFamily.resolve(
-                                        currentState = current,
-                                        control = control,
-                                    ) ==
-                                        null
-                                ) {
-                                    null
-                                } else {
-                                    localSources.add(
-                                        picked.path,
-                                    )
-                                }
-                            }
-
-                        when (
-                            outcome
-                        ) {
-                            null ->
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                                    reasonKey =
-                                        VexLifeLocalSourceStore.RefusedLimitReached,
-                                )
-
-                            is VexLifeLocalSourceStore.Outcome.Realized -> {
-                                val added =
-                                    outcome.grants.lastOrNull()
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                                    reasonKey =
-                                        "workspace.status.local-sources-added",
-                                    sourceRef =
-                                        added
-                                            ?.sourceRef,
-                                )
-                            }
-
-                            is VexLifeLocalSourceStore.Outcome.Refused ->
-                                response(
-                                    outcome =
-                                        VexLifeProdServiceContract.LocalSourcesControlOutcome.REFUSED,
-                                    reasonKey =
-                                        outcome.reasonKey,
-                                )
-                        }
-                    }
-                }
-            }
-
-            is VexLifeLocalSourcesFamily.Remove -> {
-                val effect =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        VexLifeLocalSourcesFamily.resolve(
-                            currentState = localSources.state(),
-                            control = control,
-                        )
-                            ?.effect
-                    }
-                if (
-                    effect !is
-                    VexLifeLocalSourcesFamily.Effect.RemoveGrant
-                ) {
-                    response(
-                        outcome =
-                            VexLifeProdServiceContract.LocalSourcesControlOutcome.NOT_LAWFUL_NOW,
-                        reasonKey =
-                            VexLifeLocalSourceStore.RefusedNotGranted,
-                    )
-                    return
-                }
-
-                val outcome =
-                    synchronized(
-                        localSourcesMutationLock,
-                    ) {
-                        localSources.remove(
-                            effect.sourceRef,
-                        )
-                    }
-                when (
-                    outcome
-                ) {
-                    is VexLifeLocalSourceStore.Outcome.Realized ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REALIZED,
-                            reasonKey =
-                                "workspace.status.local-sources-removed",
-                        )
-
-                    is VexLifeLocalSourceStore.Outcome.Refused ->
-                        response(
-                            outcome =
-                                VexLifeProdServiceContract.LocalSourcesControlOutcome.REFUSED,
-                            reasonKey =
-                                outcome.reasonKey,
-                        )
-                }
-            }
-        }
-    }
-
-    private fun workspaceEffectsProjection(): VexLifeProdServiceContract.WorkspaceEffectsProjection {
-        val state =
-            workspaceEffects.state()
-        return VexLifeProdServiceContract.WorkspaceEffectsProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.WorkspaceEffectsProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceEffects(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceEffectsProjection(),
-        )
-    }
-
-    private fun handleWorkspaceEffectsControl(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceEffectsControlRequest>(
-                exchange,
-            )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeWorkspaceEffectsFamily.ControlAllow ->
-                    VexLifeWorkspaceEffectsFamily.Allow(
-                        request.sourceRef,
-                    )
-
-                VexLifeWorkspaceEffectsFamily.ControlRevoke ->
-                    VexLifeWorkspaceEffectsFamily.Revoke(
-                        request.sourceRef,
-                    )
-
-                else ->
-                    error(
-                        "Workspace Effects Control is unknown",
-                    )
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceEffectsControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceEffectsControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceEffectsControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        effects = workspaceEffectsProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                VexLifeWorkspaceEffectsFamily.resolve(
-                    currentState =
-                        workspaceEffects.state(),
-                    control =
-                        control,
-                )
-                    ?.effect
-            }
-        if (
-            semanticEffect ==
-                null
-        ) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (
-                        control is
-                            VexLifeWorkspaceEffectsFamily.Allow
-                    ) {
-                        "workspace.status.workspace-effects-already-granted"
-                    } else {
-                        "workspace.status.workspace-effects-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                when (
-                    semanticEffect
-                ) {
-                    is VexLifeWorkspaceEffectsFamily.Effect.GrantWorkspace ->
-                        workspaceEffects.grant(
-                            semanticEffect.sourceRef,
-                        )
-
-                    is VexLifeWorkspaceEffectsFamily.Effect.RevokeWorkspace ->
-                        workspaceEffects.revoke(
-                            semanticEffect.sourceRef,
-                        )
-                }
-            }
-
-        when (
-            realized
-        ) {
-            is VexLifeWorkspaceEffectStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REALIZED,
-                    reasonKey =
-                        if (
-                            control is
-                                VexLifeWorkspaceEffectsFamily.Allow
-                        ) {
-                            "workspace.status.workspace-effects-granted"
-                        } else {
-                            "workspace.status.workspace-effects-revoked"
-                        },
-                )
-
-            is VexLifeWorkspaceEffectStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceEffectsControlOutcome.REFUSED,
-                    reasonKey =
-                        when (
-                            realized.reason
-                        ) {
-                            VexLifeWorkspaceEffectStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-effects-source-not-current"
-
-                            VexLifeWorkspaceEffectStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-effects-already-granted"
-
-                            VexLifeWorkspaceEffectStore.RefusedLimitReached ->
-                                "workspace.status.workspace-effects-limit-reached"
-
-                            else ->
-                                "workspace.status.workspace-effects-not-granted"
-                        },
-                )
-        }
-    }
-
-
-    private fun workspaceChecksProjection(): VexLifeProdServiceContract.WorkspaceChecksProjection {
-        val state =
-            workspaceChecks.state()
-        return VexLifeProdServiceContract.WorkspaceChecksProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.WorkspaceChecksProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceChecks(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceChecksProjection(),
-        )
-    }
-
-    private fun handleWorkspaceChecksControl(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceChecksControlRequest>(
-                exchange,
-            )
-        val control =
-            when (request.controlRef) {
-                VexLifeWorkspaceChecksFamily.ControlAllow ->
-                    VexLifeWorkspaceChecksFamily.Allow(
-                        request.sourceRef,
-                    )
-                VexLifeWorkspaceChecksFamily.ControlRevoke ->
-                    VexLifeWorkspaceChecksFamily.Revoke(
-                        request.sourceRef,
-                    )
-                else ->
-                    error(
-                        "Workspace Checks Control is unknown",
-                    )
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceChecksControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceChecksControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceChecksControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        checks = workspaceChecksProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                VexLifeWorkspaceChecksFamily.resolve(
-                    currentState =
-                        workspaceChecks.state(),
-                    control =
-                        control,
-                )
-                    ?.effect
-            }
-        if (semanticEffect == null) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceChecksControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (control is VexLifeWorkspaceChecksFamily.Allow) {
-                        "workspace.status.workspace-checks-already-granted"
-                    } else {
-                        "workspace.status.workspace-checks-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(
-                localSourcesMutationLock,
-            ) {
-                when (semanticEffect) {
-                    is VexLifeWorkspaceChecksFamily.Effect.GrantChecks ->
-                        workspaceChecks.grant(
-                            semanticEffect.sourceRef,
-                        )
-                    is VexLifeWorkspaceChecksFamily.Effect.RevokeChecks ->
-                        workspaceChecks.revoke(
-                            semanticEffect.sourceRef,
-                        )
-                }
-            }
-
-        when (realized) {
-            is VexLifeWorkspaceCheckStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REALIZED,
-                    reasonKey =
-                        if (control is VexLifeWorkspaceChecksFamily.Allow) {
-                            "workspace.status.workspace-checks-granted"
-                        } else {
-                            "workspace.status.workspace-checks-revoked"
-                        },
-                )
-
-            is VexLifeWorkspaceCheckStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceChecksControlOutcome.REFUSED,
-                    reasonKey =
-                        when (realized.reason) {
-                            VexLifeWorkspaceCheckStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-checks-source-not-current"
-                            VexLifeWorkspaceCheckStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-checks-already-granted"
-                            VexLifeWorkspaceCheckStore.RefusedLimitReached ->
-                                "workspace.status.workspace-checks-limit-reached"
-                            else ->
-                                "workspace.status.workspace-checks-not-granted"
-                        },
-                )
-        }
-    }
-
-    private fun workspaceRunsProjection(): VexLifeProdServiceContract.WorkspaceRunsProjection {
-        val state = workspaceRuns.state()
-        return VexLifeProdServiceContract.WorkspaceRunsProjection(
-            schemaVersion = VexLifeProdServiceContract.WorkspaceRunsProjectionSchema,
-            state = state.stateRef,
-            grants = state.grants,
-            effectsPerformed = false,
-        )
-    }
-
-    private fun handleWorkspaceRuns(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "GET")
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = workspaceRunsProjection(),
-        )
-    }
-
-    private fun handleWorkspaceRunsControl(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "POST")
-        httpBoundary.requireJson(exchange)
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.WorkspaceRunsControlRequest>(
-                exchange,
-            )
-        val control =
-            when (request.controlRef) {
-                VexLifeWorkspaceRunsFamily.ControlAllow ->
-                    VexLifeWorkspaceRunsFamily.Allow(request.sourceRef)
-                VexLifeWorkspaceRunsFamily.ControlRevoke ->
-                    VexLifeWorkspaceRunsFamily.Revoke(request.sourceRef)
-                else -> error("Workspace Runs Control is unknown")
-            }
-
-        fun response(
-            outcome: VexLifeProdServiceContract.WorkspaceRunsControlOutcome,
-            reasonKey: String? = null,
-        ) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    VexLifeProdServiceContract.WorkspaceRunsControlResponse(
-                        schemaVersion =
-                            VexLifeProdServiceContract.WorkspaceRunsControlResponseSchema,
-                        controlRef = request.controlRef,
-                        sourceRef = request.sourceRef,
-                        outcome = outcome,
-                        reasonKey = reasonKey,
-                        runs = workspaceRunsProjection(),
-                        grantMutationPerformed =
-                            outcome ==
-                                VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REALIZED,
-                    ),
-            )
-        }
-
-        val semanticEffect =
-            synchronized(localSourcesMutationLock) {
-                VexLifeWorkspaceRunsFamily.resolve(
-                    currentState = workspaceRuns.state(),
-                    control = control,
-                )?.effect
-            }
-        if (semanticEffect == null) {
-            response(
-                outcome =
-                    VexLifeProdServiceContract.WorkspaceRunsControlOutcome.NOT_LAWFUL_NOW,
-                reasonKey =
-                    if (control is VexLifeWorkspaceRunsFamily.Allow) {
-                        "workspace.status.workspace-runs-already-granted"
-                    } else {
-                        "workspace.status.workspace-runs-not-granted"
-                    },
-            )
-            return
-        }
-
-        val realized =
-            synchronized(localSourcesMutationLock) {
-                when (semanticEffect) {
-                    is VexLifeWorkspaceRunsFamily.Effect.GrantRuns ->
-                        workspaceRuns.grant(semanticEffect.sourceRef)
-                    is VexLifeWorkspaceRunsFamily.Effect.RevokeRuns ->
-                        workspaceRuns.revoke(semanticEffect.sourceRef)
-                }
-            }
-
-        when (realized) {
-            is VexLifeWorkspaceRunStore.Outcome.Realized ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REALIZED,
-                    reasonKey =
-                        if (control is VexLifeWorkspaceRunsFamily.Allow) {
-                            "workspace.status.workspace-runs-granted"
-                        } else {
-                            "workspace.status.workspace-runs-revoked"
-                        },
-                )
-            is VexLifeWorkspaceRunStore.Outcome.Refused ->
-                response(
-                    outcome =
-                        VexLifeProdServiceContract.WorkspaceRunsControlOutcome.REFUSED,
-                    reasonKey =
-                        when (realized.reason) {
-                            VexLifeWorkspaceRunStore.RefusedSourceNotCurrent ->
-                                "workspace.status.workspace-runs-source-not-current"
-                            VexLifeWorkspaceRunStore.RefusedAlreadyGranted ->
-                                "workspace.status.workspace-runs-already-granted"
-                            VexLifeWorkspaceRunStore.RefusedLimitReached ->
-                                "workspace.status.workspace-runs-limit-reached"
-                            else ->
-                                "workspace.status.workspace-runs-not-granted"
-                        },
-                )
-        }
     }
 
     private fun attachmentDraftProjection(): VexLifeProdServiceContract.AttachmentDraftProjection {

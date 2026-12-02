@@ -745,4 +745,39 @@ partial/final timeout behavior and VexLogger facts are moved without semantic ch
 
 No generic media/ASR manager is introduced. Voice Input remains a separate Family/presentation braid.
 
+
+## Round 7 — Local Sources + Workspace authority braids — AUTHORED / PROOF NEXT
+
+After Round 6 Local ASR SourceOwner PASS + fresh affected Assurance CLEAR, the next structural move
+keeps the shared source coordinate visible without collapsing four different authority questions.
+
+~~~text
+VexLifeLocalSourcesFamily
+  "which folders may VexLife read across turns?"
+
+VexLifeWorkspaceEffectsFamily
+  "may workspace write/effect authority be granted for this exact source generation?"
+
+VexLifeWorkspaceChecksFamily
+  "may bounded checks run against this exact source generation?"
+
+VexLifeWorkspaceRunsFamily
+  "may bounded project tests/runs execute against this exact source generation?"
+~~~
+
+New route locality:
+
+~~~text
+VexLifeLocalSourcesServiceRoutes
+VexLifeWorkspaceEffectsServiceRoutes
+VexLifeWorkspaceChecksServiceRoutes
+VexLifeWorkspaceRunsServiceRoutes
+~~~
+
+The top-level Product service still constructs the existing stores and supplies one shared mutation
+lock because all three Workspace grants are generation-bound to Local Source currentness. Sharing
+that synchronization coordinate does not merge their Families, stores or authority.
+
+No WorkspaceManager or generic permission bus is introduced.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
