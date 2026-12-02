@@ -671,7 +671,9 @@ class VexLifeWorkspaceBridgeTest {
     }
 
     @Test
-    fun sameWorkspaceScopeCreateRecoversWhenTypedShapeIsUnique() {
+    fun sameWorkspaceScopeVerbDriftReturnsCandidateWithoutPerformingEffect() {
+        var ownerCalled =
+            false
         val exchange =
             performExpression(
                 capability = "workspace",
@@ -683,56 +685,34 @@ class VexLifeWorkspaceBridgeTest {
                         VexLifeWorkspaceEffectDefinitions.WriteRef,
                     ),
             ) {
-                operationRef,
-                observedSourceRef,
-                relativePath,
-                writtenContent,
-                expectedPriorSha256,
+                _,
+                _,
+                _,
+                _,
+                _,
                 ->
-                assertEquals(
-                    sourceRef,
-                    observedSourceRef,
-                )
-                assertEquals(
-                    "hello.txt",
-                    relativePath,
-                )
-                assertEquals(
-                    PrivateWorkspaceBody,
-                    writtenContent,
-                )
-                assertEquals(
-                    null,
-                    expectedPriorSha256,
-                )
-                VexLifeWorkspaceWrite.Outcome.Completed(
-                    receipt =
-                        receipt(
-                            operationRef,
-                            VexLifeWorkspaceWrite.DispositionCreated,
-                        ),
-                    effectPerformedNow =
-                        true,
-                    currentEffectAuthority =
-                        true,
+                ownerCalled =
+                    true
+                error(
+                    "same-scope verb drift must be corrected before effect execution",
                 )
             }
 
         assertEquals(
-            VexLifeCapabilityBridge.ResultState.RETURNED,
+            VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
             exchange.entry.state,
         )
-        assertEquals(
-            "workspace",
-            exchange.entry.handle,
-        )
-        assertEquals(
-            "write",
-            exchange.entry.action,
+        assertFalse(
+            ownerCalled,
         )
         assertTrue(
             exchange.resultMessage.content.contains(
-                """"requestResolution":"SAME_SCOPE_TYPED_ACTION"""",
+                "workspace.write",
+            ),
+        )
+        assertFalse(
+            exchange.resultMessage.content.contains(
+                """"requestResolution":""",
             ),
         )
     }
