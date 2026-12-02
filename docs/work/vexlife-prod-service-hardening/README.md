@@ -1259,4 +1259,65 @@ private handle methods          12
 No credential-custody ownership, provider-call authority beyond the existing enabled gate, model
 selection, Send, READY, approval, merge or lifecycle authority is added.
 
+
+## Round 19 — Conversation read-side service braid — AUTHORED / PROOF NEXT
+
+Round 18 Partner Connection is SourceOwner A028 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is the no-effect Conversation read side:
+
+~~~text
+selected Conversation
+-> canonical Conversation projection
+-> bounded completed-turn window
+-> sent request-resource metadata/content review
+-> durable completed-turn Context
+-> stable prompt-receipt service projection
+~~~
+
+New source locality:
+
+~~~text
+VexLifeConversationReadServiceRoutes
+  GET current Conversation
+  GET bounded Conversation window
+  GET sent-resource metadata
+  GET sent-resource content
+  GET completed-turn Context
+
+VexLifePromptContextServiceProjection
+  DirectPromptContext.Receipt -> stable service-wire mapping only
+~~~
+
+Permanent:
+
+~~~text
+CONVERSATION READ != ACTIVE TURN CUSTODY
+CONVERSATION WINDOW != HISTORICAL REACH EFFECT
+RESOURCE REVIEW != RESOURCE MUTATION
+COMPLETED-TURN CONTEXT != CURRENT PROMPT FORMATION
+PROMPT RECEIPT PROJECTION != PROMPT OWNER
+READ-SIDE UNAVAILABLE RESOURCE != SERVICE NOT CURRENT
+~~~
+
+The shared prompt-receipt projector is intentionally reused by both completed-turn Context GET and the
+existing terminal Send response projector. It performs no source read, Memory selection, prompt
+formation, provider effect or historical reconstruction.
+
+The read adapter keeps selection-held behavior, exact window boundary admission, immutable resource
+identity checks, exact Context/head hash binding and unsupported durable prompt-receipt HELD behavior.
+
+Active Conversation Turn, Cancel, Send, streaming, prompt preparation, Partner serving admission and
+all mutation relationships remain outside this adapter.
+
+Current locality after authoring:
+
+~~~text
+VexLifeProdLocalService.kt 3986 lines
+private handle methods          7
+~~~
+
+No Conversation mutation, provider effect, prompt formation, Memory selection, READY, approval, merge
+or lifecycle authority is added.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

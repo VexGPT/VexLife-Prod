@@ -956,4 +956,46 @@ PARTNER CONNECTION CONTROL != PARTNER TURN
 This round moves the remaining connection-specific transport/effect wiring only. It does not move
 Partner serving admission, inference execution or the Product's model-source composition.
 
+
+### Round 19 — Conversation read-side service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeConversationReadServiceRoutes
+  current Conversation projection
+  bounded completed-turn window
+  sent request-resource metadata/content
+  durable completed-turn Context
+
+VexLifePromptContextServiceProjection
+  shared durable receipt -> service-wire mapping
+~~~
+
+Preserved:
+
+~~~text
+canonical Conversation / Context / resource custody
+= existing durable owners
+
+active Turn / Cancel / Send / streaming
+= separate Turn/Send braid
+
+Navigation / Title / Retirement / Historical Reach Controls
+= existing Conversation control adapter
+
+prompt formation / Memory selection / provider execution
+= separate owners
+~~~
+
+Permanent:
+
+~~~text
+READ != MUTATE
+WINDOW != REACH EFFECT
+CONTEXT RECEIPT != CURRENT PROMPT
+RESOURCE HISTORY FAILURE != SERVICE CURRENTNESS FAILURE
+~~~
+
+This round is intentionally read-only. The stable prompt receipt mapper is shared with terminal Send
+response projection rather than duplicated or left hidden in the Product host.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
