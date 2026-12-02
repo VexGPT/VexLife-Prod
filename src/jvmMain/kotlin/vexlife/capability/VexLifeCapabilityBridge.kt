@@ -768,6 +768,21 @@ object VexLifeCapabilityBridge {
         call: VexLifeCapabilityRequest.Call,
         admission: Admission,
     ): List<RelationshipCandidate> {
+        val hostOnlyRegistryIdentity =
+            VexLifeCapabilityAtlas.resolve(
+                call.capability,
+            )
+                ?.takeIf {
+                    it.handle !=
+                        call.capability
+                }
+        if (
+            hostOnlyRegistryIdentity !=
+                null
+        ) {
+            return emptyList()
+        }
+
         val observedCapabilityTokens =
             relationshipTokens(
                 call.capability,
