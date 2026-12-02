@@ -9929,47 +9929,6 @@
     ],
     "lens": "element.vexlife-workspace.header.utilities.speech-panel.choose-start"
   },
-  "workspace.nav.source-template": {
-    "strings": {
-      "en": {
-        "text": "Source template"
-      },
-      "ar": {
-        "text": "قالب المصدر"
-      },
-      "de": {
-        "text": "Quellvorlage"
-      },
-      "es": {
-        "text": "Plantilla de origen"
-      },
-      "fr": {
-        "text": "Modèle source"
-      },
-      "hi": {
-        "text": "सोर्स टेम्पलेट"
-      },
-      "ja": {
-        "text": "ソーステンプレート"
-      },
-      "ko": {
-        "text": "소스 템플릿"
-      },
-      "pt": {
-        "text": "Modelo de origem"
-      },
-      "zh": {
-        "text": "源模板"
-      },
-      "zh-Hant": {
-        "text": "來源範本"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.source-template-family"
-  },
   "workspace.nav.archives-timeline": {
     "strings": {
       "en": {
@@ -14811,47 +14770,6 @@
       "workspace.chrome"
     ],
     "lens": "vexweb.vexlife-workspace.p1.body.seam.browser-companion.handle"
-  },
-  "workspace.description.source-template-family": {
-    "strings": {
-      "en": {
-        "text": "Victor's live work, read-only"
-      },
-      "ar": {
-        "text": "عمل Victor المباشر، للقراءة فقط"
-      },
-      "de": {
-        "text": "Victors Live-Arbeit, nur lesbar"
-      },
-      "es": {
-        "text": "Trabajo en vivo de Victor, solo lectura"
-      },
-      "fr": {
-        "text": "Travail en direct de Victor, en lecture seule"
-      },
-      "hi": {
-        "text": "Victor का लाइव काम, केवल पढ़ने के लिए"
-      },
-      "ja": {
-        "text": "Victor のライブ作業、読み取り専用"
-      },
-      "ko": {
-        "text": "Victor의 실시간 작업, 읽기 전용"
-      },
-      "pt": {
-        "text": "Trabalho ao vivo de Victor, somente leitura"
-      },
-      "zh": {
-        "text": "Victor 的实时工作，只读"
-      },
-      "zh-Hant": {
-        "text": "Victor 的即時工作，唯讀"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.source-template-family"
   },
   "workspace.label.browser-viewport-opened-page": {
     "strings": {

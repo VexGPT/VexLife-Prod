@@ -7471,21 +7471,6 @@
         "zh-Hant"
       ]
     },
-    "workspace.description.source-template-family": {
-      "enHash": "5d46e1a88918",
-      "langs": [
-        "ar",
-        "de",
-        "es",
-        "fr",
-        "hi",
-        "ja",
-        "ko",
-        "pt",
-        "zh",
-        "zh-Hant"
-      ]
-    },
     "workspace.description.system-memory-current": {
       "enHash": "d59ad194e025",
       "langs": [
@@ -12093,21 +12078,6 @@
     },
     "workspace.nav.quick-actions": {
       "enHash": "045c4970dde5",
-      "langs": [
-        "ar",
-        "de",
-        "es",
-        "fr",
-        "hi",
-        "ja",
-        "ko",
-        "pt",
-        "zh",
-        "zh-Hant"
-      ]
-    },
-    "workspace.nav.source-template": {
-      "enHash": "de578bde79c1",
       "langs": [
         "ar",
         "de",
