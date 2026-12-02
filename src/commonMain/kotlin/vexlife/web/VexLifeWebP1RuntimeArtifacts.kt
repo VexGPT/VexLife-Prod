@@ -4600,20 +4600,65 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationNavigation?.selectedChannelRef
                 );
 
-              const conversationTimeLabel = (entry) => {
+              const conversationMinuteKey = (entry) => {
                 const formedAt = String(entry?.formedAt ?? '');
-                if (!formedAt || Number.isNaN(Date.parse(formedAt))) {
+                const millis = Date.parse(formedAt);
+                return !formedAt || Number.isNaN(millis)
+                  ? ''
+                  : String(Math.floor(millis / 60_000));
+              };
+
+              const conversationPresentationOrder = (entries) =>
+                [...(entries ?? [])].sort((left, right) => {
+                  const leftTime = Date.parse(String(left?.formedAt ?? ''));
+                  const rightTime = Date.parse(String(right?.formedAt ?? ''));
+                  const leftValid = !Number.isNaN(leftTime);
+                  const rightValid = !Number.isNaN(rightTime);
+                  if (leftValid && rightValid && leftTime !== rightTime) return rightTime - leftTime;
+                  if (leftValid !== rightValid) return leftValid ? -1 : 1;
+                  return conversationAddressKey(left?.threadRef, left?.channelRef)
+                    .localeCompare(conversationAddressKey(right?.threadRef, right?.channelRef));
+                });
+
+              const conversationMinuteCollisionCounts = (entries) => {
+                const counts = new Map();
+                for (const entry of entries ?? []) {
+                  if (String(entry?.title ?? '').trim()) continue;
+                  const minuteKey = conversationMinuteKey(entry);
+                  if (!minuteKey) continue;
+                  counts.set(minuteKey, Number(counts.get(minuteKey) ?? 0) + 1);
+                }
+                return counts;
+              };
+
+              const conversationTimeLabel = (entry, minuteCollisions = null) => {
+                const formedAt = String(entry?.formedAt ?? '');
+                const millis = Date.parse(formedAt);
+                if (!formedAt || Number.isNaN(millis)) {
                   return workspaceText('workspace.label.companion-mode-conversation');
                 }
-                return new Date(formedAt).toLocaleString(
+                const options = {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit'
+                };
+                const minuteKey = conversationMinuteKey(entry);
+                if (
+                  minuteKey &&
+                  Number(minuteCollisions?.get(minuteKey) ?? 0) > 1
+                ) {
+                  options.second = '2-digit';
+                }
+                return new Date(millis).toLocaleString(
                   document.documentElement.lang || undefined,
-                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
+                  options
                 );
               };
 
-              const conversationOptionLabel = (entry) => {
+              const conversationOptionLabel = (entry, minuteCollisions = null) => {
                 const title = String(entry?.title ?? '').trim();
-                return title || conversationTimeLabel(entry);
+                return title || conversationTimeLabel(entry, minuteCollisions);
               };
 
               const conversationNavigationRenderIdentity = (navigation) =>
@@ -4748,7 +4793,10 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 if (ui.archivesThreads) {
                   const navigation = state.conversationNavigation;
-                  const conversations = navigation?.conversations ?? [];
+                  const conversations =
+                    conversationPresentationOrder(navigation?.conversations ?? []);
+                  const minuteCollisions =
+                    conversationMinuteCollisionCounts(conversations);
                   const selectedKey = conversationAddressKey(
                     navigation?.selectedThreadRef,
                     navigation?.selectedChannelRef
@@ -4789,7 +4837,8 @@ object VexLifeWebP1RuntimeArtifacts {
                     const current =
                       conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey;
                     const title = String(entry?.title ?? '').trim();
-                    const timeLabel = conversationTimeLabel(entry);
+                    const timeLabel =
+                      conversationTimeLabel(entry, minuteCollisions);
                     const deleting =
                       Boolean(pendingRetirement) &&
                       conversationAddressKey(entry.threadRef, entry.channelRef) ===
@@ -4813,7 +4862,8 @@ object VexLifeWebP1RuntimeArtifacts {
 
                     const label = document.createElement('span');
                     label.className = 'archives-thread-label';
-                    label.textContent = conversationOptionLabel(entry);
+                    label.textContent =
+                      conversationOptionLabel(entry, minuteCollisions);
                     const meta = document.createElement('span');
                     meta.className = 'archives-thread-meta';
                     meta.textContent = current
@@ -7207,12 +7257,17 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!visible) return;
 
                 const selectedKey = selectedConversationAddressKey();
-                const options = (projection.conversations ?? []).map((entry) => {
+                const conversations =
+                  conversationPresentationOrder(projection.conversations ?? []);
+                const minuteCollisions =
+                  conversationMinuteCollisionCounts(conversations);
+                const options = conversations.map((entry) => {
                   const option = document.createElement('option');
                   option.value = conversationAddressKey(entry.threadRef, entry.channelRef);
                   option.dataset.threadRef = String(entry.threadRef ?? '');
                   option.dataset.channelRef = String(entry.channelRef ?? '');
-                  option.textContent = conversationOptionLabel(entry);
+                  option.textContent =
+                    conversationOptionLabel(entry, minuteCollisions);
                   return option;
                 });
                 if (selectedKey && !options.some((option) => option.value === selectedKey)) {

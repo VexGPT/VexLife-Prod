@@ -67,6 +67,7 @@ internal object VexLifeWebP1ExperienceStyle {
   --ticket-hover: oklch(24% 0.006 258);
   --page-canvas: oklch(100% 0 0);
   --scrim: oklch(9% 0.003 258 / 0.5);
+  --shadow-1: 0 1px 2px oklch(60% 0.02 258 / 0.16);
   --shadow-2: 0 8px 24px oklch(60% 0.02 258 / 0.18);
 
   /* Relationship legend (docs/foundation/DESIGN.md): how something relates to Vex. One quiet,
@@ -147,6 +148,7 @@ internal object VexLifeWebP1ExperienceStyle {
     --ticket-border: oklch(80% 0.005 258);
     --ticket-shadow: oklch(0% 0 0 / 0.5);
     --ticket-hover: oklch(92% 0.004 258);
+    --shadow-1: 0 1px 2px oklch(4% 0.003 258 / 0.4);
     --shadow-2: 0 4px 16px oklch(4% 0.003 258 / 0.45);
     --relation-foundation: oklch(74% 0.075 300);
     --relation-memory: oklch(78% 0.085 80);
@@ -193,6 +195,7 @@ internal object VexLifeWebP1ExperienceStyle {
   --ticket-border: oklch(80% 0.005 258);
   --ticket-shadow: oklch(0% 0 0 / 0.5);
   --ticket-hover: oklch(92% 0.004 258);
+  --shadow-1: 0 1px 2px oklch(4% 0.003 258 / 0.4);
   --shadow-2: 0 4px 16px oklch(4% 0.003 258 / 0.45);
   --relation-foundation: oklch(74% 0.075 300);
   --relation-memory: oklch(78% 0.085 80);
