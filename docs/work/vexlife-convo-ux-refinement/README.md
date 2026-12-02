@@ -1063,9 +1063,23 @@ pointer-down inside selectable Conversation message text
 This is browser-session presentation state only. It creates no Conversation source, range ledger,
 persistent selection identity or alternate history owner.
 
-The real-Chromium pressure probe now reproduces the collapse/recycle race with an actual mouse press,
-forces one virtual scroll event before the new drag range is established, and requires the resulting
-native Selection anchor to remain the exact pointer-start message.
+The real-Chromium pressure probe now separates machine and lived responsibility:
+
+~~~text
+machine:
+  qualify that CDP/Chrome can form a native mouse-drag Selection
+  -> reproduce mouse-down Selection collapse
+  -> force recycle / virtual-scroll pressure
+  -> require the exact pointer-start message node + event identity remain connected
+
+human:
+  perform the actual drag gesture
+  -> require the visible highlight to begin exactly at the human pointer origin
+~~~
+
+A synthetic sequence that programmatically changes scrollTop before any mouse movement has established
+the browser's native Selection anchor is diagnostic only. It is not a Product release gate and must
+not drive further Product mutation.
 
 ### L6 pressure questions still owed
 

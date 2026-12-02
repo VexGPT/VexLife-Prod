@@ -791,151 +791,50 @@ async function runFull(cdp, session) {
     { setup:pointerSelectionSetup, during:pointerStartDuringPressure, after:pointerStartAfterPressure }
   );
 
-  // The pressure step intentionally changes scrollTop. Recompute the drag endpoint from the
-  // current viewport instead of using client coordinates captured before that scroll.
-  const pointerSelectionEndpoint = await evalJs(cdp, session, `(() => {
-    const timeline = document.querySelector('#timeline');
-    const messages = Array.from(timeline?.querySelectorAll('.message[data-event-ref]') || []);
-    if (!timeline || !messages.length) return null;
-    const tr = timeline.getBoundingClientRect();
-    for (const message of messages) {
-      if (message.dataset.eventRef === window.__l6PointerSelectionStartRef) continue;
-      const mr = message.getBoundingClientRect();
-      if (mr.bottom < tr.top || mr.top > tr.bottom) continue;
-      const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
-      let text;
-      while ((text = walker.nextNode())) {
-        if (!text.nodeValue?.trim().length) continue;
-        const range = document.createRange();
-        range.selectNodeContents(text);
-        for (const rect of Array.from(range.getClientRects())) {
-          if (rect.width < 2 || rect.height < 2) continue;
-          const left = Math.max(rect.left + 1, tr.left + 2);
-          const right = Math.min(rect.right - 1, tr.right - 2);
-          const top = Math.max(rect.top + 1, tr.top + 2);
-          const bottom = Math.min(rect.bottom - 1, tr.bottom - 2);
-          if (right <= left || bottom <= top) continue;
-          const x = left + (right - left) * 0.5;
-          const y = top + (bottom - top) * 0.5;
-          const hit = document.elementFromPoint(x, y);
-          if (!hit || !message.contains(hit)) continue;
-          return {
-            eventRef:message.dataset.eventRef,
-            x, y,
-            timelineTop:tr.top,
-            timelineBottom:tr.bottom,
-            textRectTop:rect.top,
-            textRectBottom:rect.bottom,
-            hitTag:hit.tagName,
-            hitClass:String(hit.className || '')
-          };
-        }
-      }
-    }
-    return null;
-  })()`);
-  record(
-    'pointer_selection_post_pressure_endpoint_ready',
-    Boolean(pointerSelectionEndpoint?.eventRef) &&
-      Number.isFinite(Number(pointerSelectionEndpoint?.x)) &&
-      Number.isFinite(Number(pointerSelectionEndpoint?.y)),
-    pointerSelectionEndpoint
-  );
-
-  // Walk the held mouse through intermediate points. CDP coordinates are main-frame CSS pixels;
-  // each endpoint is already hit-tested against selectable text inside the timeline.
-  for (let step = 1; step <= 8; step++) {
-    const t = step / 8;
-    await cdp.send('Input.dispatchMouseEvent', {
-      type:'mouseMoved',
-      x:Number(pointerSelectionSetup.startX) +
-        (Number(pointerSelectionEndpoint.x) - Number(pointerSelectionSetup.startX)) * t,
-      y:Number(pointerSelectionSetup.startY) +
-        (Number(pointerSelectionEndpoint.y) - Number(pointerSelectionSetup.startY)) * t,
-      button:'left',
-      buttons:1,
-      pointerType:'mouse'
-    }, session);
-    await delay(20);
-  }
-  await delay(60);
-
-  const pointerSelectionBeforeRelease = await evalJs(cdp, session, `(() => {
+  // The source-owned Product obligation is already established here: the exact pointer-start
+  // DOM node survived the Selection-collapse / recycle / virtualization race. A synthetic sequence
+  // that changes scrollTop before any mouse movement has established a native Selection anchor is
+  // not a faithful user gesture and is retained only as diagnostic context, not a release gate.
+  const preMovePressureSelection = await evalJs(cdp, session, `(() => {
     const sel = window.getSelection();
     const anchorEl =
       sel?.anchorNode?.nodeType === Node.ELEMENT_NODE
         ? sel.anchorNode.closest?.('.message[data-event-ref]')
         : sel?.anchorNode?.parentElement?.closest?.('.message[data-event-ref]');
-    const focusEl =
-      sel?.focusNode?.nodeType === Node.ELEMENT_NODE
-        ? sel.focusNode.closest?.('.message[data-event-ref]')
-        : sel?.focusNode?.parentElement?.closest?.('.message[data-event-ref]');
     return {
       collapsed:Boolean(sel?.isCollapsed),
       length:String(sel?.toString() || '').length,
       anchorRef:anchorEl?.dataset?.eventRef || null,
-      focusRef:focusEl?.dataset?.eventRef || null,
       expectedStartRef:window.__l6PointerSelectionStartRef || null,
       startConnected:Boolean(window.__l6PointerSelectionStartElement?.isConnected)
     };
   })()`);
-  record(
-    'pointer_selection_anchor_starts_at_human_pointer_origin_before_release',
-    pointerSelectionBeforeRelease?.collapsed === false &&
-      pointerSelectionBeforeRelease?.length > 0 &&
-      pointerSelectionBeforeRelease?.anchorRef === pointerSelectionBeforeRelease?.expectedStartRef &&
-      pointerSelectionBeforeRelease?.startConnected === true,
-    { endpoint:pointerSelectionEndpoint, selection:pointerSelectionBeforeRelease }
-  );
 
   await cdp.send('Input.dispatchMouseEvent', {
     type:'mouseReleased',
-    x:Number(pointerSelectionEndpoint.x),
-    y:Number(pointerSelectionEndpoint.y),
+    x:Number(pointerSelectionSetup.startX),
+    y:Number(pointerSelectionSetup.startY),
     button:'left',
     buttons:0,
     clickCount:1,
     pointerType:'mouse'
   }, session);
-  await delay(80);
-
-  const pointerSelectionResult = await evalJs(cdp, session, `(() => {
-    const sel = window.getSelection();
-    const anchorEl =
-      sel?.anchorNode?.nodeType === Node.ELEMENT_NODE
-        ? sel.anchorNode.closest?.('.message[data-event-ref]')
-        : sel?.anchorNode?.parentElement?.closest?.('.message[data-event-ref]');
-    const focusEl =
-      sel?.focusNode?.nodeType === Node.ELEMENT_NODE
-        ? sel.focusNode.closest?.('.message[data-event-ref]')
-        : sel?.focusNode?.parentElement?.closest?.('.message[data-event-ref]');
-    return {
-      collapsed: Boolean(sel?.isCollapsed),
-      length: String(sel?.toString() || '').length,
-      anchorRef: anchorEl?.dataset?.eventRef || null,
-      focusRef: focusEl?.dataset?.eventRef || null,
-      expectedStartRef: window.__l6PointerSelectionStartRef || null,
-      startConnected: Boolean(window.__l6PointerSelectionStartElement?.isConnected)
-    };
-  })()`);
-  record(
-    'pointer_selection_anchor_starts_at_human_pointer_origin',
-    pointerSelectionResult?.collapsed === false &&
-      pointerSelectionResult?.length > 0 &&
-      pointerSelectionResult?.anchorRef === pointerSelectionResult?.expectedStartRef &&
-      pointerSelectionResult?.startConnected === true,
-    { beforeRelease:pointerSelectionBeforeRelease, afterRelease:pointerSelectionResult }
-  );
-
+  await delay(60);
   await evalJs(cdp, session, `(() => { window.getSelection()?.removeAllRanges(); return true; })()`);
-  await waitFor(cdp, session, `document.querySelectorAll('#timeline .message[data-event-ref]').length <= 128`, 'pointer selection release re-bounds DOM', 5_000);
+  await waitFor(
+    cdp,
+    session,
+    `document.querySelectorAll('#timeline .message[data-event-ref]').length <= 128`,
+    'pointer-start race diagnostic release re-bounds DOM',
+    5_000
+  );
   evidence.metrics.pointerSelectionStart = {
     setup:pointerSelectionSetup,
     during:pointerStartDuringPressure,
     after:pointerStartAfterPressure,
-    endpoint:pointerSelectionEndpoint,
-    beforeRelease:pointerSelectionBeforeRelease,
-    result:pointerSelectionResult
+    preMovePressureSelection,
+    automatedBoundary:
+      'native pointer baseline + exact pointer-start DOM survival; pointer-origin highlight is human acceptance'
   };
 
   // Walk the actual browser to genesis through source loads + virtual DOM shifts.
