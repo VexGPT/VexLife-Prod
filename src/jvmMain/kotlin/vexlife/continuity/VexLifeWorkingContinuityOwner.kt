@@ -11,6 +11,7 @@ import vexlife.contract.VexDurableContractFile
 import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.filesystem.VexOwnedPath
 import vexlife.memory.VexLifeMemoryContract
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /**
  * Durable effect owner for the accepted effect-free working-continuity plan.
@@ -351,6 +352,9 @@ class VexLifeWorkingContinuityOwner(
     ): VexLifeWorkingContinuity.CycleCheckpoint? {
         requireRef(lineageRef, "lineageRef")
         requireRef(threadRef, "threadRef")
+        requireCurrentLifecycle(
+            threadRef,
+        )
         val paths =
             paths(
                 lineageRef,
@@ -401,20 +405,30 @@ class VexLifeWorkingContinuityOwner(
             VexLifeWorkingContinuity.validateCycleCheckpoint(
                 checkpoint,
             )
+        requireCurrentLifecycle(
+            validated.threadRef,
+        )
         val paths =
             paths(
                 validated.lineageRef,
                 validated.threadRef,
             )
-        VexOwnedPath.ensureDirectory(
+        VexOwnedPath.ensureParent(
             home,
-            paths.root,
+            paths.lock,
         )
         return VexExclusiveFileLease
             .acquire(
                 paths.lock,
             )
             .use {
+                requireCurrentLifecycle(
+                    validated.threadRef,
+                )
+                VexOwnedPath.ensureDirectory(
+                    home,
+                    paths.root,
+                )
                 val existing =
                     readCurrentCycle(
                         lineageRef = validated.lineageRef,
@@ -540,6 +554,9 @@ class VexLifeWorkingContinuityOwner(
                 paths.lock,
             )
             .use {
+                requireCurrentLifecycle(
+                    threadRef,
+                )
                 val current =
                     readCurrentCycle(
                         lineageRef = lineageRef,
@@ -593,6 +610,9 @@ class VexLifeWorkingContinuityOwner(
         VexLifeWorkingContinuity.validatePlan(
             plan,
         )
+        requireCurrentLifecycle(
+            plan.threadRef,
+        )
 
         val before = readCurrent(plan.lineageRef, plan.threadRef)
 
@@ -614,9 +634,19 @@ class VexLifeWorkingContinuityOwner(
         requireExactPlan(plan, pressureInput, workingSet, before)
 
         val paths = paths(plan.lineageRef, plan.threadRef)
-        VexOwnedPath.ensureDirectory(home, paths.root)
+        VexOwnedPath.ensureParent(
+            home,
+            paths.lock,
+        )
 
         return VexExclusiveFileLease.acquire(paths.lock).use {
+            requireCurrentLifecycle(
+                plan.threadRef,
+            )
+            VexOwnedPath.ensureDirectory(
+                home,
+                paths.root,
+            )
             val rebound = readCurrent(plan.lineageRef, plan.threadRef)
 
             if (
@@ -705,6 +735,9 @@ class VexLifeWorkingContinuityOwner(
         requireSha256(priorConversationHeadSha256, "priorConversationHeadSha256")
         requireRef(priorRequestEventRef, "priorRequestEventRef")
         requireCurrentRequestBinding(currentRequestEventBinding)
+        requireCurrentLifecycle(
+            threadRef,
+        )
 
         val current =
             requireNotNull(readCurrent(lineageRef, threadRef)) {
@@ -754,6 +787,9 @@ class VexLifeWorkingContinuityOwner(
         }
 
         return VexExclusiveFileLease.acquire(paths.lock).use {
+            requireCurrentLifecycle(
+                threadRef,
+            )
             val rebound =
                 requireNotNull(readCurrent(lineageRef, threadRef)) {
                     "working continuity current checkpoint disappeared before successor claim"
@@ -883,6 +919,9 @@ class VexLifeWorkingContinuityOwner(
             successorClaimFingerprint,
             "successorClaimFingerprint",
         )
+        requireCurrentLifecycle(
+            threadRef,
+        )
 
         val current =
             requireNotNull(
@@ -961,6 +1000,9 @@ class VexLifeWorkingContinuityOwner(
                 paths.lock,
             )
             .use {
+                requireCurrentLifecycle(
+                    threadRef,
+                )
                 val rebound =
                     requireNotNull(
                         readCurrent(
@@ -1126,6 +1168,35 @@ class VexLifeWorkingContinuityOwner(
             }
     }
 
+    internal fun retirementLockPath(
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        paths(
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .lock
+
+    internal fun retirementRoot(
+        lineageRef: String,
+        threadRef: String,
+    ): Path =
+        paths(
+            lineageRef = lineageRef,
+            threadRef = threadRef,
+        )
+            .root
+
+    private fun requireCurrentLifecycle(
+        threadRef: String,
+    ) {
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
+    }
+
     private fun paths(
         lineageRef: String,
         threadRef: String,
@@ -1138,6 +1209,13 @@ class VexLifeWorkingContinuityOwner(
                 home,
                 "working-continuity/" + key,
             )
+        val lock =
+            VexOwnedPath.resolveInside(
+                home,
+                "runtime/vexlife-prod/working-continuity-owner-locks/" +
+                    key +
+                    ".lock",
+            )
         return Paths(
             root = root,
             checkpoints = root.resolve("checkpoints"),
@@ -1146,7 +1224,7 @@ class VexLifeWorkingContinuityOwner(
             successorContexts = root.resolve("successor-contexts"),
             currentCycle = root.resolve("current-cycle.json"),
             head = root.resolve("head.json"),
-            lock = root.resolve("owner.lock"),
+            lock = lock,
         )
     }
 

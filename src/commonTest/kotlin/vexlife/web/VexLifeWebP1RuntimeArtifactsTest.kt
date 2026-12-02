@@ -9,6 +9,7 @@ import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationRetirementFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
@@ -254,6 +255,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 VexLifeWorkspaceBlueprint.LocalSourceStopChecks.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceAllowTests.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceStopTests.ref,
+                VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref,
             )
         VexLifeWorkspaceBlueprint.elements.forEach { element ->
             if (
@@ -2468,6 +2470,65 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+
+
+    @Test
+    fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript =
+            bundle.javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationRetirementControlPath: \"${VexLifeProdServiceContract.ConversationRetirementControlPath}\"",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "controlRef: \"${VexLifeConversationRetirementFamily.ControlDelete}\"",
+            ),
+            "Archives Delete must present the Retirement Family Control instead of inventing browser deletion meaning",
+        )
+        assertTrue(
+            javascript.contains("workspace.button.conversation-delete") &&
+                javascript.contains("workspace.description.conversation-delete-confirm") &&
+                javascript.contains("workspace.status.conversation-deleting") &&
+                javascript.contains("workspace.status.conversation-deleted"),
+            "Delete presentation must stay keyed through Product localization",
+        )
+        assertTrue(
+            javascript.contains(
+                "'retirement.presentation.' + String(entry.threadRef ?? '')",
+            ) &&
+                javascript.contains(
+                    "? pendingRetirement.retirementRef",
+                ),
+            "one exact Conversation reforms the same portable retirementRef across presentation reload and in-flight retry",
+        )
+        assertFalse(
+            javascript.contains(
+                "'retirement.presentation.' + crypto.randomUUID().toLowerCase()",
+            ),
+            "durable retirement recovery must not depend on a browser-session random identity",
+        )
+        assertTrue(
+            javascript.contains("result.navigation ?? state.conversationNavigation") &&
+                javascript.contains("if (!current) {"),
+            "returned Product navigation must remove retired terrain; selected Delete remains outside this slice",
+        )
+        assertTrue(
+            javascript.contains("\"IN_PROGRESS\"") &&
+                javascript.contains("state.conversationRetirementPending = pending;"),
+            "202 IN_PROGRESS must keep the same request identity without claiming completion",
+        )
+        assertTrue(
+            bundle.css.contains(
+                ".archives-thread-delete",
+            ),
+        )
+    }
 
     @Test
     fun vexContextKeepsHumanProvenanceAboveExactEvidence() {

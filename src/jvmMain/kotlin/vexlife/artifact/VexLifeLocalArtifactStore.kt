@@ -17,6 +17,8 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.model.VexLifeVisualInputQualification
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * Product-owned local custody for immutable human-supplied artifacts and their derived projections.
@@ -44,6 +46,48 @@ class VexLifeLocalArtifactStore(
         }
     }
 
+    internal fun retirementRequestRelationshipLockPath(
+        companionLineageRef: String,
+        threadRef: String,
+    ): Path =
+        VexOwnedPath.resolveInside(
+            home,
+            "runtime/vexlife-prod/request-resource-owner-locks/" +
+                sha256(
+                    (
+                        companionLineageRef +
+                            "|" +
+                            threadRef
+                    )
+                        .toByteArray(
+                            StandardCharsets.UTF_8,
+                        ),
+                )
+                    .take(
+                        32,
+                    ) +
+                ".lock",
+        )
+
+    internal fun retirementArtifactCustodyLockPath(
+        artifactRef: String,
+    ): Path {
+        val artifactSha256 =
+            requireNotNull(
+                VexLifeLocalArtifact.sha256FromArtifactRef(
+                    artifactRef,
+                ),
+            ) {
+                "artifact custody lock requires one canonical artifact ref"
+            }
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/vexlife-prod/artifact-custody-owner-locks/" +
+                artifactSha256 +
+                ".lock",
+        )
+    }
+
     fun storeOriginal(
         bytes: ByteArray,
     ): VexLifeLocalArtifact.OriginalArtifact {
@@ -69,22 +113,26 @@ class VexLifeLocalArtifactStore(
                     ),
             )
 
-        writeImmutableBytes(
-            relativePath = artifact.custodyRelativePath,
-            bytes = bytes,
-        )
-
-        writeImmutableContract(
-            relativePath =
-                VexLifeLocalArtifact.artifactMetadataRelativePath(
-                    sha256,
-                ),
-            value = artifact,
-        )
-
-        return requireOriginal(
-            artifact.artifactRef,
-        )
+        return withArtifactCustodyLocks(
+            listOf(
+                artifact.artifactRef,
+            ),
+        ) {
+            writeImmutableBytes(
+                relativePath = artifact.custodyRelativePath,
+                bytes = bytes,
+            )
+            writeImmutableContract(
+                relativePath =
+                    VexLifeLocalArtifact.artifactMetadataRelativePath(
+                        sha256,
+                    ),
+                value = artifact,
+            )
+            requireOriginal(
+                artifact.artifactRef,
+            )
+        }
     }
 
     fun original(
@@ -188,7 +236,12 @@ class VexLifeLocalArtifactStore(
         artifactRef: String,
         converterRef: String,
         text: String,
-    ): VexLifeLocalArtifact.DerivedProjection {
+    ): VexLifeLocalArtifact.DerivedProjection =
+        withArtifactCustodyLocks(
+            listOf(
+                artifactRef,
+            ),
+        ) {
         val original =
             requireOriginal(
                 artifactRef,
@@ -245,11 +298,11 @@ class VexLifeLocalArtifactStore(
             value = projection,
         )
 
-        return requireTextProjection(
+        requireTextProjection(
             artifactRef = artifactRef,
             projectionRef = projection.projectionRef,
         )
-    }
+        }
 
     fun storeStaticImageProjection(
         artifactRef: String,
@@ -257,7 +310,12 @@ class VexLifeLocalArtifactStore(
         mediaType: String,
         widthPixels: Int,
         heightPixels: Int,
-    ): VexLifeLocalArtifact.StaticImageProjection {
+    ): VexLifeLocalArtifact.StaticImageProjection =
+        withArtifactCustodyLocks(
+            listOf(
+                artifactRef,
+            ),
+        ) {
         val original =
             requireOriginal(
                 artifactRef,
@@ -291,11 +349,11 @@ class VexLifeLocalArtifactStore(
             value = projection,
         )
 
-        return requireStaticImageProjection(
+        requireStaticImageProjection(
             artifactRef = artifactRef,
             projectionRef = projection.projectionRef,
         )
-    }
+        }
 
     fun projection(
         artifactRef: String,
@@ -430,6 +488,25 @@ class VexLifeLocalArtifactStore(
         evidence: VexLifeVisualInputQualification.QualifiedRuntimeEvidence,
         text: String,
     ): VexLifeLocalArtifact.RequestVisualInterpretation {
+        val ownerLock =
+            retirementRequestRelationshipLockPath(
+                companionLineageRef = request.companionLineageRef,
+                threadRef = request.threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                ownerLock,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+
         require(request.eventKind == VexLifeConversationContract.RequestKind) {
             "visual interpretation may bind only to a canonical Conversation REQUEST"
         }
@@ -543,16 +620,72 @@ class VexLifeLocalArtifactStore(
         ) {
             "request visual interpretation did not re-observe"
         }
+            }
+    }
+
+    /**
+     * Read one immutable historical REQUEST + projection -> visual interpretation relationship
+     * without requiring that the original/projection bytes remain in current Product custody.
+     *
+     * Storage-lifecycle planning uses this weaker observation so request-local derived content does
+     * not disappear from retirement accounting merely because shared/raw custody changed later.
+     */
+    fun historicalVisualInterpretationFor(
+        requestEventHash: String,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestVisualInterpretation? {
+        val binding =
+            historicalBindingFor(
+                requestEventHash,
+            )
+                ?: return null
+        val attachment =
+            visualInterpretationAttachment(
+                binding = binding,
+                projectionRef = projectionRef,
+            )
+                ?: return null
+        return readVisualInterpretation(
+            binding = binding,
+            attachment = attachment,
+            projectionRef = projectionRef,
+        )
     }
 
     fun visualInterpretationFor(
         requestEventHash: String,
         projectionRef: String,
     ): VexLifeLocalArtifact.RequestVisualInterpretation? {
-        val binding = bindingFor(requestEventHash) ?: return null
+        val binding =
+            bindingFor(
+                requestEventHash,
+            )
+                ?: return null
+        val attachment =
+            visualInterpretationAttachment(
+                binding = binding,
+                projectionRef = projectionRef,
+            )
+                ?: return null
+        requireStaticImageProjection(
+            artifactRef = attachment.artifactRef,
+            projectionRef = projectionRef,
+        )
+        return readVisualInterpretation(
+            binding = binding,
+            attachment = attachment,
+            projectionRef = projectionRef,
+        )
+    }
+
+    private fun visualInterpretationAttachment(
+        binding: VexLifeLocalArtifact.RequestBinding,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestAttachment? {
         val matchingAttachments =
             binding.attachments.filter {
-                it.projectionRef == projectionRef
+                it.projectionRef ==
+                    projectionRef
             }
         if (
             matchingAttachments.isEmpty()
@@ -569,10 +702,14 @@ class VexLifeLocalArtifactStore(
         ) {
             "duplicate request image projections disagree on exact artifact identity"
         }
-        requireStaticImageProjection(
-            artifactRef = attachment.artifactRef,
-            projectionRef = projectionRef,
-        )
+        return attachment
+    }
+
+    private fun readVisualInterpretation(
+        binding: VexLifeLocalArtifact.RequestBinding,
+        attachment: VexLifeLocalArtifact.RequestAttachment,
+        projectionRef: String,
+    ): VexLifeLocalArtifact.RequestVisualInterpretation? {
         val interpretation =
             VexDurableContractFile.read<VexLifeLocalArtifact.RequestVisualInterpretation>(
                 ownedRoot = home,
@@ -580,20 +717,29 @@ class VexLifeLocalArtifactStore(
                     VexOwnedPath.resolveInside(
                         home,
                         VexLifeLocalArtifact.requestVisualInterpretationRelativePath(
-                            requestEventHash = requestEventHash,
-                            projectionRef = projectionRef,
+                            requestEventHash =
+                                binding.requestEventHash,
+                            projectionRef =
+                                projectionRef,
                         ),
                     ),
             ) ?: return null
-        val bytes = interpretation.text.toByteArray(StandardCharsets.UTF_8)
+        val bytes =
+            interpretation.text.toByteArray(
+                StandardCharsets.UTF_8,
+            )
         VexLifeVisualInputQualification.validate(
             VexLifeVisualInputQualification.QualifiedRuntimeEvidence(
                 schemaVersion =
                     interpretation.visualRuntimeEvidenceSchemaVersion,
-                evidenceRef = interpretation.visualEvidenceRef,
-                realizationRef = interpretation.visualRealizationRef,
-                modelRef = interpretation.visualModelRef,
-                artifactRef = interpretation.visualArtifactRef,
+                evidenceRef =
+                    interpretation.visualEvidenceRef,
+                realizationRef =
+                    interpretation.visualRealizationRef,
+                modelRef =
+                    interpretation.visualModelRef,
+                artifactRef =
+                    interpretation.visualArtifactRef,
                 artifactContentSetSha256 =
                     interpretation.visualArtifactContentSetSha256,
                 runtimeFamilyRef =
@@ -616,16 +762,24 @@ class VexLifeLocalArtifactStore(
         )
         val expectedIdentity =
             visualInterpretationIdentitySha256(
-                requestEventHash = interpretation.requestEventHash,
-                artifactRef = interpretation.artifactRef,
-                projectionRef = interpretation.projectionRef,
-                interpreterRef = interpretation.interpreterRef,
+                requestEventHash =
+                    interpretation.requestEventHash,
+                artifactRef =
+                    interpretation.artifactRef,
+                projectionRef =
+                    interpretation.projectionRef,
+                interpreterRef =
+                    interpretation.interpreterRef,
                 visualRuntimeEvidenceSchemaVersion =
                     interpretation.visualRuntimeEvidenceSchemaVersion,
-                visualEvidenceRef = interpretation.visualEvidenceRef,
-                visualRealizationRef = interpretation.visualRealizationRef,
-                visualModelRef = interpretation.visualModelRef,
-                visualArtifactRef = interpretation.visualArtifactRef,
+                visualEvidenceRef =
+                    interpretation.visualEvidenceRef,
+                visualRealizationRef =
+                    interpretation.visualRealizationRef,
+                visualModelRef =
+                    interpretation.visualModelRef,
+                visualArtifactRef =
+                    interpretation.visualArtifactRef,
                 visualArtifactContentSetSha256 =
                     interpretation.visualArtifactContentSetSha256,
                 visualRuntimeFamilyRef =
@@ -648,18 +802,33 @@ class VexLifeLocalArtifactStore(
                     interpretation.interpretationSha256,
             )
         require(
-            interpretation.requestEventRef == binding.requestEventRef &&
-                interpretation.requestEventHash == binding.requestEventHash &&
-                interpretation.requestContentHash == binding.requestContentHash &&
-                interpretation.turnRef == binding.turnRef &&
-                interpretation.requestMessageRef == binding.requestMessageRef &&
-                interpretation.artifactRef == attachment.artifactRef &&
-                interpretation.projectionRef == attachment.projectionRef &&
+            interpretation.requestEventRef ==
+                binding.requestEventRef &&
+                interpretation.requestEventHash ==
+                    binding.requestEventHash &&
+                interpretation.requestContentHash ==
+                    binding.requestContentHash &&
+                interpretation.turnRef ==
+                    binding.turnRef &&
+                interpretation.requestMessageRef ==
+                    binding.requestMessageRef &&
+                interpretation.artifactRef ==
+                    attachment.artifactRef &&
+                interpretation.projectionRef ==
+                    attachment.projectionRef &&
                 interpretation.interpretationRef ==
-                    VexLifeLocalArtifact.VisualInterpretationRefPrefix + expectedIdentity &&
-                interpretation.interpretationSha256 == sha256(bytes) &&
-                interpretation.byteCount == bytes.size.toLong() &&
-                interpretation.lineCount == lineCount(interpretation.text)
+                    VexLifeLocalArtifact.VisualInterpretationRefPrefix +
+                    expectedIdentity &&
+                interpretation.interpretationSha256 ==
+                    sha256(
+                        bytes,
+                    ) &&
+                interpretation.byteCount ==
+                    bytes.size.toLong() &&
+                interpretation.lineCount ==
+                    lineCount(
+                        interpretation.text,
+                    )
         ) {
             "request visual interpretation identity/content mismatch"
         }
@@ -676,6 +845,30 @@ class VexLifeLocalArtifactStore(
         request: DirectConversationStore.Event,
         attachments: List<VexLifeLocalArtifact.RequestAttachment>,
     ): VexLifeLocalArtifact.RequestBinding {
+        val ownerLock =
+            retirementRequestRelationshipLockPath(
+                companionLineageRef = request.companionLineageRef,
+                threadRef = request.threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                ownerLock,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+
+                withArtifactCustodyLocks(
+                    attachments.map(
+                        VexLifeLocalArtifact.RequestAttachment::artifactRef,
+                    ),
+                ) {
         require(
             request.eventKind ==
                 VexLifeConversationContract.RequestKind,
@@ -718,13 +911,15 @@ class VexLifeLocalArtifactStore(
             value = binding,
         )
 
-        return requireNotNull(
+        requireNotNull(
             bindingFor(
                 request.eventHash,
             ),
         ) {
             "request artifact binding did not re-observe"
         }
+                }
+            }
     }
 
     /**
@@ -784,6 +979,41 @@ class VexLifeLocalArtifactStore(
             )
         }
         return binding
+    }
+
+    private inline fun <T> withArtifactCustodyLocks(
+        artifactRefs: Collection<String>,
+        realization: () -> T,
+    ): T {
+        val locks =
+            mutableListOf<VexExclusiveFileLease.Held>()
+        try {
+            artifactRefs
+                .distinct()
+                .sorted()
+                .forEach {
+                    artifactRef ->
+                    val lockPath =
+                        retirementArtifactCustodyLockPath(
+                            artifactRef,
+                        )
+                    VexOwnedPath.ensureParent(
+                        home,
+                        lockPath,
+                    )
+                    locks +=
+                        VexExclusiveFileLease.acquire(
+                            lockPath,
+                        )
+                }
+            return realization()
+        } finally {
+            locks
+                .asReversed()
+                .forEach {
+                    it.close()
+                }
+        }
     }
 
     private fun requireOriginal(

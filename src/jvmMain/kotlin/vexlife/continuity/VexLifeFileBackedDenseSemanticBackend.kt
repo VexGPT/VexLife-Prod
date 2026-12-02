@@ -13,6 +13,8 @@ import vexlife.contract.VexDurableContractFile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexOwnedPath
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * File-only persistent realization of the existing dense semantic Locator backend.
@@ -43,6 +45,73 @@ internal class VexLifeFileBackedDenseSemanticBackend(
 
         const val ThreadSnapshotRootRelativePath =
             "runtime/vexlife-prod/continuity/threads"
+
+        internal fun retirementSnapshotPath(
+            productHome: Path,
+            threadRef: String,
+        ): Path {
+            val home =
+                VexOwnedPath.requireRoot(
+                    productHome,
+                    "continuity file-derived store Home",
+                )
+            require(
+                threadRef.matches(
+                    Regex(
+                        "[a-z0-9](?:[a-z0-9._-]{0,220}[a-z0-9])?",
+                    ),
+                ),
+            ) {
+                "threadRef must be one lowercase portable ref"
+            }
+            val relative =
+                if (
+                    threadRef ==
+                    DirectConversationIdentity.ThreadRef
+                ) {
+                    SnapshotRelativePath
+                } else {
+                    ThreadSnapshotRootRelativePath +
+                        "/" +
+                        MessageDigest
+                            .getInstance(
+                                "SHA-256",
+                            )
+                            .digest(
+                                threadRef.toByteArray(
+                                    StandardCharsets.UTF_8,
+                                ),
+                            )
+                            .joinToString(
+                                "",
+                            ) {
+                                "%02x".format(
+                                    it.toInt() and
+                                        0xff,
+                                )
+                            }
+                            .take(
+                                32,
+                            ) +
+                        "/locator-derived-v1.json"
+                }
+            return VexOwnedPath.resolveInside(
+                home,
+                relative,
+            )
+        }
+
+        internal fun retirementLockPath(
+            productHome: Path,
+            threadRef: String,
+        ): Path =
+            retirementSnapshotPath(
+                productHome = productHome,
+                threadRef = threadRef,
+            )
+                .resolveSibling(
+                    "owner.lock",
+                )
 
         private const val FingerprintBindingPrefix =
             "fingerprint.file-dense-v1."
@@ -130,6 +199,11 @@ internal class VexLifeFileBackedDenseSemanticBackend(
                     ) +
                     "/locator-derived-v1.json"
             },
+        )
+
+    private val ownerLockPath =
+        snapshotPath.resolveSibling(
+            "owner.lock",
         )
 
     private val loaded =
@@ -297,19 +371,51 @@ internal class VexLifeFileBackedDenseSemanticBackend(
         )
 
     override fun clear() {
-        delegate.clear()
-        corruptionReason =
-            null
-        VexDurableContractFile.delete(
-            ownedRoot = home,
-            path = snapshotPath,
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLockPath,
         )
+        VexExclusiveFileLease
+            .acquire(
+                ownerLockPath,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
+                delegate.clear()
+                corruptionReason =
+                    null
+                VexDurableContractFile.delete(
+                    ownedRoot = home,
+                    path = snapshotPath,
+                )
+            }
     }
 
     internal fun persistentSnapshotPath(): Path =
         snapshotPath
 
     private fun persistCurrent() {
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLockPath,
+        )
+        VexExclusiveFileLease
+            .acquire(
+                ownerLockPath,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
+                persistCurrentLocked()
+            }
+    }
+
+    private fun persistCurrentLocked() {
         val snapshot =
             delegate.snapshotOrNull()
                 ?: run {

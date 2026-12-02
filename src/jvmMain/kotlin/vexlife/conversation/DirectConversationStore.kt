@@ -1588,6 +1588,7 @@ class DirectConversationStore(
             currentProcessInstanceRef(),
         block: Locked.() -> T,
     ): T {
+        requireCurrentLifecycle()
         prepareOwnedDirectories()
         requireSafeRef(
             instanceRef,
@@ -1598,6 +1599,7 @@ class DirectConversationStore(
             instanceRef,
         )
             .use {
+                requireCurrentLifecycle()
                 Locked(
                     instanceRef,
                 )
@@ -1606,6 +1608,7 @@ class DirectConversationStore(
     }
 
     internal fun currentHeadCoordinate(): CurrentHeadCoordinate? {
+        requireCurrentLifecycle()
         val current =
             readHeadRecord()
                 ?: return null
@@ -1778,14 +1781,16 @@ class DirectConversationStore(
         )
     }
 
-    fun readMaterializedAddress(): AddressRecord? =
-        VexDurableContractFile.read<AddressRecord>(
+    fun readMaterializedAddress(): AddressRecord? {
+        requireCurrentLifecycle()
+        return VexDurableContractFile.read<AddressRecord>(
             ownedRoot = productHome,
             path = addressPath,
         )
             ?.also(
                 ::validateAddressRecord,
             )
+    }
 
     fun current(): Snapshot {
         readMaterializedAddress()
@@ -1801,6 +1806,7 @@ class DirectConversationStore(
     fun historicalCompletedTurn(
         conversationHeadSha256: String,
     ): HistoricalCompletedTurn {
+        requireCurrentLifecycle()
         requireSha256(
             conversationHeadSha256,
             "conversationHeadSha256",
@@ -1954,6 +1960,7 @@ class DirectConversationStore(
     internal fun requestEventForMessageRef(
         requestMessageRef: String,
     ): RequestEventLookup {
+        requireCurrentLifecycle()
         requireNonEmpty(
             requestMessageRef,
             "requestMessageRef",
@@ -2150,6 +2157,19 @@ class DirectConversationStore(
         ) {
             index.invalidate()
             IndexedAttemptLookup.FallbackRequired
+        }
+    }
+
+    private fun requireCurrentLifecycle() {
+        require(
+            VexLifeConversationRetirementFrontier.readCurrent(
+                productHome = productHome,
+                threadRef = threadRef,
+            ) ==
+                null
+        ) {
+            "direct Conversation was retired by person: " +
+                threadRef
         }
     }
 

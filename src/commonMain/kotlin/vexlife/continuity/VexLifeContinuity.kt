@@ -1,5 +1,7 @@
 package vexlife.continuity
 
+import kotlinx.serialization.Serializable
+
 /**
  * Portable identity and coordinate map for the lived VexLife continuity that New Beginnings must
  * preserve while replacing implementation machinery.
@@ -89,6 +91,7 @@ object VexLifeContinuity {
     const val PromptSelectionSchema =
         "vexlife.browser-prompt-context-runtime-selection/v3"
 
+    @Serializable
     data class HomeIdentity(
         val homeRef: String,
         val familyRef: String,

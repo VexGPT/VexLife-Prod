@@ -15,8 +15,10 @@ import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
@@ -46,10 +48,14 @@ import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
+import vexlife.conversation.VexLifeConversationExecutionGate
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationRetirementExecution
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.foundational.VexLifeFoundationalField
@@ -273,6 +279,9 @@ class VexLifeProdLocalService private constructor(
             null,
         )
 
+    private val conversationExecutionGate =
+        VexLifeConversationExecutionGate()
+
     /**
      * One-way presentation history only. Prompt Preparation may re-arm for every future local
      * Session; this bit never re-arms, so a later model switch cannot masquerade as first startup.
@@ -304,6 +313,16 @@ class VexLifeProdLocalService private constructor(
 
     private val attachmentDraft =
         VexLifeAttachmentDraftRuntime()
+
+    private val conversationRetirementExecution =
+        VexLifeConversationRetirementExecution(
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            attachmentDraft = attachmentDraft,
+            executionGate = conversationExecutionGate,
+        )
 
     private val localSources =
         VexLifeLocalSourceStore(
@@ -915,6 +934,9 @@ class VexLifeProdLocalService private constructor(
         // ~2.5 minutes of 48 kHz mono 16-bit PCM WAV; raw audio remains request-scoped in memory.
         private const val MaxLocalAsrRequestBytes =
             16 * 1024 * 1024
+
+        private const val ConversationRetirementAwaitSeconds =
+            120L
 
         private val SourceShaPattern =
             Regex(
@@ -2290,6 +2312,9 @@ class VexLifeProdLocalService private constructor(
             frameHost.origin
 
     override fun close() {
+        val activeConversationExecutionAtClose =
+            conversationExecutionGate.stopAccepting()
+
         runCatching { promptPreparation?.close() }
         runCatching { vexLabs.close() }
         runCatching { diagnostics.close() }
@@ -2325,12 +2350,12 @@ class VexLifeProdLocalService private constructor(
             0,
         )
         frameHost.close()
-        val activeTurnBlocksRuntimeRelinquish =
-            activeTurn.get() !=
+        val activeConversationExecutionBlocksRuntimeRelinquish =
+            activeConversationExecutionAtClose !=
                 null
         executor.shutdownNow()
         val runtimeReleaseRelinquished =
-            !activeTurnBlocksRuntimeRelinquish &&
+            !activeConversationExecutionBlocksRuntimeRelinquish &&
                 runCatching {
                     runtimeSessionRelinquishForRestart
                         ?.invoke() ==
@@ -2511,6 +2536,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.ConversationNavigationControlPath ->
                     handleConversationNavigationControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationRetirementControlPath ->
+                    handleConversationRetirementControl(
                         exchange,
                     )
 
@@ -3677,64 +3707,380 @@ class VexLifeProdLocalService private constructor(
             decodeRequest<VexLifeProdServiceContract.ConversationNavigationControlRequest>(
                 exchange,
             )
-        val control =
-            when (
-                request.controlRef
-            ) {
-                VexLifeConversationNavigationFamily.ControlSelect ->
-                    VexLifeConversationNavigationFamily.Select(
-                        VexLifeConversationNavigationFamily.Address(
-                            threadRef =
-                                requireNotNull(
-                                    request.threadRef,
-                                ),
-                            channelRef =
-                                requireNotNull(
-                                    request.channelRef,
-                                ),
-                        ),
-                    )
-
-                VexLifeConversationNavigationFamily.ControlStartNewFresh ->
-                    VexLifeConversationNavigationFamily.StartNewFresh(
-                        VexLifeConversationNavigationFamily.StartRequestRef(
-                            requireNotNull(
-                                request.requestRef,
-                            ),
-                        ),
-                    )
-
-                else ->
-                    error(
-                        "unsupported Conversation navigation Control",
-                    )
-            }
-        val result =
-            VexLifeConversationNavigationOwner.realize(
-                productHome =
-                    Path.of(
-                        startupSetup.productHome,
-                    ),
-                control =
-                    control,
+        val executionLease =
+            conversationExecutionGate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.NAVIGATION,
+                executionRef =
+                    request.requestRef
+                        ?: request.threadRef
+                        ?: request.controlRef,
             )
-        startPromptPreparation()
-        respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationNavigationControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
-                    controlRef =
-                        request.controlRef,
-                    sourceMutationPerformed =
-                        result.sourceMutationPerformed,
-                    selectionMutationPerformed =
-                        result.selectionMutationPerformed,
-                    navigation =
-                        conversationNavigationProjection(),
+                ?: run {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code = "CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW",
+                        message = "Another Conversation effect is active; retry this exact navigation control.",
+                    )
+                    return
+                }
+
+        try {
+            val control =
+                when (
+                    request.controlRef
+                ) {
+                    VexLifeConversationNavigationFamily.ControlSelect ->
+                        VexLifeConversationNavigationFamily.Select(
+                            VexLifeConversationNavigationFamily.Address(
+                                threadRef =
+                                    requireNotNull(
+                                        request.threadRef,
+                                    ),
+                                channelRef =
+                                    requireNotNull(
+                                        request.channelRef,
+                                    ),
+                            ),
+                        )
+
+                    VexLifeConversationNavigationFamily.ControlStartNewFresh ->
+                        VexLifeConversationNavigationFamily.StartNewFresh(
+                            VexLifeConversationNavigationFamily.StartRequestRef(
+                                requireNotNull(
+                                    request.requestRef,
+                                ),
+                            ),
+                        )
+
+                    else ->
+                        error(
+                            "unsupported Conversation navigation Control",
+                        )
+                }
+            val result =
+                VexLifeConversationNavigationOwner.realize(
+                    productHome =
+                        Path.of(
+                            startupSetup.productHome,
+                        ),
+                    control =
+                        control,
+                )
+            startPromptPreparation()
+            respondJson(
+                exchange = exchange,
+                status = 200,
+                value =
+                    VexLifeProdServiceContract.ConversationNavigationControlResult(
+                        schemaVersion =
+                            VexLifeProdServiceContract.ConversationNavigationControlResultSchema,
+                        controlRef =
+                            request.controlRef,
+                        sourceMutationPerformed =
+                            result.sourceMutationPerformed,
+                        selectionMutationPerformed =
+                            result.selectionMutationPerformed,
+                        navigation =
+                            conversationNavigationProjection(),
+                    ),
+            )
+        } finally {
+            executionLease.close()
+        }
+    }
+
+    private fun handleConversationRetirementControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationRetirementControlRequest>(
+                exchange,
+            )
+        val home =
+            Path.of(
+                startupSetup.productHome,
+            )
+        val frontier =
+            VexLifeConversationRetirementFrontier.readCurrent(
+                productHome = home,
+                threadRef = request.threadRef,
+            )
+
+        if (
+            frontier ==
+            null
+        ) {
+            val source =
+                DirectConversationAddressDirectory.resolve(
+                    productHome = home,
+                    threadRef = request.threadRef,
+                )
+            if (
+                source ==
+                null
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 404,
+                    code = "CONVERSATION_RETIREMENT_TARGET_NOT_FOUND",
+                    message = "The requested Conversation is not present in the current Home.",
+                )
+                return
+            }
+            if (
+                source.channelRef !=
+                request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
+                    message = "The requested Conversation channel differs from current source truth.",
+                )
+                return
+            }
+
+            val selected =
+                VexLifeConversationNavigationOwner.observe(
+                    home,
+                )
+                    .address
+            if (
+                selected.threadRef ==
+                    request.threadRef &&
+                selected.channelRef ==
+                    request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT",
+                    message = "Select or create a replacement Conversation before deleting the current Conversation.",
+                )
+                return
+            }
+        } else {
+            if (
+                frontier.channelRef !=
+                request.channelRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_ADDRESS_MISMATCH",
+                    message = "The retirement frontier belongs to another Conversation channel.",
+                )
+                return
+            }
+            if (
+                frontier.retirementRef !=
+                request.retirementRef
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT",
+                    message = "This Conversation already has a different retirement operation.",
+                )
+                return
+            }
+        }
+
+        val admission =
+            conversationRetirementExecution.submitNonSelected(
+                address =
+                    VexLifeConversationRetirementFamily.Address(
+                        threadRef = request.threadRef,
+                        channelRef = request.channelRef,
+                    ),
+                instanceRef =
+                    "instance.vexlife-prod.conversation-retirement." +
+                        ProcessHandle.current()
+                            .pid(),
+                retirementRef = request.retirementRef,
+            )
+        val accepted =
+            admission as?
+                VexLifeConversationRetirementExecution.Admission.Accepted
+        if (
+            accepted ==
+            null
+        ) {
+            respondError(
+                exchange = exchange,
+                status = 409,
+                code = "CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW",
+                message = "Another Conversation effect is active; retry this exact retirement operation.",
+            )
+            return
+        }
+
+        val result =
+            try {
+                accepted.handle.await(
+                    ConversationRetirementAwaitSeconds,
+                    TimeUnit.SECONDS,
+                )
+            } catch (
+                _: TimeoutException,
+            ) {
+                respondJson(
+                    exchange = exchange,
+                    status = 202,
+                    value =
+                        VexLifeProdServiceContract.ConversationRetirementControlResult(
+                            schemaVersion =
+                                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+                            controlRef = request.controlRef,
+                            retirementRef = request.retirementRef,
+                            state =
+                                VexLifeProdServiceContract.ConversationRetirementStateInProgress,
+                            navigation =
+                                conversationNavigationProjection(),
+                        ),
+                )
+                return
+            } catch (
+                _: InterruptedException,
+            ) {
+                Thread.currentThread()
+                    .interrupt()
+                return
+            } catch (
+                failure: ExecutionException,
+            ) {
+                respondError(
+                    exchange = exchange,
+                    status = 500,
+                    code = "CONVERSATION_RETIREMENT_EXECUTION_FAILED",
+                    message =
+                        "Conversation retirement execution failed outside its recovery-safe result boundary (" +
+                            (
+                                failure.cause
+                                    ?.javaClass
+                                    ?.simpleName
+                                    ?: "UNKNOWN"
+                                ) +
+                            ").",
+                )
+                return
+            }
+
+        when (
+            result.state
+        ) {
+            VexLifeConversationRetirementExecution.State.COMPLETED ->
+                respondJson(
+                    exchange = exchange,
+                    status = 200,
+                    value =
+                        conversationRetirementResult(
+                            request = request,
+                            result = result,
+                        ),
+                )
+
+            VexLifeConversationRetirementExecution.State.HELD ->
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code =
+                        if (
+                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT" in
+                            result.heldReasons
+                        ) {
+                            "SELECTED_CONVERSATION_REQUIRES_REPLACEMENT"
+                        } else {
+                            "CONVERSATION_RETIREMENT_HELD"
+                        },
+                    message =
+                        "Conversation retirement is held (" +
+                            result.heldReasons.joinToString(
+                                ",",
+                            ) +
+                            ").",
+                )
+
+            VexLifeConversationRetirementExecution.State.CANCELLED ->
+                respondError(
+                    exchange = exchange,
+                    status = 409,
+                    code = "CONVERSATION_RETIREMENT_CANCELLED",
+                    message = "Conversation retirement stopped at a recovery-safe boundary; retry the exact retirement operation to continue.",
+                )
+
+            VexLifeConversationRetirementExecution.State.FAILED ->
+                respondError(
+                    exchange = exchange,
+                    status = 500,
+                    code = "CONVERSATION_RETIREMENT_FAILED",
+                    message =
+                        "Conversation retirement failed without a terminal completion result (" +
+                            (
+                                result.failureClassOrNull
+                                    ?: "UNKNOWN"
+                                ) +
+                            ").",
+                )
+        }
+    }
+
+    private fun conversationRetirementResult(
+        request: VexLifeProdServiceContract.ConversationRetirementControlRequest,
+        result: VexLifeConversationRetirementExecution.Result,
+    ): VexLifeProdServiceContract.ConversationRetirementControlResult {
+        val workload =
+            requireNotNull(
+                result.workloadOrNull,
+            ) {
+                "completed Conversation retirement lost its workload observation"
+            }
+        return VexLifeProdServiceContract.ConversationRetirementControlResult(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationRetirementControlResultSchema,
+            controlRef = request.controlRef,
+            retirementRef = request.retirementRef,
+            state =
+                VexLifeProdServiceContract.ConversationRetirementStateCompleted,
+            completedPhase =
+                result.completedPhase.name,
+            resumedFromFrontier =
+                result.resumedFromFrontier,
+            workload =
+                VexLifeProdServiceContract.ConversationRetirementWorkloadProjection(
+                    addressDirectoryCount =
+                        workload.addressDirectoryCount,
+                    targetTurnCount =
+                        workload.targetTurnCount,
+                    targetRequestResourceCount =
+                        workload.targetRequestResourceCount,
                 ),
+            timing =
+                VexLifeProdServiceContract.ConversationRetirementTimingProjection(
+                    planningNanos =
+                        result.timing.planningNanos,
+                    frontierNanos =
+                        result.timing.frontierNanos,
+                    relationshipQuarantineNanos =
+                        result.timing.relationshipQuarantineNanos,
+                    artifactCustodyNanos =
+                        result.timing.artifactCustodyNanos,
+                    totalNanos =
+                        result.timing.totalNanos,
+                ),
+            effectsPerformedNow =
+                result.effectsPerformedNow,
+            navigation =
+                conversationNavigationProjection(),
         )
     }
 
@@ -7339,6 +7685,24 @@ class VexLifeProdLocalService private constructor(
         val request =
             decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
 
+        val executionLease =
+            conversationExecutionGate.tryAcquire(
+                kind =
+                    VexLifeConversationExecutionGate.Kind.SEND,
+                executionRef =
+                    request.idempotencyKey,
+            )
+                ?: run {
+                    respondError(
+                        exchange = exchange,
+                        status = 409,
+                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
+                        message = "Another Conversation effect is already active.",
+                    )
+                    return
+                }
+
+        try {
         val conversationAddress =
             when (
                 val navigation =
@@ -7627,6 +7991,9 @@ class VexLifeProdLocalService private constructor(
         } finally {
             partnerConnectionLease
                 ?.close()
+        }
+        } finally {
+            executionLease.close()
         }
     }
 

@@ -26,7 +26,8 @@
       "attachment-draft": "VexLifeAttachmentDraftFamily (item-status and control refs)",
       "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)",
       "conversation-navigation": "VexLifeConversationNavigationFamily (control refs)",
-      "conversation-historical-reach": "VexLifeConversationHistoricalReachFamily (control refs)"
+      "conversation-historical-reach": "VexLifeConversationHistoricalReachFamily (control refs)",
+      "conversation-retirement": "VexLifeConversationRetirementFamily (control refs)"
     }
   },
   "workspace.heading.diagnostics": {
@@ -37185,6 +37186,208 @@
       },
       "zh-Hant": {
         "text": "來自其他對話的 {count} 則已接受 Memory 陳述參與了此回覆。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-delete": {
+    "strings": {
+      "en": {
+        "text": "Delete conversation"
+      },
+      "ar": {
+        "text": "حذف المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltung löschen"
+      },
+      "es": {
+        "text": "Eliminar conversación"
+      },
+      "fr": {
+        "text": "Supprimer la conversation"
+      },
+      "hi": {
+        "text": "बातचीत हटाएँ"
+      },
+      "ja": {
+        "text": "会話を削除"
+      },
+      "ko": {
+        "text": "대화 삭제"
+      },
+      "pt": {
+        "text": "Excluir conversa"
+      },
+      "zh": {
+        "text": "删除对话"
+      },
+      "zh-Hant": {
+        "text": "刪除對話"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-retirement:control:DELETE_CONVERSATION",
+    "lens": "element.vexlife-workspace.browser.archives.threads.delete-conversation"
+  },
+  "workspace.description.conversation-delete-confirm": {
+    "strings": {
+      "en": {
+        "text": "Delete this conversation? VexLife-owned history will move to VexLife's local Trash. Shared files still in use will stay where they are."
+      },
+      "ar": {
+        "text": "هل تريد حذف هذه المحادثة؟ سينتقل السجل الذي يملكه VexLife إلى سلة VexLife المحلية. ستبقى الملفات المشتركة التي لا تزال قيد الاستخدام في مكانها."
+      },
+      "de": {
+        "text": "Diese Unterhaltung löschen? Der VexLife-eigene Verlauf wird in den lokalen VexLife-Papierkorb verschoben. Noch verwendete gemeinsam genutzte Dateien bleiben an ihrem Ort."
+      },
+      "es": {
+        "text": "¿Eliminar esta conversación? El historial que pertenece a VexLife se moverá a la papelera local de VexLife. Los archivos compartidos que sigan en uso permanecerán en su sitio."
+      },
+      "fr": {
+        "text": "Supprimer cette conversation ? L’historique appartenant à VexLife sera déplacé vers la corbeille locale de VexLife. Les fichiers partagés encore utilisés resteront en place."
+      },
+      "hi": {
+        "text": "इस बातचीत को हटाएँ? VexLife के स्वामित्व वाला इतिहास VexLife के स्थानीय ट्रैश में चला जाएगा। अभी उपयोग में मौजूद साझा फ़ाइलें वहीं रहेंगी।"
+      },
+      "ja": {
+        "text": "この会話を削除しますか？VexLife が所有する履歴は VexLife のローカルゴミ箱に移動します。まだ使用中の共有ファイルはそのまま残ります。"
+      },
+      "ko": {
+        "text": "이 대화를 삭제할까요? VexLife가 소유한 기록은 VexLife의 로컬 휴지통으로 이동합니다. 아직 사용 중인 공유 파일은 그대로 유지됩니다."
+      },
+      "pt": {
+        "text": "Excluir esta conversa? O histórico pertencente ao VexLife será movido para a lixeira local do VexLife. Os arquivos compartilhados ainda em uso permanecerão onde estão."
+      },
+      "zh": {
+        "text": "删除此对话吗？VexLife 拥有的历史记录将移到 VexLife 的本地废纸篓。仍在使用的共享文件会保留在原处。"
+      },
+      "zh-Hant": {
+        "text": "要刪除此對話嗎？VexLife 擁有的歷史記錄將移到 VexLife 的本機垃圾桶。仍在使用的共享檔案會保留在原處。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-deleting": {
+    "strings": {
+      "en": {
+        "text": "Deleting conversation…"
+      },
+      "ar": {
+        "text": "جارٍ حذف المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltung wird gelöscht…"
+      },
+      "es": {
+        "text": "Eliminando conversación…"
+      },
+      "fr": {
+        "text": "Suppression de la conversation…"
+      },
+      "hi": {
+        "text": "बातचीत हटाई जा रही है…"
+      },
+      "ja": {
+        "text": "会話を削除しています…"
+      },
+      "ko": {
+        "text": "대화를 삭제하는 중…"
+      },
+      "pt": {
+        "text": "Excluindo conversa…"
+      },
+      "zh": {
+        "text": "正在删除对话…"
+      },
+      "zh-Hant": {
+        "text": "正在刪除對話…"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-deleted": {
+    "strings": {
+      "en": {
+        "text": "Conversation deleted."
+      },
+      "ar": {
+        "text": "تم حذف المحادثة."
+      },
+      "de": {
+        "text": "Unterhaltung gelöscht."
+      },
+      "es": {
+        "text": "Conversación eliminada."
+      },
+      "fr": {
+        "text": "Conversation supprimée."
+      },
+      "hi": {
+        "text": "बातचीत हटा दी गई।"
+      },
+      "ja": {
+        "text": "会話を削除しました。"
+      },
+      "ko": {
+        "text": "대화가 삭제되었습니다."
+      },
+      "pt": {
+        "text": "Conversa excluída."
+      },
+      "zh": {
+        "text": "对话已删除。"
+      },
+      "zh-Hant": {
+        "text": "對話已刪除。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-delete-failed": {
+    "strings": {
+      "en": {
+        "text": "Couldn't delete the conversation. Try again."
+      },
+      "ar": {
+        "text": "تعذر حذف المحادثة. حاول مرة أخرى."
+      },
+      "de": {
+        "text": "Die Unterhaltung konnte nicht gelöscht werden. Versuche es erneut."
+      },
+      "es": {
+        "text": "No se pudo eliminar la conversación. Inténtalo de nuevo."
+      },
+      "fr": {
+        "text": "Impossible de supprimer la conversation. Réessayez."
+      },
+      "hi": {
+        "text": "बातचीत हटाई नहीं जा सकी। फिर कोशिश करें।"
+      },
+      "ja": {
+        "text": "会話を削除できませんでした。もう一度お試しください。"
+      },
+      "ko": {
+        "text": "대화를 삭제할 수 없습니다. 다시 시도하세요."
+      },
+      "pt": {
+        "text": "Não foi possível excluir a conversa. Tente novamente."
+      },
+      "zh": {
+        "text": "无法删除对话。请重试。"
+      },
+      "zh-Hant": {
+        "text": "無法刪除對話。請再試一次。"
       }
     },
     "surfaces": [

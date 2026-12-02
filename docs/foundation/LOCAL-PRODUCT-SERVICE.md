@@ -50,6 +50,7 @@ GET  /api/v1/conversation
 GET  /api/v1/context
 GET  /api/v1/foundational-field
 POST /api/v1/conversation/send
+POST /api/v1/conversation-retirement/control
 ~~~
 
 `GET /api/v1/foundational-field` is a no-effect read through `VexLifeFoundationalField`; see
@@ -176,6 +177,66 @@ It does not create Conversation storage on an empty fresh Home.
 
 Off-head failed attempts are counted but are not silently injected into the canonical message stream.
 
+## Non-selected Conversation retirement doorway
+
+The service exposes one dedicated effect doorway for the already-owned Conversation retirement
+relationship:
+
+~~~text
+POST /api/v1/conversation-retirement/control
+~~~
+
+The wire request carries only:
+
+~~~text
+controlRef = DELETE_CONVERSATION
+threadRef
+channelRef
+retirementRef
+~~~
+
+The client-stable retirementRef is recovery identity, not deletion authority. The service checks
+current source/frontier identity, rejects a selected target because selected deletion requires a
+replacement-selection transaction, then delegates to the existing retirement execution owner.
+
+~~~text
+SERVICE ROUTE
+-> VexLifeConversationRetirementExecution
+-> VexLifeConversationRetirementOwner
+-> relationship quarantine
+-> artifact custody when required
+~~~
+
+Permanent:
+
+~~~text
+SERVICE ROUTE != RETIREMENT SEMANTIC OWNER
+BROWSER DISCONNECT != RETIREMENT CANCELLATION
+SAME retirementRef RETRY -> DURABLE FRONTIER / PREPARED PLAN RESUME
+SELECTED DELETE != NON-SELECTED DELETE
+~~~
+
+The HTTP handler may wait for a bounded terminal result, but the retirement itself runs on its
+private one-operation worker. If presentation/service transport disappears, that does not create an
+interrupt handle into quarantine; durable frontier/Plan evidence remains the recovery coordinate.
+
+A completed response projects only content-free operation evidence:
+
+~~~text
+completed phase
+resumed-from-frontier
+address-directory count
+target turn count
+target request-resource count
+phase + total nanosecond timings
+whether this invocation performed a retirement/quarantine effect
+fresh Conversation navigation projection
+~~~
+
+These workload/timing fields are observation, not a performance contract and not an index. The
+current source can perform repeated exhaustive Conversation/resource scans during retirement.
+Disposable/lived Delete proof should use the same response to decide whether a reverse projection is
+actually earned. No cache/index is added merely because the scan shape is known.
 ## Send
 
 The wire request carries only:

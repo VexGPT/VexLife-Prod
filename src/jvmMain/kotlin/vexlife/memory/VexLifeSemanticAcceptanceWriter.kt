@@ -1971,6 +1971,33 @@ internal object VexLifeSemanticAcceptanceWriter {
         }
     }
 
+    internal fun retirementRoot(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        requirePortableRef(
+            lineageRef,
+            "lineageRef",
+        )
+        requirePortableRef(
+            threadRef,
+            "threadRef",
+        )
+        return VexOwnedPath.resolveInside(
+            home,
+            "semantic-authority/score/" +
+                lineageRef +
+                "/" +
+                threadRef,
+        )
+    }
+
     private fun contentAddressed(
         prefix: String,
         refField: String,

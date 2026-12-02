@@ -98,6 +98,7 @@ object VexLifeWorkspaceBlueprint :
     /** Archives: navigation over preserved Conversation terrain plus the selected dated timeline. */
     val Archives = Browser.region("archives")
     val ArchivesThreads = Archives.collection("threads")
+    val ArchivesDeleteConversation = ArchivesThreads.control("delete-conversation")
     val ArchivesTimeline = Archives.collection("timeline")
 
     /** What Vex received and the person's chosen relationship for constructing the next turn. */

@@ -192,6 +192,97 @@ class VexLifeAttachmentDraftRuntimeTest {
         )
     }
     @Test
+    fun artifactRetirementLeaseRequiresQuiescenceAndFreezesTheExactDraftResources() {
+        val runtime =
+            VexLifeAttachmentDraftRuntime()
+        runtime.beginStage(
+            draftRef = "draft.attachment.runtime.retirement-staging",
+            rawName = "staging.txt",
+            totalBytesOrNull = 1,
+        )
+        assertNull(
+            runtime.withArtifactRetirementLease {
+                it
+            },
+            "storage retirement cannot freeze a draft while staging owns raw-byte formation",
+        )
+        assertTrue(
+            runtime.cancelled(
+                "draft.attachment.runtime.retirement-staging",
+            ),
+        )
+
+        runtime.beginStage(
+            draftRef = "draft.attachment.runtime.retirement-ready",
+            rawName = "ready.txt",
+            totalBytesOrNull = 1,
+        )
+        runtime.progress(
+            draftRef = "draft.attachment.runtime.retirement-ready",
+            completedBytes = 1,
+        )
+        runtime.ready(
+            draftRef = "draft.attachment.runtime.retirement-ready",
+            artifactRef = artifactRef,
+            projectionRef = projectionRef,
+            completedBytes = 1,
+        )
+        val sendSnapshot =
+            requireNotNull(
+                runtime.beginSend(),
+            )
+        assertNull(
+            runtime.withArtifactRetirementLease {
+                it
+            },
+            "storage retirement cannot overlap the exact Send attachment lease",
+        )
+        assertTrue(
+            runtime.releaseSend(
+                sendSnapshot,
+            ),
+        )
+
+        val retention =
+            requireNotNull(
+                runtime.withArtifactRetirementLease {
+                    snapshot ->
+                    assertFalse(
+                        runtime.remove(
+                            "draft.attachment.runtime.retirement-ready",
+                        ),
+                    )
+                    assertNull(
+                        runtime.beginSend(),
+                    )
+                    assertNull(
+                        runtime.beginStage(
+                            draftRef = "draft.attachment.runtime.retirement-new",
+                            rawName = "new.txt",
+                            totalBytesOrNull = 1,
+                        ),
+                    )
+                    snapshot
+                },
+            )
+        assertEquals(
+            listOf(
+                VexLifeAttachmentDraftRuntime.ArtifactRetentionResource(
+                    artifactRef = artifactRef,
+                    projectionRefOrNull = projectionRef,
+                ),
+            ),
+            retention.resources,
+        )
+        assertTrue(
+            runtime.remove(
+                "draft.attachment.runtime.retirement-ready",
+            ),
+            "draft mutation resumes after artifact-retirement custody releases",
+        )
+    }
+
+    @Test
     fun failedSendReleasesItsExactLeaseWithoutClearingTheDraft() {
         val runtime =
             VexLifeAttachmentDraftRuntime()

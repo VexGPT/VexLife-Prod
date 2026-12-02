@@ -24,6 +24,8 @@ import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.filesystem.VexOwnedPath
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /** Deterministic manual G03 memory-only Daily Dream over a validated Product Memory frontier. */
 object VexLifeDailyMemoryDream {
@@ -98,22 +100,27 @@ object VexLifeDailyMemoryDream {
         val home: Path,
         val path: Path,
         val lease: WriterLease,
+        val ownerLease: VexExclusiveFileLease.Held,
     ) : AutoCloseable {
         override fun close() {
-            val current =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
-                        ownedRoot = home,
-                        path = path,
-                    ),
-                ) {
-                    "Daily Dream writer lease disappeared before release"
+            try {
+                val current =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = path,
+                        ),
+                    ) {
+                        "Daily Dream writer lease disappeared before release"
+                    }
+                require(current == lease && leaseSha256(current) == current.leaseSha256) {
+                    "Daily Dream writer lease changed before release"
                 }
-            require(current == lease && leaseSha256(current) == current.leaseSha256) {
-                "Daily Dream writer lease changed before release"
-            }
-            require(Files.deleteIfExists(path)) {
-                "Daily Dream writer lease could not be released"
+                require(Files.deleteIfExists(path)) {
+                    "Daily Dream writer lease could not be released"
+                }
+            } finally {
+                ownerLease.close()
             }
         }
     }
@@ -164,6 +171,10 @@ object VexLifeDailyMemoryDream {
         val root = dreamRoot(home, initial)
 
         acquireWriter(home, root, initial, invocation).use {
+            VexLifeConversationRetirementFrontier.requireNotRetired(
+                productHome = home,
+                threadRef = initial.threadRef,
+            )
             val frontier = sourceProvider()
             require(frontier == initial) {
                 "DREAM_SOURCE_STALE: source frontier changed before Dream formation"
@@ -609,63 +620,168 @@ object VexLifeDailyMemoryDream {
         }
     }
 
+    internal fun retirementOwnerLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "Daily Memory Dream Vex Home",
+            )
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/daily-memory-dream-owner-locks/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                ".lock",
+        )
+    }
+
+    internal fun retirementWriterLockPath(
+        productHome: Path,
+        lineageRef: String,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "Daily Memory Dream Vex Home",
+            )
+        return VexOwnedPath.resolveInside(
+            home,
+            "daily-memory-dream/" +
+                lineageRef +
+                "/" +
+                threadRef +
+                "/writer.lock",
+        )
+    }
+
     private fun acquireWriter(
         home: Path,
         root: Path,
         frontier: VexLifeCurrentMemoryReader.DreamSourceFrontier,
         invocation: Invocation,
     ): HeldWriter {
-        val lock = root.resolve("writer.lock")
-        VexOwnedPath.ensureParent(home, lock)
-        val core =
-            WriterLeaseCore(
-                schemaVersion = WriterSchema,
-                companionLineageRef = frontier.companionLineageRef,
+        val ownerLock =
+            retirementOwnerLockPath(
+                productHome = home,
+                lineageRef = frontier.companionLineageRef,
                 threadRef = frontier.threadRef,
-                instanceRef = invocation.instanceRef,
-                pid = ProcessHandle.current().pid(),
-                lockToken = UUID.randomUUID().toString().lowercase(),
-                formedAt = Instant.now().toString(),
             )
-        val lease =
-            WriterLease(
-                schemaVersion = core.schemaVersion,
-                companionLineageRef = core.companionLineageRef,
-                threadRef = core.threadRef,
-                instanceRef = core.instanceRef,
-                pid = core.pid,
-                lockToken = core.lockToken,
-                formedAt = core.formedAt,
-                leaseSha256 = sha256(VexContractJson.canonicalEncode(core)),
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
+        val ownerLease =
+            VexExclusiveFileLease.acquire(
+                ownerLock,
             )
         try {
-            Files.writeString(
-                lock,
-                VexContractJson.encode(lease) + "\n",
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE,
+            VexLifeConversationRetirementFrontier.requireNotRetired(
+                productHome = home,
+                threadRef = frontier.threadRef,
             )
-            VexDurableContractFile.secureFile(lock)
-        } catch (_: FileAlreadyExistsException) {
-            val observed =
-                requireNotNull(
-                    VexDurableContractFile.read<WriterLease>(
-                        ownedRoot = home,
-                        path = lock,
-                    ),
+            val lock =
+                root.resolve(
+                    "writer.lock",
+                )
+            VexOwnedPath.ensureParent(
+                home,
+                lock,
+            )
+            val core =
+                WriterLeaseCore(
+                    schemaVersion = WriterSchema,
+                    companionLineageRef = frontier.companionLineageRef,
+                    threadRef = frontier.threadRef,
+                    instanceRef = invocation.instanceRef,
+                    pid = ProcessHandle.current().pid(),
+                    lockToken =
+                        UUID.randomUUID()
+                            .toString()
+                            .lowercase(),
+                    formedAt = Instant.now().toString(),
+                )
+            val lease =
+                WriterLease(
+                    schemaVersion = core.schemaVersion,
+                    companionLineageRef = core.companionLineageRef,
+                    threadRef = core.threadRef,
+                    instanceRef = core.instanceRef,
+                    pid = core.pid,
+                    lockToken = core.lockToken,
+                    formedAt = core.formedAt,
+                    leaseSha256 =
+                        sha256(
+                            VexContractJson.canonicalEncode(
+                                core,
+                            ),
+                        ),
+                )
+            try {
+                Files.writeString(
+                    lock,
+                    VexContractJson.encode(
+                        lease,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW,
+                    StandardOpenOption.WRITE,
+                )
+                VexDurableContractFile.secureFile(
+                    lock,
+                )
+            } catch (
+                _: FileAlreadyExistsException,
+            ) {
+                val observed =
+                    requireNotNull(
+                        VexDurableContractFile.read<WriterLease>(
+                            ownedRoot = home,
+                            path = lock,
+                        ),
+                    ) {
+                        "Daily Dream writer lease exists but is unreadable"
+                    }
+                require(
+                    leaseSha256(
+                        observed,
+                    ) ==
+                        observed.leaseSha256,
                 ) {
-                    "Daily Dream writer lease exists but is unreadable"
+                    "Daily Dream writer lease is invalid"
                 }
-            require(leaseSha256(observed) == observed.leaseSha256) {
-                "Daily Dream writer lease is invalid"
+                if (
+                    processState(
+                        observed.pid,
+                    ) ==
+                    "ABSENT"
+                ) {
+                    error(
+                        "DREAM_WRITER_RECOVERY_REQUIRED: prior Daily Dream writer is absent; explicit recovery is required",
+                    )
+                }
+                error(
+                    "DREAM_WRITER_CONFLICT: another Daily Dream writer is active or unverifiable",
+                )
             }
-            if (processState(observed.pid) == "ABSENT") {
-                error("DREAM_WRITER_RECOVERY_REQUIRED: prior Daily Dream writer is absent; explicit recovery is required")
-            }
-            error("DREAM_WRITER_CONFLICT: another Daily Dream writer is active or unverifiable")
+            return HeldWriter(
+                home = home,
+                path = lock,
+                lease = lease,
+                ownerLease = ownerLease,
+            )
+        } catch (
+            error: Exception,
+        ) {
+            ownerLease.close()
+            throw error
         }
-        return HeldWriter(home = home, path = lock, lease = lease)
     }
 
     private fun requireExpectedSources(
