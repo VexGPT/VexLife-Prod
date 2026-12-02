@@ -795,6 +795,21 @@ class VexLifeWebP1Test {
             "automatic reconciliation must preserve the exact Product retirement identity and remain bounded",
         )
         assertTrue(
+            javascript.contains(
+                "protocolFailure.vexRetirementProtocolFailure = true",
+            ) &&
+                javascript.contains(
+                    "const protocolFailure =",
+                ) &&
+                javascript.contains(
+                    "!protocolFailure &&",
+                ) &&
+                javascript.contains(
+                    "if (incompatible || protocolFailure)",
+                ),
+            "locally-detected Product protocol contradictions must not enter the ambiguous-transport reconciliation path",
+        )
+        assertTrue(
             unresolvedClassification >=
                 0,
         )
