@@ -41,6 +41,81 @@ class VexLifeWorkspaceBridgeTest {
             ),
         )
 
+    private fun parsedExpression(
+        capability: String,
+        action: String,
+        arguments: String,
+    ): VexLifeCapabilityRequest.Parsed =
+        requireNotNull(
+            VexLifeCapabilityRequest.parseOrNull(
+                VexLifeCapabilityRequest.RequestHeader +
+                    "\n" +
+                    "{\"capability\":\"" +
+                    capability +
+                    "\",\"action\":\"" +
+                    action +
+                    "\",\"arguments\":" +
+                    arguments +
+                    "}",
+            ),
+        )
+
+    private fun performExpression(
+        capability: String,
+        action: String,
+        arguments: String,
+        available: Set<String>,
+        onWrite: (
+            operationRef: String,
+            observedSourceRef: String,
+            relativePath: String,
+            writtenContent: String,
+            expectedPriorSha256: String?,
+        ) -> VexLifeWorkspaceWrite.Outcome,
+    ): VexLifeCapabilityBridge.Exchange =
+        VexLifeCapabilityBridge.perform(
+            parsed =
+                parsedExpression(
+                    capability = capability,
+                    action = action,
+                    arguments = arguments,
+                ),
+            admission =
+                admission(
+                    available,
+                ),
+            ownerBindings =
+                VexLifeCapabilityBridge.OwnerBindings(
+                    writeWorkspace = {
+                        _,
+                        operationRef,
+                        observedSourceRef,
+                        relativePath,
+                        writtenContent,
+                        expectedPriorSha256,
+                        ->
+                        onWrite(
+                            operationRef,
+                            observedSourceRef,
+                            relativePath,
+                            writtenContent,
+                            expectedPriorSha256,
+                        )
+                    },
+                ),
+            estimateTokens = {
+                value ->
+                maxOf(
+                    1,
+                    (
+                        value.length +
+                            3
+                    ) /
+                        4,
+                )
+            },
+        )
+
     private fun receipt(
         operationRef: String,
         disposition: String,
@@ -486,6 +561,326 @@ class VexLifeWorkspaceBridgeTest {
                     ),
             )
         }
+    }
+
+    @Test
+    fun embeddedWorkspaceWriteExpressionRecoversToCanonicalWrite() {
+        VexLogger.capturing {
+            records ->
+            val exchange =
+                performExpression(
+                    capability = "workspace-write",
+                    action = "create",
+                    arguments =
+                        """{"source":"$sourceRef","path":"hello.txt","content":"$PrivateWorkspaceBody"}""",
+                    available =
+                        setOf(
+                            VexLifeWorkspaceEffectDefinitions.WriteRef,
+                        ),
+                ) {
+                    operationRef,
+                    observedSourceRef,
+                    relativePath,
+                    writtenContent,
+                    expectedPriorSha256,
+                    ->
+                    assertEquals(
+                        sourceRef,
+                        observedSourceRef,
+                    )
+                    assertEquals(
+                        "hello.txt",
+                        relativePath,
+                    )
+                    assertEquals(
+                        PrivateWorkspaceBody,
+                        writtenContent,
+                    )
+                    assertEquals(
+                        null,
+                        expectedPriorSha256,
+                    )
+                    VexLifeWorkspaceWrite.Outcome.Completed(
+                        receipt =
+                            receipt(
+                                operationRef,
+                                VexLifeWorkspaceWrite.DispositionCreated,
+                            ),
+                        effectPerformedNow =
+                            true,
+                        currentEffectAuthority =
+                            true,
+                    )
+                }
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.RETURNED,
+                exchange.entry.state,
+            )
+            assertEquals(
+                "workspace",
+                exchange.entry.handle,
+            )
+            assertEquals(
+                "write",
+                exchange.entry.action,
+            )
+            assertTrue(
+                exchange.assistantMessage.content.contains(
+                    """"capability":"workspace"""",
+                ),
+            )
+            assertTrue(
+                exchange.assistantMessage.content.contains(
+                    """"action":"write"""",
+                ),
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    """"requestResolution":"EMBEDDED_CANONICAL_RELATIONSHIP"""",
+                ),
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    """"canonicalRelationship":"workspace.write"""",
+                ),
+            )
+
+            val request =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityRequestObserved.wire
+                }
+            assertEquals(
+                "workspace-write",
+                request.refs["observedHandle"],
+            )
+            assertEquals(
+                "create",
+                request.refs["observedAction"],
+            )
+            assertEquals(
+                "workspace.write",
+                request.refs["canonicalRelationship"],
+            )
+            assertEquals(
+                "EMBEDDED_CANONICAL_RELATIONSHIP",
+                request.refs["requestResolution"],
+            )
+        }
+    }
+
+    @Test
+    fun sameWorkspaceScopeCreateRecoversWhenTypedShapeIsUnique() {
+        val exchange =
+            performExpression(
+                capability = "workspace",
+                action = "create",
+                arguments =
+                    """{"source":"$sourceRef","path":"hello.txt","content":"$PrivateWorkspaceBody"}""",
+                available =
+                    setOf(
+                        VexLifeWorkspaceEffectDefinitions.WriteRef,
+                    ),
+            ) {
+                operationRef,
+                observedSourceRef,
+                relativePath,
+                writtenContent,
+                expectedPriorSha256,
+                ->
+                assertEquals(
+                    sourceRef,
+                    observedSourceRef,
+                )
+                assertEquals(
+                    "hello.txt",
+                    relativePath,
+                )
+                assertEquals(
+                    PrivateWorkspaceBody,
+                    writtenContent,
+                )
+                assertEquals(
+                    null,
+                    expectedPriorSha256,
+                )
+                VexLifeWorkspaceWrite.Outcome.Completed(
+                    receipt =
+                        receipt(
+                            operationRef,
+                            VexLifeWorkspaceWrite.DispositionCreated,
+                        ),
+                    effectPerformedNow =
+                        true,
+                    currentEffectAuthority =
+                        true,
+                )
+            }
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.RETURNED,
+            exchange.entry.state,
+        )
+        assertEquals(
+            "workspace",
+            exchange.entry.handle,
+        )
+        assertEquals(
+            "write",
+            exchange.entry.action,
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                """"requestResolution":"SAME_SCOPE_TYPED_ACTION"""",
+            ),
+        )
+    }
+
+    @Test
+    fun crossScopeWriteIsNeverRecoveredIntoWorkspaceEffect() {
+        var ownerCalled =
+            false
+        val exchange =
+            performExpression(
+                capability = "sources",
+                action = "write",
+                arguments =
+                    """{"source":"$sourceRef","path":"hello.txt","content":"$PrivateWorkspaceBody"}""",
+                available =
+                    setOf(
+                        VexLifeReachDefinitions.LocalSourceRef,
+                        VexLifeWorkspaceEffectDefinitions.WriteRef,
+                    ),
+            ) {
+                _,
+                _,
+                _,
+                _,
+                _,
+                ->
+                ownerCalled =
+                    true
+                error(
+                    "cross-scope write must not reach the effect owner",
+                )
+            }
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+            exchange.entry.state,
+        )
+        assertEquals(
+            "sources",
+            exchange.entry.handle,
+        )
+        assertEquals(
+            "write",
+            exchange.entry.action,
+        )
+        assertFalse(
+            ownerCalled,
+        )
+        assertFalse(
+            exchange.resultMessage.content.contains(
+                """"canonicalRelationship":"workspace.write"""",
+            ),
+        )
+    }
+
+    @Test
+    fun directoryCreationExpressionStaysRejected() {
+        var ownerCalled =
+            false
+        val exchange =
+            performExpression(
+                capability = "workspace",
+                action = "create-directory",
+                arguments =
+                    """{"source":"$sourceRef","path":"src"}""",
+                available =
+                    setOf(
+                        VexLifeWorkspaceEffectDefinitions.WriteRef,
+                    ),
+            ) {
+                _,
+                _,
+                _,
+                _,
+                _,
+                ->
+                ownerCalled =
+                    true
+                error(
+                    "directory creation must not become workspace.write",
+                )
+            }
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+            exchange.entry.state,
+        )
+        assertFalse(
+            ownerCalled,
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "workspace has no action \"create-directory\"",
+            ),
+        )
+    }
+
+    @Test
+    fun ambiguousWorkspaceListDoesNotChooseAReadOwner() {
+        var ownerCalled =
+            false
+        val exchange =
+            performExpression(
+                capability = "workspace",
+                action = "list",
+                arguments = "{}",
+                available =
+                    setOf(
+                        VexLifeReachDefinitions.AtlasRef,
+                        VexLifeReachDefinitions.LocalSourceRef,
+                        VexLifeWorkspaceEffectDefinitions.WriteRef,
+                    ),
+            ) {
+                _,
+                _,
+                _,
+                _,
+                _,
+                ->
+                ownerCalled =
+                    true
+                error(
+                    "ambiguous list must not reach the workspace effect owner",
+                )
+            }
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+            exchange.entry.state,
+        )
+        assertFalse(
+            ownerCalled,
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "atlas.list",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "sources.list",
+            ),
+        )
+        assertFalse(
+            exchange.resultMessage.content.contains(
+                """"requestResolution":""",
+            ),
+        )
     }
 
     @Test
