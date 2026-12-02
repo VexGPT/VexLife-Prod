@@ -496,7 +496,6 @@ class VexLifeProdScreenLensTest {
                 VexLifeWorkspaceBlueprint.BrowserViewport.ref,
                 VexLifeWorkspaceBlueprint.Archives.ref,
                 VexLifeWorkspaceBlueprint.VexContext.ref,
-                VexLifeWorkspaceBlueprint.BrowserViewport.ref,
             ),
             browser["choices"]!!.jsonArray.mapNotNull { it.jsonObject["targetRef"]?.jsonPrimitive?.content }.toSet(),
         )
