@@ -4683,6 +4683,30 @@ ${projectionConvergenceRuntime}
                   ])
                 ].join('|');
 
+              const conversationTitleDimensionRef = (threadRef, channelRef) =>
+                'title:' + conversationAddressKey(threadRef, channelRef);
+
+              const conversationNavigationDimensions = (navigation) => {
+                const dimensions = {
+                  selection:
+                    navigation
+                      ? conversationAddressKey(
+                          navigation.selectedThreadRef,
+                          navigation.selectedChannelRef
+                        )
+                      : null
+                };
+                for (const entry of navigation?.conversations ?? []) {
+                  dimensions[
+                    conversationTitleDimensionRef(
+                      entry?.threadRef,
+                      entry?.channelRef
+                    )
+                  ] = String(entry?.title ?? '');
+                }
+                return dimensions;
+              };
+
               const conversationNavigationConvergenceRelay =
                 createProjectionConvergenceRelay(
                   'relay.vexlife.web.conversation-navigation-projection',
@@ -4690,12 +4714,7 @@ ${projectionConvergenceRuntime}
                     state.conversationNavigation
                       ? conversationNavigationRenderIdentity(state.conversationNavigation)
                       : null,
-                  () => ({
-                    selection:
-                      state.conversationNavigation
-                        ? selectedConversationAddressKey()
-                        : null
-                  })
+                  () => conversationNavigationDimensions(state.conversationNavigation)
                 );
 
               const archiveDayKey = (date) =>
@@ -8933,6 +8952,15 @@ ${projectionConvergenceRuntime}
                 const priorCompanionStatus = companionStatusSnapshot();
                 const pendingStatusText =
                   workspaceText('workspace.status.conversation-title-updating');
+                const titleDimensionRef =
+                  conversationTitleDimensionRef(
+                    entry?.threadRef,
+                    entry?.channelRef
+                  );
+                const expectedTitle =
+                  controlRef === ${jsString(VexLifeConversationTitleFamily.ControlRename)}
+                    ? String(title ?? '').trim()
+                    : '';
                 state.conversationTitleRequestInFlight = true;
                 setCompanionStatus(
                   'Checking',
@@ -8968,8 +8996,20 @@ ${projectionConvergenceRuntime}
                   completed = true;
                   notify(workspaceText('workspace.status.conversation-title-updated'));
                 } catch (error) {
-                  notify(workspaceText('workspace.status.conversation-title-failed'));
-                  await observeConversationNavigation(false);
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  const converged =
+                    !code &&
+                    navigationObservation.state === 'CURRENT' &&
+                    navigationObservation.observedDimensions?.[titleDimensionRef] ===
+                      expectedTitle;
+                  if (converged) {
+                    completed = true;
+                    notify(workspaceText('workspace.status.conversation-title-updated'));
+                  } else {
+                    notify(workspaceText('workspace.status.conversation-title-failed'));
+                  }
                 } finally {
                   state.conversationTitleRequestInFlight = false;
                   if (

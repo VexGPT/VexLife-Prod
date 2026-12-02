@@ -715,6 +715,44 @@ Navigation is the first consumer because its ambiguity matrix earned the abstrac
 Historical Reach and polling already share the same Navigation projection observation surface; they
 admit/re-observe through the Relay while retaining their own effect semantics.
 
+#### First bounded consumer adoption — Conversation Title
+
+The first post-A044 consumer uses the established Relay rather than adding another request-outcome
+boolean as currentness truth.
+
+Conversation Navigation now exposes bounded per-Conversation title dimensions:
+
+~~~text
+title:<threadRef|channelRef>
+-> current Product title identity
+~~~
+
+Title Control keeps its request-in-flight flag only as transport/effect custody. On an ambiguous
+transport failure, the browser re-observes authoritative Product Navigation through the Convergence
+Relay and reconciles the exact target title dimension:
+
+~~~text
+no explicit Product failure code
++ Product observation CURRENT
++ observed title dimension == requested title
+-> effect outcome is presentation-converged
+
+explicit Product failure
+or Product observation unavailable / different
+-> do not invent Title success
+~~~
+
+This preserves the distinction:
+
+~~~text
+REQUEST THREW != PRODUCT TITLE FAILED
+REQUEST COMPLETED != PRODUCT TITLE CURRENT
+TITLE DIMENSION CURRENT != TITLE STORE OWNERSHIP
+~~~
+
+Historical Reach is the next analogous Navigation dimension after this exact Title seam is proved and
+freshly assured.
+
 ### Threshold F — adversarial proof
 
 Preserve existing proof floor and add only proof earned by changed relationships.
