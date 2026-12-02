@@ -635,8 +635,10 @@ This is a concrete VexArchitecture Relay realization, not a new architecture roo
 The reusable browser Relay owns only:
 
 - whether authoritative Product projection truth has been observed;
-- the identity/fingerprint of the last accepted observation;
-- whether the latest observation changed meaning;
+- the identity/fingerprint of the last accepted whole observation;
+- whether the latest whole observation changed meaning;
+- bounded named identity dimensions when one relationship needs a narrower distinction than whole-projection change;
+- which named dimensions changed on the latest accepted observation;
 - whether observation became unavailable or recovered;
 - which Product observation surface supplied the current relationship state.
 
@@ -685,12 +687,23 @@ PRODUCT_PROJECTION_RECOVERED
 !=
 PRODUCT_MEANING_CHANGED
 
+WHOLE_RELATIONSHIP_MEANING_CHANGED
+!=
+NAMED_DIMENSION_CHANGED
+
 CONVERGENCE_RELATIONSHIP_STATE
 !=
 PRODUCT_TRUTH_STORE
 !=
 EVENT_LEDGER
 ~~~
+
+For Conversation Navigation, the whole projection identity includes selected address, directory
+membership, titles and Historical Reach flags. The Relay also declares one bounded `selection`
+dimension. Archives may react to whole `meaningChanged`; transcript refresh and Navigation
+reconciliation react only when `changedDimensions` contains `selection`. This prevents a Title or
+Reach-only change from masquerading as a selected-Conversation transition without moving selection
+comparison back into consumer-local folklore.
 
 Navigation is the first consumer because its ambiguity matrix earned the abstraction. Title, Retirement,
 Historical Reach and polling already share the same Navigation projection observation surface; they
