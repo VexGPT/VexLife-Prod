@@ -364,19 +364,23 @@ strongest candidate unique?
                   perform no effect
 ~~~
 
-Recovery strength is deterministic and structural:
+Candidate strength is deterministic and structural:
 
-1. **embedded canonical relationship** — the emitted capability/action tokens already contain the
-   complete canonical `<scope>.<relationship>` tokens and the arguments validate;
+1. **embedded canonical relationship** — the emitted capability field itself tokenizes to the
+   complete canonical `<scope>.<relationship>` and the arguments validate. This may canonicalize
+   automatically because the model already emitted the full relationship, merely in the wrong
+   field/depth;
 2. **same scope + unique typed action** — the emitted scope is already canonical and exactly one
-   action in that scope accepts the supplied arguments;
+   action in that scope accepts the supplied arguments. This is **correction guidance only**: a
+   different effect verb is not executed on argument shape alone;
 3. **same read action + unique typed scope** — only for non-effect relationships, the emitted action
    is canonical and exactly one currently AVAILABLE read relationship accepts the supplied
-   arguments.
+   arguments. This may canonicalize automatically because owner selection changes while the
+   requested read relationship itself remains exact.
 
-The third rule is intentionally unavailable to effect capabilities. A model saying `sources.write`
-does not become `workspace.write` merely because both contain `write`. An effect may recover only
-from stronger same-scope / embedded-relationship evidence.
+Effect capabilities may not use rule 3, and rule 2 never performs an effect by itself. A model saying
+`sources.write` does not become `workspace.write` merely because both contain `write`; likewise
+`workspace.delete` does not become `workspace.write` merely because supplied fields happen to fit.
 
 Permanent:
 
@@ -394,9 +398,13 @@ AMBIGUOUS OR ABSENT RELATIONSHIP
 -> NO EFFECT
 ~~~
 
-For example, a model expression equivalent to `workspace-write.create` can recover to
-`workspace.write` when its supplied `source/path/content` arguments uniquely validate that current
-relationship. `workspace.create-directory` cannot recover when no directory-creation relationship
+For example, `workspace-write.create` can recover to `workspace.write` when the capability
+field already embeds the canonical `workspace.write` relationship and its unchanged
+`source/path/content` arguments validate. `workspace.create` may be told that
+`workspace.write` is the unique typed candidate, but no write occurs until Vex reissues that
+canonical relationship. `workspace.read` may recover to `sources.read` only when that exact
+`read` action plus the unchanged arguments uniquely identify the currently AVAILABLE Local Source
+read owner. `workspace.create-directory` cannot recover when no directory-creation relationship
 exists. `workspace.list` with an ambiguous shape does not silently choose between Atlas and Local
 Sources; Vex receives canonical candidates and may reissue one exact request.
 
