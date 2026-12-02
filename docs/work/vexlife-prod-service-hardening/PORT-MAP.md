@@ -6,13 +6,25 @@
 This ledger maps the current PR719 God-file shape into the relationship body defined by README.md.
 It is migration guidance, not a second architecture owner.
 
-Baseline:
+Historical baseline that exposed the locality pressure:
 
 ~~~text
 VexLifeProdLocalService.kt
 PR719 ccfff80b2d10f08ef971ba0c423801f7c259688b
 9,423 lines
 61 handle methods
+~~~
+
+Current hardening checkpoint:
+
+~~~text
+parent PR719 90cd754adcc52f61b819316dada5ad89dad9fa25
+PR736 head   edb770198e585458b5894f9b673838d5f3dd6ff0
+PR736 tree   1dec13e6b24abd0ebd57b66dae59e2fd33234293
+
+first Conversation Turn custody seam extracted
+SourceOwner A003 PASS
+fresh affected Assurance pending
 ~~~
 
 ## Parent Product host: keep only sustained process composition
@@ -110,16 +122,17 @@ Projection
   never becomes canonical turn truth
 ~~~
 
-First code-port round:
+First code-port round — SOURCEOWNER COMPLETE:
 
 ~~~text
-1. extract active-attempt / cancellation / first-local-start custody into one service-lifetime
-   Conversation Turn host;
-2. keep existing Send orchestration in VexLifeProdLocalService temporarily;
-3. delegate Turn State observation, begin/retire active attempt, Stop realization and initial-local-start
-   one-way presentation fact to the child host;
-4. run broad proof;
-5. only after that seam survives, move wider Send/stream realization.
+1. active-attempt / cancellation / first-local-start custody extracted into
+   VexLifeConversationTurnServiceHost;
+2. existing Send orchestration remains in VexLifeProdLocalService;
+3. Turn State observation, begin/retire active attempt, Stop realization and initial-local-start
+   one-way presentation fact delegate to the child host;
+4. SourceOwner A003 PASS on exact head/tree;
+5. fresh affected Assurance is the current gate;
+6. only after Assurance CLEAR does the wider Send/stream realization move.
 ~~~
 
 Acceptance:
@@ -302,19 +315,20 @@ Draft is ephemeral. Durable attachment identity is earned only at canonical requ
 
 ## Parent overlap law
 
-Current PR715 human-acceptance correction touches VexWeb residency/probe source, not the Product-service
-host. Current-Conversation Delete restoration is expected in VexWeb orchestration over existing
-Navigation + Retirement owners.
+The settled PR715 bidirectional residency correction and PR719 current-Conversation Delete restoration
+are now carried in parent PR719 head `90cd754a...`. PR736 has been ordinary-forward currentized onto
+that exact parent.
 
-Therefore service-host decomposition may proceed while provider truth continues to show no same-source
-overlap.
+Current PR736 changed paths remain service-hardening-only and do not include the parent VexWeb
+residency/Delete source.
 
-If a parent/currentization begins touching the same service regions:
+If a later parent/currentization begins touching the same service regions:
 
 ~~~text
 stop dependent edit
 -> currentize
 -> reconcile once
+-> re-prove only materially invalidated evidence
 -> continue
 ~~~
 
@@ -322,7 +336,7 @@ Do not maintain parallel implementations.
 
 ## Later port rounds
 
-After Conversation Turn custody is proven:
+After Conversation Turn custody is SourceOwner-proved and fresh affected Assurance clears:
 
 ~~~text
 Round 2: wider Send + streaming realization
