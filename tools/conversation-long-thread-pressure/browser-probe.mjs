@@ -634,6 +634,41 @@ async function runFull(cdp, session) {
     lastDownwardMax = snap.maxSequence;
     downwardLoops += 1;
   }
+  const mountedTail = snap;
+  record(
+    'browser_downward_traversal_mounts_tail_without_jump_latest',
+    mountedTail.maxSequence === expectedATurns * 2 - 1 &&
+      mountedTail.bottomSpacer === false &&
+      mountedTail.visibleCount > 0,
+    mountedTail
+  );
+
+  // Mounting the final bounded neighborhood and physically reaching its bottom are distinct
+  // human-scroll states. Once the bottom spacer is gone, one ordinary downward gesture inside
+  // that mounted tail neighborhood must restore true tail-follow without invoking Jump Latest.
+  await forceScrollBottom(cdp, session);
+  await waitFor(
+    cdp,
+    session,
+    `(() => {
+      const t=document.querySelector('#timeline');
+      const messages=Array.from(t?.querySelectorAll('.message[data-event-ref]') || []);
+      const seq=messages.map((node)=>Number(node.dataset.sequence)).filter(Number.isFinite);
+      const tr=t?.getBoundingClientRect();
+      const visible=messages.filter((node)=>{
+        const rect=node.getBoundingClientRect();
+        return tr && rect.bottom >= tr.top && rect.top <= tr.bottom;
+      });
+      return t &&
+        (seq.length ? Math.max(...seq) : -1) === ${expectedATurns * 2 - 1} &&
+        !t.querySelector('.timeline-spacer[data-direction="newer-loaded"]') &&
+        visible.length > 0 &&
+        document.querySelector('#jump-latest')?.hidden === true;
+    })()`,
+    'natural downward traversal reaches physical true tail',
+    10_000
+  );
+  snap = await timelineSnapshot(cdp, session);
   const downwardMs = performance.now() - downwardStart;
   record(
     'browser_downward_traversal_reaches_tail_without_jump_latest',
@@ -646,6 +681,7 @@ async function runFull(cdp, session) {
   evidence.metrics.browserNaturalDownwardTraversal = {
     loops: downwardLoops,
     durationMs: downwardMs,
+    mountedTail,
     timeline: snap
   };
 
