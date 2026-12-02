@@ -10,6 +10,7 @@ import vexlife.model.VexLifeModelsFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
@@ -2464,13 +2465,221 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "the renderer should expose the in-flight effect without claiming returned reach truth early",
         )
         assertTrue(
-            bundle.javascript.contains("button.title = String(entry.threadRef ?? '');") &&
+            bundle.javascript.contains("select.title = String(entry.threadRef ?? '');") &&
                 !bundle.javascript.contains("meta.textContent = String(entry.threadRef ?? '');"),
             "raw thread identity should remain secondary evidence rather than the primary Archives label",
         )
     }
 
 
+
+    @Test
+    fun archivesConversationNodesAreVerticalAndTitlesStayProductOwned() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript =
+            bundle.javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationTitleControlPath: \"${VexLifeProdServiceContract.ConversationTitleControlPath}\"",
+            ),
+            "Rename must cross the Product title service boundary",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeConversationTitleFamily.ControlRename,
+            ) &&
+                javascript.contains(
+                    VexLifeConversationTitleFamily.ControlClear,
+                ) &&
+                javascript.contains(
+                    "result.navigation ?? state.conversationNavigation",
+                ),
+            "title Controls must return through authoritative Product navigation",
+        )
+        assertTrue(
+            javascript.contains(
+                "const title = String(entry?.title ?? '').trim();",
+            ) &&
+                javascript.contains(
+                    "return title || conversationTimeLabel(entry, minuteCollisions);",
+                ),
+            "a human title should lead while formed time remains the fallback",
+        )
+        assertTrue(
+            javascript.contains(
+                "actions.className = 'archives-thread-actions';",
+            ) &&
+                javascript.contains(
+                    "menu.append(remove);",
+                ) &&
+                !javascript.contains(
+                    "if (!current) {\n                      const remove = document.createElement('button');",
+                ),
+            "per-Conversation actions should stay nested while Delete remains discoverable for current and non-current Conversations",
+        )
+        assertTrue(
+            bundle.css.contains(
+                ".archives-threads {",
+            ) &&
+                bundle.css.contains(
+                    "display: grid; gap: var(--space-2);",
+                ) &&
+                !bundle.css.contains(
+                    "display: flex; gap: var(--space-2); overflow-x: auto;",
+                ),
+            "Archives Threads should be a vertical node list rather than a horizontal card rail",
+        )
+        assertFalse(
+            javascript.contains(
+                "localStorage.setItem('conversation",
+            ),
+            "Conversation title truth must not become browser-local storage",
+        )
+    }
+
+    @Test
+    fun archivesStayDirectoryOnlyAndOpenMenusSurviveStablePolling() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript = bundle.javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationNavigationRenderIdentity",
+            ) &&
+                javascript.contains(
+                    "priorIdentity !== nextIdentity",
+                ),
+            "stable navigation polling should not rebuild Archives rows every 2.5 seconds",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.archivesOpenActionKey = entryKey",
+            ) &&
+                javascript.contains(
+                    "actions.open = state.archivesOpenActionKey === entryKey",
+                ),
+            "an open per-Conversation action menu should survive real navigation rerenders",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.archivesTimeline.hidden = true",
+            ) &&
+                javascript.contains(
+                    "ui.archivesTimeline.replaceChildren();",
+                ) &&
+                !javascript.contains(
+                    "const items = [...days.entries()].reverse()",
+                ),
+            "Archives should remain a Conversation directory instead of duplicating the selected transcript by day",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "id=\"archives-timeline\"") &&
+                bundle.html.contains(
+                    "id=\"archives-timeline\" data-vex-aria-label=\"workspace.nav.archives-timeline\" aria-label=\"workspace.nav.archives-timeline\" hidden",
+                ),
+        )
+    }
+
+    @Test
+    fun archivesOrderNewestFirstAndDisambiguateSameMinuteFallbackLabels() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "const conversationPresentationOrder = (entries) =>",
+            ) &&
+                javascript.contains(
+                    "if (leftValid && rightValid && leftTime !== rightTime) return rightTime - leftTime;",
+                ) &&
+                javascript.contains(
+                    "conversationPresentationOrder(navigation?.conversations ?? [])",
+                ) &&
+                javascript.contains(
+                    "conversationPresentationOrder(projection.conversations ?? [])",
+                ),
+            "Conversation directory/select presentation should be newest-first without changing canonical address identity",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationMinuteCollisionCounts = (entries) =>",
+            ) &&
+                javascript.contains(
+                    "options.second = '2-digit';",
+                ) &&
+                javascript.contains(
+                    "conversationOptionLabel(entry, minuteCollisions)",
+                ),
+            "untitled Conversations that collide in the same displayed minute should gain second-level presentation detail",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationAddressKey = (threadRef, channelRef) =>",
+            ) &&
+                javascript.contains(
+                    "option.value = conversationAddressKey(entry.threadRef, entry.channelRef);",
+                ) &&
+                javascript.contains(
+                    "actions.dataset.conversationKey = entryKey;",
+                ),
+            "human ordering/detail must not replace exact thread/channel identity for selection or actions",
+        )
+    }
+
+    @Test
+    fun conversationFloatingDayUsesSourceTimeWithoutCreatingDateTruth() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val javascript = bundle.javascript
+
+        assertTrue(
+            bundle.html.contains(
+                "id=\"conversation-day-jump\"",
+            ) &&
+                bundle.css.contains(
+                    ".conversation-day-jump",
+                ),
+        )
+        assertTrue(
+            javascript.contains(
+                "item.dataset.formedAt = formedAt;",
+            ) &&
+                javascript.contains(
+                    "item.dataset.day = archiveDayKey(new Date(formedAt));",
+                ) &&
+                javascript.contains(
+                    "const updateConversationDayJump = () =>",
+                ),
+            "the floating day should be derived from exact message formedAt on mounted source",
+        )
+        assertTrue(
+            javascript.contains(
+                "const jumpConversationToDayStart = async (dayKey) =>",
+            ) &&
+                javascript.contains(
+                    "await loadOlderConversation();",
+                ) &&
+                javascript.contains(
+                    "setConversationDomRangeByIndexes(messages, start, end);",
+                ),
+            "clicking the day should use existing source-window traversal and mounted residency rather than a second date index",
+        )
+        assertFalse(
+            javascript.contains(
+                "localStorage.setItem('conversation-day",
+            ),
+            "date navigation must remain browser presentation, not durable Conversation truth",
+        )
+    }
 
     @Test
     fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {
@@ -2515,8 +2724,22 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains("result.navigation ?? state.conversationNavigation") &&
-                javascript.contains("if (!current) {"),
-            "returned Product navigation must remove retired terrain; selected Delete remains outside this slice",
+                javascript.contains(
+                    "const deleteConversationFromArchives = async (",
+                ) &&
+                javascript.contains(
+                    "conversation-start.delete-replacement.",
+                ) &&
+                javascript.contains(
+                    "await applyConversationNavigationControl({",
+                ) &&
+                javascript.contains(
+                    "selectedConversationAddressKey() === targetKey",
+                ) &&
+                javascript.contains(
+                    "await applyConversationRetirementControl(",
+                ),
+            "current Delete must first establish an authoritative fresh replacement and only then retire the original Conversation",
         )
         assertTrue(
             javascript.contains("\"IN_PROGRESS\"") &&

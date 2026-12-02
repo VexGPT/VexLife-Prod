@@ -1,11 +1,13 @@
 package vexlife.companion
 
 import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -699,6 +701,229 @@ class VexLifePromptPreparationTest {
                 calls.get(),
             )
         } finally {
+            executor.shutdownNow()
+            executor.awaitTermination(
+                5,
+                TimeUnit.SECONDS,
+            )
+        }
+    }
+
+    @Test
+    fun refreshCurrentKeepsExactPreparationAndReplacesChangedPrefixWithoutRuntimeRestart() {
+        val runtime =
+            runtime(
+                "receipt.vexlife-prod.prompt-preparation.navigation-refresh",
+            )
+        val firstPrefix =
+            prefix()
+        val secondPrefix =
+            firstPrefix.copy(
+                memoryContextFingerprint =
+                    "b".repeat(
+                        64,
+                    ),
+            )
+        val currentPrefix =
+            AtomicReference(
+                firstPrefix,
+            )
+        val calls =
+            AtomicInteger(
+                0,
+            )
+        val executor =
+            Executors.newCachedThreadPool()
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        current,
+                        _,
+                        _,
+                        ->
+                        calls.incrementAndGet()
+                        performed(
+                            runtime = current,
+                            prefix = currentPrefix.get(),
+                        )
+                    },
+            )
+
+        try {
+            preparation.attach(
+                executor = executor,
+                prefixProvider =
+                    VexLifePromptPreparation.PrefixProvider {
+                        currentPrefix.get()
+                    },
+            )
+            preparation.startCurrent(
+                runtime,
+            )
+
+            val deadline =
+                System.nanoTime() +
+                    TimeUnit.SECONDS.toNanos(
+                        5,
+                    )
+            while (
+                preparation.state() !is
+                    VexLifePromptPreparation.State.ReadyReusable &&
+                System.nanoTime() <
+                deadline
+            ) {
+                Thread.yield()
+            }
+            assertIs<VexLifePromptPreparation.State.ReadyReusable>(
+                preparation.state(),
+            )
+            assertEquals(
+                1,
+                calls.get(),
+            )
+
+            preparation.refreshCurrent(
+                runtime = runtime,
+                reasonRef = "CONVERSATION_NAVIGATION",
+            )
+            assertEquals(
+                1,
+                calls.get(),
+                "same exact current prefix must keep the already-prepared generation",
+            )
+
+            currentPrefix.set(
+                secondPrefix,
+            )
+            preparation.refreshCurrent(
+                runtime = runtime,
+                reasonRef = "CONVERSATION_NAVIGATION",
+            )
+
+            val refreshed =
+                preparation.awaitAndConsume(
+                    validation(
+                        runtime = runtime,
+                        prefix = secondPrefix,
+                    ),
+                )
+            assertIs<VexLifePromptPreparation.Decision.Reusable>(
+                refreshed,
+            )
+            assertEquals(
+                runtime.runtimeReceiptRef,
+                refreshed.binding.runtimeReceiptRef,
+                "Conversation navigation must not restart or replace the qualified runtime",
+            )
+            assertEquals(
+                secondPrefix.memoryContextFingerprint,
+                refreshed.binding.memoryContextFingerprint,
+            )
+            assertEquals(
+                2,
+                calls.get(),
+                "a changed current prefix must form exactly one replacement preparation generation",
+            )
+        } finally {
+            preparation.close()
+            executor.shutdownNow()
+            executor.awaitTermination(
+                5,
+                TimeUnit.SECONDS,
+            )
+        }
+    }
+
+    @Test
+    fun exactCurrentPreparationPendingRejectsAStalePriorConversationBinding() {
+        val runtime =
+            runtime(
+                "receipt.vexlife-prod.prompt-preparation.exact-pending",
+            )
+        val firstPrefix =
+            prefix()
+        val secondPrefix =
+            firstPrefix.copy(
+                memoryContextFingerprint =
+                    "c".repeat(
+                        64,
+                    ),
+            )
+        val currentPrefix =
+            AtomicReference(
+                firstPrefix,
+            )
+        val workerStarted =
+            CountDownLatch(
+                1,
+            )
+        val releaseWorker =
+            CountDownLatch(
+                1,
+            )
+        val executor =
+            Executors.newCachedThreadPool()
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        current,
+                        _,
+                        cancellation,
+                        ->
+                        workerStarted.countDown()
+                        while (
+                            !releaseWorker.await(
+                                10,
+                                TimeUnit.MILLISECONDS,
+                            )
+                        ) {
+                            cancellation.checkpoint()
+                        }
+                        performed(
+                            runtime = current,
+                            prefix = firstPrefix,
+                        )
+                    },
+            )
+
+        try {
+            preparation.attach(
+                executor = executor,
+                prefixProvider =
+                    VexLifePromptPreparation.PrefixProvider {
+                        currentPrefix.get()
+                    },
+            )
+            preparation.startCurrent(
+                runtime,
+            )
+            assertTrue(
+                workerStarted.await(
+                    5,
+                    TimeUnit.SECONDS,
+                ),
+            )
+            assertTrue(
+                preparation.exactCurrentPreparationPending(
+                    runtime,
+                ),
+                "the exact current PREPARING binding must remain human-projectable",
+            )
+
+            currentPrefix.set(
+                secondPrefix,
+            )
+            assertFalse(
+                preparation.exactCurrentPreparationPending(
+                    runtime,
+                ),
+                "a still-running prior-Conversation preparation must not project as current",
+            )
+        } finally {
+            releaseWorker.countDown()
+            preparation.close()
             executor.shutdownNow()
             executor.awaitTermination(
                 5,

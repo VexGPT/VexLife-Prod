@@ -13,6 +13,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -38,6 +39,7 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.CanonicalVexLifeHomeFixture
@@ -7173,6 +7175,311 @@ class VexLifeProdLocalServiceTest {
         }
     }
     @Test
+    fun conversationNavigationReturnsAuthoritativeSelectionWhenPromptPreparationRefreshFails() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-navigation-preparation-best-effort-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val failRuntimeObservation =
+            AtomicBoolean(
+                false,
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val currentSetup =
+                setup(
+                    root,
+                )
+            val selectedBefore =
+                VexLifeConversationNavigationOwner.observe(
+                    root,
+                )
+                    .address
+            val preparation =
+                VexLifePromptPreparation(
+                    providerPrefill =
+                        VexLifePromptPreparation.ProviderPrefill {
+                            _,
+                            _,
+                            _,
+                            ->
+                            DirectCompanionConnection.SystemPrefixPrefillResult.Held(
+                                "TEST_PREPARATION_HELD",
+                            )
+                        },
+                )
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "navigation preparation best-effort test must not run a model turn",
+                            )
+                        },
+                    currentQualifiedRuntimeEvidence = {
+                        check(
+                            !failRuntimeObservation.get()
+                        ) {
+                            "synthetic prompt preparation runtime currentness failure"
+                        }
+                        currentSetup.qualifiedRuntimeEvidence
+                    },
+                    promptPreparation =
+                        preparation,
+                )
+                .use {
+                    service ->
+                    failRuntimeObservation.set(
+                        true,
+                    )
+
+                    val navigation =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationNavigationControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationNavigationControlRequest(
+                                        controlRef =
+                                            VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                                        requestRef =
+                                            "request.navigation-preparation-best-effort.001",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        navigation.statusCode(),
+                        navigation.body(),
+                    )
+                    val result =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationNavigationControlResult>(
+                            navigation.body(),
+                        )
+                    assertTrue(
+                        result.selectionMutationPerformed,
+                    )
+                    assertTrue(
+                        result.sourceMutationPerformed,
+                    )
+                    val selectedAfter =
+                        VexLifeConversationNavigationOwner.observe(
+                            root,
+                        )
+                            .address
+                    assertTrue(
+                        selectedAfter !=
+                            selectedBefore,
+                    )
+                    assertEquals(
+                        selectedAfter.threadRef,
+                        result.navigation.selectedThreadRef,
+                    )
+                    assertEquals(
+                        selectedAfter.channelRef,
+                        result.navigation.selectedChannelRef,
+                    )
+                    assertEquals(
+                        2,
+                        DirectConversationAddressDirectory
+                            .list(
+                                root,
+                            )
+                            .size,
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun conversationNavigationProjectsExactSelectedThreadPreparationAsPreparing() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-navigation-preparation-projection-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val firstPreparation =
+            AtomicBoolean(
+                true,
+            )
+        val replacementStarted =
+            CountDownLatch(
+                1,
+            )
+        val releaseReplacement =
+            CountDownLatch(
+                1,
+            )
+        val preparation =
+            VexLifePromptPreparation(
+                providerPrefill =
+                    VexLifePromptPreparation.ProviderPrefill {
+                        _,
+                        _,
+                        cancellation,
+                        ->
+                        if (
+                            firstPreparation.compareAndSet(
+                                true,
+                                false,
+                            )
+                        ) {
+                            DirectCompanionConnection.SystemPrefixPrefillResult.Held(
+                                "TEST_INITIAL_PREPARATION_HELD",
+                            )
+                        } else {
+                            replacementStarted.countDown()
+                            while (
+                                !releaseReplacement.await(
+                                    10,
+                                    TimeUnit.MILLISECONDS,
+                                )
+                            ) {
+                                cancellation.checkpoint()
+                            }
+                            DirectCompanionConnection.SystemPrefixPrefillResult.Held(
+                                "TEST_REPLACEMENT_PREPARATION_HELD",
+                            )
+                        }
+                    },
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val currentSetup =
+                setup(
+                    root,
+                )
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "navigation preparation projection test must not run a model turn",
+                            )
+                        },
+                    servingPromptCacheEntryLimit = {
+                        2
+                    },
+                    promptPreparation =
+                        preparation,
+                )
+                .use {
+                    service ->
+                    val initialDeadline =
+                        System.nanoTime() +
+                            TimeUnit.SECONDS.toNanos(
+                                5,
+                            )
+                    while (
+                        preparation.state() !is
+                            VexLifePromptPreparation.State.Held &&
+                        System.nanoTime() <
+                        initialDeadline
+                    ) {
+                        Thread.yield()
+                    }
+                    assertTrue(
+                        preparation.state() is
+                            VexLifePromptPreparation.State.Held,
+                    )
+
+                    val navigation =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationNavigationControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationNavigationControlRequest(
+                                        controlRef =
+                                            VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                                        requestRef =
+                                            "request.navigation-preparation-projection.001",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        navigation.statusCode(),
+                        navigation.body(),
+                    )
+                    assertTrue(
+                        replacementStarted.await(
+                            5,
+                            TimeUnit.SECONDS,
+                        ),
+                        "selected-thread preparation must re-arm after Conversation navigation",
+                    )
+                    assertTrue(
+                        preparation.state() is
+                            VexLifePromptPreparation.State.Preparing,
+                    )
+
+                    val turn =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTurnProjection>(
+                            get(
+                                service.origin,
+                                VexLifeProdServiceContract.ConversationTurnPath,
+                            )
+                                .body(),
+                        )
+                    assertEquals(
+                        VexLifeProdServiceContract.FollowUpReadinessPreparing,
+                        turn.followUpReadiness
+                            ?.state,
+                        "existing Follow-up Readiness must project exact selected-thread PREPARING truth",
+                    )
+                }
+        } finally {
+            releaseReplacement.countDown()
+            preparation.close()
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun conversationNavigationCannotRaceOneActiveSendIntoAnotherConversationCoordinate() {
         val parent =
             Files.createTempDirectory(
@@ -7326,6 +7633,159 @@ class VexLifeProdLocalServiceTest {
                 service
                     ?.close()
             }
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun conversationTitleServicePersistsHumanTitleAndReturnsAuthoritativeNavigation() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-conversation-title-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        try {
+            bootstrapHome(
+                root,
+            )
+            val address =
+                (
+                    VexLifeConversationNavigationOwner.realize(
+                        productHome = root,
+                        control =
+                            VexLifeConversationNavigationFamily.StartNewFresh(
+                                VexLifeConversationNavigationFamily.StartRequestRef(
+                                    "request.title-service.001",
+                                ),
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-11-30T20:10:00Z",
+                            ),
+                    )
+                        .currentState as
+                        VexLifeConversationNavigationFamily.Current
+                    )
+                    .address
+            var modelTurns = 0
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            modelTurns += 1
+                            error(
+                                "Conversation title service test must not run a model turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val renamed =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationTitleControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationTitleControlRequest(
+                                        controlRef =
+                                            VexLifeConversationTitleFamily.ControlRename,
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                        title =
+                                            "Weekend planning",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        renamed.statusCode(),
+                        renamed.body(),
+                    )
+                    val renamedResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTitleControlResult>(
+                            renamed.body(),
+                        )
+                    assertEquals(
+                        "Weekend planning",
+                        renamedResult.title,
+                    )
+                    assertTrue(
+                        renamedResult.titleMutationPerformed,
+                    )
+                    assertEquals(
+                        "Weekend planning",
+                        renamedResult.navigation.conversations
+                            .single {
+                                it.threadRef ==
+                                    address.threadRef
+                            }
+                            .title,
+                    )
+
+                    val cleared =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationTitleControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationTitleControlRequest(
+                                        controlRef =
+                                            VexLifeConversationTitleFamily.ControlClear,
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        cleared.statusCode(),
+                        cleared.body(),
+                    )
+                    val clearedResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTitleControlResult>(
+                            cleared.body(),
+                        )
+                    assertNull(
+                        clearedResult.title,
+                    )
+                    assertNull(
+                        clearedResult.navigation.conversations
+                            .single {
+                                it.threadRef ==
+                                    address.threadRef
+                            }
+                            .title,
+                    )
+                    assertEquals(
+                        0,
+                        modelTurns,
+                    )
+                }
+        } finally {
             parent
                 .toFile()
                 .deleteRecursively()

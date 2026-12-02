@@ -8,6 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
@@ -883,6 +884,51 @@ class VexLifeProdServiceContractTest {
                     VexLifeWorkspaceChecksFamily.ControlAllow,
                 sourceRef =
                     sourceRef,
+            )
+        }
+    }
+
+    @Test
+    fun conversationTitleWireKeepsTitleMeaningTypedAndBounded() {
+        val rename =
+            VexLifeProdServiceContract.ConversationTitleControlRequest(
+                controlRef =
+                    VexLifeConversationTitleFamily.ControlRename,
+                threadRef =
+                    "thread.title.contract",
+                channelRef =
+                    "channel.title.contract",
+                title =
+                    "Weekend planning",
+            )
+        assertEquals(
+            "Weekend planning",
+            rename.title,
+        )
+
+        val clear =
+            VexLifeProdServiceContract.ConversationTitleControlRequest(
+                controlRef =
+                    VexLifeConversationTitleFamily.ControlClear,
+                threadRef =
+                    "thread.title.contract",
+                channelRef =
+                    "channel.title.contract",
+            )
+        assertNull(
+            clear.title,
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeProdServiceContract.ConversationTitleControlRequest(
+                controlRef =
+                    VexLifeConversationTitleFamily.ControlRename,
+                threadRef =
+                    "thread.title.contract",
+                channelRef =
+                    "channel.title.contract",
+                title =
+                    "   ",
             )
         }
     }

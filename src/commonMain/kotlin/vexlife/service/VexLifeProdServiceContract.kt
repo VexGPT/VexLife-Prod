@@ -11,6 +11,7 @@ import vexlife.context.VexLifeContextProfileFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
@@ -44,10 +45,13 @@ object VexLifeProdServiceContract {
         "vexlife-prod.local-service-conversation-window/v1"
 
     const val ConversationNavigationProjectionSchema =
-        "vexlife-prod.local-service-conversation-navigation/v1"
+        "vexlife-prod.local-service-conversation-navigation/v2"
 
     const val ConversationNavigationControlResultSchema =
         "vexlife-prod.local-service-conversation-navigation-control/v1"
+
+    const val ConversationTitleControlResultSchema =
+        "vexlife-prod.local-service-conversation-title-control/v1"
 
     const val ConversationRetirementControlResultSchema =
         "vexlife-prod.local-service-conversation-retirement-control/v1"
@@ -271,6 +275,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
+
+    const val ConversationTitleControlPath =
+        "/api/v1/conversation-title/control"
 
     const val ConversationRetirementControlPath =
         "/api/v1/conversation-retirement/control"
@@ -1019,6 +1026,7 @@ object VexLifeProdServiceContract {
         val threadRef: String,
         val channelRef: String,
         val formedAt: String?,
+        val title: String? = null,
         val addressSource: String,
         val selected: Boolean,
         val historicalReachAllowed: Boolean = true,
@@ -1032,6 +1040,11 @@ object VexLifeProdServiceContract {
                 channelRef,
                 "channelRef",
             )
+            title?.let {
+                VexLifeConversationTitleFamily.Title(
+                    it,
+                )
+            }
             require(
                 addressSource.isNotBlank()
             ) {
@@ -1081,6 +1094,80 @@ object VexLifeProdServiceContract {
                     conversations.size
             ) {
                 "Conversation navigation projection contains duplicate threads"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationTitleControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val title: String? = null,
+    ) {
+        init {
+            require(
+                controlRef in
+                    VexLifeConversationTitleFamily.ControlRefs
+            ) {
+                "Conversation title Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            if (
+                controlRef ==
+                VexLifeConversationTitleFamily.ControlRename
+            ) {
+                VexLifeConversationTitleFamily.Title(
+                    requireNotNull(
+                        title,
+                    ) {
+                        "Rename Conversation requires one human title"
+                    },
+                )
+            } else {
+                require(
+                    title ==
+                    null
+                ) {
+                    "Clear Conversation title does not take a replacement title"
+                }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationTitleControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val threadRef: String,
+        val title: String?,
+        val titleMutationPerformed: Boolean,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationTitleControlResultSchema &&
+                    controlRef in
+                    VexLifeConversationTitleFamily.ControlRefs
+            ) {
+                "Conversation title Control result is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            title?.let {
+                VexLifeConversationTitleFamily.Title(
+                    it,
+                )
             }
         }
     }

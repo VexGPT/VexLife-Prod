@@ -151,6 +151,220 @@ what the UI is presenting.
 Renderer / service projection may make truth easier to understand. They do not become a second owner
 of Conversation identity, Memory acceptance, historical-reach law, or Send custody.
 
+## Current successor architecture contract — thread-addressed continuity on a warm runtime
+
+The next UX edge is broader than Archives layout. It is the lived relationship between **Conversation
+identity**, **runtime continuity**, **prompt/cache preparation**, **fresh starts**, and **cross-thread
+continuity**.
+
+Preserve this distinction:
+
+~~~text
+MODEL / RUNTIME CONTINUITY
+  may stay alive across Conversation hops
+  may preserve exact reusable cache/prefix state when current
+  may become faster as hardware/runtime technology improves
+
+CONVERSATION CONTINUITY
+  remains addressed by one canonical thread/channel
+  resumes from that thread's own exact head/history
+  owns its own Working Continuity / turn lineage
+  never becomes whatever happens to remain in provider/KV state
+~~~
+
+Permanent law:
+
+~~~text
+CACHE / KV / PREPARED PREFIX = acceleration of re-forming current truth
+CACHE / KV / PREPARED PREFIX != semantic Conversation truth
+~~~
+
+A Conversation hop must therefore **not** require an unnecessary model/runtime restart, but provider
+residency must never decide which Conversation Vex is inhabiting.
+
+### Returning to a prior Conversation
+
+For A -> B -> A:
+
+~~~text
+select A
+-> Product returns authoritative A selection
+-> re-observe A Conversation / Context / Memory / turn
+-> start/re-arm preparation for the exact A prefix under the current runtime
+-> if an exact reusable prepared/cache prefix remains current, reuse it
+-> otherwise continue lawfully through bounded wait / cold formation
+-> next Send is admitted to A and only A
+~~~
+
+Returning to A does **not** import B's thread history into A. Newer durable Memory may still be
+available through its own owner. Exact B source remains cross-thread source and may enter only through
+the admitted historical-reach / request-bound recall relationship.
+
+### Starting a fresh Conversation
+
+**START_NEW_FRESH** means:
+
+~~~text
+new durable Conversation address
++ empty Conversation head
++ no inherited prior-thread Working Continuity successor
++ other Conversations preserved
++ existing accepted Memory not deleted
++ historical reach not globally disabled
+~~~
+
+Therefore:
+
+~~~text
+FRESH THREAD != FACTORY RESET
+FRESH THREAD != MEMORY ERASE
+FRESH THREAD != TOTAL AMNESIA
+~~~
+
+If a future product wants "no prior Memory either", that is a separate explicit semantic Control; do
+not overload **START_NEW_FRESH**.
+
+### Cross-thread exact source from a fresh or different Conversation
+
+Ordinary forward questions must not silently hydrate arbitrary prior Conversation source.
+
+Cross-thread exact source is admitted only when all relevant predicates hold:
+
+~~~text
+current human request points backward / requests prior detail
+-> bounded lexical query terms form
+-> candidate prior threads pass Historical Reach admission
+-> current thread is excluded
+-> locator nominates candidate source
+-> canonical Conversation source is reopened/currentness-checked
+-> exact source is projected as historical Conversation context
+-> source remains identified as another Conversation
+-> retrieval alone does not turn it into Memory or current-thread history
+~~~
+
+Historical Reach = Off means that Conversation remains preserved/selectable but cannot be
+automatically reopened as cross-thread historical source.
+
+### Human-visible switch/readiness state
+
+Current Product already owns prompt preparation with states equivalent to:
+
+~~~text
+COLD
+PREPARING
+READY_REUSABLE
+HELD
+FAILED
+INVALIDATED
+CONSUMED
+~~~
+
+Current Product also already projects Follow-up Readiness through the existing ConversationTurn /
+ResponseProgress surface.
+
+Do **not** add another cache/readiness store or browser-owned preparation state.
+
+The next integration should make the human-visible switch sequence truthful:
+
+~~~text
+Switching conversation...
+-> Product selection is authoritative
+-> selected Conversation / Context / Memory / turn refresh
+-> Conversation selected
+
+if exact preparation is still active:
+  Preparing Vex for this conversation...
+else if exact reusable preparation is current:
+  Ready / faster follow-up relationship may be shown
+else:
+  Conversation remains usable; next Send may take the lawful cold path
+~~~
+
+The person may type while preparation proceeds. A Send may use the existing bounded wait and cold
+fallback. Preparation failure must not make the Conversation itself unavailable.
+
+Avoid a misleading state where the header says only "Ready" while the exact selected-thread
+preparation is still materially pending and the first Send then appears to hang.
+
+### Primed sweet-spot non-regression
+
+Response Readiness is already terminal on main and physically earned the Qwen 4B continuation
+relationship:
+
+~~~text
+prompt-cache entries recommendation = 2
+
+immediate continuation evidence:
+cachedPromptTokens = 35,037
+prefillTokens      = 2,320
+firstTokenMillis   = 4,647
+~~~
+
+Preserve this as a performance/currentness guard while refining Conversation hopping:
+
+- do not reset/restart the runtime merely because the selected Conversation changed;
+- do not discard the system + append-only Conversation-prefix cache boundary by default;
+- prepared-prefix reuse remains subject to exact runtime/model/system/Context Profile/Memory/capability
+  currentness;
+- stale/foreign preparation falls back cold rather than becoming truth;
+- do not promote cache=3; its prior repetitive/high-memory evidence remains held;
+- Conversation UX must remain correct even when hardware cannot make every hop instant.
+
+The desired long-term property is:
+
+~~~text
+faster hardware/runtime
+-> preparation latency shrinks
+-> Conversation semantics stay unchanged
+~~~
+
+### End-to-end lived acceptance matrix
+
+Before calling this successor complete, prove at least:
+
+~~~text
+A selected
+-> Send
+-> response persists only in A
+
+A -> B
+-> B's exact timeline appears
+-> human title/fallback identifies B
+-> switch/preparation status is truthful
+-> Send persists only in B
+
+B -> A
+-> A resumes from A's own canonical head
+-> B thread history is not silently injected
+-> valid A preparation/cache may be reused; otherwise cold fallback remains lawful
+
+A -> New C
+-> C has an empty Conversation head
+-> C has no inherited A Working Continuity successor
+-> A/B remain preserved
+-> accepted Memory may still be available
+
+C + ordinary forward question
+-> no automatic exact A/B historical Conversation source
+
+C + explicit backward-looking question
+-> eligible prior thread may be searched
+-> exact source may be reopened and hydrated
+-> source remains identified as cross-thread Conversation source
+-> retrieval does not mutate source Conversation or automatically create Memory
+
+Historical Reach Off for B
+-> B still exists and is selectable
+-> B is excluded from automatic cross-thread source admission
+-> accepted Memory is not deleted
+
+restart Product/service
+-> selected Conversation and independent heads re-observe from Product truth
+-> runtime/cache reuse is accepted only when exact currentness still holds
+~~~
+
+Acceptance must cover both semantics and lived latency presentation. A screenshot alone is insufficient.
+
 ## Current lived UI relationship
 
 ### Companion header
@@ -1080,6 +1294,133 @@ human:
 A synthetic sequence that programmatically changes scrollTop before any mouse movement has established
 the browser's native Selection anchor is diagnostic only. It is not a Product release gate and must
 not drive further Product mutation.
+
+#### Current Conversation deletion — replacement before retirement
+
+Human acceptance also found that the current Archive row omitted Delete conversation. The retirement
+owner already intentionally refuses selected Conversation retirement:
+
+~~~text
+SELECTED_CONVERSATION_REQUIRES_REPLACEMENT
+~~~
+
+The presentation keeps that safety and restores the action for the current row by sequencing the two
+existing owners:
+
+~~~text
+person chooses Delete on current Conversation
+-> confirm exact target
+-> START_NEW_FRESH through ConversationNavigationFamily
+-> await returned authoritative Product selection
+-> require selected address != target address
+-> invoke existing DELETE_CONVERSATION on original address
+-> existing retirement/quarantine owner moves VexLife-owned payload to local Trash
+~~~
+
+Failure remains non-collapsing:
+
+~~~text
+fresh replacement fails
+-> retirement is not attempted
+
+fresh replacement succeeds but retirement fails
+-> fresh selection remains truthful
+-> original Conversation remains in Archives
+-> failure is surfaced
+~~~
+
+This does not add a delete owner and does not equate Conversation retirement with accepted-Memory
+erasure. Shared resources still in use retain their existing retirement/quarantine custody rules.
+
+#### Archives directory-only + stable action-menu residency
+
+Human acceptance found that Archives was doing two different jobs at once:
+
+~~~text
+Conversation directory
++ duplicate day-by-day transcript of the selected Conversation
+~~~
+
+The duplicate transcript is removed from the lived surface. Archives now stays a lightweight
+Conversation navigator/action directory. The current Conversation itself remains the one place where
+message history is read.
+
+The disappearing `…` menu had the same projection cause: the 2.5-second navigation poll rebuilt the
+entire Archives row tree even when Product navigation truth had not changed. The renderer now compares
+a bounded navigation presentation identity before rerendering, and retains the open action-row key
+across real navigation rerenders.
+
+~~~text
+stable provider poll
+-> no Archives DOM replacement
+-> open menu remains open / focused
+
+actual title/reach/select/retire navigation change
+-> rerender from returned Product projection
+~~~
+
+No browser menu state becomes Product Conversation truth.
+
+#### Floating Conversation day navigator
+
+The day-by-day orientation moves to the current Conversation timeline where it belongs.
+
+Each mounted canonical message projects its existing `formedAt` into browser-only day metadata. A
+small floating date at the top of the Conversation reflects the day of the topmost visible mounted
+message and updates as the person scrolls.
+
+~~~text
+topmost visible message
+-> source formedAt
+-> local day label
+-> floating date button
+~~~
+
+Clicking the date jumps to the beginning of that date. If the browser has not yet loaded the earlier
+part of that same day, the click walks the existing bounded older-source window until the previous
+day boundary is known, then uses the existing mounted-DOM residency to reveal the first message of
+the target date.
+
+~~~text
+DATE NAVIGATION
+!= date index truth
+!= Archives transcript
+!= Conversation source owner
+!= Memory
+~~~
+
+#### Same-minute Conversation label collisions — identity stays exact, presentation becomes distinguishable
+
+Human lived acceptance created several fresh Conversations within the same minute. Their fallback labels
+were all minute-precision timestamps, while the directory order came from canonical thread-ref order.
+The machine identity remained exact, but the person could not reliably tell which visually identical row
+was newest.
+
+The correction stays presentation-only:
+
+~~~text
+canonical identity
+= threadRef + channelRef
+!= title
+!= timestamp label
+
+human order
+= formedAt newest first
+-> exact address tie-break only when time is equal/invalid
+
+untitled same-minute collision
+-> keep normal minute label ordinarily
+-> show seconds only for the colliding rows
+~~~
+
+Selection, open-menu residency, Historical Reach, retirement, restart and semantic source retrieval
+continue to use exact canonical Conversation refs. No timestamp/title becomes a source, deletion,
+Memory or continuity key.
+
+The human harness also intentionally used a fixed deterministic streaming clock on Nov 30 while fresh
+Conversation addresses were created at host time on Dec 1. Therefore a floating Nov 30 day label in
+that harness was message-source time, not Product date corruption. Future human overlays should align
+their synthetic message clock with the lived fixture day to avoid that misleading test-only mismatch.
 
 ### L6 pressure questions still owed
 

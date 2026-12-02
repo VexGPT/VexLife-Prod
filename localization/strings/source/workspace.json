@@ -17805,334 +17805,6 @@
     ],
     "lens": "element.vexlife-workspace.browser.archives.timeline"
   },
-  "workspace.status.archives-empty": {
-    "strings": {
-      "en": {
-        "text": "Nothing here yet."
-      },
-      "ar": {
-        "text": "لا يوجد شيء هنا بعد."
-      },
-      "de": {
-        "text": "Hier ist noch nichts."
-      },
-      "es": {
-        "text": "Todavía no hay nada aquí."
-      },
-      "fr": {
-        "text": "Rien ici pour le moment."
-      },
-      "hi": {
-        "text": "यहाँ अभी कुछ नहीं है।"
-      },
-      "ja": {
-        "text": "まだ何もありません。"
-      },
-      "ko": {
-        "text": "아직 아무것도 없습니다."
-      },
-      "pt": {
-        "text": "Ainda não há nada aqui."
-      },
-      "zh": {
-        "text": "这里还没有内容。"
-      },
-      "zh-Hant": {
-        "text": "這裡還沒有內容。"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.status.archives-summary": {
-    "strings": {
-      "en": {
-        "text": "Kept in your Vex Home since {date} · Messages: {messages} · Days: {days}"
-      },
-      "ar": {
-        "text": "محفوظ في Vex Home منذ {date} · الرسائل: {messages} · الأيام: {days}"
-      },
-      "de": {
-        "text": "Seit {date} in deinem Vex Home gespeichert · Nachrichten: {messages} · Tage: {days}"
-      },
-      "es": {
-        "text": "Guardado en tu Vex Home desde {date} · Mensajes: {messages} · Días: {days}"
-      },
-      "fr": {
-        "text": "Conservé dans votre Vex Home depuis le {date} · Messages : {messages} · Jours : {days}"
-      },
-      "hi": {
-        "text": "{date} से आपके Vex Home में रखा गया · संदेश: {messages} · दिन: {days}"
-      },
-      "ja": {
-        "text": "{date} から Vex Home に保存 · メッセージ: {messages} · 日数: {days}"
-      },
-      "ko": {
-        "text": "{date}부터 Vex Home에 보관 · 메시지: {messages} · 일수: {days}"
-      },
-      "pt": {
-        "text": "Guardado no seu Vex Home desde {date} · Mensagens: {messages} · Dias: {days}"
-      },
-      "zh": {
-        "text": "自 {date} 起保存在你的 Vex Home · 消息：{messages} · 天数：{days}"
-      },
-      "zh-Hant": {
-        "text": "自 {date} 起儲存在你的 Vex Home · 訊息：{messages} · 天數：{days}"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.label.archives-day-count": {
-    "strings": {
-      "en": {
-        "text": "Messages: {count}"
-      },
-      "ar": {
-        "text": "الرسائل: {count}"
-      },
-      "de": {
-        "text": "Nachrichten: {count}"
-      },
-      "es": {
-        "text": "Mensajes: {count}"
-      },
-      "fr": {
-        "text": "Messages : {count}"
-      },
-      "hi": {
-        "text": "संदेश: {count}"
-      },
-      "ja": {
-        "text": "メッセージ: {count}"
-      },
-      "ko": {
-        "text": "메시지: {count}"
-      },
-      "pt": {
-        "text": "Mensagens: {count}"
-      },
-      "zh": {
-        "text": "消息：{count}"
-      },
-      "zh-Hant": {
-        "text": "訊息：{count}"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.label.archives-private": {
-    "strings": {
-      "en": {
-        "text": "Private"
-      },
-      "ar": {
-        "text": "خاص"
-      },
-      "de": {
-        "text": "Privat"
-      },
-      "es": {
-        "text": "Privado"
-      },
-      "fr": {
-        "text": "Privé"
-      },
-      "hi": {
-        "text": "निजी"
-      },
-      "ja": {
-        "text": "プライベート"
-      },
-      "ko": {
-        "text": "비공개"
-      },
-      "pt": {
-        "text": "Privado"
-      },
-      "zh": {
-        "text": "私密"
-      },
-      "zh-Hant": {
-        "text": "私密"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.description.archives-private-interval": {
-    "strings": {
-      "en": {
-        "text": "Private conversation until {time} · Exchanges: {count} · not kept"
-      },
-      "ar": {
-        "text": "محادثة خاصة حتى {time} · التبادلات: {count} · غير محفوظة"
-      },
-      "de": {
-        "text": "Privates Gespräch bis {time} · Austausche: {count} · nicht gespeichert"
-      },
-      "es": {
-        "text": "Conversación privada hasta {time} · Intercambios: {count} · no conservada"
-      },
-      "fr": {
-        "text": "Conversation privée jusqu’à {time} · Échanges : {count} · non conservée"
-      },
-      "hi": {
-        "text": "{time} तक निजी बातचीत · आदान-प्रदान: {count} · नहीं रखा गया"
-      },
-      "ja": {
-        "text": "{time} までのプライベート会話 · やり取り: {count} · 未保存"
-      },
-      "ko": {
-        "text": "{time}까지 비공개 대화 · 교환: {count} · 보관되지 않음"
-      },
-      "pt": {
-        "text": "Conversa privada até {time} · Trocas: {count} · não guardada"
-      },
-      "zh": {
-        "text": "私密对话至 {time} · 交换次数：{count} · 未保存"
-      },
-      "zh-Hant": {
-        "text": "私密對話至 {time} · 交換次數：{count} · 未儲存"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.label.archives-kept-note": {
-    "strings": {
-      "en": {
-        "text": "Kept: {note}"
-      },
-      "ar": {
-        "text": "تم الاحتفاظ بـ: {note}"
-      },
-      "de": {
-        "text": "Behalten: {note}"
-      },
-      "es": {
-        "text": "Conservado: {note}"
-      },
-      "fr": {
-        "text": "Conservé : {note}"
-      },
-      "hi": {
-        "text": "रखा गया: {note}"
-      },
-      "ja": {
-        "text": "保存済み: {note}"
-      },
-      "ko": {
-        "text": "보관됨: {note}"
-      },
-      "pt": {
-        "text": "Guardado: {note}"
-      },
-      "zh": {
-        "text": "已保留：{note}"
-      },
-      "zh-Hant": {
-        "text": "已保留：{note}"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.label.archives-role-you": {
-    "strings": {
-      "en": {
-        "text": "You"
-      },
-      "ar": {
-        "text": "أنت"
-      },
-      "de": {
-        "text": "Du"
-      },
-      "es": {
-        "text": "Tú"
-      },
-      "fr": {
-        "text": "Vous"
-      },
-      "hi": {
-        "text": "आप"
-      },
-      "ja": {
-        "text": "あなた"
-      },
-      "ko": {
-        "text": "나"
-      },
-      "pt": {
-        "text": "Você"
-      },
-      "zh": {
-        "text": "你"
-      },
-      "zh-Hant": {
-        "text": "你"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
-  "workspace.label.archives-role-vex": {
-    "strings": {
-      "en": {
-        "text": "Vex"
-      },
-      "ar": {
-        "text": "Vex"
-      },
-      "de": {
-        "text": "Vex"
-      },
-      "es": {
-        "text": "Vex"
-      },
-      "fr": {
-        "text": "Vex"
-      },
-      "hi": {
-        "text": "Vex"
-      },
-      "ja": {
-        "text": "Vex"
-      },
-      "ko": {
-        "text": "Vex"
-      },
-      "pt": {
-        "text": "Vex"
-      },
-      "zh": {
-        "text": "Vex"
-      },
-      "zh-Hant": {
-        "text": "Vex"
-      }
-    },
-    "surfaces": [
-      "workspace.browser"
-    ],
-    "lens": "element.vexlife-workspace.browser.archives.timeline"
-  },
   "workspace.status.context-held-completed-turn": {
     "strings": {
       "en": {
@@ -37388,6 +37060,288 @@
       },
       "zh-Hant": {
         "text": "無法刪除對話。請再試一次。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-options": {
+    "strings": {
+      "en": {
+        "text": "Conversation options"
+      },
+      "ar": {
+        "text": "خيارات المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltungsoptionen"
+      },
+      "es": {
+        "text": "Opciones de conversación"
+      },
+      "fr": {
+        "text": "Options de conversation"
+      },
+      "hi": {
+        "text": "बातचीत के विकल्प"
+      },
+      "ja": {
+        "text": "会話のオプション"
+      },
+      "ko": {
+        "text": "대화 옵션"
+      },
+      "pt": {
+        "text": "Opções da conversa"
+      },
+      "zh": {
+        "text": "对话选项"
+      },
+      "zh-Hant": {
+        "text": "對話選項"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-rename": {
+    "strings": {
+      "en": {
+        "text": "Rename conversation"
+      },
+      "ar": {
+        "text": "إعادة تسمية المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltung umbenennen"
+      },
+      "es": {
+        "text": "Cambiar nombre de la conversación"
+      },
+      "fr": {
+        "text": "Renommer la conversation"
+      },
+      "hi": {
+        "text": "बातचीत का नाम बदलें"
+      },
+      "ja": {
+        "text": "会話の名前を変更"
+      },
+      "ko": {
+        "text": "대화 이름 바꾸기"
+      },
+      "pt": {
+        "text": "Renomear conversa"
+      },
+      "zh": {
+        "text": "重命名对话"
+      },
+      "zh-Hant": {
+        "text": "重新命名對話"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-title:control:RENAME"
+  },
+  "workspace.button.conversation-title-clear": {
+    "strings": {
+      "en": {
+        "text": "Use date and time"
+      },
+      "ar": {
+        "text": "استخدام التاريخ والوقت"
+      },
+      "de": {
+        "text": "Datum und Uhrzeit verwenden"
+      },
+      "es": {
+        "text": "Usar fecha y hora"
+      },
+      "fr": {
+        "text": "Utiliser la date et l’heure"
+      },
+      "hi": {
+        "text": "तारीख और समय का उपयोग करें"
+      },
+      "ja": {
+        "text": "日時を使用"
+      },
+      "ko": {
+        "text": "날짜와 시간 사용"
+      },
+      "pt": {
+        "text": "Usar data e hora"
+      },
+      "zh": {
+        "text": "使用日期和时间"
+      },
+      "zh-Hant": {
+        "text": "使用日期和時間"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-title:control:CLEAR_TITLE"
+  },
+  "workspace.description.conversation-title-prompt": {
+    "strings": {
+      "en": {
+        "text": "Name this conversation"
+      },
+      "ar": {
+        "text": "سمِّ هذه المحادثة"
+      },
+      "de": {
+        "text": "Diese Unterhaltung benennen"
+      },
+      "es": {
+        "text": "Ponle un nombre a esta conversación"
+      },
+      "fr": {
+        "text": "Nommer cette conversation"
+      },
+      "hi": {
+        "text": "इस बातचीत को नाम दें"
+      },
+      "ja": {
+        "text": "この会話に名前を付ける"
+      },
+      "ko": {
+        "text": "이 대화에 이름 지정"
+      },
+      "pt": {
+        "text": "Dê um nome a esta conversa"
+      },
+      "zh": {
+        "text": "为此对话命名"
+      },
+      "zh-Hant": {
+        "text": "為此對話命名"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-updating": {
+    "strings": {
+      "en": {
+        "text": "Updating conversation title…"
+      },
+      "ar": {
+        "text": "جارٍ تحديث اسم المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltungstitel wird aktualisiert…"
+      },
+      "es": {
+        "text": "Actualizando el nombre de la conversación…"
+      },
+      "fr": {
+        "text": "Mise à jour du titre de la conversation…"
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट हो रहा है…"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新中…"
+      },
+      "ko": {
+        "text": "대화 제목 업데이트 중…"
+      },
+      "pt": {
+        "text": "Atualizando o título da conversa…"
+      },
+      "zh": {
+        "text": "正在更新对话标题…"
+      },
+      "zh-Hant": {
+        "text": "正在更新對話標題…"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-updated": {
+    "strings": {
+      "en": {
+        "text": "Conversation title updated."
+      },
+      "ar": {
+        "text": "تم تحديث اسم المحادثة."
+      },
+      "de": {
+        "text": "Unterhaltungstitel aktualisiert."
+      },
+      "es": {
+        "text": "Se actualizó el nombre de la conversación."
+      },
+      "fr": {
+        "text": "Titre de la conversation mis à jour."
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट किया गया।"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新しました。"
+      },
+      "ko": {
+        "text": "대화 제목이 업데이트되었습니다."
+      },
+      "pt": {
+        "text": "Título da conversa atualizado."
+      },
+      "zh": {
+        "text": "对话标题已更新。"
+      },
+      "zh-Hant": {
+        "text": "對話標題已更新。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-title-failed": {
+    "strings": {
+      "en": {
+        "text": "Couldn't update the conversation title. Try again."
+      },
+      "ar": {
+        "text": "تعذر تحديث اسم المحادثة. حاول مرة أخرى."
+      },
+      "de": {
+        "text": "Der Unterhaltungstitel konnte nicht aktualisiert werden. Versuche es erneut."
+      },
+      "es": {
+        "text": "No se pudo actualizar el nombre de la conversación. Inténtalo de nuevo."
+      },
+      "fr": {
+        "text": "Impossible de mettre à jour le titre de la conversation. Réessayez."
+      },
+      "hi": {
+        "text": "बातचीत का शीर्षक अपडेट नहीं हो सका। फिर कोशिश करें।"
+      },
+      "ja": {
+        "text": "会話のタイトルを更新できませんでした。もう一度お試しください。"
+      },
+      "ko": {
+        "text": "대화 제목을 업데이트할 수 없습니다. 다시 시도하세요."
+      },
+      "pt": {
+        "text": "Não foi possível atualizar o título da conversa. Tente novamente."
+      },
+      "zh": {
+        "text": "无法更新对话标题。请重试。"
+      },
+      "zh-Hant": {
+        "text": "無法更新對話標題。請再試一次。"
       }
     },
     "surfaces": [

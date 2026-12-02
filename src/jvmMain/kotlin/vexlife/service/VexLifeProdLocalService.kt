@@ -55,6 +55,8 @@ import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationRetirementExecution
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
+import vexlife.conversation.VexLifeConversationTitleStore
 import vexlife.conversation.VexLifeConversationRetirementFrontier
 import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationTurnFamily
@@ -2539,6 +2541,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationTitleControlPath ->
+                    handleConversationTitleControl(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationRetirementControlPath ->
                     handleConversationRetirementControl(
                         exchange,
@@ -3490,6 +3497,20 @@ class VexLifeProdLocalService private constructor(
                         ?.successorContextRequired
                 } ==
             true
+        val exactPreparationPending =
+            promptPreparation
+                ?.let {
+                    preparation ->
+                    runCatching {
+                        preparation.exactCurrentPreparationPending(
+                            currentQualifiedRuntimeEvidence(),
+                        )
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+                } ==
+                true
         val state =
             when {
                 promptCacheEntryLimit == null ->
@@ -3498,7 +3519,9 @@ class VexLifeProdLocalService private constructor(
                 promptCacheEntryLimit < 2 ->
                     VexLifeProdServiceContract.FollowUpReadinessLowerMemory
 
-                active != null ->
+                active !=
+                    null ||
+                    exactPreparationPending ->
                     VexLifeProdServiceContract.FollowUpReadinessPreparing
 
                 successorResetPending ->
@@ -3577,6 +3600,10 @@ class VexLifeProdLocalService private constructor(
             DirectConversationAddressDirectory.list(
                 productHome,
             )
+        val titleStore =
+            VexLifeConversationTitleStore(
+                productHome,
+            )
 
         return VexLifeProdServiceContract.ConversationNavigationProjection(
             schemaVersion =
@@ -3611,6 +3638,17 @@ class VexLifeProdLocalService private constructor(
                             address.channelRef,
                         formedAt =
                             address.formedAt,
+                        title =
+                            titleStore
+                                .read(
+                                    VexLifeConversationTitleFamily.Address(
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                    ),
+                                )
+                                .titleOrNull,
                         addressSource =
                             address.source,
                         selected =
@@ -3768,7 +3806,18 @@ class VexLifeProdLocalService private constructor(
                     control =
                         control,
                 )
-            startPromptPreparation()
+            // Conversation selection is already authoritative at this point. Prompt Preparation is
+            // best-effort acceleration only; a stale/slow/uncurrent preparation must never turn a
+            // realized navigation into an HTTP failure that leaves presentation behind Product truth.
+            runCatching {
+                promptPreparation
+                    ?.refreshCurrent(
+                        runtime =
+                            currentQualifiedRuntimeEvidence(),
+                        reasonRef =
+                            "CONVERSATION_NAVIGATION",
+                    )
+            }
             respondJson(
                 exchange = exchange,
                 status = 200,
@@ -3789,6 +3838,86 @@ class VexLifeProdLocalService private constructor(
         } finally {
             executionLease.close()
         }
+    }
+
+    private fun handleConversationTitleControl(
+        exchange: HttpExchange,
+    ) {
+        requireMethod(
+            exchange,
+            "POST",
+        )
+        requireJson(
+            exchange,
+        )
+        val request =
+            decodeRequest<VexLifeProdServiceContract.ConversationTitleControlRequest>(
+                exchange,
+            )
+        val address =
+            VexLifeConversationTitleFamily.Address(
+                threadRef = request.threadRef,
+                channelRef = request.channelRef,
+            )
+        val store =
+            VexLifeConversationTitleStore(
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            )
+        val before =
+            store.read(
+                address,
+            )
+        val control =
+            when (
+                request.controlRef
+            ) {
+                VexLifeConversationTitleFamily.ControlRename ->
+                    VexLifeConversationTitleFamily.Rename(
+                        address = address,
+                        title =
+                            VexLifeConversationTitleFamily.Title(
+                                requireNotNull(
+                                    request.title,
+                                ),
+                            ),
+                    )
+
+                VexLifeConversationTitleFamily.ControlClear ->
+                    VexLifeConversationTitleFamily.Clear(
+                        address,
+                    )
+
+                else ->
+                    error(
+                        "unsupported Conversation title Control",
+                    )
+            }
+        val after =
+            store.realize(
+                control,
+            )
+        respondJson(
+            exchange = exchange,
+            status = 200,
+            value =
+                VexLifeProdServiceContract.ConversationTitleControlResult(
+                    schemaVersion =
+                        VexLifeProdServiceContract.ConversationTitleControlResultSchema,
+                    controlRef =
+                        request.controlRef,
+                    threadRef =
+                        request.threadRef,
+                    title =
+                        after.titleOrNull,
+                    titleMutationPerformed =
+                        before.titleOrNull !=
+                        after.titleOrNull,
+                    navigation =
+                        conversationNavigationProjection(),
+                ),
+        )
     }
 
     private fun handleConversationRetirementControl(

@@ -5,6 +5,7 @@ import vexlife.capability.VexLifeCapabilityAtlas
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.context.VexLifeContextProfileFamily
@@ -120,6 +121,9 @@ object VexLifeWorkspaceElements {
             "conversation-retirement:control:" +
                 VexLifeConversationRetirementFamily.ControlDelete
         )
+        VexLifeConversationTitleFamily.ControlRefs.forEach {
+            add("conversation-title:control:$it")
+        }
         VexLifeConversationTurnFamily.StateRefs.forEach { add("conversation-turn:state:$it") }
         VexLifeConversationTurnFamily.ControlRefs.forEach { add("conversation-turn:control:$it") }
         VexLifeReleaseInboxFamily.StatusRefs.forEach { add("release-alerts:state:$it") }
