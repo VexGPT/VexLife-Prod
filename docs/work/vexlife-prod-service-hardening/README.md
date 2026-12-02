@@ -79,7 +79,62 @@ after Turn / parent-host / HTTP / Conversation-route extraction 8178 lines
 Line count is evidence of locality movement, not an acceptance target. Product semantics remain with
 the pre-existing Families, Stores, runtime/provider relationships and durable owners.
 
-The current Round-4 candidate is not yet SourceOwner-proved. That exact proof is the next gate.
+The Round-4 route extraction is authored and compiler-corrected, but its broad SourceOwner proof is held by parent Product-currentness findings rather than a demonstrated service regression.
+
+## Parent / child state separation
+
+PR736 is stacked on the Conversation UX lineage, but that lineage does not own service-hardening source meaning.
+
+Current parent ancestry carried into this branch:
+
+~~~text
+PR715 c7c265bc192e56afa81050176f91f80cc1f29013
+-> PR717 11a341e86de880255f8fa5b5428e5f92766845a7
+-> PR719 c20c5a37803020ae8fc708b03ad46952aec9d0c1
+-> PR736 currentization b4588303aacb24e8385da17c7d5f332d283b231c
+~~~
+
+The final parent advance from the previous PR736 base changed only:
+
+~~~text
+docs/work/vexlife-convo-ux-refinement/README.md
+src/commonMain/kotlin/vexlife/web/VexLifeWebP1RuntimeArtifacts.kt
+src/commonTest/kotlin/vexlife/web/VexLifeWebP1RuntimeArtifactsTest.kt
+tools/conversation-long-thread-pressure/browser-probe.mjs
+~~~
+
+Those paths are disjoint from the current service-hardening path set. The parent still owns its focused human acceptance and generated/currentness consequences. In particular, PR736 A012 exposed parent-owned unused Archives string keys, one missing `--shadow-1` token declaration, and a Screen Lens generation consequence.
+
+Permanent integration rule:
+
+~~~text
+PARENT HUMAN/UX TRUTH != CHILD SERVICE-STRUCTURAL TRUTH
+PARENT NOT YET LIFECYCLE-COMPLETE != ALL CHILD SOURCE FROZEN
+
+parent advances
+-> compare exact paths + semantic owners
+-> if disjoint: ordinary-forward currentize and continue bounded child work
+-> if overlapping: reconcile once from rightful owners
+-> never infer that whichever branch is newer owns the shared meaning
+~~~
+
+Round 5 is now authored on top of the current parent:
+
+~~~text
+VexLifeVisionServiceRuntime
+VexLifeVisionServiceRoutes
+
+Vision GET / Control / Scope / Engage / Stop / Look
+-> local HTTP boundary
+-> existing Vision Family where semantic law applies
+-> existing selected-scope runtime realization
+-> fresh projection
+
+historical God-file handlers 56 -> 50
+historical God-file lines    8178 -> 7929
+~~~
+
+Vision runtime lifetime remains with the sustained Product service; the route adapter does not close or own it.
 
 ## Architecture law
 

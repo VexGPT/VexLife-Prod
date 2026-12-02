@@ -376,6 +376,65 @@ adapter != browser truth
 The Product service remains top-level process/route composition. The Conversation route adapter now
 owns only the local transport-to-relationship wiring for its bounded neighborhood.
 
+## Parallel parent evolution / overlap map
+
+The service-hardening branch may move independently of the stacked Conversation UX branch only when the exact relationship and source overlap is understood.
+
+Current durable split:
+
+~~~text
+Conversation UX parent
+  owns VexWeb long-thread residency / pointer-start interaction
+  owns Archives directory/menu/date presentation
+  owns current-Conversation Delete browser orchestration
+  owns its localization / token / generated Screen Lens consequences
+
+Service hardening child
+  owns source locality of the Product service body
+  owns transport-to-existing-relationship adapters
+  owns sustained service-local execution/lifetime composition
+  does not rewrite the parent UX semantics merely to make a child proof green
+~~~
+
+Current parent coordinate carried into PR736:
+
+~~~text
+PR719 c20c5a37803020ae8fc708b03ad46952aec9d0c1
+tree 67d5ad0dca27b819095333c29fedc11aa771bd34
+PR736 currentization merge b4588303aacb24e8385da17c7d5f332d283b231c
+~~~
+
+The final parent delta into that coordinate is four VexWeb/proof paths and is source-disjoint from the service-hardening membrane.
+
+When a future parent move touches `VexLifeProdLocalService.kt` or another child path, path overlap alone is not a winner-selection rule. Read the exact hunks and preserve both rightful meanings. A parent Conversation read/window/readiness change may coexist with a child extraction of Vision, ASR, Workspace, Private or another unrelated service braid.
+
+### Round 5 — Vision service braid — AUTHORED / PROOF HELD BY PARENT FLOOR
+
+~~~text
+VexLifeVisionServiceRuntime
+  exact service-local runtime port
+  != Vision semantic State
+
+VexLifeVisionServiceRoutes
+  HTTP -> Vision Family/runtime -> projection
+  six routes
+  no persistent truth
+  no runtime close ownership
+~~~
+
+The top-level service retains runtime construction and close ordering. All six Vision handlers moved out of the God file while preserving the existing Family resolution, runtime command identity checks, held/error responses and LOOK-not-yet-admitted boundary.
+
+Current locality:
+
+~~~text
+VexLifeProdLocalService.kt 7929 lines
+handle methods             50
+Vision handlers in God     0
+Vision route delegates     6
+~~~
+
+Round-5 source is allowed to exist while the parent Product floor is red for parent-owned localization/token/Lens currentness. Do not claim SourceOwner PASS or semantic clearance for Round 5 until the parent floor is repaired/current and the exact combined candidate is proved.
+
 ## Later port rounds
 
 After Round-4 SourceOwner + fresh Assurance:
