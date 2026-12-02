@@ -2,6 +2,8 @@ package vexlife.web
 
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.capability.VexLifeCapabilityAtlas
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.context.VexLifeContextProfileFamily
@@ -105,6 +107,14 @@ object VexLifeWorkspaceElements {
         DiagnosticsControls.forEach { add("diagnostics:control:$it") }
         add(DiagnosticsExport)
         VexLifeLanguageFamily.ControlRefs.forEach { add("language:control:$it") }
+        listOf(
+            VexLifeConversationNavigationFamily.ControlSelect,
+            VexLifeConversationNavigationFamily.ControlStartNewFresh,
+        ).forEach { add("conversation-navigation:control:$it") }
+        listOf(
+            VexLifeConversationHistoricalReachFamily.ControlAllow,
+            VexLifeConversationHistoricalReachFamily.ControlExclude,
+        ).forEach { add("conversation-historical-reach:control:$it") }
         VexLifeConversationTurnFamily.StateRefs.forEach { add("conversation-turn:state:$it") }
         VexLifeConversationTurnFamily.ControlRefs.forEach { add("conversation-turn:control:$it") }
         VexLifeReleaseInboxFamily.StatusRefs.forEach { add("release-alerts:state:$it") }

@@ -1487,6 +1487,247 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun boundedConversationWindowRouteUsesExactHeaderBoundary() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-conversation-window-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            DirectConversationStore(
+                root,
+            )
+                .withWriterLease {
+                    for (
+                        ordinal in
+                        1..3
+                    ) {
+                        val base =
+                            Instant.parse(
+                                "2026-12-01T02:30:00Z",
+                            )
+                                .plusSeconds(
+                                    ordinal.toLong() *
+                                        4,
+                                )
+                        val request =
+                            beginRequest(
+                                turnRef =
+                                    "turn.service-conversation-window." +
+                                        ordinal,
+                                requestMessageRef =
+                                    "message.service-conversation-window.human." +
+                                        ordinal,
+                                content =
+                                    "Human " +
+                                        ordinal,
+                                formedAt =
+                                    base,
+                            )
+                        val response =
+                            appendResponse(
+                                request = request,
+                                responseMessageRef =
+                                    "message.service-conversation-window.vex." +
+                                        ordinal,
+                                content =
+                                    "Vex " +
+                                        ordinal,
+                                model = "default_model",
+                                endpointOrigin = "http://127.0.0.1:8765",
+                                runtimeObservationRef =
+                                    "observation.vexlife-prod.model-runtime.service-conversation-window." +
+                                        ordinal,
+                                invocationEvidenceRef =
+                                    "evidence.vexlife-prod.model-runtime-invocation.service-conversation-window." +
+                                        ordinal,
+                                formedAt =
+                                    base.plusSeconds(
+                                        1,
+                                    ),
+                            )
+                        val context =
+                            CanonicalLivedContextFixture.write(
+                                productHome = root,
+                                request = request,
+                                response = response,
+                                formedAt =
+                                    base.plusSeconds(
+                                        2,
+                                    ),
+                            )
+                        commitCompletedTurn(
+                            request = request,
+                            response = response,
+                            contextSha256 =
+                                context.sha256,
+                            formedAt =
+                                base.plusSeconds(
+                                    3,
+                                ),
+                        )
+                    }
+                }
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha = "f".repeat(40),
+                    setup = setup(root),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "Conversation window read must not run a model turn",
+                            )
+                        },
+                    currentStateObserver = {
+                        currentState(
+                            root,
+                        )
+                    },
+                )
+                .use {
+                    service ->
+                    val missingLimit =
+                        get(
+                            service.origin,
+                            VexLifeProdServiceContract.ConversationWindowPath,
+                        )
+                    assertEquals(
+                        400,
+                        missingLimit.statusCode(),
+                    )
+
+                    val newestResponse =
+                        getWithHeaders(
+                            origin = service.origin,
+                            path = VexLifeProdServiceContract.ConversationWindowPath,
+                            headers =
+                                mapOf(
+                                    VexLifeProdServiceContract.ConversationWindowTurnLimitHeader to
+                                        "2",
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        newestResponse.statusCode(),
+                        newestResponse.body(),
+                    )
+                    val newest =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationWindowProjection>(
+                            newestResponse.body(),
+                        )
+                    assertEquals(
+                        listOf(
+                            "Human 2",
+                            "Vex 2",
+                            "Human 3",
+                            "Vex 3",
+                        ),
+                        newest.messages.map {
+                            it.content
+                        },
+                    )
+                    assertTrue(
+                        newest.hasOlder,
+                    )
+                    assertEquals(
+                        4,
+                        newest.exactEventFileReadCount,
+                    )
+                    assertEquals(
+                        2,
+                        newest.exactHeadFileReadCount,
+                    )
+                    assertEquals(
+                        2,
+                        newest.exactContextFileReadCount,
+                    )
+                    assertFalse(
+                        newest.wholeHistoryEventEnumerationPerformed,
+                    )
+                    val before =
+                        assertNotNull(
+                            newest.oldestReturned,
+                        )
+
+                    val partialBoundary =
+                        getWithHeaders(
+                            origin = service.origin,
+                            path = VexLifeProdServiceContract.ConversationWindowPath,
+                            headers =
+                                mapOf(
+                                    VexLifeProdServiceContract.ConversationWindowTurnLimitHeader to
+                                        "2",
+                                    VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader to
+                                        before.turnRef,
+                                ),
+                        )
+                    assertEquals(
+                        400,
+                        partialBoundary.statusCode(),
+                    )
+
+                    val olderResponse =
+                        getWithHeaders(
+                            origin = service.origin,
+                            path = VexLifeProdServiceContract.ConversationWindowPath,
+                            headers =
+                                mapOf(
+                                    VexLifeProdServiceContract.ConversationWindowTurnLimitHeader to
+                                        "2",
+                                    VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header to
+                                        before.conversationHeadSha256,
+                                    VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader to
+                                        before.turnRef,
+                                    VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader to
+                                        before.responseSequence.toString(),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        olderResponse.statusCode(),
+                        olderResponse.body(),
+                    )
+                    val older =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationWindowProjection>(
+                            olderResponse.body(),
+                        )
+                    assertEquals(
+                        listOf(
+                            "Human 1",
+                            "Vex 1",
+                        ),
+                        older.messages.map {
+                            it.content
+                        },
+                    )
+                    assertFalse(
+                        older.hasOlder,
+                    )
+                    assertEquals(
+                        newest.currentConversationHeadSha256,
+                        older.currentConversationHeadSha256,
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun historicalConversationResourceRoutesUseTheExactProjectedRequestIdentity() {
         val parent =
             Files.createTempDirectory(

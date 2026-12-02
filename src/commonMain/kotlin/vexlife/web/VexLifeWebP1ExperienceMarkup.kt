@@ -258,7 +258,7 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
               <summary><span data-vex-text="workspace.heading.context-input-continuity">workspace.heading.context-input-continuity</span><small id="context-continuity-status" data-vex-text="workspace.status.context-input-continuity-checking">workspace.status.context-input-continuity-checking</small></summary>
               <div class="context-section-body" id="context-continuity-body"></div>
             </details>
-            <details class="context-section context-conversation" data-vex-ref="${VexLifeWebP1.VexContextInputConversation.identity.ref}" data-context-kind="conversation" open>
+            <details class="context-section context-conversation" data-vex-ref="${VexLifeWebP1.VexContextInputConversation.identity.ref}" data-context-kind="conversation" hidden>
               <summary><span data-vex-text="workspace.heading.context-input-conversation">workspace.heading.context-input-conversation</span><small id="context-conversation-status" data-vex-text="workspace.status.context-input-conversation-checking">workspace.status.context-input-conversation-checking</small></summary>
               <div class="context-section-body" id="context-conversation-body"></div>
             </details>
@@ -331,9 +331,9 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
             <option value="LAB" data-vex-text="workspace.label.companion-mode-labs">workspace.label.companion-mode-labs</option>
           </select>
           <div class="conversation-navigation" id="conversation-navigation" hidden>
-            <label class="visually-hidden" for="conversation-choice" data-vex-text="workspace.label.companion-mode-conversation">workspace.label.companion-mode-conversation</label>
-            <select class="conversation-choice" data-vex-ref="${VexLifeWebP1.ConversationSelection.identity.ref}" id="conversation-choice" data-vex-aria-label="workspace.label.companion-mode-conversation" aria-label="workspace.label.companion-mode-conversation"></select>
-            <button class="outline-button conversation-new" type="button" data-vex-ref="${VexLifeWebP1.ConversationStartNew.identity.ref}" id="conversation-new" data-vex-title="workspace.label.companion-mode-conversation" title="workspace.label.companion-mode-conversation"><span aria-hidden="true">＋</span><span data-vex-text="workspace.label.companion-mode-conversation">workspace.label.companion-mode-conversation</span></button>
+            <label class="visually-hidden" for="conversation-choice" data-vex-text="workspace.label.conversation-switch">workspace.label.conversation-switch</label>
+            <select class="conversation-choice" data-vex-ref="${VexLifeWebP1.ConversationSelection.identity.ref}" id="conversation-choice" data-vex-aria-label="workspace.label.conversation-switch" aria-label="workspace.label.conversation-switch"></select>
+            <button class="outline-button conversation-new" type="button" data-vex-ref="${VexLifeWebP1.ConversationStartNew.identity.ref}" id="conversation-new" data-vex-aria-label="workspace.button.conversation-new" data-vex-title="workspace.button.conversation-new" aria-label="workspace.button.conversation-new" title="workspace.button.conversation-new"><span aria-hidden="true">＋</span><span data-vex-text="workspace.button.conversation-new">workspace.button.conversation-new</span></button>
           </div>
         </div>
         <p class="companion-status" data-vex-ref="${VexLifeWebP1.CompanionStatus.identity.ref}" id="companion-status" role="status" aria-live="polite">

@@ -39,6 +39,9 @@ object VexLifeProdServiceContract {
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
 
+    const val ConversationWindowProjectionSchema =
+        "vexlife-prod.local-service-conversation-window/v1"
+
     const val ConversationNavigationProjectionSchema =
         "vexlife-prod.local-service-conversation-navigation/v1"
 
@@ -234,6 +237,24 @@ object VexLifeProdServiceContract {
 
     const val ConversationPath =
         "/api/v1/conversation"
+
+    const val ConversationWindowPath =
+        "/api/v1/conversation/window"
+
+    const val ConversationWindowTurnLimitHeader =
+        "x-vexlife-conversation-window-turn-limit"
+
+    const val ConversationWindowBeforeHeadSha256Header =
+        "x-vexlife-conversation-window-before-head-sha256"
+
+    const val ConversationWindowBeforeTurnRefHeader =
+        "x-vexlife-conversation-window-before-turn-ref"
+
+    const val ConversationWindowBeforeResponseSequenceHeader =
+        "x-vexlife-conversation-window-before-response-sequence"
+
+    const val ConversationWindowMaximumCompletedTurns =
+        1_000
 
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
@@ -1201,6 +1222,179 @@ object VexLifeProdServiceContract {
         val abandonedAttemptCount: Int,
         val effectsPerformed: Boolean,
     )
+
+    @Serializable
+    data class ConversationCompletedTurnCoordinateProjection(
+        val conversationHeadSha256: String,
+        val turnRef: String,
+        val responseSequence: Long,
+    ) {
+        init {
+            requireSha256(
+                conversationHeadSha256,
+                "conversationHeadSha256",
+            )
+            requirePortableRef(
+                turnRef,
+                "turnRef",
+            )
+            require(
+                responseSequence >=
+                    1,
+            ) {
+                "Conversation completed-turn responseSequence must identify one completed response"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationWindowProjection(
+        val schemaVersion: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val currentConversationHeadSha256: String?,
+        val messages: List<ConversationMessage>,
+        val oldestReturned: ConversationCompletedTurnCoordinateProjection?,
+        val newestReturned: ConversationCompletedTurnCoordinateProjection?,
+        val hasOlder: Boolean,
+        val exactEventFileReadCount: Int,
+        val exactHeadFileReadCount: Int,
+        val exactContextFileReadCount: Int,
+        val wholeHistoryEventEnumerationPerformed: Boolean,
+        val effectsPerformed: Boolean,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationWindowProjectionSchema &&
+                    messages.size %
+                    2 ==
+                    0 &&
+                    exactEventFileReadCount >=
+                    0 &&
+                    exactHeadFileReadCount >=
+                    0 &&
+                    exactContextFileReadCount >=
+                    0 &&
+                    !wholeHistoryEventEnumerationPerformed &&
+                    !effectsPerformed
+            ) {
+                "Conversation window projection is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            currentConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "currentConversationHeadSha256",
+                    )
+                }
+            require(
+                (
+                    messages.isEmpty() &&
+                        oldestReturned ==
+                        null &&
+                        newestReturned ==
+                        null &&
+                        !hasOlder
+                    ) ||
+                    (
+                        messages.isNotEmpty() &&
+                            oldestReturned !=
+                            null &&
+                            newestReturned !=
+                            null
+                    )
+            ) {
+                "Conversation window coordinate presence does not match returned messages"
+            }
+            require(
+                messages
+                    .map(
+                        ConversationMessage::sequence,
+                    )
+                    .zipWithNext()
+                    .all {
+                        pair ->
+                        pair.second ==
+                            pair.first +
+                            1
+                    }
+            ) {
+                "Conversation window messages must remain one contiguous canonical source range"
+            }
+            require(
+                messages
+                    .chunked(
+                        2,
+                    )
+                    .all {
+                        pair ->
+                        pair.size ==
+                            2 &&
+                            pair[0].role ==
+                            "human" &&
+                            pair[1].role ==
+                            "vex" &&
+                            pair[0].turnRef ==
+                            pair[1].turnRef &&
+                            pair[1].sequence ==
+                            pair[0].sequence +
+                            1
+                    }
+            ) {
+                "Conversation window messages must contain complete canonical request/response turns"
+            }
+            require(
+                exactEventFileReadCount ==
+                    messages.size &&
+                    exactContextFileReadCount ==
+                    messages.size /
+                    2 &&
+                    exactHeadFileReadCount >=
+                    messages.size /
+                    2
+            ) {
+                "Conversation window read evidence does not match its returned source"
+            }
+            if (
+                messages.isNotEmpty()
+            ) {
+                val oldest =
+                    requireNotNull(
+                        oldestReturned,
+                    )
+                val newest =
+                    requireNotNull(
+                        newestReturned,
+                    )
+                require(
+                    oldest.turnRef ==
+                        messages.first()
+                            .turnRef &&
+                        oldest.responseSequence ==
+                        messages[1]
+                            .sequence &&
+                        newest.turnRef ==
+                        messages.last()
+                            .turnRef &&
+                        newest.responseSequence ==
+                        messages.last()
+                            .sequence
+                ) {
+                    "Conversation window edge coordinates do not bind the returned source range"
+                }
+            }
+        }
+    }
 
     @Serializable
     data class MemoryDreamProjection(

@@ -24,7 +24,9 @@
       "local-sources": "VexLifeLocalSourcesFamily (control refs)",
       "workspace-effects": "VexLifeWorkspaceEffectsFamily (explicit Allow/Revoke stronger change authority)",
       "attachment-draft": "VexLifeAttachmentDraftFamily (item-status and control refs)",
-      "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)"
+      "workspace-runs": "VexLifeWorkspaceRunsFamily (explicit Allow/Revoke bounded project-test authority)",
+      "conversation-navigation": "VexLifeConversationNavigationFamily (control refs)",
+      "conversation-historical-reach": "VexLifeConversationHistoricalReachFamily (control refs)"
     }
   },
   "workspace.heading.diagnostics": {
@@ -36174,6 +36176,1019 @@
     },
     "surfaces": [
       "workspace.settings"
+    ]
+  },
+  "workspace.button.conversation-new": {
+    "strings": {
+      "en": {
+        "text": "New conversation"
+      },
+      "ar": {
+        "text": "محادثة جديدة"
+      },
+      "de": {
+        "text": "Neue Unterhaltung"
+      },
+      "es": {
+        "text": "Nueva conversación"
+      },
+      "fr": {
+        "text": "Nouvelle conversation"
+      },
+      "hi": {
+        "text": "नई बातचीत"
+      },
+      "ja": {
+        "text": "新しい会話"
+      },
+      "ko": {
+        "text": "새 대화"
+      },
+      "pt": {
+        "text": "Nova conversa"
+      },
+      "zh": {
+        "text": "新对话"
+      },
+      "zh-Hant": {
+        "text": "新對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "dataKey": "conversation-navigation:control:START_NEW_FRESH",
+    "lens": "element.vexlife-workspace.companion.conversation-start-new"
+  },
+  "workspace.label.conversation-switch": {
+    "strings": {
+      "en": {
+        "text": "Switch conversation"
+      },
+      "ar": {
+        "text": "تبديل المحادثة"
+      },
+      "de": {
+        "text": "Unterhaltung wechseln"
+      },
+      "es": {
+        "text": "Cambiar de conversación"
+      },
+      "fr": {
+        "text": "Changer de conversation"
+      },
+      "hi": {
+        "text": "बातचीत बदलें"
+      },
+      "ja": {
+        "text": "会話を切り替える"
+      },
+      "ko": {
+        "text": "대화 전환"
+      },
+      "pt": {
+        "text": "Mudar de conversa"
+      },
+      "zh": {
+        "text": "切换对话"
+      },
+      "zh-Hant": {
+        "text": "切換對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "dataKey": "conversation-navigation:control:SELECT",
+    "lens": "element.vexlife-workspace.companion.conversation-selection"
+  },
+  "workspace.label.conversation-current": {
+    "strings": {
+      "en": {
+        "text": "Current conversation"
+      },
+      "ar": {
+        "text": "المحادثة الحالية"
+      },
+      "de": {
+        "text": "Aktuelle Unterhaltung"
+      },
+      "es": {
+        "text": "Conversación actual"
+      },
+      "fr": {
+        "text": "Conversation actuelle"
+      },
+      "hi": {
+        "text": "वर्तमान बातचीत"
+      },
+      "ja": {
+        "text": "現在の会話"
+      },
+      "ko": {
+        "text": "현재 대화"
+      },
+      "pt": {
+        "text": "Conversa atual"
+      },
+      "zh": {
+        "text": "当前对话"
+      },
+      "zh-Hant": {
+        "text": "目前對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation",
+      "workspace.browser"
+    ]
+  },
+  "workspace.label.conversation-current-time": {
+    "strings": {
+      "en": {
+        "text": "Current · {time}"
+      },
+      "ar": {
+        "text": "الحالية · {time}"
+      },
+      "de": {
+        "text": "Aktuell · {time}"
+      },
+      "es": {
+        "text": "Actual · {time}"
+      },
+      "fr": {
+        "text": "Actuelle · {time}"
+      },
+      "hi": {
+        "text": "वर्तमान · {time}"
+      },
+      "ja": {
+        "text": "現在 · {time}"
+      },
+      "ko": {
+        "text": "현재 · {time}"
+      },
+      "pt": {
+        "text": "Atual · {time}"
+      },
+      "zh": {
+        "text": "当前 · {time}"
+      },
+      "zh-Hant": {
+        "text": "目前 · {time}"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation",
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-switching": {
+    "strings": {
+      "en": {
+        "text": "Switching conversation…"
+      },
+      "ar": {
+        "text": "جارٍ تبديل المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltung wird gewechselt…"
+      },
+      "es": {
+        "text": "Cambiando de conversación…"
+      },
+      "fr": {
+        "text": "Changement de conversation…"
+      },
+      "hi": {
+        "text": "बातचीत बदली जा रही है…"
+      },
+      "ja": {
+        "text": "会話を切り替えています…"
+      },
+      "ko": {
+        "text": "대화를 전환하는 중…"
+      },
+      "pt": {
+        "text": "Mudando de conversa…"
+      },
+      "zh": {
+        "text": "正在切换对话…"
+      },
+      "zh-Hant": {
+        "text": "正在切換對話…"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.companion-status"
+  },
+  "workspace.status.conversation-starting": {
+    "strings": {
+      "en": {
+        "text": "Starting conversation…"
+      },
+      "ar": {
+        "text": "جارٍ بدء محادثة…"
+      },
+      "de": {
+        "text": "Neue Unterhaltung wird gestartet…"
+      },
+      "es": {
+        "text": "Iniciando conversación…"
+      },
+      "fr": {
+        "text": "Démarrage d’une conversation…"
+      },
+      "hi": {
+        "text": "नई बातचीत शुरू की जा रही है…"
+      },
+      "ja": {
+        "text": "新しい会話を始めています…"
+      },
+      "ko": {
+        "text": "새 대화를 시작하는 중…"
+      },
+      "pt": {
+        "text": "Iniciando nova conversa…"
+      },
+      "zh": {
+        "text": "正在开始新对话…"
+      },
+      "zh-Hant": {
+        "text": "正在開始新對話…"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.companion-status"
+  },
+  "workspace.heading.conversation-fresh": {
+    "strings": {
+      "en": {
+        "text": "Fresh conversation"
+      },
+      "ar": {
+        "text": "محادثة جديدة"
+      },
+      "de": {
+        "text": "Neue Unterhaltung"
+      },
+      "es": {
+        "text": "Conversación nueva"
+      },
+      "fr": {
+        "text": "Nouvelle conversation"
+      },
+      "hi": {
+        "text": "नई बातचीत"
+      },
+      "ja": {
+        "text": "新しい会話"
+      },
+      "ko": {
+        "text": "새 대화"
+      },
+      "pt": {
+        "text": "Conversa nova"
+      },
+      "zh": {
+        "text": "新对话"
+      },
+      "zh-Hant": {
+        "text": "新對話"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.timeline"
+  },
+  "workspace.description.conversation-fresh": {
+    "strings": {
+      "en": {
+        "text": "Start here with an empty recent Conversation. Your other conversations remain in Archives. Starting fresh does not delete your existing Memory or other conversations."
+      },
+      "ar": {
+        "text": "ابدأ هنا بمحادثة حديثة فارغة. تبقى محادثاتك الأخرى في الأرشيف. البدء من جديد لا يحذف الذاكرة الموجودة لديك أو محادثاتك الأخرى."
+      },
+      "de": {
+        "text": "Beginne hier mit einer leeren aktuellen Unterhaltung. Deine anderen Unterhaltungen bleiben im Archiv. Ein neuer Anfang löscht weder deine bestehende Memory noch deine anderen Unterhaltungen."
+      },
+      "es": {
+        "text": "Empieza aquí con una conversación reciente vacía. Tus otras conversaciones permanecen en Archivos. Empezar de nuevo no elimina tu Memory existente ni tus otras conversaciones."
+      },
+      "fr": {
+        "text": "Commencez ici avec une conversation récente vide. Vos autres conversations restent dans les Archives. Recommencer ne supprime ni votre Memory existante ni vos autres conversations."
+      },
+      "hi": {
+        "text": "यहाँ एक खाली हाल की बातचीत से शुरू करें। आपकी दूसरी बातचीत Archives में बनी रहती हैं। नए सिरे से शुरू करना आपकी मौजूदा Memory या दूसरी बातचीत को नहीं हटाता।"
+      },
+      "ja": {
+        "text": "ここでは、最近の会話が空の状態から始めます。他の会話は Archives に残ります。新しく始めても、既存の Memory や他の会話は削除されません。"
+      },
+      "ko": {
+        "text": "여기에서 최근 대화가 비어 있는 상태로 시작하세요. 다른 대화는 Archives에 그대로 남습니다. 새로 시작해도 기존 Memory나 다른 대화는 삭제되지 않습니다."
+      },
+      "pt": {
+        "text": "Comece aqui com uma conversa recente vazia. Suas outras conversas permanecem nos Arquivos. Começar de novo não exclui sua Memory existente nem suas outras conversas."
+      },
+      "zh": {
+        "text": "从一个空的近期对话开始。你的其他对话仍保留在归档中。重新开始不会删除现有 Memory 或其他对话。"
+      },
+      "zh-Hant": {
+        "text": "從一個空的近期對話開始。你的其他對話仍保留在封存中。重新開始不會刪除現有 Memory 或其他對話。"
+      }
+    },
+    "surfaces": [
+      "workspace.conversation"
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.timeline"
+  },
+  "workspace.label.conversation-reach": {
+    "strings": {
+      "en": {
+        "text": "Use in other conversations"
+      },
+      "ar": {
+        "text": "استخدامها في محادثات أخرى"
+      },
+      "de": {
+        "text": "In anderen Unterhaltungen verwenden"
+      },
+      "es": {
+        "text": "Usar en otras conversaciones"
+      },
+      "fr": {
+        "text": "Utiliser dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग करें"
+      },
+      "ja": {
+        "text": "他の会話で使う"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용"
+      },
+      "pt": {
+        "text": "Usar em outras conversas"
+      },
+      "zh": {
+        "text": "在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-reach-on": {
+    "strings": {
+      "en": {
+        "text": "On"
+      },
+      "ar": {
+        "text": "تشغيل"
+      },
+      "de": {
+        "text": "Ein"
+      },
+      "es": {
+        "text": "Activado"
+      },
+      "fr": {
+        "text": "Activé"
+      },
+      "hi": {
+        "text": "चालू"
+      },
+      "ja": {
+        "text": "オン"
+      },
+      "ko": {
+        "text": "켜짐"
+      },
+      "pt": {
+        "text": "Ativado"
+      },
+      "zh": {
+        "text": "开启"
+      },
+      "zh-Hant": {
+        "text": "開啟"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.conversation-reach-off": {
+    "strings": {
+      "en": {
+        "text": "Off"
+      },
+      "ar": {
+        "text": "إيقاف"
+      },
+      "de": {
+        "text": "Aus"
+      },
+      "es": {
+        "text": "Desactivado"
+      },
+      "fr": {
+        "text": "Désactivé"
+      },
+      "hi": {
+        "text": "बंद"
+      },
+      "ja": {
+        "text": "オフ"
+      },
+      "ko": {
+        "text": "꺼짐"
+      },
+      "pt": {
+        "text": "Desativado"
+      },
+      "zh": {
+        "text": "关闭"
+      },
+      "zh-Hant": {
+        "text": "關閉"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.conversation-reach-on": {
+    "strings": {
+      "en": {
+        "text": "When relevant, Vex may reopen exact parts of this conversation while answering in another conversation."
+      },
+      "ar": {
+        "text": "عند الحاجة، يمكن لـ Vex إعادة فتح أجزاء محددة من هذه المحادثة أثناء الإجابة في محادثة أخرى."
+      },
+      "de": {
+        "text": "Wenn relevant, kann Vex genaue Teile dieser Unterhaltung wieder öffnen, während es in einer anderen Unterhaltung antwortet."
+      },
+      "es": {
+        "text": "Cuando sea relevante, Vex puede volver a abrir partes exactas de esta conversación al responder en otra conversación."
+      },
+      "fr": {
+        "text": "Lorsque c’est pertinent, Vex peut rouvrir des parties exactes de cette conversation lorsqu’il répond dans une autre conversation."
+      },
+      "hi": {
+        "text": "प्रासंगिक होने पर, Vex किसी दूसरी बातचीत में जवाब देते समय इस बातचीत के सटीक हिस्से फिर से खोल सकता है।"
+      },
+      "ja": {
+        "text": "関連する場合、Vex は別の会話で回答するときに、この会話の正確な部分を再び開くことができます。"
+      },
+      "ko": {
+        "text": "관련이 있을 때 Vex는 다른 대화에서 답변하면서 이 대화의 정확한 부분을 다시 열 수 있습니다."
+      },
+      "pt": {
+        "text": "Quando for relevante, o Vex pode reabrir partes exatas desta conversa ao responder em outra conversa."
+      },
+      "zh": {
+        "text": "相关时，Vex 可以在其他对话中回答时重新打开此对话的确切部分。"
+      },
+      "zh-Hant": {
+        "text": "相關時，Vex 可以在其他對話中回答時重新開啟此對話的確切部分。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.conversation-reach-off": {
+    "strings": {
+      "en": {
+        "text": "This conversation remains here, but Vex will not automatically use it as historical source in other conversations."
+      },
+      "ar": {
+        "text": "تبقى هذه المحادثة هنا، لكن Vex لن يستخدمها تلقائيًا كمصدر تاريخي في محادثات أخرى."
+      },
+      "de": {
+        "text": "Diese Unterhaltung bleibt hier, aber Vex verwendet sie nicht automatisch als historische Quelle in anderen Unterhaltungen."
+      },
+      "es": {
+        "text": "Esta conversación permanece aquí, pero Vex no la usará automáticamente como fuente histórica en otras conversaciones."
+      },
+      "fr": {
+        "text": "Cette conversation reste ici, mais Vex ne l’utilisera pas automatiquement comme source historique dans d’autres conversations."
+      },
+      "hi": {
+        "text": "यह बातचीत यहीं रहती है, लेकिन Vex इसे दूसरी बातचीत में ऐतिहासिक स्रोत के रूप में अपने आप उपयोग नहीं करेगा।"
+      },
+      "ja": {
+        "text": "この会話はここに残りますが、Vex は他の会話で履歴ソースとして自動的に使用しません。"
+      },
+      "ko": {
+        "text": "이 대화는 그대로 남아 있지만, Vex는 다른 대화에서 이를 과거 소스로 자동 사용하지 않습니다."
+      },
+      "pt": {
+        "text": "Esta conversa permanece aqui, mas o Vex não a usará automaticamente como fonte histórica em outras conversas."
+      },
+      "zh": {
+        "text": "此对话仍保留在这里，但 Vex 不会在其他对话中自动将其作为历史来源使用。"
+      },
+      "zh-Hant": {
+        "text": "此對話仍保留在這裡，但 Vex 不會在其他對話中自動將其作為歷史來源使用。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.button.conversation-reach-enable": {
+    "strings": {
+      "en": {
+        "text": "Turn on use in other conversations"
+      },
+      "ar": {
+        "text": "تشغيل الاستخدام في محادثات أخرى"
+      },
+      "de": {
+        "text": "Verwendung in anderen Unterhaltungen einschalten"
+      },
+      "es": {
+        "text": "Activar el uso en otras conversaciones"
+      },
+      "fr": {
+        "text": "Activer l’utilisation dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग चालू करें"
+      },
+      "ja": {
+        "text": "他の会話での使用をオンにする"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용 켜기"
+      },
+      "pt": {
+        "text": "Ativar uso em outras conversas"
+      },
+      "zh": {
+        "text": "开启在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "開啟在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-historical-reach:control:ALLOW"
+  },
+  "workspace.button.conversation-reach-disable": {
+    "strings": {
+      "en": {
+        "text": "Turn off use in other conversations"
+      },
+      "ar": {
+        "text": "إيقاف الاستخدام في محادثات أخرى"
+      },
+      "de": {
+        "text": "Verwendung in anderen Unterhaltungen ausschalten"
+      },
+      "es": {
+        "text": "Desactivar el uso en otras conversaciones"
+      },
+      "fr": {
+        "text": "Désactiver l’utilisation dans d’autres conversations"
+      },
+      "hi": {
+        "text": "अन्य बातचीत में उपयोग बंद करें"
+      },
+      "ja": {
+        "text": "他の会話での使用をオフにする"
+      },
+      "ko": {
+        "text": "다른 대화에서 사용 끄기"
+      },
+      "pt": {
+        "text": "Desativar uso em outras conversas"
+      },
+      "zh": {
+        "text": "关闭在其他对话中使用"
+      },
+      "zh-Hant": {
+        "text": "關閉在其他對話中使用"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ],
+    "dataKey": "conversation-historical-reach:control:EXCLUDE"
+  },
+  "workspace.status.conversation-access-updating": {
+    "strings": {
+      "en": {
+        "text": "Updating conversation access…"
+      },
+      "ar": {
+        "text": "جارٍ تحديث الوصول إلى المحادثة…"
+      },
+      "de": {
+        "text": "Unterhaltungszugriff wird aktualisiert…"
+      },
+      "es": {
+        "text": "Actualizando el acceso a la conversación…"
+      },
+      "fr": {
+        "text": "Mise à jour de l’accès à la conversation…"
+      },
+      "hi": {
+        "text": "बातचीत की पहुँच अपडेट हो रही है…"
+      },
+      "ja": {
+        "text": "会話へのアクセスを更新しています…"
+      },
+      "ko": {
+        "text": "대화 접근을 업데이트하는 중…"
+      },
+      "pt": {
+        "text": "Atualizando o acesso à conversa…"
+      },
+      "zh": {
+        "text": "正在更新对话访问权限…"
+      },
+      "zh-Hant": {
+        "text": "正在更新對話存取權限…"
+      }
+    },
+    "surfaces": [
+      "workspace.browser",
+      "workspace.conversation"
+    ]
+  },
+  "workspace.label.context-source-another-conversation": {
+    "strings": {
+      "en": {
+        "text": "Another conversation"
+      },
+      "ar": {
+        "text": "محادثة أخرى"
+      },
+      "de": {
+        "text": "Andere Unterhaltung"
+      },
+      "es": {
+        "text": "Otra conversación"
+      },
+      "fr": {
+        "text": "Une autre conversation"
+      },
+      "hi": {
+        "text": "दूसरी बातचीत"
+      },
+      "ja": {
+        "text": "別の会話"
+      },
+      "ko": {
+        "text": "다른 대화"
+      },
+      "pt": {
+        "text": "Outra conversa"
+      },
+      "zh": {
+        "text": "其他对话"
+      },
+      "zh-Hant": {
+        "text": "其他對話"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-another-conversation-one": {
+    "strings": {
+      "en": {
+        "text": "Vex reopened 1 exact message from another conversation for this reply."
+      },
+      "ar": {
+        "text": "أعاد Vex فتح رسالة واحدة مطابقة من محادثة أخرى لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort 1 exakte Nachricht aus einer anderen Unterhaltung erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex volvió a abrir 1 mensaje exacto de otra conversación para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex a rouvert 1 message exact provenant d’une autre conversation pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए दूसरी बातचीत से 1 सटीक संदेश फिर से खोला।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために、別の会話から正確なメッセージを 1 件再び開きました。"
+      },
+      "ko": {
+        "text": "Vex가 이 답변을 위해 다른 대화에서 정확한 메시지 1개를 다시 열었습니다."
+      },
+      "pt": {
+        "text": "O Vex reabriu 1 mensagem exata de outra conversa para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 为此回复从其他对话中重新打开了 1 条确切消息。"
+      },
+      "zh-Hant": {
+        "text": "Vex 為此回覆從其他對話中重新開啟了 1 則確切訊息。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-another-conversation-many": {
+    "strings": {
+      "en": {
+        "text": "Vex reopened {count} exact messages from earlier conversations for this reply."
+      },
+      "ar": {
+        "text": "أعاد Vex فتح {count} رسائل مطابقة من محادثات سابقة لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort {count} exakte Nachrichten aus früheren Unterhaltungen erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex volvió a abrir {count} mensajes exactos de conversaciones anteriores para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex a rouvert {count} messages exacts provenant de conversations antérieures pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए पिछली बातचीत से {count} सटीक संदेश फिर से खोले।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために、以前の会話から正確なメッセージを {count} 件再び開きました。"
+      },
+      "ko": {
+        "text": "Vex가 이 답변을 위해 이전 대화에서 정확한 메시지 {count}개를 다시 열었습니다."
+      },
+      "pt": {
+        "text": "O Vex reabriu {count} mensagens exatas de conversas anteriores para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 为此回复从较早的对话中重新打开了 {count} 条确切消息。"
+      },
+      "zh-Hant": {
+        "text": "Vex 為此回覆從較早的對話中重新開啟了 {count} 則確切訊息。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.context-source-partial": {
+    "strings": {
+      "en": {
+        "text": "Historical source incomplete"
+      },
+      "ar": {
+        "text": "المصدر التاريخي غير مكتمل"
+      },
+      "de": {
+        "text": "Historische Quelle unvollständig"
+      },
+      "es": {
+        "text": "Fuente histórica incompleta"
+      },
+      "fr": {
+        "text": "Source historique incomplète"
+      },
+      "hi": {
+        "text": "ऐतिहासिक स्रोत अधूरा"
+      },
+      "ja": {
+        "text": "履歴ソースが不完全"
+      },
+      "ko": {
+        "text": "과거 소스가 불완전함"
+      },
+      "pt": {
+        "text": "Fonte histórica incompleta"
+      },
+      "zh": {
+        "text": "历史来源不完整"
+      },
+      "zh-Hant": {
+        "text": "歷史來源不完整"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-partial": {
+    "strings": {
+      "en": {
+        "text": "Vex used the exact source it could reopen, but additional conversation terrain remained unresolved. This was not treated as proof that nothing else exists."
+      },
+      "ar": {
+        "text": "استخدم Vex المصدر الدقيق الذي استطاع إعادة فتحه، لكن بقيت أجزاء إضافية من سجل المحادثات غير محسومة. ولم يُعامل ذلك كدليل على عدم وجود شيء آخر."
+      },
+      "de": {
+        "text": "Vex verwendete die exakte Quelle, die erneut geöffnet werden konnte, doch weitere Unterhaltungsteile blieben ungeklärt. Das wurde nicht als Beweis dafür behandelt, dass nichts Weiteres existiert."
+      },
+      "es": {
+        "text": "Vex usó la fuente exacta que pudo volver a abrir, pero quedó terreno adicional de conversaciones sin resolver. Esto no se trató como prueba de que no exista nada más."
+      },
+      "fr": {
+        "text": "Vex a utilisé la source exacte qu’il a pu rouvrir, mais d’autres éléments de conversation sont restés non résolus. Cela n’a pas été considéré comme la preuve qu’il n’existe rien d’autre."
+      },
+      "hi": {
+        "text": "Vex ने वह सटीक स्रोत उपयोग किया जिसे वह फिर से खोल सका, लेकिन अतिरिक्त बातचीत क्षेत्र अनसुलझा रहा। इसे इस बात का प्रमाण नहीं माना गया कि और कुछ मौजूद नहीं है।"
+      },
+      "ja": {
+        "text": "Vex は再び開けた正確なソースを使いましたが、追加の会話領域は未解決のままでした。それを「他には何もない」ことの証拠としては扱っていません。"
+      },
+      "ko": {
+        "text": "Vex는 다시 열 수 있었던 정확한 소스를 사용했지만 추가 대화 영역은 아직 해결되지 않았습니다. 이를 다른 것이 존재하지 않는다는 증거로 취급하지 않았습니다."
+      },
+      "pt": {
+        "text": "O Vex usou a fonte exata que conseguiu reabrir, mas partes adicionais das conversas permaneceram sem resolução. Isso não foi tratado como prova de que nada mais existe."
+      },
+      "zh": {
+        "text": "Vex 使用了能够重新打开的确切来源，但仍有其他对话区域尚未解析。这不会被当作“没有其他内容存在”的证明。"
+      },
+      "zh-Hant": {
+        "text": "Vex 使用了能夠重新開啟的確切來源，但仍有其他對話區域尚未解析。這不會被當作「沒有其他內容存在」的證明。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.status.context-source-not-found": {
+    "strings": {
+      "en": {
+        "text": "No other conversation source used"
+      },
+      "ar": {
+        "text": "لم يُستخدم مصدر من محادثة أخرى"
+      },
+      "de": {
+        "text": "Keine andere Unterhaltung als Quelle verwendet"
+      },
+      "es": {
+        "text": "No se usó otra conversación como fuente"
+      },
+      "fr": {
+        "text": "Aucune autre conversation utilisée comme source"
+      },
+      "hi": {
+        "text": "किसी अन्य बातचीत स्रोत का उपयोग नहीं हुआ"
+      },
+      "ja": {
+        "text": "他の会話ソースは使用されませんでした"
+      },
+      "ko": {
+        "text": "다른 대화 소스를 사용하지 않음"
+      },
+      "pt": {
+        "text": "Nenhuma outra conversa foi usada como fonte"
+      },
+      "zh": {
+        "text": "未使用其他对话来源"
+      },
+      "zh-Hant": {
+        "text": "未使用其他對話來源"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-source-not-found": {
+    "strings": {
+      "en": {
+        "text": "Vex did not reopen exact historical Conversation source for this reply."
+      },
+      "ar": {
+        "text": "لم يُعد Vex فتح مصدر تاريخي دقيق من Conversation لهذا الرد."
+      },
+      "de": {
+        "text": "Vex hat für diese Antwort keine exakte historische Conversation-Quelle erneut geöffnet."
+      },
+      "es": {
+        "text": "Vex no volvió a abrir una fuente histórica exacta de Conversation para esta respuesta."
+      },
+      "fr": {
+        "text": "Vex n’a pas rouvert de source historique exacte de Conversation pour cette réponse."
+      },
+      "hi": {
+        "text": "Vex ने इस जवाब के लिए कोई सटीक ऐतिहासिक Conversation स्रोत फिर से नहीं खोला।"
+      },
+      "ja": {
+        "text": "Vex はこの返信のために正確な履歴 Conversation ソースを再び開きませんでした。"
+      },
+      "ko": {
+        "text": "Vex는 이 답변을 위해 정확한 과거 Conversation 소스를 다시 열지 않았습니다."
+      },
+      "pt": {
+        "text": "O Vex não reabriu uma fonte histórica exata de Conversation para esta resposta."
+      },
+      "zh": {
+        "text": "Vex 没有为此回复重新打开确切的历史 Conversation 来源。"
+      },
+      "zh-Hant": {
+        "text": "Vex 沒有為此回覆重新開啟確切的歷史 Conversation 來源。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-memory-cross-thread-one": {
+    "strings": {
+      "en": {
+        "text": "1 accepted Memory statement from another conversation contributed to this reply."
+      },
+      "ar": {
+        "text": "ساهمت عبارة Memory واحدة مقبولة من محادثة أخرى في هذا الرد."
+      },
+      "de": {
+        "text": "1 akzeptierte Memory-Aussage aus einer anderen Unterhaltung trug zu dieser Antwort bei."
+      },
+      "es": {
+        "text": "1 declaración de Memory aceptada de otra conversación contribuyó a esta respuesta."
+      },
+      "fr": {
+        "text": "1 déclaration de Memory acceptée provenant d’une autre conversation a contribué à cette réponse."
+      },
+      "hi": {
+        "text": "दूसरी बातचीत से 1 स्वीकृत Memory कथन ने इस जवाब में योगदान दिया।"
+      },
+      "ja": {
+        "text": "別の会話からの承認済み Memory 文 1 件がこの返信に寄与しました。"
+      },
+      "ko": {
+        "text": "다른 대화의 승인된 Memory 문장 1개가 이 답변에 기여했습니다."
+      },
+      "pt": {
+        "text": "1 afirmação de Memory aceita de outra conversa contribuiu para esta resposta."
+      },
+      "zh": {
+        "text": "来自其他对话的 1 条已接受 Memory 陈述参与了此回复。"
+      },
+      "zh-Hant": {
+        "text": "來自其他對話的 1 則已接受 Memory 陳述參與了此回覆。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
+    ]
+  },
+  "workspace.description.context-memory-cross-thread-many": {
+    "strings": {
+      "en": {
+        "text": "{count} accepted Memory statements from other conversations contributed to this reply."
+      },
+      "ar": {
+        "text": "ساهمت {count} عبارات Memory مقبولة من محادثات أخرى في هذا الرد."
+      },
+      "de": {
+        "text": "{count} akzeptierte Memory-Aussagen aus anderen Unterhaltungen trugen zu dieser Antwort bei."
+      },
+      "es": {
+        "text": "{count} declaraciones de Memory aceptadas de otras conversaciones contribuyeron a esta respuesta."
+      },
+      "fr": {
+        "text": "{count} déclarations de Memory acceptées provenant d’autres conversations ont contribué à cette réponse."
+      },
+      "hi": {
+        "text": "अन्य बातचीत से {count} स्वीकृत Memory कथनों ने इस जवाब में योगदान दिया।"
+      },
+      "ja": {
+        "text": "他の会話からの承認済み Memory 文 {count} 件がこの返信に寄与しました。"
+      },
+      "ko": {
+        "text": "다른 대화의 승인된 Memory 문장 {count}개가 이 답변에 기여했습니다."
+      },
+      "pt": {
+        "text": "{count} afirmações de Memory aceitas de outras conversas contribuíram para esta resposta."
+      },
+      "zh": {
+        "text": "来自其他对话的 {count} 条已接受 Memory 陈述参与了此回复。"
+      },
+      "zh-Hant": {
+        "text": "來自其他對話的 {count} 則已接受 Memory 陳述參與了此回覆。"
+      }
+    },
+    "surfaces": [
+      "workspace.browser"
     ]
   }
 }

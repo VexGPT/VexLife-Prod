@@ -7,6 +7,8 @@ import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
+import vexlife.conversation.VexLifeConversationHistoricalReachFamily
+import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
@@ -44,7 +46,16 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(javascript.contains("productFetch(service.settingsPath"))
         assertTrue(javascript.contains("productFetch(service.localAsrPath"))
-        assertTrue(javascript.contains("productFetch(service.conversationPath"))
+        assertTrue(javascript.contains("productFetch(service.conversationWindowPath"))
+        assertTrue(
+            javascript.contains(
+                "service.conversationWindowTurnLimitHeader",
+            ) &&
+                javascript.contains(
+                    "headers.set(",
+                ),
+            "canonical browser history must use the bounded Conversation read contract",
+        )
         val postEffects =
             Regex("method: 'POST'")
                 .findAll(
@@ -1257,9 +1268,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "const activeConversationSurface = () => {",
                 ) &&
                 javascript.contains(
-                    "const nodes = surface.messages.map(messageNode);",
+                    "surface.messages.map(messageNode);",
+                ) &&
+                javascript.contains(
+                    "canonicalConversationNodes(surface.messages)",
                 ),
-            "canonical, Private, and Lab conversations should reuse one conversation-surface renderer and messageNode/TextPresentation path",
+            "canonical, Private, and Lab conversations should reuse messageNode/TextPresentation while canonical history adds only bounded DOM residency",
         )
         assertTrue(
             javascript.contains("box.append(textPresentationBody(entry.text));"),
@@ -1576,6 +1590,282 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+
+    @Test
+    fun longConversationLoadsBoundedSourceWithoutDestroyingTheLiveTimeline() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "conversationWindowPath: \"/api/v1/conversation/window\"",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "const CONVERSATION_WINDOW_DEVELOPMENT_TURNS = 32;",
+            ),
+            "the initial browser request bound is provisional presentation tuning, not Conversation truth",
+        )
+        assertTrue(
+            javascript.contains(
+                "const mergeExactConversationMessages = (prior, incoming) =>",
+            ) &&
+                javascript.contains(
+                    "Conversation window disagrees with already-loaded canonical source.",
+                ) &&
+                javascript.contains(
+                    "Conversation window returned a non-contiguous canonical source range.",
+                ),
+            "polling must merge exact contiguous source identity rather than replace human-loaded history",
+        )
+        assertTrue(
+            javascript.contains(
+                "const resetConversationWindow = () =>",
+            ) &&
+                javascript.contains(
+                    "resetConversationWindow();",
+                ),
+            "Conversation switching must reset only browser-loaded history before re-observing the selected source",
+        )
+        assertTrue(
+            javascript.contains(
+                "const captureTimelineAnchor = () =>",
+            ) &&
+                javascript.contains(
+                    "restoreTimelineAnchor(anchor);",
+                ),
+            "older source prepend must preserve the human's visible reading anchor",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.timeline.prepend(...olderMessages.map(messageNode));",
+            ),
+            "older exact source must prepend without rebuilding already-mounted timeline nodes",
+        )
+        assertFalse(
+            javascript
+                .substringAfter(
+                    "const loadOlderConversation = async",
+                )
+                .substringBefore(
+                    "const loadContext = async",
+                )
+                .contains(
+                    "renderTimeline(",
+                ),
+            "loading older history must not destroy the live streamed response/thought DOM",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.timelineFollowTail = false;",
+            ),
+            "older history traversal must retain human scroll ownership",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.timeline.scrollTop <= threshold",
+            ),
+            "normal upward scrolling should request older source without page-number UX",
+        )
+        assertTrue(
+            javascript.contains(
+                "const CONVERSATION_DOM_DEVELOPMENT_MESSAGES =",
+            ) &&
+                javascript.contains(
+                    "const conversationSpacerNode = (direction, messageCount) =>",
+                ) &&
+                javascript.contains(
+                    "const canonicalConversationNodes = (messages) =>",
+                ),
+            "mounted canonical DOM must be independently bounded from loaded Conversation history",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationIndexForSequence = (messages, sequence) =>",
+            ) &&
+                javascript.contains(
+                    "conversationIndexForSequence(messages, state.conversationDomStartSequence)",
+                ) &&
+                javascript.contains(
+                    "conversationIndexForSequence(messages, anchor.sequence)",
+                ),
+            "scroll/residency lookup must use exact contiguous sequence arithmetic instead of scanning lifetime-loaded history",
+        )
+        assertFalse(
+            javascript.contains(
+                "[...(state.conversation?.messages ?? [])]",
+            ) &&
+                javascript.contains(
+                    ".sort((left, right) => Number(left.sequence) - Number(right.sequence))",
+                ),
+            "ordinary loaded canonical access must not resort the entire revisited Conversation on every scroll",
+        )
+        assertFalse(
+            javascript.contains(
+                "...messages.map((message) => String(message.eventSha256 ?? ''))",
+            ),
+            "poll identity must not stringify every loaded lifetime event on every refresh",
+        )
+        assertTrue(
+            javascript.contains(
+                "if (!older.length && !newer.length) return prior;",
+            ),
+            "unchanged newest polling should preserve the existing loaded array instead of rebuilding lifetime history",
+        )
+        assertFalse(
+            javascript.contains(
+                "conversationMessageHeights",
+            ),
+            "spacer estimation must not retain one browser-side height record per revisited lifetime message",
+        )
+        assertTrue(
+            javascript.contains(
+                "conversationAverageMessageHeight: null",
+            ) &&
+                javascript.contains(
+                    "state.conversationAverageMessageHeight * 0.75",
+                ),
+            "spacer estimation should remain one bounded presentation statistic",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.sendInFlight ||",
+            ) &&
+                javascript.contains(
+                    "state.pending ||",
+                ) &&
+                javascript.contains(
+                    "state.failedAttempts.length > 0",
+                ),
+            "a mounted live/failed tail after a virtual spacer must remain eligible to own true tail-follow",
+        )
+        assertTrue(
+            javascript.contains(
+                "const conversationDomInteractionPinned = () =>",
+            ) &&
+                javascript.contains(
+                    "conversationNativeSelectionActive()",
+                ) &&
+                javascript.contains(
+                    "timelineOwnsFocus",
+                ) &&
+                javascript.contains(
+                    "state.sendInFlight",
+                ),
+            "Selection, focus, and active Send must pin interaction DOM instead of losing human custody to recycling",
+        )
+        assertTrue(
+            javascript.contains(
+                "const recycleConversationDom = (preferredAnchor = null) =>",
+            ) &&
+                javascript.contains(
+                    "const shiftConversationDom = (direction) =>",
+                ) &&
+                javascript.contains(
+                    "const mountConversationTail = () =>",
+                ),
+            "the browser should recycle, traverse already-loaded spacers, and recover the exact tail without changing Conversation source",
+        )
+        assertTrue(
+            javascript.contains(
+                "const captureConversationDomShiftAnchor = (direction) =>",
+            ) &&
+                javascript.contains(
+                    "direction === 'newer-loaded'",
+                ) &&
+                javascript.contains(
+                    "? items.at(-1)",
+                ) &&
+                javascript.contains(
+                    "const conversationViewportHasMountedMessage = () =>",
+                ) &&
+                javascript.contains(
+                    "window.requestAnimationFrame(() =>",
+                ) &&
+                javascript.contains(
+                    "shiftConversationDom(direction);",
+                ),
+            "a viewport wholly inside either virtual spacer must keep advancing residency instead of stranding the human in blank presentation geometry",
+        )
+        assertTrue(
+            javascript.contains(
+                "timelineSelectionPointerId: null",
+            ) &&
+                javascript.contains(
+                    "const timelineSelectionPointerTarget = (target) =>",
+                ) &&
+                javascript.contains(
+                    "state.timelineSelectionPointerId = Number(event.pointerId);",
+                ) &&
+                javascript.contains(
+                    "state.timelineSelectionPointerId !== null",
+                ) &&
+                javascript.contains(
+                    "document.addEventListener('pointerup', releaseTimelineSelectionPointer);",
+                ) &&
+                javascript.contains(
+                    "document.addEventListener('pointercancel', releaseTimelineSelectionPointer);",
+                ),
+            "a real pointer-started text Selection must pin mounted DOM before the browser forms a non-collapsed range",
+        )
+        assertTrue(
+            javascript.contains(
+                "state.timelineFollowTail =",
+            ) &&
+                javascript.contains(
+                    "!hasUnmountedNewer && isElementAtBottom(ui.timeline);",
+                ),
+            "a spacer representing newer loaded history must not masquerade as the true live tail",
+        )
+        assertTrue(
+            javascript.contains(
+                "document.addEventListener('selectionchange'",
+            ) &&
+                javascript.contains(
+                    "ui.timeline.addEventListener('focusout'",
+                ),
+            "temporary Selection/focus pinning must release back into ordinary bounded DOM residency",
+        )
+        assertTrue(
+            javascript.contains(
+                "const expandConversationDomInPlace = (direction) =>",
+            ) &&
+                javascript.contains(
+                    "spacer.after(...nodes);",
+                ) &&
+                javascript.contains(
+                    "spacer.before(...nodes);",
+                ) &&
+                javascript.contains(
+                    "if (conversationDomInteractionPinned()) {",
+                ),
+            "Selection/focus/live-Send traversal must expand adjacent mounted history without replacing the nodes that own the interaction",
+        )
+        assertTrue(
+            javascript.contains(
+                "if (state.timelineFollowTail) {",
+            ) &&
+                javascript.contains(
+                    "const mounted = mountConversationTail();",
+                ) &&
+                javascript.contains(
+                    "if (mounted) applyTimelineViewport();",
+                ),
+            "ordinary recycling at the true tail must keep tail ownership rather than converting it into a reading anchor",
+        )
+        assertTrue(
+            javascript.contains(
+                "end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1",
+            ) &&
+                javascript.contains(
+                    "setConversationDomRangeByIndexes(ordered, start, end);",
+                ),
+            "new tail polling must slide the whole mounted neighborhood instead of letting its start drift forever",
+        )
+    }
 
     @Test
     fun conversationStopIsProjectedFromTheConversationTurnFamily() {
@@ -2059,6 +2349,226 @@ class VexLifeWebP1RuntimeArtifactsTest {
             javascript.contains(
                 VexLifeWorkspaceRunsFamily.ControlRevoke,
             ),
+        )
+    }
+
+
+    @Test
+    fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-aria-label=\"workspace.label.conversation-switch\"",
+            ),
+            "Conversation selection should name the human action rather than reuse the engagement-mode label",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-text=\"workspace.button.conversation-new\"",
+            ) &&
+                bundle.html.contains(
+                    "data-vex-aria-label=\"workspace.button.conversation-new\"",
+                ),
+            "New Conversation should retain a dedicated keyed visible/accessibility label even when its text compacts",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "workspace.label.conversation-current-time",
+            ) &&
+                bundle.javascript.contains(
+                    "workspace.status.conversation-switching",
+                ) &&
+                bundle.javascript.contains(
+                    "workspace.status.conversation-starting",
+                ),
+            "selected and in-flight Conversation state should be human-legible",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "workspace.heading.conversation-fresh",
+            ) &&
+                bundle.javascript.contains(
+                    "workspace.description.conversation-fresh",
+                ) &&
+                bundle.javascript.contains(
+                    "state.freshConversationAddressKey = selectedConversationAddressKey();",
+                ),
+            "START_NEW_FRESH should project a bounded fresh-state explanation without creating a new semantic owner",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                VexLifeConversationNavigationFamily.ControlSelect,
+            ) &&
+                bundle.javascript.contains(
+                    VexLifeConversationNavigationFamily.ControlStartNewFresh,
+                ),
+            "presentation copy must remain wired to the canonical Navigation Family Controls",
+        )
+        val inFlight =
+            bundle.javascript.indexOf(
+                "state.conversationNavigationInFlight = true;",
+            )
+        val effect =
+            bundle.javascript.indexOf(
+                "service.conversationNavigationControlPath",
+                inFlight,
+            )
+        val refresh =
+            bundle.javascript.indexOf(
+                "await refreshSelectedConversation();",
+                effect,
+            )
+        val settled =
+            bundle.javascript.indexOf(
+                "state.conversationNavigationInFlight = false;",
+                refresh,
+            )
+        assertTrue(
+            inFlight >= 0 &&
+                effect > inFlight &&
+                refresh > effect &&
+                settled > refresh,
+            "visible navigation state must preserve in-flight -> Product effect -> authoritative refresh -> settled ordering",
+        )
+    }
+
+
+    @Test
+    fun archivesHistoricalReachStaysASeparateFamilyControlAndReadableSwitch() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains("workspace.label.conversation-reach") &&
+                bundle.javascript.contains("workspace.status.conversation-reach-on") &&
+                bundle.javascript.contains("workspace.status.conversation-reach-off"),
+            "Archives should explain historical Conversation reach as its own human relationship",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.button.conversation-reach-enable") &&
+                bundle.javascript.contains("workspace.button.conversation-reach-disable") &&
+                bundle.javascript.contains(VexLifeConversationHistoricalReachFamily.ControlAllow) &&
+                bundle.javascript.contains(VexLifeConversationHistoricalReachFamily.ControlExclude),
+            "the switch words must remain tied to the Historical Reach Family controls",
+        )
+        assertTrue(
+            bundle.javascript.contains("state.conversationNavigationPendingKind = 'reach';") &&
+                bundle.javascript.contains("workspace.status.conversation-access-updating") &&
+                bundle.javascript.contains("reach.setAttribute('aria-busy', String(reachPending));"),
+            "the renderer should expose the in-flight effect without claiming returned reach truth early",
+        )
+        assertTrue(
+            bundle.javascript.contains("button.title = String(entry.threadRef ?? '');") &&
+                !bundle.javascript.contains("meta.textContent = String(entry.threadRef ?? '');"),
+            "raw thread identity should remain secondary evidence rather than the primary Archives label",
+        )
+    }
+
+
+    @Test
+    fun vexContextKeepsHumanProvenanceAboveExactEvidence() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains("workspace.label.conversation-current") &&
+                bundle.javascript.contains("workspace.label.context-source-another-conversation"),
+            "Vex Context should name current and cross-thread Conversation relationships in human terms",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.status.context-source-partial") &&
+                bundle.javascript.contains("workspace.status.context-source-not-found"),
+            "PARTIAL and NOT_FOUND must remain visibly distinct",
+        )
+        assertTrue(
+            bundle.javascript.contains("workspace.description.context-memory-cross-thread-one") &&
+                bundle.javascript.contains("workspace.description.context-memory-cross-thread-many"),
+            "cross-thread accepted Memory should stay separate from exact Conversation source",
+        )
+        assertFalse(
+            bundle.javascript.contains(
+                "sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence')",
+            ),
+            "raw Memory source thread refs must not lead the human presentation",
+        )
+        assertFalse(
+            bundle.javascript.contains(
+                "...federatedSourceThreads\n                    ].join(' · ')",
+            ),
+            "raw federated thread refs must stay in evidence disclosure rather than the first human layer",
+        )
+        assertTrue(
+            bundle.javascript.contains("const federatedEvidence = [") &&
+                bundle.javascript.contains("federatedEvidence.join('\\n')"),
+            "exact source state/thread/event/frontier refs must remain available as secondary evidence",
+        )
+    }
+
+    @Test
+    fun conversationUxAuditUsesAuthoritativeSelectionRestoresFailureStatusAndCompactsContext() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains(
+                "conversationAddressKey(entry?.threadRef, entry?.channelRef) ===",
+            ) &&
+                bundle.javascript.contains(
+                    "selectedConversationAddressKey();",
+                ),
+            "Current Conversation labels should derive from the authoritative selected address, not an optional row flag",
+        )
+        assertTrue(
+            bundle.javascript.contains("const companionStatusSnapshot = () =>") &&
+                bundle.javascript.contains("restoreCompanionStatusIfPending(") &&
+                bundle.javascript.contains("else if (!navigationCompleted)") &&
+                bundle.javascript.contains("else if (!reachCompleted)"),
+            "failed Conversation transitions should restore the last visible status instead of leaving stale pending copy",
+        )
+        assertTrue(
+            bundle.html.contains(
+                "class=\"context-section context-conversation\"",
+            ) &&
+                bundle.html.contains(
+                    "data-context-kind=\"conversation\" hidden",
+                ),
+            "selected current Conversation evidence should remain addressable but not occupy a redundant primary Vex Context card",
+        )
+        assertTrue(
+            bundle.css.contains(
+                "grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));",
+            ),
+            "Vex Context relationship cards should form responsive rows instead of one endless single column",
+        )
+    }
+
+    @Test
+    fun conversationNavigationRetainsAccessibleTargetsAtNarrowCompanionWidths() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.css.contains("min-height: 36px") &&
+                bundle.css.contains(".conversation-choice:focus-visible") &&
+                bundle.css.contains(".conversation-new:focus-visible"),
+            "Conversation navigation should have visible focus and a comfortable target floor",
+        )
+        assertTrue(
+            bundle.css.contains("@container companion (max-width: 420px)") &&
+                bundle.css.contains("grid-template-columns: minmax(0, 1fr) auto;") &&
+                bundle.css.contains(".conversation-choice { width: 100%; min-width: 0; }"),
+            "the selector and icon-only New control should remain usable in the narrow Companion region",
+        )
+        assertTrue(
+            bundle.html.contains("data-vex-aria-label=\"workspace.button.conversation-new\""),
+            "icon-only New must keep its keyed accessible name when visible text is hidden",
         )
     }
 
