@@ -998,4 +998,49 @@ RESOURCE HISTORY FAILURE != SERVICE CURRENTNESS FAILURE
 This round is intentionally read-only. The stable prompt receipt mapper is shared with terminal Send
 response projection rather than duplicated or left hidden in the Product host.
 
+
+### Round 20 — Conversation Turn / Send service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeConversationTurnServiceRoutes
+  Turn projection
+  Stop/Cancel carriage
+  Send admission
+  Local/Partner turn choice
+  attachment lease coordination
+  streaming session + bounded SSE carriage
+  terminal response projection
+
+VexLifeConversationTurnServiceHost
+  sustained active-attempt + cancellation custody
+
+VexLifeConversationTurnFamily
+  READY / ACTIVE / CANCELLING + SEND / STOP semantic law
+~~~
+
+Preserved independently:
+
+~~~text
+Conversation / Context durability
+Memory / prompt formation
+Models target + serving truth
+Partner credential/currentness owners
+Attachment semantic/storage owners
+provider execution
+presentation/browser transport
+~~~
+
+Permanent:
+
+~~~text
+FAMILY != SERVICE ROUTE
+CUSTODY != DURABLE TRUTH
+SSE != PROVIDER EXECUTION
+PARTNER SERVING != MODEL CHOICE
+ATTACHMENT LEASE != ATTACHMENT OWNER
+~~~
+
+The top-level host now retains only the small Turn-state read required by attachment-draft mutability;
+all active Turn HTTP realization is source-local.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

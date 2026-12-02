@@ -1320,4 +1320,84 @@ private handle methods          7
 No Conversation mutation, provider effect, prompt formation, Memory selection, READY, approval, merge
 or lifecycle authority is added.
 
+
+## Round 20 — Conversation Turn / Send service braid — AUTHORED / PROOF NEXT
+
+Round 19 Conversation read side is SourceOwner A029 PASS + fresh affected Assurance CLEAR.
+
+The remaining active Conversation center now moves as one causal circuit:
+
+~~~text
+ConversationTurn Family
++ Turn service host / cancellation custody
++ shared ConversationExecutionGate
++ selected Conversation admission
++ Models currentness / Partner serving admission
++ Partner connection read lease
++ attachment draft Send lease
++ durable idempotent request-resource recovery
++ visual-input currentness
++ DirectCompanionTurn / Partner turn executors
++ SSE progress / terminal carriage
++ terminal Send projection
+~~~
+
+New source locality:
+
+~~~text
+VexLifeConversationTurnServiceRoutes
+  GET Turn
+  POST Cancel
+  POST Send
+  ordinary + streaming Send realization
+
+VexLifeConversationTurnResponseProjection
+  terminal result -> stable service wire
+  owns only pure human-reasoning wire mapping
+~~~
+
+Permanent:
+
+~~~text
+TURN ROUTE != TURN FAMILY OWNER
+SEND ADMISSION != CONVERSATION OWNER
+EXECUTION LEASE != DURABLE CONVERSATION
+PARTNER SERVING != MODEL SELECTION
+PARTNER CONNECTION LEASE != CREDENTIAL OWNER
+ATTACHMENT SEND LEASE != ATTACHMENT SEMANTIC OWNER
+SSE DELIVERY != PROVIDER CUSTODY
+BROWSER LOSS != TURN FAILURE
+TERMINAL PROJECTION != DURABLE TURN TRUTH
+~~~
+
+The extraction preserves:
+- model-switch and Private-mode admission before canonical Send;
+- shared Conversation execution exclusion;
+- selected-Conversation currentness;
+- Partner serving admission + connection read lease;
+- attachment draft lease / idempotent durable-attachment recovery;
+- Partner text attachment hold;
+- visual-input currentness;
+- exact Turn Family BeginTurn law for streaming;
+- first-Local-start one-way presentation fact;
+- bounded SSE queue so browser pressure cannot backpressure provider ingestion;
+- terminal projection preference over old deltas;
+- browser transport failure remaining observational;
+- cancellation interrupt clearing only after canonical turn terminality;
+- exact attachment draft complete/release behavior.
+
+The top-level Product host still constructs process/session/runtime dependencies and retains close ordering.
+It keeps the small Turn-state read needed by attachment draft mutability; active Turn HTTP realization no
+longer requires unrelated Product source.
+
+Current locality after authoring:
+
+~~~text
+VexLifeProdLocalService.kt 2990 lines
+private handle methods          3
+~~~
+
+No new Conversation, Memory, Models, Partner, attachment, provider, prompt, READY, approval, merge or
+lifecycle authority is created.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

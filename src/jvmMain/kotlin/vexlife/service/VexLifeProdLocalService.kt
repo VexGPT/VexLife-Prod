@@ -11,16 +11,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.text.VexLifeText
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.artifact.VexLifeLocalArtifactReader
@@ -61,7 +57,6 @@ import vexlife.local.VexLifeProdSetupProgress
 import vexlife.labs.VexLabsNativeTest
 import vexlife.model.VexLifeInferenceCurrentState
 import vexlife.model.VexLifeInferenceSelection
-import vexlife.model.VexLifeInferenceSessionAdmission
 import vexlife.model.VexLifeModelSourceProjection
 import vexlife.model.VexLifeModels
 import vexlife.model.VexLifeModelsFamily
@@ -160,13 +155,6 @@ class VexLifeProdLocalService private constructor(
         ) -> VexLifeReleaseUpdates.ControlResult,
     privateCompletionOverride: VexLifePrivateConversation.Completion? = null,
 ) : AutoCloseable {
-    private class PartnerServingNotCurrent(
-        val reason: VexLifeInferenceSessionAdmission.HoldReason,
-    ) : IllegalStateException(
-            "Partner serving admission is not current: " +
-                reason.name,
-        )
-
     private val privateConversation = VexLifePrivateConversation(Path.of(startupSetup.productHome))
 
     private val httpBoundary =
@@ -459,7 +447,39 @@ class VexLifeProdLocalService private constructor(
         VexLifeConversationTurnResponseProjection(
             promptContextProjection =
                 VexLifePromptContextServiceProjection::project,
-            humanReasoningProjection = ::humanReasoningProjection,
+        )
+
+    private val conversationTurnServiceRoutes =
+        VexLifeConversationTurnServiceRoutes(
+            httpBoundary = httpBoundary,
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            startupSetup = startupSetup,
+            executor = executor,
+            turnExecutor = turnExecutor,
+            streamingTurnExecutor = streamingTurnExecutor,
+            partnerTurnExecutor = partnerTurnExecutor,
+            streamingPartnerTurnExecutor = streamingPartnerTurnExecutor,
+            models = models,
+            partnerInference = partnerInference,
+            currentQualifiedRuntimeEvidence = currentQualifiedRuntimeEvidence,
+            privateConversation = privateConversation,
+            conversationExecutionGate = conversationExecutionGate,
+            conversationServiceHost = conversationServiceHost,
+            attachmentDraft = attachmentDraft,
+            localArtifactStore = localArtifactStore,
+            currentVisualInputEvidenceOrNull =
+                ::currentVisualInputEvidenceOrNull,
+            conversationAttemptIndex = conversationAttemptIndex,
+            conversationAttemptIndexForThread =
+                conversationAttemptIndexForThread,
+            contextProfiles = contextProfiles,
+            productFoundationIdentity = ::productFoundationIdentity,
+            personContext = ::personContext,
+            conversationTurnResponseProjection =
+                conversationTurnResponseProjection,
         )
 
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
@@ -620,51 +640,6 @@ class VexLifeProdLocalService private constructor(
 
             sourceAwareModelsProjection()
         }
-
-    private fun currentPartnerTextTurnOrNull(): DirectCompanionTurn.PartnerTextTurn? {
-        val serving =
-            models.partnerServing()
-                ?: return null
-        val composition =
-            requireNotNull(
-                partnerInference,
-            ) {
-                "Partner serving truth requires one current Partner service realization"
-            }
-        val snapshot =
-            composition.observe(
-                local = models.projection(),
-                stagedTarget = models.stagedInferenceTarget(),
-                partnerServing = serving,
-                localRuntimeEvidence =
-                    runCatching {
-                        currentQualifiedRuntimeEvidence()
-                    }
-                        .getOrNull(),
-            )
-
-        if (
-            snapshot.admission.standing !=
-            VexLifeInferenceSessionAdmission.Standing.QUALIFIED
-        ) {
-            throw PartnerServingNotCurrent(
-                requireNotNull(
-                    snapshot.admission.holdReason,
-                ),
-            )
-        }
-        require(
-            snapshot.admission.qualified
-                ?.coordinate ==
-                serving.coordinate,
-        ) {
-            "Partner serving admission does not bind Models-owned serving truth"
-        }
-
-        return composition.partnerTextTurn(
-            snapshot,
-        )
-    }
 
     private val privateCompletion =
         privateCompletionOverride
@@ -2142,7 +2117,7 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationTurnPath ->
-                    handleConversationTurn(
+                    conversationTurnServiceRoutes.handleConversationTurn(
                         exchange,
                     )
 
@@ -2483,7 +2458,7 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationCancelPath ->
-                    handleConversationCancel(
+                    conversationTurnServiceRoutes.handleConversationCancel(
                         exchange,
                     )
 
@@ -2543,7 +2518,7 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationSendPath ->
-                    handleSend(
+                    conversationTurnServiceRoutes.handleSend(
                         exchange,
                     )
 
@@ -2857,24 +2832,6 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun conversationTurnProjection():
-        VexLifeProdServiceContract.ConversationTurnProjection =
-        conversationServiceHost.turnHost.projection()
-
-    private fun handleConversationTurn(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = conversationTurnProjection(),
-        )
-    }
-
     private fun selectedConversationAddressOrNull():
         VexLifeConversationSelection.Address? =
         conversationServiceHost.selectedAddressOrNull()
@@ -3000,59 +2957,6 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun handleConversationCancel(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.jsonCodec.decodeFromString<VexLifeProdServiceContract.ConversationCancelRequest>(
-                httpBoundary.requestText(
-                    exchange,
-                ),
-            )
-        val attempt =
-            VexLifeConversationTurnFamily.Attempt(
-                request.attemptRef,
-            )
-        val realized =
-            conversationServiceHost.turnHost.requestCancel(
-                attempt,
-            )
-
-        val projection =
-            conversationTurnProjection()
-        val outcome =
-            if (
-                realized
-            ) {
-                VexLifeProdServiceContract.ConversationControlOutcome.REALIZED
-            } else {
-                VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW
-            }
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ConversationCancelResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ConversationCancelResponseSchema,
-                    controlRef =
-                        VexLifeConversationTurnFamily.ControlStop,
-                    attemptRef = attempt.ref,
-                    outcome = outcome,
-                    turn = projection,
-                    effectsPerformed = realized,
-                ),
-        )
-    }
-
     private fun attachmentDraftMutableNow(): Boolean =
         conversationTurnState() ==
             VexLifeConversationTurnFamily.Ready &&
@@ -3078,906 +2982,6 @@ class VexLifeProdLocalService private constructor(
                 )
         }
             .getOrNull()
-
-    private fun requestUsesStaticImage(
-        attachments: List<VexLifeLocalArtifact.RequestAttachment>,
-    ): Boolean =
-        attachments.any {
-            attachment ->
-            when (
-                requireNotNull(
-                    localArtifactStore.requestProjection(
-                        artifactRef = attachment.artifactRef,
-                        projectionRef = attachment.projectionRef,
-                    ),
-                ) {
-                    "READY request resource projection is not in exact Product custody"
-                }
-            ) {
-                is VexLifeLocalArtifact.StaticImageProjection ->
-                    true
-
-                is VexLifeLocalArtifact.DerivedProjection ->
-                    false
-            }
-        }
-
-    /**
-     * Existing durable request resources for one idempotency identity.
-     *
-     * null means this idempotency key has never formed a durable REQUEST. An empty list means a
-     * durable REQUEST exists and owns no Local Artifacts.
-     */
-    private fun durableRequestAttachments(
-        idempotencyKey: String,
-        conversationAddress: VexLifeConversationSelection.Address,
-    ): List<VexLifeLocalArtifact.RequestAttachment>? {
-        val requestMessageRef =
-            DirectCompanionTurn.requestMessageRefFor(
-                idempotencyKey = idempotencyKey,
-                address = conversationAddress,
-            )
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
-        val matchingIndex =
-            conversationAttemptIndexForThread
-                ?.invoke(
-                    conversationAddress.threadRef,
-                )
-                ?: conversationAttemptIndex
-                    ?.takeIf {
-                        it.threadRef ==
-                            conversationAddress.threadRef
-                    }
-        val conversation =
-            matchingIndex
-                ?.let {
-                    index ->
-                    DirectConversationStore(
-                        productHome = productHome,
-                        attemptIndex = index,
-                        threadRef =
-                            conversationAddress.threadRef,
-                        channelRef =
-                            conversationAddress.channelRef,
-                    )
-                }
-                ?: DirectConversationStore(
-                    productHome = productHome,
-                    threadRef =
-                        conversationAddress.threadRef,
-                    channelRef =
-                        conversationAddress.channelRef,
-                )
-        val request =
-            conversation
-                .requestEventForMessageRef(
-                    requestMessageRef,
-                )
-                .requestEvent
-                ?: return null
-
-        return localArtifactStore
-            .bindingFor(
-                request.eventHash,
-            )
-            ?.attachments
-            .orEmpty()
-    }
-
-    private fun handleSend(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        if (
-            models.switchInProgress()
-        ) {
-            httpBoundary.respondError(
-                exchange,
-                409,
-                "MODEL_SWITCH_IN_PROGRESS",
-                "Vex is switching local models; this message was not sent.",
-            )
-            return
-        }
-        if (
-            models.switchHeld()
-        ) {
-            httpBoundary.respondError(
-                exchange,
-                409,
-                "MODEL_SWITCH_HELD",
-                "The last model switch did not complete. Retry the chosen model or choose the currently serving model.",
-            )
-            return
-        }
-        // A message written while Private mode is on must never reach canonical Conversation.
-        if (privateConversation.state() is VexLifePrivateModeFamily.Private) {
-            httpBoundary.respondError(exchange, 409, "PRIVATE_MODE_ON", "Private mode is on; this message was not kept.")
-            return
-        }
-        httpBoundary.requireJson(
-            exchange,
-        )
-
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.SendRequest>(exchange)
-
-        val executionLease =
-            conversationExecutionGate.tryAcquire(
-                kind =
-                    VexLifeConversationExecutionGate.Kind.SEND,
-                executionRef =
-                    request.idempotencyKey,
-            )
-                ?: run {
-                    httpBoundary.respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                        message = "Another Conversation effect is already active.",
-                    )
-                    return
-                }
-
-        try {
-        val conversationAddress =
-            when (
-                val navigation =
-                    conversationServiceHost.observeNavigation()
-            ) {
-                is VexLifeConversationNavigationFamily.Current ->
-                    navigation.address.selection()
-
-                is VexLifeConversationNavigationFamily.Held -> {
-                    httpBoundary.respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code =
-                            "CONVERSATION_SELECTION_HELD",
-                        message =
-                            "The selected conversation is not currently available (" +
-                                navigation.reason +
-                                "). Select an available conversation before sending.",
-                    )
-                    return
-                }
-            }
-
-        val partnerConnectionLease =
-            if (
-                models.partnerServing() !=
-                null
-            ) {
-                requireNotNull(
-                    partnerInference,
-                ) {
-                    "Partner serving requires one current Partner service realization"
-                }
-                    .currentConnectionLease()
-            } else {
-                null
-            }
-
-        try {
-        val partnerTextTurn =
-            try {
-                currentPartnerTextTurnOrNull()
-            } catch (
-                held: PartnerServingNotCurrent,
-            ) {
-                httpBoundary.respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "PARTNER_SERVING_NOT_CURRENT",
-                    message =
-                        "The selected Partner model is no longer qualified for this Send (" +
-                            held.reason.name +
-                            "). Select or use a current model before sending.",
-                )
-                return
-            }
-
-        val draftLeaseAttachments =
-            attachmentDraft.beginSend()
-        if (
-            draftLeaseAttachments ==
-                null
-        ) {
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "ATTACHMENT_DRAFT_NOT_READY",
-                message = "Finish or remove each selected file before sending.",
-            )
-            return
-        }
-
-        val durableAttachments =
-            durableRequestAttachments(
-                idempotencyKey =
-                    request.idempotencyKey,
-                conversationAddress =
-                    conversationAddress,
-            )
-        val requestAttachments =
-            if (
-                durableAttachments !=
-                    null &&
-                draftLeaseAttachments.isEmpty()
-            ) {
-                durableAttachments
-            } else {
-                draftLeaseAttachments
-            }
-
-        if (
-            durableAttachments ==
-                null &&
-                partnerTextTurn !=
-                    null &&
-                requestAttachments.isNotEmpty()
-        ) {
-            attachmentDraft.releaseSend(
-                draftLeaseAttachments,
-            )
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "PARTNER_TEXT_ATTACHMENTS_NOT_ADMITTED",
-                message =
-                    "The current Partner text stage does not accept selected Local Artifacts. The draft was preserved.",
-            )
-            return
-        }
-
-        if (
-            durableAttachments ==
-                null &&
-                requestUsesStaticImage(
-                    requestAttachments,
-                ) &&
-                currentVisualInputEvidenceOrNull() ==
-                null
-        ) {
-            attachmentDraft.releaseSend(
-                draftLeaseAttachments,
-            )
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "ATTACHMENT_VISUAL_INPUT_NOT_CURRENT",
-                message =
-                    "Image interpretation is not currently available for the selected local model/runtime. The draft was preserved.",
-            )
-            return
-        }
-
-        val intent =
-            sendIntent(
-                request = request,
-                requestAttachments = requestAttachments,
-                conversationAddress =
-                    conversationAddress,
-            )
-        val streaming =
-            if (
-                partnerTextTurn ==
-                null
-            ) {
-                streamingTurnExecutor
-            } else {
-                val partnerExecutor =
-                    requireNotNull(
-                        streamingPartnerTurnExecutor,
-                    ) {
-                        "Partner serving requires one streaming Partner turn executor"
-                    }
-                StreamingTurnExecutor {
-                    setup,
-                    currentIntent,
-                    observer,
-                    cancellation,
-                    ->
-                    partnerExecutor.perform(
-                        setup = setup,
-                        intent = currentIntent,
-                        partnerTextTurn = partnerTextTurn,
-                        progressObserver = observer,
-                        cancellation = cancellation,
-                    )
-                }
-            }
-        if (
-            acceptsEventStream(
-                exchange,
-            ) &&
-                streaming !=
-                null
-        ) {
-            val attempt =
-                VexLifeConversationTurnFamily.Attempt(
-                    request.idempotencyKey,
-                )
-            val begin =
-                VexLifeConversationTurnFamily.resolve(
-                    currentState =
-                        conversationTurnState(),
-                    control =
-                        VexLifeConversationTurnFamily.Send(
-                            attempt,
-                        ),
-                )
-                    ?.effect as?
-                    VexLifeConversationTurnFamily.BeginTurn
-
-            if (
-                begin ==
-                    null
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-                httpBoundary.respondError(
-                    exchange = exchange,
-                    status = 409,
-                    code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                    message = "A new Conversation Send is not lawful in the current turn state.",
-                )
-                return
-            }
-
-            handleStreamingSend(
-                exchange = exchange,
-                intent = intent,
-                draftLeaseAttachments = draftLeaseAttachments,
-                begin = begin,
-                localTurn =
-                    partnerTextTurn ==
-                    null,
-                executor = streaming,
-            )
-            return
-        }
-
-        var draftCompleted =
-            false
-        try {
-            // FirstLocalStart belongs to the first canonical Local Send, not merely the first
-            // Conversation Send. A Partner turn must leave this one-way Local presentation fact
-            // available for the first later Local turn.
-            if (
-                partnerTextTurn ==
-                null
-            ) {
-                conversationServiceHost.turnHost.consumeInitialLocalStartPresentation()
-            }
-            val result =
-                if (
-                    partnerTextTurn ==
-                    null
-                ) {
-                    turnExecutor.perform(
-                        startupSetup,
-                        intent,
-                    )
-                } else {
-                    requireNotNull(
-                        partnerTurnExecutor,
-                    ) {
-                        "Partner serving requires one Partner turn executor"
-                    }
-                        .perform(
-                            setup = startupSetup,
-                            intent = intent,
-                            partnerTextTurn = partnerTextTurn,
-                        )
-                }
-            check(
-                attachmentDraft.completeSend(
-                    draftLeaseAttachments,
-                ),
-            ) {
-                "completed canonical Send did not own the exact attachment draft lease"
-            }
-            draftCompleted =
-                true
-
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    sendResponse(
-                        result,
-                    ),
-            )
-        } finally {
-            if (
-                !draftCompleted
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            }
-        }
-        } finally {
-            partnerConnectionLease
-                ?.close()
-        }
-        } finally {
-            executionLease.close()
-        }
-    }
-
-    private fun sendIntent(
-        request: VexLifeProdServiceContract.SendRequest,
-        requestAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
-        conversationAddress: VexLifeConversationSelection.Address,
-    ): DirectCompanionTurn.Intent =
-        DirectCompanionTurn.Intent(
-            idempotencyKey = request.idempotencyKey,
-            content = request.content,
-            requestAttachments = requestAttachments,
-            personContext = personContext(),
-            contextProfile =
-                contextProfiles.readActive(
-                    productFoundationIdentity(),
-                ),
-            conversationAddress =
-                conversationAddress,
-            browserContext =
-                request.browserContext
-                    ?.let {
-                        DirectPromptContext.BrowserContext(
-                            pageUrl = it.pageUrl,
-                            title = it.title,
-                            text = it.text,
-                            capture = it.capture,
-                        )
-                    },
-        )
-
-    private fun sendResponse(
-        result: DirectCompanionTurn.Result,
-    ): VexLifeProdServiceContract.SendResponse =
-        conversationTurnResponseProjection.project(
-            result,
-        )
-
-    private fun acceptsEventStream(
-        exchange: HttpExchange,
-    ): Boolean =
-        exchange.requestHeaders[
-            "accept"
-        ]
-            ?.any {
-                it
-                    .split(
-                        ",",
-                    )
-                    .any {
-                        value ->
-                        value
-                            .substringBefore(
-                                ";",
-                            )
-                            .trim()
-                            .equals(
-                                "text/event-stream",
-                                ignoreCase = true,
-                            )
-                    }
-            } ==
-            true
-
-    private fun handleStreamingSend(
-        exchange: HttpExchange,
-        intent: DirectCompanionTurn.Intent,
-        draftLeaseAttachments: List<VexLifeLocalArtifact.RequestAttachment>,
-        begin: VexLifeConversationTurnFamily.BeginTurn,
-        localTurn: Boolean,
-        executor: StreamingTurnExecutor,
-    ) {
-        require(
-            intent.idempotencyKey ==
-                begin.attempt.ref,
-        ) {
-            "Conversation Send realization must preserve the Family attempt identity"
-        }
-
-        val streamingSession =
-            conversationServiceHost.turnHost.beginStreamingSession(
-                attempt = begin.attempt,
-                localTurn = localTurn,
-            )
-                ?: run {
-                    attachmentDraft.releaseSend(
-                        draftLeaseAttachments,
-                    )
-                    httpBoundary.respondError(
-                        exchange = exchange,
-                        status = 409,
-                        code = "CONVERSATION_SEND_NOT_LAWFUL_NOW",
-                        message = "Another Conversation turn is already active.",
-                    )
-                    return
-                }
-
-        val cancellation =
-            streamingSession.cancellation
-        var draftCompleted =
-            false
-
-        fun retireActiveTurn() {
-            streamingSession.retire()
-        }
-
-        try {
-        exchange.responseHeaders.set(
-            "content-type",
-            "text/event-stream; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.responseHeaders.set(
-            "x-accel-buffering",
-            "no",
-        )
-        exchange.sendResponseHeaders(
-            200,
-            0,
-        )
-
-        // The browser is an observer of canonical turn progress, not part of provider execution
-        // custody. DirectCompanionConnection consumes the provider stream synchronously, so writing
-        // to the browser from its progress callback would let a slow/stalled browser socket
-        // backpressure model-stream ingestion. Keep one bounded presentation queue and one separate
-        // socket writer instead. Live deltas may be lost under presentation pressure; canonical
-        // execution, durable Conversation truth, and the terminal result may not be stalled by it.
-        val projectionQueue =
-            LinkedBlockingQueue<VexLifeProdServiceContract.SendStreamEvent>(
-                16_384,
-            )
-        val projectionOpen =
-            AtomicBoolean(
-                true,
-            )
-        val producerDone =
-            AtomicBoolean(
-                false,
-            )
-
-        fun write(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            val payload =
-                httpBoundary.jsonCodec.encodeToString(
-                    event,
-                )
-            val bytes =
-                (
-                    "data: " +
-                        payload +
-                        "\n\n"
-                )
-                    .toByteArray(
-                        StandardCharsets.UTF_8,
-                    )
-            exchange.responseBody.write(
-                bytes,
-            )
-            exchange.responseBody.flush()
-        }
-
-        fun offerProgress(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            if (
-                projectionOpen.get()
-            ) {
-                // Progress is ephemeral presentation. Queue saturation must never become provider
-                // backpressure; the final canonical response remains recoverable through the Send
-                // idempotency contract.
-                projectionQueue.offer(
-                    event,
-                )
-            }
-        }
-
-        fun offerTerminal(
-            event: VexLifeProdServiceContract.SendStreamEvent,
-        ) {
-            if (
-                !projectionOpen.get()
-            ) {
-                return
-            }
-
-            // If an abandoned/slow browser filled the bounded queue, prefer the terminal projection
-            // over old live deltas. This affects only what that browser observed, never turn truth.
-            while (
-                !projectionQueue.offer(
-                    event,
-                )
-            ) {
-                projectionQueue.poll()
-            }
-        }
-
-        val writer =
-            this.executor.submit {
-                try {
-                    while (
-                        true
-                    ) {
-                        val event =
-                            projectionQueue.poll(
-                                50,
-                                TimeUnit.MILLISECONDS,
-                            )
-                        if (
-                            event !=
-                                null
-                        ) {
-                            write(
-                                event,
-                            )
-                            continue
-                        }
-                        if (
-                            producerDone.get()
-                        ) {
-                            break
-                        }
-                    }
-
-                    if (
-                        projectionOpen.get()
-                    ) {
-                        exchange.responseBody.write(
-                            "data: [DONE]\n\n"
-                                .toByteArray(
-                                    StandardCharsets.UTF_8,
-                                ),
-                        )
-                        exchange.responseBody.flush()
-                    }
-                } catch (
-                    _: Throwable,
-                ) {
-                    // Presentation transport failure is observational. It must not fail, retry, or
-                    // replay the human turn.
-                    projectionOpen.set(
-                        false,
-                    )
-                    projectionQueue.clear()
-                }
-            }
-
-        try {
-            val result =
-                executor.perform(
-                    startupSetup,
-                    intent,
-                    DirectCompanionTurn.ProgressObserver {
-                        progress ->
-                        val event =
-                            VexLifeConversationTurnStreamProjection.progress(
-                                progress,
-                            )
-                        offerProgress(
-                            event,
-                        )
-                    },
-                    cancellation,
-                )
-
-            check(
-                attachmentDraft.completeSend(
-                    draftLeaseAttachments,
-                ),
-            ) {
-                "completed streaming Send did not own the exact attachment draft lease"
-            }
-            draftCompleted =
-                true
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeConversationTurnStreamProjection.completed(
-                    sendResponse(
-                        result,
-                    ),
-                ),
-            )
-        } catch (
-            error: DirectCompanionTurn.TurnException,
-        ) {
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeConversationTurnStreamProjection.failed(
-                    error,
-                ),
-            )
-        } catch (
-            _: Throwable,
-        ) {
-            retireActiveTurn()
-            offerTerminal(
-                VexLifeConversationTurnStreamProjection.serviceFailure(),
-            )
-        } finally {
-            producerDone.set(
-                true,
-            )
-            // The canonical turn is terminal now. Clear only the interrupt issued by this exact
-            // human cancellation so the presentation writer can still deliver the terminal event.
-            streamingSession.clearCancellationInterruptForPresentation()
-            runCatching {
-                    writer.get(
-                        5,
-                        TimeUnit.SECONDS,
-                    )
-                }
-                .onFailure {
-                    // Canonical execution is already terminal. Abandon only this presentation leg.
-                    projectionOpen.set(
-                        false,
-                    )
-                    writer.cancel(
-                        true,
-                    )
-                    runCatching {
-                        exchange.responseBody.close()
-                    }
-                }
-        }
-        } finally {
-            if (
-                !draftCompleted
-            ) {
-                attachmentDraft.releaseSend(
-                    draftLeaseAttachments,
-                )
-            }
-            streamingSession.close()
-        }
-    }
-
-    private fun humanReasoningProjection(
-        result: DirectCompanionTurn.Result,
-    ): VexLifeProdServiceContract.HumanReasoningProjection {
-        val localRuntimeObservation =
-            result.localRuntimeObservation
-        if (
-            localRuntimeObservation ==
-            null
-        ) {
-            require(
-                result.providerObservation.sourceKind ==
-                    vexlife.model.VexLifeModelSourceProjection.SourceKind.PARTNER &&
-                    result.localInvocationEvidence ==
-                    null &&
-                    result.humanReasoning ==
-                    null &&
-                    !result.providerObservation.rawReasoningPersisted
-            ) {
-                "Partner Send reasoning projection requires source-neutral no-raw-reasoning evidence"
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "ABSENT",
-                text = null,
-                contentSha256 = null,
-                characterCount = 0,
-                persisted = false,
-            )
-        }
-
-        val trace =
-            localRuntimeObservation.reasoningTrace
-
-        if (
-            result.recoveredCompletedTurn
-        ) {
-            if (
-                !trace.present
-            ) {
-                require(
-                    trace.contentSha256 ==
-                        null &&
-                        trace.characterCount ==
-                        0,
-                ) {
-                    "absent recovered reasoning trace carries unexpected fingerprint material"
-                }
-
-                return VexLifeProdServiceContract.HumanReasoningProjection(
-                    state = "ABSENT",
-                    text = null,
-                    contentSha256 = null,
-                    characterCount = 0,
-                    persisted = false,
-                )
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "UNAVAILABLE_AFTER_IDEMPOTENT_RECOVERY",
-                text = null,
-                contentSha256 =
-                    requireNotNull(
-                        trace.contentSha256,
-                    ) {
-                        "recovered present reasoning trace is missing its content hash"
-                    },
-                characterCount =
-                    trace.characterCount,
-                persisted = false,
-            )
-        }
-
-        val reasoning =
-            result.humanReasoning
-
-        if (
-            reasoning ==
-                null
-        ) {
-            require(
-                !trace.present &&
-                    trace.contentSha256 ==
-                    null &&
-                    trace.characterCount ==
-                    0,
-            ) {
-                "fresh human reasoning disappeared before local service projection"
-            }
-
-            return VexLifeProdServiceContract.HumanReasoningProjection(
-                state = "ABSENT",
-                text = null,
-                contentSha256 = null,
-                characterCount = 0,
-                persisted = false,
-            )
-        }
-
-        require(
-            trace.present &&
-                trace.contentSha256 !=
-                null &&
-                trace.characterCount ==
-                reasoning.codePointCount(
-                    0,
-                    reasoning.length,
-                ) &&
-                !trace.rawPersisted &&
-                trace.humanProjection ==
-                "SEALED_EXPLICIT_OPEN_ONLY" &&
-                trace.modelProjection ==
-                "NONE" &&
-                trace.trainingProjection ==
-                "NONE",
-        ) {
-            "fresh human reasoning does not match the sealed runtime observation"
-        }
-
-        return VexLifeProdServiceContract.HumanReasoningProjection(
-            state = "PRESENT_EPHEMERAL",
-            text = reasoning,
-            contentSha256 =
-                trace.contentSha256,
-            characterCount =
-                trace.characterCount,
-            persisted = false,
-        )
-    }
 
 
 }
