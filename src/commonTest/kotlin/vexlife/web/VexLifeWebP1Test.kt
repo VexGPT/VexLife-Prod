@@ -828,7 +828,7 @@ class VexLifeWebP1Test {
 
 
     @Test
-    fun ambiguousConversationNavigationReobservesProductAndRetriesTheExactControlOnce() {
+    fun conversationNavigationUsesProjectionConvergenceRelayAndRetriesTheExactControlOnce() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -836,17 +836,72 @@ class VexLifeWebP1Test {
 
         assertTrue(
             javascript.contains(
-                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false)",
-            ),
+                "const createProjectionConvergenceRelay =",
+            ) &&
+                javascript.contains(
+                    "const conversationNavigationConvergenceRelay =",
+                ) &&
+                javascript.contains(
+                    "relay.vexlife.web.conversation-navigation-projection",
+                ),
+            "Conversation Navigation currentness must be one explicit Relay-shaped relationship",
+        )
+        assertTrue(
+            javascript.contains(
+                "const observeConversationNavigation = async",
+            ) &&
+                javascript.contains(
+                    "conversationNavigationConvergenceRelay.observe(",
+                ) &&
+                javascript.contains(
+                    "'PRODUCT_GET'",
+                ),
+            "Product GET re-observation must enter the Navigation projection Convergence Relay",
+        )
+        assertTrue(
+            javascript.contains(
+                "conversationNavigationConvergenceRelay.acceptCurrent(",
+            ) &&
+                javascript.contains(
+                    "'NAVIGATION_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'TITLE_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'RETIREMENT_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'HISTORICAL_REACH_CONTROL_RESPONSE'",
+                ),
+            "authoritative Product responses that already carry Navigation truth must admit that truth through the same Relay",
         )
         assertTrue(
             javascript.contains(
                 "code === 'CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW'",
             ) &&
                 javascript.contains(
+                    "const navigationObservation =",
+                ) &&
+                javascript.contains(
+                    "await observeConversationNavigation(false)",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.state === 'UNAVAILABLE'",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.meaningChanged",
+                ),
+            "Navigation ambiguity must consume typed currentness/transition output instead of a naked boolean or swallowed observation failure",
+        )
+        assertFalse(
+            javascript.contains(
+                "let selectedConversationChanged = false;",
+            ) ||
+                javascript.contains(
                     "await loadConversationNavigation(false).catch(() => {})",
                 ),
-            "ambiguous Navigation must re-observe authoritative Product selection before browser presentation settles",
+            "old local currentness folklore must not remain beside the Convergence Relay",
         )
         assertTrue(
             javascript.contains(
@@ -865,24 +920,15 @@ class VexLifeWebP1Test {
         )
         assertTrue(
             javascript.contains(
-                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false)",
+                "reconciliationPriorStatus ?? companionStatusSnapshot()",
             ) &&
-                javascript.contains(
-                    "reconciliationPriorStatus ?? companionStatusSnapshot()",
-                ) &&
                 javascript.contains(
                     "priorCompanionStatus",
-                ),
-            "the bounded retry must carry the original pre-control companion status instead of snapshotting its own temporary Checking state",
-        )
-        assertTrue(
-            javascript.contains(
-                "!navigationCompleted &&",
-            ) &&
+                ) &&
                 javascript.contains(
-                    "!reconciliationNeeded",
+                    "reconciliationProjectionUnavailable = false",
                 ),
-            "the browser must not restore stale pre-control status while exact Product reconciliation is still in progress",
+            "the bounded retry must carry presentation currentness without making presentation the Product owner",
         )
         assertTrue(
             javascript.contains(
@@ -913,45 +959,12 @@ class VexLifeWebP1Test {
         )
         assertTrue(
             javascript.contains(
-                "let selectedConversationChanged = false;",
+                ".then((navigationObservation) =>",
             ) &&
                 javascript.contains(
-                    "selectedConversationChanged =",
-                ) &&
-                javascript.contains(
-                    "await loadConversationNavigation(false);",
-                ) &&
-                javascript.contains(
-                    "catch (navigationObservationError)",
-                ) &&
-                javascript.contains(
-                    "projectionUnavailable = true",
-                ) &&
-                javascript.contains(
-                    "if (selectedConversationChanged)",
+                    "navigationObservation.meaningChanged &&",
                 ),
-            "Navigation ambiguity must distinguish authoritative Product re-observation failure from an observed unchanged selection",
-        )
-        assertTrue(
-            javascript.contains(
-                "reconciliationProjectionUnavailable = false",
-            ) &&
-                javascript.contains(
-                    "!projectionUnavailable",
-                ) &&
-                javascript.contains(
-                    "projectionUnavailable",
-                ),
-            "projection unavailability observed during reconciliation must survive the bounded retry instead of restoring stale Ready presentation",
-        )
-        assertTrue(
-            javascript.contains(
-                "await loadConversationNavigation(false);",
-            ) &&
-                javascript.contains(
-                    "projectionUnavailable = false;",
-                ),
-            "a later successful authoritative Navigation observation must clear stale browser unavailability before any changed-selection refresh can reassert it",
+            "background polling must consume Relay output instead of reimplementing projection comparison",
         )
     }
 
