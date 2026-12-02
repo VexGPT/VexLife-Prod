@@ -57,9 +57,13 @@ class VexLifeConversationTurnServiceHostTest {
             attempt.ref,
             activeProjection.display.targetAttemptRef,
         )
+        val activeFollowUpReadiness =
+            assertNotNull(
+                activeProjection.followUpReadiness,
+            )
         assertEquals(
             VexLifeProdServiceContract.FollowUpReadinessPreparing,
-            activeProjection.followUpReadiness.state,
+            activeFollowUpReadiness.state,
         )
 
         assertFalse(
