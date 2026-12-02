@@ -33,45 +33,46 @@ architecture.
 
 ## Current checkpoint
 
-This work is stacked on the now-currentized PR #719 body.
+This work remains stacked on the accepted/currentized PR #719 body:
 
 ~~~text
-PR719
-head  90cd754adcc52f61b819316dada5ad89dad9fa25
-tree  e8409e2f7e07ceab4c26477f20a65645aa594f68
-
+parent PR719
+head 90cd754adcc52f61b819316dada5ad89dad9fa25
+tree e8409e2f7e07ceab4c26477f20a65645aa594f68
 SourceOwner A023 PASS
 fresh affected Assurance CLEAR_ON_EXACT_HEAD
-PR715 bidirectional residency correction propagated
-current-Conversation Delete restoration authored
-human presentation acceptance A003 formed / still human-gated
+human presentation acceptance remains parent-owned
 ~~~
 
-PR #736 has been ordinary-forward currentized onto that exact parent and has completed the first
-production relationship seam:
+PR736 has completed two proved/assured Conversation Turn seams and now carries the next structural
+candidate:
 
 ~~~text
-PR736
-base  90cd754adcc52f61b819316dada5ad89dad9fa25
-head  edb770198e585458b5894f9b673838d5f3dd6ff0
-tree  1dec13e6b24abd0ebd57b66dae59e2fd33234293
-paths 5
-
-Conversation Turn active-attempt / cancellation / first-local-start custody
--> extracted into VexLifeConversationTurnServiceHost
-
+Round 1
+Conversation active-attempt / cancellation / first-local-start custody
+-> VexLifeConversationTurnServiceHost
 SourceOwner A003 PASS
-candidate findings   0
-harness findings     0
-environment findings 0
-unknown findings     0
+runtime Assurance CLEAR
 
-fresh affected Assurance
--> pending on the exact source after this current-state documentation correction
+Round 2
+streaming execution session
+terminal Send response projection
+stream progress/outcome projection
+-> Conversation Turn source neighborhood
+SourceOwner A006 PASS
+fresh affected Assurance CLEAR_ON_EXACT_HEAD
+
+Current unproved structural batch
+-> VexLifeConversationServiceHost
+   parent construction/lifetime container for existing Conversation relationships
+-> VexLifeConversationNavigationServiceProjection
+   read-only Navigation + Title + Historical Reach wire composition
+-> VexLifeProdHttpBoundary
+   exact Host / browser provenance / JSON / bounded-byte / response carriage membrane
 ~~~
 
-The production refactor is therefore active. It proceeds only from exact proved/assured seams and
-must continue to preserve the current PR719 Product behavior.
+Current Product semantics remain held by their pre-existing Families/Stores/owners. The current batch
+must pass exact-head SourceOwner before any further service-control sharding.
 
 ## Architecture law
 
@@ -588,17 +589,18 @@ No:
 ## Next edge
 
 ~~~text
-fresh affected Assurance on exact PR736 head edb770198e585458b5894f9b673838d5f3dd6ff0
--> if CLEAR, widen Conversation Turn host to the existing Send / streaming realization boundary
--> keep Family / Execution / DirectCompanionTurn / Store / provider ownership unchanged
--> fresh SourceOwner proof for that bounded round
--> continue relationship-by-relationship decomposition
+fresh exact-head SourceOwner on current 10-path PR736 structural batch
+-> fresh affected Assurance
+-> if CLEAR:
+     use ConversationServiceHost + HttpBoundary to port
+     Navigation / Title / Retirement / Historical Reach HTTP adapters
+     out of VexLifeProdLocalService
+-> continue remaining Product relationship neighborhoods
 -> projection reconciliation + keyed snackbar legibility
 -> adversarial/lived proof
 ~~~
 
-PR719 human presentation acceptance remains its own parent lifecycle gate. It does not authorize
-PR736 READY/merge and it does not require this source-hardening lane to stop while source paths remain
-non-overlapping and currentness is re-grounded before dependent effects.
+Do not split controls before the shared HTTP membrane is proved. Do not turn the Conversation parent
+host into semantic State or a generic VexService hierarchy.
 
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
