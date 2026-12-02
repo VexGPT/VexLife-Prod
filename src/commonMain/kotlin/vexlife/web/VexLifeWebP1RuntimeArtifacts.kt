@@ -8940,6 +8940,40 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.jumpLatest.hidden = false;
               };
 
+              // A fast human scroll can move the viewport fully inside a virtual spacer, leaving no
+              // mounted message intersecting the viewport. Residency still has to move in the human's
+              // direction. The mounted edge overlaps the next 64-message shift, so it can preserve
+              // the same virtual reading position without becoming a new source/history identity.
+              const captureConversationDomShiftAnchor = (direction) => {
+                const visible = captureTimelineAnchor();
+                if (visible?.eventRef || !ui.timeline) return visible;
+                const items =
+                  Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'));
+                const item =
+                  direction === 'newer-loaded'
+                    ? items.at(-1)
+                    : items[0];
+                if (!item) return null;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const rect = item.getBoundingClientRect();
+                return {
+                  eventRef: String(item.dataset.eventRef ?? ''),
+                  sequence: Number(item.dataset.sequence),
+                  offsetTop: rect.top - timelineRect.top
+                };
+              };
+
+              const conversationViewportHasMountedMessage = () => {
+                if (!ui.timeline) return false;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                return Array.from(
+                  ui.timeline.querySelectorAll('.message[data-event-ref]')
+                ).some((item) => {
+                  const rect = item.getBoundingClientRect();
+                  return rect.bottom >= timelineRect.top && rect.top <= timelineRect.bottom;
+                });
+              };
+
               const conversationNativeSelectionActive = () => {
                 const selection = window.getSelection?.();
                 return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
@@ -9021,7 +9055,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 const messages = loadedCanonicalMessages();
                 const { start, end } = conversationDomIndexes(messages);
                 if (!messages.length) return false;
-                const anchor = captureTimelineAnchor();
+                const anchor = captureConversationDomShiftAnchor(direction);
                 if (!anchor?.eventRef) return false;
 
                 let nextStart = start;
@@ -9052,6 +9086,27 @@ object VexLifeWebP1RuntimeArtifacts {
                   restoreTimelineAnchor(anchor);
                 } finally {
                   state.conversationDomAdjusting = false;
+                }
+
+                // If one large trackpad/wheel movement still leaves the viewport wholly inside the
+                // remaining virtual spacer, continue one bounded residency shift per animation frame
+                // until mounted content intersects the human viewport (or the spacer is exhausted).
+                const remainingSpacer =
+                  ui.timeline?.querySelector(
+                    '.timeline-spacer[data-direction="' + direction + '"]'
+                  ) ?? null;
+                if (
+                  remainingSpacer &&
+                  !conversationViewportHasMountedMessage()
+                ) {
+                  window.requestAnimationFrame(() => {
+                    if (
+                      !state.conversationDomAdjusting &&
+                      !conversationDomInteractionPinned()
+                    ) {
+                      shiftConversationDom(direction);
+                    }
+                  });
                 }
                 return true;
               };

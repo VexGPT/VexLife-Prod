@@ -987,6 +987,48 @@ Static evidence available before the host leg:
 Those checks do **not** substitute for Gradle/JVM execution, real browser Selection/scroll/layout,
 heap/timing observation, SourceOwner proof or human acceptance.
 
+#### L5B — bidirectional mounted-residency correction from human acceptance
+
+Human acceptance on the propagated #719 stack found one concrete presentation failure that the prior
+automated L6 route did not exercise:
+
+~~~text
+deep upward revisit works
+-> reverse direction
+-> fast/natural downward scroll can place the viewport wholly inside newer-loaded spacer geometry
+-> no mounted message intersects the viewport
+-> prior shiftConversationDom() required a visible message anchor
+-> newer residency stops advancing
+-> blank timeline region remains until Jump Latest is pressed
+~~~
+
+This is a presentation-residency defect, not Conversation-source loss. The correction remains inside
+the existing VexWeb owner:
+
+- ordinary shifting first uses the exact visible message anchor when one exists;
+- if the viewport is wholly inside a virtual spacer, it uses the overlapping mounted edge message as
+  an off-screen anchor;
+- the 64-message shift retains half of the 128-message mounted neighborhood, so that edge identity
+  remains available across the shift;
+- if one large wheel/trackpad movement still leaves the viewport inside the remaining spacer, one
+  additional bounded shift is scheduled per animation frame until mounted content intersects the
+  viewport or the spacer is exhausted;
+- no source cursor, history store, page number, Memory rule or Conversation owner is added.
+
+Required lived relationship is now explicitly bidirectional:
+
+~~~text
+tail -> deep older history -> genesis
+-> reverse direction
+-> natural downward scrolling progressively remounts newer already-loaded source
+-> no persistent blank-only spacer state
+-> reach true tail without Jump Latest
+-> Jump Latest remains an optional shortcut only
+~~~
+
+The browser pressure probe must fail if mounted max sequence does not advance or no mounted message
+returns to the viewport while newer loaded source remains.
+
 ### L6 pressure questions still owed
 
 The next execution surface must measure the whole lived path, not only DOM count:
