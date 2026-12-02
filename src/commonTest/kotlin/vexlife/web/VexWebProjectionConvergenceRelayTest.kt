@@ -31,8 +31,10 @@ class VexWebProjectionConvergenceRelayTest {
                 "OBSERVED_INITIAL",
                 "OBSERVED_UNCHANGED",
                 "OBSERVED_CHANGED",
+                "INITIAL_OBSERVATION_UNAVAILABLE",
                 "BECAME_UNAVAILABLE",
                 "STILL_UNAVAILABLE",
+                "RECOVERED_INITIAL",
                 "RECOVERED_UNCHANGED",
                 "RECOVERED_CHANGED",
             )
@@ -73,6 +75,21 @@ class VexWebProjectionConvergenceRelayTest {
                     "changedDimensions: Object.freeze(changedDimensions)",
                 ),
             "named identity dimensions must be generic Relay metadata rather than consumer-local comparison folklore",
+        )
+        assertTrue(
+            javascript.contains(
+                "current.state === 'UNOBSERVED'",
+            ) &&
+                javascript.contains(
+                    "'INITIAL_OBSERVATION_UNAVAILABLE'",
+                ) &&
+                javascript.contains(
+                    "prior.observedIdentity == null",
+                ) &&
+                javascript.contains(
+                    "'RECOVERED_INITIAL'",
+                ),
+            "initial observation failure/recovery must not pretend a prior Product identity existed",
         )
         assertFalse(
             javascript.contains(
