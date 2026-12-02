@@ -338,50 +338,57 @@ Do not maintain parallel implementations.
 
 ~~~text
 Round 1 PASS + Assurance CLEAR
-  Turn active custody
+  Conversation Turn active custody
 
 Round 2 PASS + Assurance CLEAR
   streaming session lifetime
   terminal Send projection
   stream progress/outcome projection
 
-Current batch — SourceOwner pending
-  ConversationServiceHost
-    Turn host
-    Retirement execution
-    Title store
-    Historical Reach store
-    existing Navigation owner observation/realization
-
+Round 3 PASS + Assurance CLEAR
+  ConversationServiceHost parent construction/lifetime
   ConversationNavigationServiceProjection
-    Navigation + Title + Historical Reach read-only wire composition
-
   VexLifeProdHttpBoundary
-    exact loopback Host admission
-    same-origin browser effect admission
-    presentation source currentness
-    request method/content type
-    bounded request bytes
-    strict JSON codec
-    byte/JSON/error responses
+
+Round 4 authored / SourceOwner pending
+  VexLifeConversationServiceRoutes
+    GET Navigation
+    POST Navigation Control
+    POST Title Control
+    POST Retirement Control
+    POST Historical Reach Control
 ~~~
 
-The Product service currently remains the top-level route dispatcher and still contains the typed
-Conversation control adapters. Those controls move only after this batch proves, so child adapters
-can depend on the shared HTTP membrane without calling back into the God file.
+Round-4 adapter law:
+
+~~~text
+HTTP request
+-> stable service contract decode
+-> existing Family Control / Store / Execution realization
+-> re-observe existing Product truth
+-> stable service contract response
+
+adapter != semantic owner
+adapter != durable lifecycle owner
+adapter != browser truth
+~~~
+
+The Product service remains top-level process/route composition. The Conversation route adapter now
+owns only the local transport-to-relationship wiring for its bounded neighborhood.
 
 ## Later port rounds
 
-After the current parent-host + HTTP membrane batch proves and fresh affected Assurance clears:
+After Round-4 SourceOwner + fresh Assurance:
 
 ~~~text
-next:
-  Conversation Navigation / Title / Retirement / Historical Reach service adapters
+continue remaining relationship-local service adapters
+-> Context/Profile
+-> Local ASR / perception
+-> Local Sources / Workspace authorities
+-> diagnostics/settings/release/private/foundational/memory
+as each exact relationship earns a move
 
 then:
-  remaining semantic realization adapters by relationship depth
-
-later:
   projection reconciliation + keyed snackbar notices
   adversarial/lived proof
 ~~~
