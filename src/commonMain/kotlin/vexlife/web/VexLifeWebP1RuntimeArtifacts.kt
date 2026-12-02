@@ -683,6 +683,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversation: byRef(${jsString(VexLifeWebP1.Conversation.identity.ref)}),
                 settings: byRef(${jsString(VexLifeWebP1.Settings.identity.ref)}),
                 timeline: byRef(${jsString(VexLifeWebP1.ConversationTimeline.identity.ref)}),
+                conversationDayJump: byId('conversation-day-jump'),
                 jumpLatest: byRef(${jsString(VexLifeWebP1.ConversationJumpLatest.identity.ref)}),
                 responseProgress: byRef(${jsString(VexLifeWebP1.ResponseProgress.identity.ref)}),
                 responseProgressTitle: byId('response-progress-title'),
@@ -810,6 +811,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 // presentation reload does not strand the durable RETIRED_BY_PERSON + prepared Plan.
                 conversationRetirementPending: null,
                 conversationRetirementRequestInFlight: false,
+                // Browser-session menu residency only. Navigation remains Product-owned; this key
+                // merely prevents a harmless poll from replacing an open Archives action menu.
+                archivesOpenActionKey: null,
                 freshConversationAddressKey: null,
                 conversationTurn: null,
                 attachmentDraft: null,
@@ -3965,6 +3969,11 @@ object VexLifeWebP1RuntimeArtifacts {
                 item.className = 'message ' + (human ? 'message-you' : 'message-vex');
                 item.dataset.eventRef = String(message.eventRef ?? '');
                 item.dataset.sequence = String(Number(message.sequence) || 0);
+                const formedAt = String(message.formedAt ?? '');
+                if (!Number.isNaN(Date.parse(formedAt))) {
+                  item.dataset.formedAt = formedAt;
+                  item.dataset.day = archiveDayKey(new Date(formedAt));
+                }
 
                 const index = document.createElement('p');
                 index.className = 'message-index';
@@ -4378,6 +4387,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 measureConversationDomHeights();
                 if (restoreViewport) applyTimelineViewport();
                 markReading();
+                updateConversationDayJump();
               };
 
               const updateLiveTurn = () => {
@@ -4602,21 +4612,146 @@ object VexLifeWebP1RuntimeArtifacts {
                 return title || conversationTimeLabel(entry);
               };
 
+              const conversationNavigationRenderIdentity = (navigation) =>
+                [
+                  String(navigation?.state ?? ''),
+                  String(navigation?.selectedThreadRef ?? ''),
+                  String(navigation?.selectedChannelRef ?? ''),
+                  ...(navigation?.conversations ?? []).flatMap((entry) => [
+                    String(entry?.threadRef ?? ''),
+                    String(entry?.channelRef ?? ''),
+                    String(entry?.formedAt ?? ''),
+                    String(entry?.title ?? ''),
+                    String(entry?.historicalReachAllowed !== false)
+                  ])
+                ].join('|');
+
               const archiveDayKey = (date) =>
                 date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 
+              const conversationDayLabel = (formedAt) => {
+                const date = new Date(String(formedAt ?? ''));
+                if (Number.isNaN(date.getTime())) return '';
+                return date.toLocaleDateString(
+                  document.documentElement.lang || undefined,
+                  { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }
+                );
+              };
+
+              const updateConversationDayJump = () => {
+                if (
+                  !ui.conversationDayJump ||
+                  !ui.timeline ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  if (ui.conversationDayJump) ui.conversationDayJump.hidden = true;
+                  return;
+                }
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const visible = Array.from(
+                  ui.timeline.querySelectorAll('.message[data-day][data-formed-at]')
+                ).find((item) => item.getBoundingClientRect().bottom >= timelineRect.top);
+                const day = String(visible?.dataset.day ?? '');
+                const formedAt = String(visible?.dataset.formedAt ?? '');
+                if (!day || !formedAt) {
+                  ui.conversationDayJump.hidden = true;
+                  ui.conversationDayJump.textContent = '';
+                  ui.conversationDayJump.dataset.day = '';
+                  return;
+                }
+                const label = conversationDayLabel(formedAt);
+                ui.conversationDayJump.hidden = !label;
+                ui.conversationDayJump.textContent = label;
+                ui.conversationDayJump.dataset.day = day;
+                ui.conversationDayJump.title = label;
+                ui.conversationDayJump.setAttribute('aria-label', label);
+              };
+
+              const jumpConversationToDayStart = async (dayKey) => {
+                if (
+                  !dayKey ||
+                  !ui.timeline ||
+                  !ui.conversationDayJump ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return;
+
+                ui.conversationDayJump.setAttribute('aria-busy', 'true');
+                ui.conversationDayJump.disabled = true;
+                try {
+                  let sourceLoads = 0;
+                  while (
+                    state.conversationWindowHasOlder &&
+                    sourceLoads < 512
+                  ) {
+                    const loaded = loadedCanonicalMessages();
+                    const oldest = loaded[0] ?? null;
+                    if (
+                      !oldest ||
+                      Number.isNaN(Date.parse(oldest.formedAt)) ||
+                      archiveDayKey(new Date(oldest.formedAt)) !== dayKey
+                    ) {
+                      break;
+                    }
+                    const before = String(state.conversationWindowOldestReturned ?? '');
+                    await loadOlderConversation();
+                    sourceLoads += 1;
+                    if (String(state.conversationWindowOldestReturned ?? '') === before) break;
+                  }
+
+                  const messages = loadedCanonicalMessages();
+                  const targetIndex = messages.findIndex((message) =>
+                    !Number.isNaN(Date.parse(message.formedAt)) &&
+                    archiveDayKey(new Date(message.formedAt)) === dayKey
+                  );
+                  if (targetIndex < 0) return;
+
+                  const targetSequence = Number(messages[targetIndex].sequence);
+                  const start = Math.max(0, targetIndex - 4);
+                  const end = Math.min(
+                    messages.length - 1,
+                    start + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                  );
+                  state.timelineFollowTail = false;
+                  state.conversationDomAdjusting = true;
+                  try {
+                    setConversationDomRangeByIndexes(messages, start, end);
+                    renderTimeline({ restoreViewport: false });
+                  } finally {
+                    state.conversationDomAdjusting = false;
+                  }
+
+                  const target = Array.from(
+                    ui.timeline.querySelectorAll('.message[data-sequence]')
+                  ).find((item) => Number(item.dataset.sequence) === targetSequence);
+                  if (target) {
+                    const timelineRect = ui.timeline.getBoundingClientRect();
+                    const delta = target.getBoundingClientRect().top - timelineRect.top;
+                    ui.timeline.scrollTop += delta;
+                    state.timelineScrollTop = ui.timeline.scrollTop;
+                    ui.jumpLatest.hidden = false;
+                    updateConversationDayJump();
+                  }
+                } finally {
+                  ui.conversationDayJump.removeAttribute('aria-busy');
+                  ui.conversationDayJump.disabled = false;
+                }
+              };
+
               const renderArchives = () => {
-                if (!ui.archivesTimeline) return;
+                if (!ui.archivesThreads) return;
 
                 if (ui.archivesThreads) {
                   const navigation = state.conversationNavigation;
+                  const conversations = navigation?.conversations ?? [];
                   const selectedKey = conversationAddressKey(
                     navigation?.selectedThreadRef,
                     navigation?.selectedChannelRef
                   );
                   const pendingRetirement =
                     state.conversationRetirementPending &&
-                    (navigation?.conversations ?? []).some((entry) =>
+                    conversations.some((entry) =>
                       conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
                         conversationAddressKey(
                           state.conversationRetirementPending.threadRef,
@@ -4633,9 +4768,20 @@ object VexLifeWebP1RuntimeArtifacts {
                     state.privateInFlight ||
                     Boolean(state.vexLabsInFlight) ||
                     Boolean(pendingRetirement);
-                  const threadItems = (navigation?.conversations ?? []).map((entry) => {
+                  if (
+                    state.archivesOpenActionKey &&
+                    !conversations.some((entry) =>
+                      conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
+                        state.archivesOpenActionKey
+                    )
+                  ) {
+                    state.archivesOpenActionKey = null;
+                  }
+                  const threadItems = conversations.map((entry) => {
                     const item = document.createElement('li');
                     item.className = 'archives-thread';
+                    const entryKey =
+                      conversationAddressKey(entry.threadRef, entry.channelRef);
                     const current =
                       conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey;
                     const title = String(entry?.title ?? '').trim();
@@ -4684,6 +4830,20 @@ object VexLifeWebP1RuntimeArtifacts {
 
                     const actions = document.createElement('details');
                     actions.className = 'archives-thread-actions';
+                    actions.dataset.conversationKey = entryKey;
+                    actions.open = state.archivesOpenActionKey === entryKey;
+                    actions.addEventListener('toggle', () => {
+                      if (actions.open) {
+                        state.archivesOpenActionKey = entryKey;
+                        for (const other of ui.archivesThreads.querySelectorAll(
+                          '.archives-thread-actions[open]'
+                        )) {
+                          if (other !== actions) other.open = false;
+                        }
+                      } else if (state.archivesOpenActionKey === entryKey) {
+                        state.archivesOpenActionKey = null;
+                      }
+                    });
                     const summary = document.createElement('summary');
                     summary.className = 'archives-thread-actions-trigger';
                     summary.textContent = '⋯';
@@ -4853,117 +5013,14 @@ object VexLifeWebP1RuntimeArtifacts {
                   ui.archivesThreads.replaceChildren(...threadItems);
                 }
 
-                const messages = (state.conversation?.messages ?? []).filter((message) => !Number.isNaN(Date.parse(message.formedAt)));
-                if (!messages.length) {
-                  ui.archivesSummary.textContent = workspaceText('workspace.description.archives-empty');
-                  const empty = document.createElement('li');
-                  empty.className = 'archives-empty';
-                  empty.textContent = workspaceText('workspace.status.archives-empty');
-                  ui.archivesTimeline.replaceChildren(empty);
-                  return;
-                }
-                const days = new Map();
-                const place = (at, entry) => {
-                  const key = archiveDayKey(at);
-                  if (!days.has(key)) days.set(key, { date: at, messages: [] });
-                  days.get(key).messages.push(entry);
-                };
-                for (const message of messages) place(new Date(message.formedAt), message);
-                for (const interval of state.privateMode?.intervals ?? []) {
-                  if (!Number.isNaN(Date.parse(interval.startedAt))) {
-                    place(new Date(interval.startedAt), { privateInterval: interval, formedAt: interval.startedAt });
-                  }
-                }
-                for (const day of days.values()) day.messages.sort((a, b) => Date.parse(a.formedAt) - Date.parse(b.formedAt));
-                const first = new Date(messages[0].formedAt);
                 ui.archivesSummary.textContent =
-                  workspaceText('workspace.status.archives-summary')
-                    .replace(
-                      '{date}',
-                      first.toLocaleDateString(
-                        document.documentElement.lang || undefined,
-                        { year: 'numeric', month: 'long', day: 'numeric' }
-                      )
-                    )
-                    .replace('{messages}', String(messages.length))
-                    .replace('{days}', String(days.size));
-                const items = [...days.entries()].reverse().map(([key, day]) => {
-                  const item = document.createElement('li');
-                  item.className = 'archives-day';
-                  item.dataset.day = key;
-                  const heading = document.createElement('h3');
-                  heading.textContent = day.date.toLocaleDateString(
-                    document.documentElement.lang || undefined,
-                    { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
-                  );
-                  const count = document.createElement('span');
-                  const spoken = day.messages.filter((entry) => !entry.privateInterval).length;
-                  count.textContent = workspaceText('workspace.label.archives-day-count')
-                    .replace('{count}', String(spoken));
-                  heading.append(count);
-                  const entries = document.createElement('ol');
-                  entries.className = 'archives-entries';
-                  for (const message of day.messages) {
-                    const entry = document.createElement('li');
-                    if (message.privateInterval) {
-                      const interval = message.privateInterval;
-                      const from = new Date(interval.startedAt);
-                      const to = new Date(interval.endedAt);
-                      entry.className = 'archives-entry archives-private';
-                      const time = document.createElement('time');
-                      time.dateTime = String(interval.startedAt);
-                      time.textContent = from.toLocaleTimeString(
-                        document.documentElement.lang || undefined,
-                        { hour: 'numeric', minute: '2-digit' }
-                      );
-                      const who = document.createElement('span');
-                      who.className = 'who';
-                      who.textContent = workspaceText('workspace.label.archives-private');
-                      const text = document.createElement('p');
-                      const until =
-                        to.toLocaleTimeString(
-                          document.documentElement.lang || undefined,
-                          { hour: 'numeric', minute: '2-digit' }
-                        );
-                      const kept =
-                        (interval.keptNotes ?? [])
-                          .map((note) =>
-                            workspaceText('workspace.label.archives-kept-note')
-                              .replace('{note}', String(note))
-                          );
-                      text.textContent =
-                        workspaceText('workspace.description.archives-private-interval')
-                          .replace('{time}', until)
-                          .replace('{count}', String(interval.exchangeCount)) +
-                        (kept.length ? '\n' + kept.join('\n') : '');
-                      entry.append(time, who, text);
-                      entries.append(entry);
-                      continue;
-                    }
-                    entry.className = 'archives-entry';
-                    entry.dataset.eventRef = String(message.eventRef ?? '');
-                    const time = document.createElement('time');
-                    time.dateTime = String(message.formedAt);
-                    time.textContent = new Date(message.formedAt).toLocaleTimeString(
-                      document.documentElement.lang || undefined,
-                      { hour: 'numeric', minute: '2-digit' }
-                    );
-                    const who = document.createElement('span');
-                    who.className = 'who';
-                    who.textContent = workspaceText(
-                      message.role === 'human'
-                        ? 'workspace.label.archives-role-you'
-                        : 'workspace.label.archives-role-vex'
-                    );
-                    const text = document.createElement('p');
-                    text.textContent = String(message.content ?? '');
-                    entry.append(time, who, text);
-                    entries.append(entry);
-                  }
-                  item.append(heading, entries);
-                  return item;
-                });
-                ui.archivesTimeline.replaceChildren(...items);
+                  state.conversationNavigation
+                    ? workspaceText('workspace.description.archives-empty')
+                    : workspaceText('workspace.status.archives-checking');
+                if (ui.archivesTimeline) {
+                  ui.archivesTimeline.hidden = true;
+                  ui.archivesTimeline.replaceChildren();
+                }
               };
 
               const shortIdentity = (value) => {
@@ -8542,15 +8599,24 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const loadConversationNavigation = async (renderNow = true) => {
                 const priorSelected = selectedConversationAddressKey();
+                const priorIdentity =
+                  conversationNavigationRenderIdentity(state.conversationNavigation);
                 const response = await productFetch(service.conversationNavigationPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
                 state.conversationNavigation = await readJson(response);
                 const nextSelected = selectedConversationAddressKey();
+                const nextIdentity =
+                  conversationNavigationRenderIdentity(state.conversationNavigation);
                 if (renderNow) {
                   renderCompanionHead();
-                  if (state.app === apps.archives) renderArchives();
+                  if (
+                    state.app === apps.archives &&
+                    priorIdentity !== nextIdentity
+                  ) {
+                    renderArchives();
+                  }
                 }
                 return Boolean(priorSelected && nextSelected && priorSelected !== nextSelected);
               };
@@ -9105,7 +9171,6 @@ object VexLifeWebP1RuntimeArtifacts {
                     renderTimeline({ restoreViewport: anchor == null });
                     if (anchor) restoreTimelineAnchor(anchor);
                   }
-                  if (state.app === apps.archives) renderArchives();
                   if (state.app === apps.vexContext) renderVexContext();
                 }
               };
@@ -10595,6 +10660,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 state.timelineFollowTail =
                   !hasUnmountedNewer && isElementAtBottom(ui.timeline);
                 ui.jumpLatest.hidden = state.timelineFollowTail;
+                updateConversationDayJump();
                 if (state.conversationDomAdjusting || isPrivate() || isVexLabs()) return;
 
                 const threshold = Math.max(96, ui.timeline.clientHeight * 0.2);
@@ -10676,6 +10742,11 @@ object VexLifeWebP1RuntimeArtifacts {
                 mountConversationTail();
                 state.timelineFollowTail = true;
                 applyTimelineViewport();
+              });
+              ui.conversationDayJump?.addEventListener('click', () => {
+                void jumpConversationToDayStart(
+                  String(ui.conversationDayJump.dataset.day ?? '')
+                );
               });
 
               document.addEventListener('selectionchange', () => {

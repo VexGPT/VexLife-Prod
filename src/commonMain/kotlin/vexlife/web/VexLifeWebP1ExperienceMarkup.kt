@@ -132,7 +132,7 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
           <h3 id="archives-threads-heading" data-vex-text="workspace.label.companion-mode-conversation">workspace.label.companion-mode-conversation</h3>
           <ol class="archives-threads" data-vex-ref="${VexLifeWebP1.ArchivesThreads.identity.ref}" id="archives-threads" data-vex-aria-label="workspace.heading.archives" aria-label="workspace.heading.archives"></ol>
         </section>
-        <ol class="archives-timeline" data-vex-ref="${VexLifeWebP1.ArchivesTimeline.identity.ref}" id="archives-timeline" data-vex-aria-label="workspace.nav.archives-timeline" aria-label="workspace.nav.archives-timeline"></ol>
+        <ol class="archives-timeline" data-vex-ref="${VexLifeWebP1.ArchivesTimeline.identity.ref}" id="archives-timeline" data-vex-aria-label="workspace.nav.archives-timeline" aria-label="workspace.nav.archives-timeline" hidden></ol>
       </section>
       <section class="vex-context" data-vex-ref="${VexLifeWebP1.VexContext.identity.ref}" id="vex-context" aria-labelledby="vex-context-heading" hidden>
         <header class="vex-context-head">
@@ -368,6 +368,7 @@ ${VexLifeSourceTemplate.Members.joinToString("\n") { "        <button type=\"but
           </div>
           <button class="quiet-button" type="button" data-vex-ref="${VexLifeWebP1.PrivateNotePropose.identity.ref}" id="private-propose" data-vex-text="workspace.button.private-note-propose">workspace.button.private-note-propose</button>
         </section>
+        <button class="conversation-day-jump" type="button" id="conversation-day-jump" hidden aria-live="polite"></button>
         <ol class="timeline" data-vex-ref="${VexLifeWebP1.ConversationTimeline.identity.ref}" id="timeline" data-vex-aria-label="workspace.nav.conversation-timeline" aria-label="workspace.nav.conversation-timeline"></ol>
         <button class="outline-button jump-latest" type="button" data-vex-ref="${VexLifeWebP1.ConversationJumpLatest.identity.ref}" id="jump-latest" hidden data-vex-text="workspace.button.conversation-jump-latest">workspace.button.conversation-jump-latest</button>
 

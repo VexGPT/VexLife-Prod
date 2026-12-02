@@ -494,16 +494,7 @@ svg { display: block; }
 .archives-thread-actions-trigger:focus-visible,
 .archives-thread-action:focus-visible,
 .archives-thread-reach:focus-visible { outline: 2px solid var(--border-strong); outline-offset: 2px; }
-.archives-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; }
-.archives-day h3 { margin: 0 0 var(--space-2); font-size: var(--step-0); }
-.archives-day h3 span { margin-left: var(--space-2); color: var(--text-tertiary); font-weight: 500; font-size: var(--step--1); }
-.archives-entries { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; border-left: 2px solid var(--border-subtle); }
-.archives-entry { display: grid; grid-template-columns: 56px 40px minmax(0, 1fr); gap: var(--space-2); padding: 2px 0 2px var(--space-3); font-size: var(--step--1); }
-.archives-entry time { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
-.archives-entry .who { color: var(--text-secondary); font-weight: 600; }
-.archives-entry p { margin: 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-.archives-entry p[data-open="true"] { display: block; -webkit-line-clamp: unset; }
-.archives-empty { color: var(--text-tertiary); }
+.archives-timeline { display: none; }
 .address[data-app="archives"],
 .address[data-app="vex-context"] { opacity: 0.5; pointer-events: none; }
 
@@ -817,8 +808,21 @@ svg { display: block; }
   grid-column: 1; grid-row: 1;
   min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain;
   overflow-anchor: none; scrollbar-gutter: stable;
-  margin: 0; padding: 18px 10px var(--space-3) var(--space-4); list-style: none;
+  margin: 0; padding: 48px 10px var(--space-3) var(--space-4); list-style: none;
 }
+.conversation-day-jump {
+  grid-column: 1; grid-row: 1;
+  align-self: start; justify-self: center; z-index: 3;
+  min-height: 30px; margin-top: 8px; padding: 0 12px;
+  border: 1px solid var(--border-default); border-radius: var(--radius-full);
+  background: var(--bg-surface-raised); color: var(--text-secondary);
+  box-shadow: var(--shadow-1); font: 650 var(--step--2)/1 var(--font-sans);
+}
+.conversation-day-jump:hover:not(:disabled) {
+  background: var(--bg-overlay); color: var(--text-primary);
+}
+.conversation-day-jump[aria-busy="true"] { color: var(--status-caution); cursor: progress; }
+.conversation-day-jump[hidden] { display: none; }
 .jump-latest {
   grid-column: 1; grid-row: 1;
   align-self: end; justify-self: center; z-index: 2;
