@@ -1774,6 +1774,27 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
+                "const captureConversationDomShiftAnchor = (direction) =>",
+            ) &&
+                javascript.contains(
+                    "direction === 'newer-loaded'",
+                ) &&
+                javascript.contains(
+                    "? items.at(-1)",
+                ) &&
+                javascript.contains(
+                    "const conversationViewportHasMountedMessage = () =>",
+                ) &&
+                javascript.contains(
+                    "window.requestAnimationFrame(() =>",
+                ) &&
+                javascript.contains(
+                    "shiftConversationDom(direction);",
+                ),
+            "a viewport wholly inside either virtual spacer must keep advancing residency instead of stranding the human in blank presentation geometry",
+        )
+        assertTrue(
+            javascript.contains(
                 "state.timelineFollowTail =",
             ) &&
                 javascript.contains(
