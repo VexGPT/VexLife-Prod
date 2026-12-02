@@ -334,17 +334,56 @@ stop dependent edit
 
 Do not maintain parallel implementations.
 
-## Later port rounds
-
-After Conversation Turn custody is SourceOwner-proved and fresh affected Assurance clears:
+## Current structural progress
 
 ~~~text
-Round 2: wider Send + streaming realization
-Round 3: Retirement sustained host
-Round 4: remaining semantic realization adapters by relationship depth
-Round 5: shared HTTP membrane
-Round 6: projection reconciliation + keyed snackbar notices
-Round 7: adversarial/lived proof
+Round 1 PASS + Assurance CLEAR
+  Turn active custody
+
+Round 2 PASS + Assurance CLEAR
+  streaming session lifetime
+  terminal Send projection
+  stream progress/outcome projection
+
+Current batch — SourceOwner pending
+  ConversationServiceHost
+    Turn host
+    Retirement execution
+    Title store
+    Historical Reach store
+    existing Navigation owner observation/realization
+
+  ConversationNavigationServiceProjection
+    Navigation + Title + Historical Reach read-only wire composition
+
+  VexLifeProdHttpBoundary
+    exact loopback Host admission
+    same-origin browser effect admission
+    presentation source currentness
+    request method/content type
+    bounded request bytes
+    strict JSON codec
+    byte/JSON/error responses
+~~~
+
+The Product service currently remains the top-level route dispatcher and still contains the typed
+Conversation control adapters. Those controls move only after this batch proves, so child adapters
+can depend on the shared HTTP membrane without calling back into the God file.
+
+## Later port rounds
+
+After the current parent-host + HTTP membrane batch proves and fresh affected Assurance clears:
+
+~~~text
+next:
+  Conversation Navigation / Title / Retirement / Historical Reach service adapters
+
+then:
+  remaining semantic realization adapters by relationship depth
+
+later:
+  projection reconciliation + keyed snackbar notices
+  adversarial/lived proof
 ~~~
 
 Do not choose rounds by line count. Choose them by complete relationships with independently provable
