@@ -78,6 +78,22 @@ internal class VexLifeConversationServiceHost(
             productHome,
         )
 
+    fun address(
+        threadRef: String,
+    ): DirectConversationAddressDirectory.Binding? =
+        DirectConversationAddressDirectory.resolve(
+            productHome = productHome,
+            threadRef = threadRef,
+        )
+
+    fun retirementFrontier(
+        threadRef: String,
+    ): vexlife.conversation.VexLifeConversationRetirementFrontier.Marker? =
+        vexlife.conversation.VexLifeConversationRetirementFrontier.readCurrent(
+            productHome = productHome,
+            threadRef = threadRef,
+        )
+
     fun selectedAddressOrNull():
         VexLifeConversationSelection.Address? =
         when (
