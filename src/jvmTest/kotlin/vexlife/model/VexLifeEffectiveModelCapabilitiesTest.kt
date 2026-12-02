@@ -68,7 +68,7 @@ class VexLifeEffectiveModelCapabilitiesTest {
     }
 
     @Test
-    fun importedQwenReachStaysHeldWithoutPerModelReachQualification() {
+    fun importedQwenReachIsAvailableWithoutPerModelReachQualification() {
         val profile =
             HereticCompanionRepresentation.Profiles.importedQwen(
                 profileRef = "companion-profile.vexlife-prod.imported.test.qwen3.v1",
@@ -92,13 +92,13 @@ class VexLifeEffectiveModelCapabilitiesTest {
             capabilities.providerNativeTools,
         )
         assertEquals(
-            VexLifeEffectiveModelCapabilities.Standing.HELD,
+            VexLifeEffectiveModelCapabilities.Standing.AVAILABLE,
             capabilities.vexReach,
         )
     }
 
     @Test
-    fun exactRuntimeNativeToolQualificationPromotesRecognizedImportToAvailable() {
+    fun exactRuntimeNativeToolQualificationPromotesCarriageWithoutGrantingReach() {
         val profile =
             HereticCompanionRepresentation.Profiles.importedQwen(
                 profileRef =
@@ -120,17 +120,17 @@ class VexLifeEffectiveModelCapabilitiesTest {
             capabilities.providerNativeTools,
         )
         assertEquals(
-            VexLifeEffectiveModelCapabilities.Standing.HELD,
+            VexLifeEffectiveModelCapabilities.Standing.AVAILABLE,
             capabilities.vexReach,
+            "native-tool qualification changes carriage; VexLife Reach was already available",
         )
     }
 
     @Test
-    fun exactRuntimeVexReachQualificationPromotesHeld4BReachWithoutNativeTools() {
+    fun qwen4BReachIsAvailableWithoutPerModelReachQualificationOrNativeTools() {
         val capabilities =
             project(
                 profile = HereticCompanionRepresentation.Profiles.Qwen4B,
-                vexReachQualified = true,
                 model = HereticModelCatalog.Models.Qwen4B,
             )
 
@@ -141,7 +141,7 @@ class VexLifeEffectiveModelCapabilitiesTest {
         assertEquals(
             VexLifeEffectiveModelCapabilities.Standing.NOT_APPLICABLE,
             capabilities.providerNativeTools,
-            "4B Vex Reach qualification must not re-enable the superseded native-tool path",
+            "4B baseline VexLife Reach must not re-enable the superseded native-tool path",
         )
     }
 
@@ -210,7 +210,7 @@ class VexLifeEffectiveModelCapabilitiesTest {
             noNativeTools?.status?.key,
         )
 
-        val heldReach =
+        val baselineReach =
             project(
                 profile = HereticCompanionRepresentation.Profiles.Qwen4B,
                 model = HereticModelCatalog.Models.Qwen4B,
@@ -222,12 +222,12 @@ class VexLifeEffectiveModelCapabilitiesTest {
                     "workspace.label.model-capability-vex-reach"
                 ]
         assertEquals(
-            VexLifeEffectiveModelCapabilities.Standing.HELD,
-            heldReach?.standing,
+            VexLifeEffectiveModelCapabilities.Standing.AVAILABLE,
+            baselineReach?.standing,
         )
         assertEquals(
-            "workspace.status.model-capability-held",
-            heldReach?.status?.key,
+            "workspace.status.model-capability-available",
+            baselineReach?.status?.key,
         )
     }
 
