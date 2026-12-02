@@ -654,8 +654,11 @@ It deliberately does **not** own:
 Current transition vocabulary:
 
 ~~~text
-UNOBSERVED
+UNOBSERVED + successful first observation
 -> OBSERVED_INITIAL
+
+UNOBSERVED + failed first observation
+-> INITIAL_OBSERVATION_UNAVAILABLE
 
 CURRENT + same identity
 -> OBSERVED_UNCHANGED
@@ -663,11 +666,14 @@ CURRENT + same identity
 CURRENT + different identity
 -> OBSERVED_CHANGED
 
-CURRENT/UNOBSERVED + observation failure
+CURRENT + observation failure
 -> BECAME_UNAVAILABLE
 
 UNAVAILABLE + observation failure
 -> STILL_UNAVAILABLE
+
+UNAVAILABLE with no prior observed identity + first successful observation
+-> RECOVERED_INITIAL
 
 UNAVAILABLE + same recovered identity
 -> RECOVERED_UNCHANGED
