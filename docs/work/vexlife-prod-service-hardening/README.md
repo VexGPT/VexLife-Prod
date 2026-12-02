@@ -926,4 +926,43 @@ The top-level Product host keeps the exact same PersonSettingsStore because:
 Those consumers do not become Language owners, and the Language adapter does not absorb string
 rendering or Local ASR spoken-language semantics.
 
+
+
+## Round 12 — Release Alerts service braid — AUTHORED / PROOF NEXT
+
+Round 11 Language / Person Settings is SourceOwner A020 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is published release communication:
+
+~~~text
+VexLifeReleaseInboxFamily
+= View / Dismiss acknowledgement meaning
+
+VexLifeReleaseAcknowledgementStore
+= durable Home acknowledgement
+
+VexLifeReleaseUpdates
+= current published-release observation + installed identity + acknowledgement composition
+
+VexLifeReleaseAlertsServiceRoutes
+= local HTTP projection/control adapter
+~~~
+
+Permanent:
+
+~~~text
+RELEASE AVAILABILITY != ACKNOWLEDGEMENT
+ACKNOWLEDGEMENT != INSTALLATION
+RELEASE ALERTS != RELEASE-ALERT STRINGS
+HTTP ROUTE != RELEASE SEMANTIC OWNER
+~~~
+
+The existing releaseAlertsProjection / releaseAlertsControl injection seam remains intact so
+Product tests can prove the HTTP boundary without real GitHub release traffic. The separate
+ReleaseAlertsStrings route remains in the Product service and continues to consume the localization
+catalog independently.
+
+No release provider, Product release/install, localization, READY, approval or merge authority is
+moved into the adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

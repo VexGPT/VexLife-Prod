@@ -644,4 +644,48 @@ The same `personSettings` Store remains in the Product host because Local ASR, P
 prompt context and keyed-string presentation consume it. String-scope rendering remains outside the
 Language adapter; catalog completeness is used only to admit screen-language choices.
 
+
+
+### Round 12 — Release Alerts service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeReleaseAlertsServiceRoutes
+  GET Release Alerts projection
+  POST View / Dismiss Control
+~~~
+
+Preserved relationship split:
+
+~~~text
+VexLifePublishedReleaseObservation / Availability
+= outside published-release truth + installed/current applicability
+
+VexLifeReleaseInboxFamily
+= acknowledgement meaning for already-applicable release communication
+
+VexLifeReleaseAcknowledgementStore
+= durable local acknowledgement
+
+VexLifeReleaseUpdates
+= service-lifetime observation/re-observation + Family/Store composition
+
+VexLifeReleaseAlertsServiceRoutes
+= HTTP -> existing projection/control -> stable service response
+
+release-alert strings
+= separate presentation/catalog consumer
+~~~
+
+The Product service still constructs the same release runtime and keeps the same injected
+projection/control seam used by tests. No release provider, acknowledgement, installation,
+localization, or lifecycle owner moved.
+
+Current locality:
+
+~~~text
+historical 9423 lines / 61 handle methods
+after R11  5488 lines / 21 handle methods
+after R12  5434 lines / 20 handle methods
+~~~
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

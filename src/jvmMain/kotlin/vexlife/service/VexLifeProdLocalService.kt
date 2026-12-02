@@ -197,6 +197,12 @@ class VexLifeProdLocalService private constructor(
             httpBoundary = httpBoundary,
             personSettings = personSettings,
         )
+    private val releaseAlertsServiceRoutes =
+        VexLifeReleaseAlertsServiceRoutes(
+            httpBoundary = httpBoundary,
+            releaseAlertsProjection = releaseAlertsProjection,
+            releaseAlertsControl = releaseAlertsControl,
+        )
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
 
 
@@ -2670,23 +2676,13 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.MemoryPath -> handleMemory(exchange)
 
-                VexLifeProdServiceContract.ReleaseAlertsPath -> {
-                    httpBoundary.requireMethod(exchange, "GET")
-                    httpBoundary.respondJson(
-                        exchange = exchange,
-                        status = 200,
-                        value =
-                            VexLifeProdServiceContract.ReleaseAlertsProjection(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.ReleaseAlertsProjectionSchema,
-                                display = releaseAlertsProjection(),
-                                effectsPerformed = false,
-                            ),
+                VexLifeProdServiceContract.ReleaseAlertsPath ->
+                    releaseAlertsServiceRoutes.handleReleaseAlerts(
+                        exchange,
                     )
-                }
 
                 VexLifeProdServiceContract.ReleaseAlertsControlPath ->
-                    handleReleaseAlertsControl(
+                    releaseAlertsServiceRoutes.handleReleaseAlertsControl(
                         exchange,
                     )
 
@@ -3109,56 +3105,6 @@ class VexLifeProdLocalService private constructor(
         )
         exchange.responseBody.write(
             bytes,
-        )
-    }
-
-    private fun handleReleaseAlertsControl(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.ReleaseAlertsControlRequest>(exchange)
-        val result =
-            releaseAlertsControl(
-                request.controlRef,
-                request.release,
-            )
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.ReleaseAlertsControlResult(
-                    schemaVersion =
-                        VexLifeProdServiceContract.ReleaseAlertsControlResultSchema,
-                    controlRef = request.controlRef,
-                    outcome =
-                        when (
-                            result.outcome
-                        ) {
-                            VexLifeReleaseUpdates.ControlOutcome.Realized ->
-                                VexLifeProdServiceContract.ReleaseAlertsControlRealized
-
-                            VexLifeReleaseUpdates.ControlOutcome.NotLawfulNow ->
-                                VexLifeProdServiceContract.ReleaseAlertsControlNotLawfulNow
-                        },
-                    releaseAlerts =
-                        VexLifeProdServiceContract.ReleaseAlertsProjection(
-                            schemaVersion =
-                                VexLifeProdServiceContract.ReleaseAlertsProjectionSchema,
-                            display = result.display,
-                            effectsPerformed = false,
-                        ),
-                    pageToOpenOrNull =
-                        result.pageToOpenOrNull
-                            ?.value,
-                ),
         )
     }
 
