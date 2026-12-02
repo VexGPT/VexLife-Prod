@@ -2530,27 +2530,27 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationNavigationPath ->
-                    handleConversationNavigation(
+                    conversationServiceRoutes.handleNavigation(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationNavigationControlPath ->
-                    handleConversationNavigationControl(
+                    conversationServiceRoutes.handleNavigationControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationTitleControlPath ->
-                    handleConversationTitleControl(
+                    conversationServiceRoutes.handleTitleControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationRetirementControlPath ->
-                    handleConversationRetirementControl(
+                    conversationServiceRoutes.handleRetirementControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.ConversationHistoricalReachControlPath ->
-                    handleConversationHistoricalReachControl(
+                    conversationServiceRoutes.handleHistoricalReachControl(
                         exchange,
                     )
 
