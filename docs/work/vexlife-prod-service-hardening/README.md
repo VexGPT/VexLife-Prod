@@ -33,24 +33,11 @@ architecture.
 
 ## Current checkpoint
 
-This work remains stacked on the accepted/currentized PR #719 body:
-
-~~~text
-parent PR719
-head 90cd754adcc52f61b819316dada5ad89dad9fa25
-tree e8409e2f7e07ceab4c26477f20a65645aa594f68
-SourceOwner A023 PASS
-fresh affected Assurance CLEAR_ON_EXACT_HEAD
-human presentation acceptance remains parent-owned
-~~~
-
-PR736 has completed two proved/assured Conversation Turn seams and now carries the next structural
-candidate:
+PR736 has now crossed four structural thresholds while preserving existing Product ownership:
 
 ~~~text
 Round 1
-Conversation active-attempt / cancellation / first-local-start custody
--> VexLifeConversationTurnServiceHost
+Conversation Turn active-attempt / cancellation / first-local-start custody
 SourceOwner A003 PASS
 runtime Assurance CLEAR
 
@@ -58,21 +45,41 @@ Round 2
 streaming execution session
 terminal Send response projection
 stream progress/outcome projection
--> Conversation Turn source neighborhood
 SourceOwner A006 PASS
-fresh affected Assurance CLEAR_ON_EXACT_HEAD
+fresh affected Assurance CLEAR
 
-Current unproved structural batch
--> VexLifeConversationServiceHost
-   parent construction/lifetime container for existing Conversation relationships
--> VexLifeConversationNavigationServiceProjection
-   read-only Navigation + Title + Historical Reach wire composition
--> VexLifeProdHttpBoundary
-   exact Host / browser provenance / JSON / bounded-byte / response carriage membrane
+Round 3
+ConversationServiceHost parent construction/lifetime container
+ConversationNavigationServiceProjection read-only composition
+VexLifeProdHttpBoundary exact local transport membrane
+SourceOwner A009 PASS
+fresh affected Assurance CLEAR
+
+Round 4 — current authored candidate
+Conversation Navigation / Title / Retirement / Historical Reach HTTP-to-relationship adapters
+-> VexLifeConversationServiceRoutes
 ~~~
 
-Current Product semantics remain held by their pre-existing Families/Stores/owners. The current batch
-must pass exact-head SourceOwner before any further service-control sharding.
+Parent PR719 was ordinary-forward currentized into this lane at:
+
+~~~text
+parent head b510f60c1af35781b7afa2382feb4ac8cee88bb0
+currentization merge 3d2c3e982c575d981b84f99fc364e00df230ca4e
+~~~
+
+That parent delta is VexWeb/UX-only and does not overlap the service-hardening paths.
+
+Current service locality:
+
+~~~text
+historical baseline VexLifeProdLocalService.kt 9423 lines
+after Turn / parent-host / HTTP / Conversation-route extraction 8178 lines
+~~~
+
+Line count is evidence of locality movement, not an acceptance target. Product semantics remain with
+the pre-existing Families, Stores, runtime/provider relationships and durable owners.
+
+The current Round-4 candidate is not yet SourceOwner-proved. That exact proof is the next gate.
 
 ## Architecture law
 
@@ -589,18 +596,16 @@ No:
 ## Next edge
 
 ~~~text
-fresh exact-head SourceOwner on current 10-path PR736 structural batch
+fresh exact-head SourceOwner on Round-4 Conversation service routes
 -> fresh affected Assurance
 -> if CLEAR:
-     use ConversationServiceHost + HttpBoundary to port
-     Navigation / Title / Retirement / Historical Reach HTTP adapters
-     out of VexLifeProdLocalService
--> continue remaining Product relationship neighborhoods
--> projection reconciliation + keyed snackbar legibility
+     continue remaining Product relationship neighborhoods
+     while keeping ConversationServiceHost / HttpBoundary stable
+-> then projection reconciliation + keyed snackbar legibility
 -> adversarial/lived proof
 ~~~
 
-Do not split controls before the shared HTTP membrane is proved. Do not turn the Conversation parent
-host into semantic State or a generic VexService hierarchy.
+Do not turn VexLifeConversationServiceRoutes into a semantic owner. It is only the transport adapter
+from the stable local service contract into already-owned Conversation Controls/realizations.
 
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
