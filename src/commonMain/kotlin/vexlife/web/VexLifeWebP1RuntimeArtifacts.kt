@@ -8804,6 +8804,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 );
                 if (state.app === apps.archives) renderArchives();
                 let completed = false;
+                let reconciliationNeeded = false;
                 try {
                   const response = await effectFetch(
                     service.conversationTitleControlPath,
@@ -8852,7 +8853,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
-              const applyConversationRetirementControl = async (address, retirementRef) => {
+              const applyConversationRetirementControl = async (address, retirementRef, reconciliationAttempt = 0) => {
                 if (
                   state.conversationRetirementRequestInFlight ||
                   state.conversationNavigationInFlight ||
@@ -8915,6 +8916,10 @@ object VexLifeWebP1RuntimeArtifacts {
                     result.state ===
                       ${jsString(VexLifeProdServiceContract.ConversationRetirementStateInProgress)}
                   ) {
+                    // Product explicitly says the exact retirement is still running. Keep the
+                    // browser pending projection and make one bounded same-identity reconciliation
+                    // after this request settles; do not turn 202 into a Product failure.
+                    reconciliationNeeded = true;
                     notify(workspaceText('workspace.status.conversation-deleting'));
                   } else {
                     throw new Error(workspaceText('workspace.status.conversation-delete-failed'));
@@ -8926,9 +8931,21 @@ object VexLifeWebP1RuntimeArtifacts {
                     code === 'CONVERSATION_RETIREMENT_ADDRESS_MISMATCH' ||
                     code === 'DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT' ||
                     code === 'SELECTED_CONVERSATION_REQUIRES_REPLACEMENT';
-                  if (incompatible) state.conversationRetirementPending = null;
+                  const outcomeUnresolved =
+                    !code ||
+                    code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW' ||
+                    code === 'CONVERSATION_RETIREMENT_CANCELLED';
+                  if (incompatible) {
+                    state.conversationRetirementPending = null;
+                  } else if (outcomeUnresolved) {
+                    // A lost response, an execution lease still held by the first request, or a
+                    // recovery-safe cancellation does not prove Delete failed. The Product owns a
+                    // durable frontier keyed by this same retirementRef, so preserve the pending
+                    // projection and re-drive that exact identity once.
+                    reconciliationNeeded = true;
+                  }
                   notify(
-                    code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW'
+                    outcomeUnresolved
                       ? workspaceText('workspace.status.conversation-deleting')
                       : workspaceText('workspace.status.conversation-delete-failed')
                   );
@@ -8953,6 +8970,36 @@ object VexLifeWebP1RuntimeArtifacts {
                   }
                   renderConversationNavigation();
                   if (state.app === apps.archives) renderArchives();
+
+                  // One bounded automatic reconciliation is enough to cover an ambiguous transport
+                  // leg without creating a browser polling owner. If Product still reports the
+                  // operation unresolved, the exact pending retirementRef stays visible and the
+                  // person may re-drive that same durable operation later.
+                  const currentPending = state.conversationRetirementPending;
+                  if (
+                    reconciliationNeeded &&
+                    reconciliationAttempt === 0 &&
+                    currentPending &&
+                    currentPending.retirementRef === pending.retirementRef &&
+                    currentPending.threadRef === pending.threadRef &&
+                    currentPending.channelRef === pending.channelRef
+                  ) {
+                    window.setTimeout(() => {
+                      const current = state.conversationRetirementPending;
+                      if (
+                        !current ||
+                        state.conversationRetirementRequestInFlight ||
+                        current.retirementRef !== pending.retirementRef ||
+                        current.threadRef !== pending.threadRef ||
+                        current.channelRef !== pending.channelRef
+                      ) return;
+                      void applyConversationRetirementControl(
+                        current,
+                        current.retirementRef,
+                        1
+                      );
+                    }, 1000);
+                  }
                 }
               };
 

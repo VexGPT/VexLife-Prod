@@ -748,6 +748,63 @@ class VexLifeWebP1Test {
         )
     }
 
+    @Test
+    fun ambiguousConversationRetirementReconcilesTheSameProductIdentityBeforeFailure() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        val unresolvedClassification =
+            javascript.indexOf(
+                "const outcomeUnresolved =",
+            )
+        val failureNotice =
+            javascript.indexOf(
+                "workspace.status.conversation-delete-failed",
+                unresolvedClassification,
+            )
+
+        assertTrue(
+            javascript.contains(
+                "applyConversationRetirementControl = async (address, retirementRef, reconciliationAttempt = 0)",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW'",
+            ) &&
+                javascript.contains(
+                    "code === 'CONVERSATION_RETIREMENT_CANCELLED'",
+                ),
+            "recovery-safe Product outcomes stay unresolved instead of becoming browser-authored failure",
+        )
+        assertTrue(
+            javascript.contains(
+                "current.retirementRef !== pending.retirementRef",
+            ) &&
+                javascript.contains(
+                    "void applyConversationRetirementControl(",
+                ) &&
+                javascript.contains(
+                    "current.retirementRef,",
+                ) &&
+                javascript.contains(
+                    "reconciliationAttempt === 0",
+                ),
+            "automatic reconciliation must preserve the exact Product retirement identity and remain bounded",
+        )
+        assertTrue(
+            unresolvedClassification >=
+                0,
+        )
+        assertTrue(
+            failureNotice >
+                unresolvedClassification,
+            "ambiguous/recovery-safe classification must occur before any Delete-failed presentation",
+        )
+    }
+
 }
 
 // [VXG RealForever]
