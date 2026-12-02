@@ -8804,7 +8804,6 @@ object VexLifeWebP1RuntimeArtifacts {
                 );
                 if (state.app === apps.archives) renderArchives();
                 let completed = false;
-                let reconciliationNeeded = false;
                 try {
                   const response = await effectFetch(
                     service.conversationTitleControlPath,
@@ -8885,6 +8884,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (state.app === apps.archives) renderArchives();
 
                 let completed = false;
+                let reconciliationNeeded = false;
                 try {
                   const response = await effectFetch(
                     service.conversationRetirementControlPath,
