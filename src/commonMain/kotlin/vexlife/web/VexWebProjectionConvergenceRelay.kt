@@ -11,7 +11,9 @@ package vexlife.web
  *
  * The Relay deliberately does not retain the Product projection itself. Product remains the source
  * of truth in the feature-owned browser state. The Relay retains only relationship metadata needed
- * to answer whether Product truth was observed, changed, became unavailable, or recovered.
+ * to answer whether Product truth was observed, changed, became unavailable, or recovered. Concrete
+ * consumers may also declare bounded named identity dimensions (for example a selected coordinate)
+ * so whole-projection meaning change is not confused with one consumer-relevant relationship change.
  *
  * It is not an event ledger and does not own effect retry policy. Feature code may use the emitted
  * relationship transition to decide whether a bounded Control retry or projection refresh is lawful.
@@ -21,18 +23,38 @@ internal object VexWebProjectionConvergenceRelay {
         """
         const createProjectionConvergenceRelay = (
           relayRef,
-          identityOfCurrentProjection
+          identityOfCurrentProjection,
+          dimensionsOfCurrentProjection = () => ({})
         ) => {
           if (!relayRef) throw new Error('projection convergence relayRef is required');
           if (typeof identityOfCurrentProjection !== 'function') {
             throw new Error('projection convergence identity function is required');
           }
+          if (typeof dimensionsOfCurrentProjection !== 'function') {
+            throw new Error('projection convergence dimensions function is required');
+          }
+
+          const normalizedDimensions = () => {
+            const dimensions =
+              dimensionsOfCurrentProjection() ?? {};
+            return Object.freeze(
+              Object.fromEntries(
+                Object.entries(dimensions)
+                  .map(([dimensionRef, identity]) => [
+                    String(dimensionRef),
+                    identity == null ? null : String(identity)
+                  ])
+              )
+            );
+          };
 
           let current = Object.freeze({
             relayRef: String(relayRef),
             state: 'UNOBSERVED',
             transition: 'INITIAL',
             observedIdentity: null,
+            observedDimensions: Object.freeze({}),
+            changedDimensions: Object.freeze([]),
             sourceRef: null
           });
 
@@ -61,6 +83,23 @@ internal object VexWebProjectionConvergenceRelay {
             }
 
             const prior = current;
+            const nextDimensions =
+              normalizedDimensions();
+            const changedDimensions =
+              prior.observedIdentity == null
+                ? []
+                : Array.from(
+                    new Set([
+                      ...Object.keys(prior.observedDimensions ?? {}),
+                      ...Object.keys(nextDimensions)
+                    ])
+                  )
+                    .filter(
+                      (dimensionRef) =>
+                        (prior.observedDimensions ?? {})[dimensionRef] !==
+                        nextDimensions[dimensionRef]
+                    )
+                    .sort();
             const changed =
               prior.observedIdentity != null &&
               prior.observedIdentity !== String(nextIdentity);
@@ -76,6 +115,8 @@ internal object VexWebProjectionConvergenceRelay {
               state: 'CURRENT',
               transition,
               observedIdentity: String(nextIdentity),
+              observedDimensions: nextDimensions,
+              changedDimensions: Object.freeze(changedDimensions),
               sourceRef: String(sourceRef ?? 'UNKNOWN')
             });
             return snapshot();
@@ -91,6 +132,8 @@ internal object VexWebProjectionConvergenceRelay {
               state: 'UNAVAILABLE',
               transition,
               observedIdentity: current.observedIdentity,
+              observedDimensions: current.observedDimensions,
+              changedDimensions: Object.freeze([]),
               sourceRef: String(sourceRef ?? 'UNKNOWN')
             });
             return snapshot(error);
