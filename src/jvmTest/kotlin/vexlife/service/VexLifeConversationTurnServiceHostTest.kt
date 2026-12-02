@@ -136,6 +136,50 @@ class VexLifeConversationTurnServiceHostTest {
     }
 
     @Test
+    fun streamingSessionBindsCancellationAndReleasesActiveCustody() {
+        val host =
+            host()
+        val attempt =
+            VexLifeConversationTurnFamily.Attempt(
+                "attempt.test.turn-host.session",
+            )
+        val session =
+            assertNotNull(
+                host.beginStreamingSession(
+                    attempt = attempt,
+                    localTurn = true,
+                ),
+            )
+
+        try {
+            assertEquals(
+                VexLifeConversationTurnFamily.StateActive,
+                host.state().stateRef,
+            )
+            assertTrue(
+                host.requestCancel(
+                    attempt,
+                ),
+            )
+            assertTrue(
+                session.cancellation.cancellationRequested,
+            )
+            session.clearCancellationInterruptForPresentation()
+            assertFalse(
+                Thread.currentThread().isInterrupted,
+            )
+        } finally {
+            Thread.interrupted()
+            session.close()
+        }
+
+        assertEquals(
+            VexLifeConversationTurnFamily.StateReady,
+            host.state().stateRef,
+        )
+    }
+
+    @Test
     fun firstLocalStartPresentationIsOneWayAndPartnerTurnDoesNotConsumeIt() {
         val preparation =
             VexLifePromptPreparation()

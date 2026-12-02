@@ -375,6 +375,12 @@ class VexLifeProdLocalService private constructor(
             followUpReadiness = ::followUpReadinessProjection,
         )
 
+    private val conversationTurnResponseProjection =
+        VexLifeConversationTurnResponseProjection(
+            promptContextProjection = ::promptContextProjection,
+            humanReasoningProjection = ::humanReasoningProjection,
+        )
+
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
         val composition =
             partnerInference
@@ -8054,48 +8060,8 @@ class VexLifeProdLocalService private constructor(
     private fun sendResponse(
         result: DirectCompanionTurn.Result,
     ): VexLifeProdServiceContract.SendResponse =
-        VexLifeProdServiceContract.SendResponse(
-            schemaVersion = VexLifeProdServiceContract.SendResponseSchema,
-            state = result.state,
-            recoveredCompletedTurn = result.recoveredCompletedTurn,
-            modelCallPerformed = result.modelCallPerformed,
-            actualHttpCallPerformedNow = result.actualHttpCallPerformedNow,
-            turnRef = result.turnRef,
-            requestMessageRef = result.requestMessageRef,
-            responseMessageRef = result.responseMessageRef,
-            requestEventRef = result.requestEventRef,
-            responseEventRef = result.responseEventRef,
-            content = result.content,
-            model = result.model,
-            currentConversationHeadSha256 = result.currentConversationHeadSha256,
-            contextPath = result.contextPath,
-            promptContext =
-                promptContextProjection(
-                    result.promptContextReceipt,
-                ),
-            humanReasoning =
-                humanReasoningProjection(
-                    result,
-                ),
-            providerRequests =
-                result.providerRequests.map {
-                    request ->
-                    VexLifeProdServiceContract.ProviderRequestProjection(
-                        stageIndex = request.stageIndex,
-                        requestBodySha256 = request.requestBodySha256,
-                        requestBody = request.requestBody,
-                        persisted = false,
-                    )
-                },
-            capabilityUses =
-                result.capabilityUses.map {
-                    VexLifeProdServiceContract.CapabilityUse(
-                        handle = it.handle,
-                        action = it.action,
-                        target = it.target,
-                        state = it.state.name,
-                    )
-                },
+        conversationTurnResponseProjection.project(
+            result,
         )
 
     private fun acceptsEventStream(
@@ -8139,12 +8105,9 @@ class VexLifeProdLocalService private constructor(
             "Conversation Send realization must preserve the Family attempt identity"
         }
 
-        val cancellation =
-            DirectCompanionCancellation()
-        val active =
-            conversationTurnHost.beginStreaming(
+        val streamingSession =
+            conversationTurnHost.beginStreamingSession(
                 attempt = begin.attempt,
-                cancellation = cancellation,
                 localTurn = localTurn,
             )
                 ?: run {
@@ -8160,15 +8123,13 @@ class VexLifeProdLocalService private constructor(
                     return
                 }
 
-        val executionBinding =
-            cancellation.bindCurrentThread()
+        val cancellation =
+            streamingSession.cancellation
         var draftCompleted =
             false
 
         fun retireActiveTurn() {
-            conversationTurnHost.retire(
-                active,
-            )
+            streamingSession.retire()
         }
 
         try {
@@ -8323,56 +8284,9 @@ class VexLifeProdLocalService private constructor(
                     DirectCompanionTurn.ProgressObserver {
                         progress ->
                         val event =
-                            when (
-                                progress.phase
-                            ) {
-                                DirectCompanionTurn.ProgressPhase.CheckingRuntime,
-                                DirectCompanionTurn.ProgressPhase.Reconnecting,
-                                DirectCompanionTurn.ProgressPhase.Generating,
-                                ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "PHASE",
-                                        phase = progress.phase.name,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Reasoning ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "REASONING_DELTA",
-                                        delta = progress.delta,
-                                        accumulatedCharacters = progress.accumulatedCharacters,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Responding ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "CONTENT_DELTA",
-                                        delta = progress.delta,
-                                        accumulatedCharacters = progress.accumulatedCharacters,
-                                    )
-
-                                DirectCompanionTurn.ProgressPhase.Reaching,
-                                DirectCompanionTurn.ProgressPhase.Reached,
-                                ->
-                                    VexLifeProdServiceContract.SendStreamEvent(
-                                        type = "REACH",
-                                        reach =
-                                            progress.reach?.let {
-                                                VexLifeProdServiceContract.CapabilityUse(
-                                                    handle = it.handle,
-                                                    action = it.action,
-                                                    target = it.target,
-                                                    state =
-                                                        if (
-                                                            progress.phase ==
-                                                                DirectCompanionTurn.ProgressPhase.Reached
-                                                        ) {
-                                                            it.state.name
-                                                        } else {
-                                                            null
-                                                        },
-                                                )
-                                            },
-                                    )
-                            }
+                            VexLifeConversationTurnStreamProjection.progress(
+                                progress,
+                            )
                         offerProgress(
                             event,
                         )
@@ -8391,12 +8305,10 @@ class VexLifeProdLocalService private constructor(
                 true
             retireActiveTurn()
             offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "COMPLETED",
-                    response =
-                        sendResponse(
-                            result,
-                        ),
+                VexLifeConversationTurnStreamProjection.completed(
+                    sendResponse(
+                        result,
+                    ),
                 ),
             )
         } catch (
@@ -8404,16 +8316,8 @@ class VexLifeProdLocalService private constructor(
         ) {
             retireActiveTurn()
             offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "FAILED",
-                    error =
-                        VexLifeProdServiceContract.ErrorResponse(
-                            schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                            code = error.failureCode,
-                            message = "direct Companion turn failed",
-                            retrySameSendAttemptAllowed = error.retrySameSendAttemptAllowed,
-                            exactNextSafeRoute = error.exactNextSafeRoute,
-                        ),
+                VexLifeConversationTurnStreamProjection.failed(
+                    error,
                 ),
             )
         } catch (
@@ -8421,17 +8325,7 @@ class VexLifeProdLocalService private constructor(
         ) {
             retireActiveTurn()
             offerTerminal(
-                VexLifeProdServiceContract.SendStreamEvent(
-                    type = "FAILED",
-                    error =
-                        VexLifeProdServiceContract.ErrorResponse(
-                            schemaVersion = VexLifeProdServiceContract.ErrorSchema,
-                            code = "SERVICE_FAILURE",
-                            message = "VexLife local service failed without a completed product result",
-                            retrySameSendAttemptAllowed = null,
-                            exactNextSafeRoute = null,
-                        ),
-                ),
+                VexLifeConversationTurnStreamProjection.serviceFailure(),
             )
         } finally {
             producerDone.set(
@@ -8439,11 +8333,7 @@ class VexLifeProdLocalService private constructor(
             )
             // The canonical turn is terminal now. Clear only the interrupt issued by this exact
             // human cancellation so the presentation writer can still deliver the terminal event.
-            if (
-                cancellation.cancellationRequested
-            ) {
-                Thread.interrupted()
-            }
+            streamingSession.clearCancellationInterruptForPresentation()
             runCatching {
                     writer.get(
                         5,
@@ -8471,8 +8361,7 @@ class VexLifeProdLocalService private constructor(
                     draftLeaseAttachments,
                 )
             }
-            retireActiveTurn()
-            executionBinding.close()
+            streamingSession.close()
         }
     }
 

@@ -29,6 +29,37 @@ internal class VexLifeConversationTurnServiceHost(
         val initialPromptPreparationTurn: Boolean,
     )
 
+    /**
+     * One admitted streaming turn bound to the exact thread currently realizing provider work.
+     *
+     * This is execution custody only. Closing the session releases the active-turn observation and
+     * the cancellation/thread binding; it never owns the durable Conversation result.
+     */
+    internal inner class StreamingSession(
+        val active: Active,
+        val cancellation: DirectCompanionCancellation,
+        private val executionBinding: AutoCloseable,
+    ) : AutoCloseable {
+        fun retire() {
+            this@VexLifeConversationTurnServiceHost.retire(
+                active,
+            )
+        }
+
+        fun clearCancellationInterruptForPresentation() {
+            if (
+                cancellation.cancellationRequested
+            ) {
+                Thread.interrupted()
+            }
+        }
+
+        override fun close() {
+            retire()
+            executionBinding.close()
+        }
+    }
+
     private val activeTurn =
         AtomicReference<Active?>(
             null,
@@ -96,6 +127,37 @@ internal class VexLifeConversationTurnServiceHost(
     fun consumeInitialLocalStartPresentation() {
         initialLocalStartPresentationPending.set(
             false,
+        )
+    }
+
+    fun beginStreamingSession(
+        attempt: VexLifeConversationTurnFamily.Attempt,
+        localTurn: Boolean,
+    ): StreamingSession? {
+        val cancellation =
+            DirectCompanionCancellation()
+        val active =
+            beginStreaming(
+                attempt = attempt,
+                cancellation = cancellation,
+                localTurn = localTurn,
+            )
+                ?: return null
+        val executionBinding =
+            try {
+                cancellation.bindCurrentThread()
+            } catch (
+                error: Throwable,
+            ) {
+                retire(
+                    active,
+                )
+                throw error
+            }
+        return StreamingSession(
+            active = active,
+            cancellation = cancellation,
+            executionBinding = executionBinding,
         )
     }
 
