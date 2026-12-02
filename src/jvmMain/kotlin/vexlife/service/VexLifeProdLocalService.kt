@@ -8,7 +8,6 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.time.DateTimeException
-import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -65,16 +64,6 @@ import vexlife.local.VexLifeProdMacRuntimeHandoff
 import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.local.VexLifeProdRuntimeSessionFactory
 import vexlife.local.VexLifeProdSetupProgress
-import vexlife.localasr.VexLifeLocalAsrComposerOutput
-import vexlife.localasr.VexLifeLocalAsrComposerOutputStore
-import vexlife.localasr.VexLifeLocalAsrModels
-import vexlife.localasr.VexLifeLocalAsrModelsFamily
-import vexlife.localasr.VexLifeLocalAsrProvider
-import vexlife.localasr.VexLifeLocalAsrRuntime
-import vexlife.localasr.VexLifeLocalAsrSelection
-import vexlife.localasr.VexLifeLocalAsrSelectionStore
-import vexlife.localasr.VexLifeLocalAsrSpokenLanguage
-import vexlife.localasr.VexLifeLocalAsrSpokenLanguageStore
 import vexlife.labs.VexLabsNativeTest
 import vexlife.model.VexLifeInferenceCurrentState
 import vexlife.model.VexLifeInferenceSelection
@@ -208,31 +197,23 @@ class VexLifeProdLocalService private constructor(
         )
     private val personSettings = VexLifePersonSettingsStore(Path.of(startupSetup.productHome))
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
-    private val localAsrProductHome =
-        Path.of(
-            startupSetup.productHome,
+    private val localAsrServiceHost =
+        VexLifeLocalAsrServiceHost(
+            Path.of(
+                startupSetup.productHome,
+            ),
         )
-    private val localAsrSelection =
-        VexLifeLocalAsrSelectionStore(
-            localAsrProductHome,
+
+    private val localAsrServiceRoutes =
+        VexLifeLocalAsrServiceRoutes(
+            httpBoundary = httpBoundary,
+            host = localAsrServiceHost,
+            sourceSha = sourceSha,
+            replyLanguage = {
+                personSettings.read()
+                    .replyLanguage
+            },
         )
-    private val localAsrSpokenLanguage =
-        VexLifeLocalAsrSpokenLanguageStore(
-            localAsrProductHome,
-        )
-    private val localAsrComposerOutput =
-        VexLifeLocalAsrComposerOutputStore(
-            localAsrProductHome,
-        )
-    private val localAsrModels =
-        VexLifeLocalAsrModels(
-            productHome =
-                localAsrProductHome,
-            selectionStore =
-                localAsrSelection,
-        )
-    private val localAsrRuntime =
-        VexLifeLocalAsrRuntime()
 
     private val vexLabs =
         VexLabsNativeTest(
@@ -267,15 +248,6 @@ class VexLifeProdLocalService private constructor(
                             ?.conversationHeadSha256
                     }
             },
-        )
-
-    private fun localAsrProvider(
-        selection: VexLifeLocalAsrSelection.Value,
-    ): VexLifeLocalAsrProvider =
-        VexLifeLocalAsrProvider.fromHome(
-            productHome = localAsrProductHome,
-            selection = selection,
-            runtime = localAsrRuntime,
         )
 
     private val conversationExecutionGate =
@@ -949,10 +921,6 @@ class VexLifeProdLocalService private constructor(
          */
         private const val PartnerConnectionLiveEffectsEnabledForThisRelease =
             false
-
-        // ~2.5 minutes of 48 kHz mono 16-bit PCM WAV; raw audio remains request-scoped in memory.
-        private const val MaxLocalAsrRequestBytes =
-            16 * 1024 * 1024
 
         private val SourceShaPattern =
             Regex(
@@ -2313,8 +2281,8 @@ class VexLifeProdLocalService private constructor(
         runCatching { vexLabs.close() }
         runCatching { diagnostics.close() }
         runCatching { models.close() }
-        runCatching { localAsrModels.close() }
-        runCatching { localAsrRuntime.close() }
+        runCatching { localAsrServiceHost.closeModels() }
+        runCatching { localAsrServiceHost.closeRuntime() }
         var visionCloseFailure: Throwable? =
             null
         var semanticRuntimeCloseFailure: Throwable? =
@@ -2674,32 +2642,32 @@ class VexLifeProdLocalService private constructor(
                 VexLifeProdServiceContract.SettingsPath -> handleSettings(exchange)
 
                 VexLifeProdServiceContract.LocalAsrPath ->
-                    handleLocalAsr(
+                    localAsrServiceRoutes.handleLocalAsr(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrSpokenLanguagePath ->
-                    handleLocalAsrSpokenLanguage(
+                    localAsrServiceRoutes.handleSpokenLanguage(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrComposerOutputPath ->
-                    handleLocalAsrComposerOutput(
+                    localAsrServiceRoutes.handleComposerOutput(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrModelControlPath ->
-                    handleLocalAsrModelControl(
+                    localAsrServiceRoutes.handleModelControl(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrPreparePath ->
-                    handleLocalAsrPrepare(
+                    localAsrServiceRoutes.handlePrepare(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.LocalAsrTranscribePath ->
-                    handleLocalAsrTranscribe(
+                    localAsrServiceRoutes.handleTranscribe(
                         exchange,
                     )
 
@@ -4276,768 +4244,6 @@ class VexLifeProdLocalService private constructor(
             }
             else -> httpBoundary.respondError(exchange, 405, "METHOD_NOT_ALLOWED", "settings accepts GET or POST")
         }
-    }
-
-    private fun localAsrProjection(): VexLifeProdServiceContract.LocalAsrProjection {
-        val selected =
-            localAsrSelection.read()
-        val selectedOption =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val spokenLanguage =
-            localAsrSpokenLanguage.read()
-        val composerOutput =
-            localAsrComposerOutput.read()
-        val replyLanguage =
-            personSettings.read()
-                .replyLanguage
-        val resolvedSpokenLanguage =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value = spokenLanguage,
-                replyLanguage = replyLanguage,
-            )
-
-        fun supports(
-            mode: String,
-            languageCode: String?,
-        ): Boolean =
-            when (mode) {
-                VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage ->
-                    VexLifePersonSettings.spokenLanguageCodeForReply(
-                        replyLanguage,
-                    ) in
-                        selectedOption.languageCodes
-
-                VexLifeLocalAsrSpokenLanguage.AutoDetect ->
-                    selectedOption.languageCodes.size >
-                        1
-
-                VexLifeLocalAsrSpokenLanguage.Fixed ->
-                    languageCode in
-                        selectedOption.languageCodes
-
-                else ->
-                    false
-            }
-
-        val spokenLanguageChoices =
-            buildList {
-                add(
-                    VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                        mode =
-                            VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                        languageCode =
-                            null,
-                        labelKey =
-                            "workspace.label.local-asr-spoken-language-follow",
-                        languageLabel =
-                            VexLifePersonSettings.replyLanguageName(
-                                replyLanguage,
-                            ),
-                        selected =
-                            spokenLanguage.mode ==
-                            VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                        supportedBySelectedModel =
-                            supports(
-                                VexLifeLocalAsrSpokenLanguage.FollowReplyLanguage,
-                                null,
-                            ),
-                    ),
-                )
-                add(
-                    VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                        mode =
-                            VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                        languageCode =
-                            null,
-                        labelKey =
-                            "workspace.label.local-asr-spoken-language-auto",
-                        languageLabel =
-                            null,
-                        selected =
-                            spokenLanguage.mode ==
-                            VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                        supportedBySelectedModel =
-                            supports(
-                                VexLifeLocalAsrSpokenLanguage.AutoDetect,
-                                null,
-                            ),
-                    ),
-                )
-                VexLifePersonSettings.Languages.forEach {
-                    language ->
-                    add(
-                        VexLifeProdServiceContract.LocalAsrSpokenLanguageChoice(
-                            mode =
-                                VexLifeLocalAsrSpokenLanguage.Fixed,
-                            languageCode =
-                                language.first,
-                            labelKey =
-                                null,
-                            languageLabel =
-                                language.second,
-                            selected =
-                                spokenLanguage.mode ==
-                                    VexLifeLocalAsrSpokenLanguage.Fixed &&
-                                    spokenLanguage.languageCode ==
-                                    language.first,
-                            supportedBySelectedModel =
-                                supports(
-                                    VexLifeLocalAsrSpokenLanguage.Fixed,
-                                    language.first,
-                                ),
-                        ),
-                    )
-                }
-            }
-
-        return VexLifeProdServiceContract.LocalAsrProjection(
-            schemaVersion =
-                VexLifeProdServiceContract.LocalAsrProjectionSchema,
-            selectedProviderRef = selected.providerRef,
-            selectedModelRef = selected.modelRef,
-            spokenLanguageMode =
-                spokenLanguage.mode,
-            spokenLanguageCode =
-                spokenLanguage.languageCode,
-            resolvedSpokenLanguageCode =
-                resolvedSpokenLanguage,
-            spokenLanguageChoices =
-                spokenLanguageChoices,
-            composerOutputMode =
-                composerOutput.mode,
-            composerOutputChoices =
-                VexLifeLocalAsrComposerOutput.Modes.map {
-                    mode ->
-                    VexLifeProdServiceContract.LocalAsrComposerOutputChoice(
-                        mode =
-                            mode,
-                        labelKey =
-                            VexLifeLocalAsrComposerOutput.labelKey(
-                                mode,
-                            ),
-                        selected =
-                            composerOutput.mode ==
-                                mode,
-                        supportedBySelectedModel =
-                            VexLifeLocalAsrComposerOutput.supportedBy(
-                                modelRef =
-                                    selected.modelRef,
-                                mode =
-                                    mode,
-                            ),
-                    )
-                },
-            freeStorageBytes =
-                localAsrModels.freeStorageBytes(),
-            options =
-                VexLifeLocalAsrSelection.Options.map {
-                    option ->
-                    val modelStatus =
-                        localAsrModels.status(
-                            option.modelRef,
-                        )
-                    val optionSelection =
-                        VexLifeLocalAsrSelection.Value(
-                            schemaVersion =
-                                VexLifeLocalAsrSelection.Schema,
-                            providerRef =
-                                option.providerRef,
-                            modelRef =
-                                option.modelRef,
-                        )
-                    val current =
-                        localAsrProvider(
-                            optionSelection,
-                        )
-                            .current()
-                    VexLifeProdServiceContract.LocalAsrOption(
-                        providerRef = option.providerRef,
-                        modelRef = option.modelRef,
-                        providerLabel = option.providerLabel,
-                        modelLabel = option.modelLabel,
-                        languageCodes = option.languageCodes,
-                        modelBytes = option.modelBytes,
-                        standing = option.standing,
-                        selected =
-                            option.providerRef ==
-                                selected.providerRef &&
-                                option.modelRef ==
-                                selected.modelRef,
-                        artifactState =
-                            modelStatus.artifactState,
-                        presentBytes =
-                            modelStatus.presentBytes,
-                        downloadedBytes =
-                            modelStatus.downloadedBytes,
-                        controls =
-                            modelStatus.controls
-                                .filter {
-                                    controlRef ->
-                                    controlRef !=
-                                        VexLifeLocalAsrModelsFamily.ControlUse ||
-                                        VexLifeLocalAsrComposerOutput.supportedBy(
-                                            modelRef =
-                                                option.modelRef,
-                                            mode =
-                                                composerOutput.mode,
-                                        )
-                                }
-                                .map {
-                                    controlRef ->
-                                    VexLifeProdServiceContract.LocalAsrModelControl(
-                                    controlRef =
-                                        controlRef,
-                                    labelKey =
-                                        VexLifeLocalAsrModelsFamily.labelKey(
-                                            controlRef,
-                                        ),
-                                )
-                            },
-                        currentState =
-                            current.state,
-                        currentDetailRef =
-                            current.detailRef,
-                    )
-                },
-        )
-    }
-
-    private fun handleLocalAsr(
-        exchange: HttpExchange,
-    ) {
-        when (
-            exchange.requestMethod
-        ) {
-            "GET" ->
-                httpBoundary.respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = localAsrProjection(),
-                )
-
-            "POST" -> {
-                httpBoundary.requireJson(
-                    exchange,
-                )
-                val update =
-                    httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrSelectionUpdate>(exchange)
-                val value =
-                    VexLifeLocalAsrSelection.Value(
-                        schemaVersion =
-                            VexLifeLocalAsrSelection.Schema,
-                        providerRef =
-                            update.providerRef,
-                        modelRef =
-                            update.modelRef,
-                    )
-                require(
-                    VexLifeLocalAsrComposerOutput.supportedBy(
-                        modelRef =
-                            value.modelRef,
-                        mode =
-                            localAsrComposerOutput.read().mode,
-                    ),
-                ) {
-                    "selected speech model does not support the current Composer output"
-                }
-                val currentSelection =
-                    localAsrSelection.read()
-                if (
-                    currentSelection !=
-                    value
-                ) {
-                    require(
-                        value.providerRef ==
-                            VexLifeLocalAsrSelection.WhisperCppProviderRef,
-                    ) {
-                        "local ASR provider is not offered"
-                    }
-                    localAsrModels.control(
-                        controlRef =
-                            VexLifeLocalAsrModelsFamily.ControlUse,
-                        modelRef =
-                            value.modelRef,
-                    )
-                }
-                httpBoundary.respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = localAsrProjection(),
-                )
-            }
-
-            else ->
-                httpBoundary.respondError(
-                    exchange,
-                    405,
-                    "METHOD_NOT_ALLOWED",
-                    "local ASR accepts GET or POST",
-                )
-        }
-    }
-
-    private fun handleLocalAsrModelControl(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrModelControlRequest>(exchange)
-        if (
-            request.controlRef ==
-                VexLifeLocalAsrModelsFamily.ControlUse
-        ) {
-            require(
-                VexLifeLocalAsrComposerOutput.supportedBy(
-                    modelRef =
-                        request.modelRef,
-                    mode =
-                        localAsrComposerOutput.read().mode,
-                ),
-            ) {
-                "selected speech model does not support the current Composer output"
-            }
-        }
-        localAsrModels.control(
-            controlRef =
-                request.controlRef,
-            modelRef =
-                request.modelRef,
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrSpokenLanguage(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val update =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.LocalAsrSpokenLanguageUpdate>(exchange)
-        val value =
-            VexLifeLocalAsrSpokenLanguage.Value(
-                schemaVersion =
-                    VexLifeLocalAsrSpokenLanguage.Schema,
-                mode =
-                    update.mode,
-                languageCode =
-                    update.languageCode,
-            )
-
-        val selectedOption =
-            VexLifeLocalAsrSelection.option(
-                localAsrSelection.read(),
-            )
-        val replyLanguage =
-            personSettings.read()
-                .replyLanguage
-        val resolved =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value = value,
-                replyLanguage = replyLanguage,
-            )
-        require(
-            (
-                resolved ==
-                    "auto" &&
-                    selectedOption.languageCodes.size >
-                    1
-            ) ||
-                resolved in
-                    selectedOption.languageCodes,
-        ) {
-            "selected local ASR model does not support the chosen spoken language"
-        }
-
-        localAsrSpokenLanguage.write(
-            value,
-        )
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrSpokenLanguageSaved,
-            refs =
-                mapOf(
-                    "mode" to value.mode,
-                    "languageCode" to (value.languageCode ?: ""),
-                ),
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrComposerOutput(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-        val update =
-            httpBoundary.jsonCodec.decodeFromString<VexLifeProdServiceContract.LocalAsrComposerOutputUpdate>(
-                httpBoundary.requestText(
-                    exchange,
-                ),
-            )
-        val value =
-            VexLifeLocalAsrComposerOutput.Value(
-                schemaVersion =
-                    VexLifeLocalAsrComposerOutput.Schema,
-                mode =
-                    update.mode,
-            )
-        val selected =
-            localAsrSelection.read()
-        require(
-            VexLifeLocalAsrComposerOutput.supportedBy(
-                modelRef =
-                    selected.modelRef,
-                mode =
-                    value.mode,
-            ),
-        ) {
-            "selected speech model does not support the chosen Composer output"
-        }
-        localAsrComposerOutput.write(
-            value,
-        )
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrComposerOutputSaved,
-            refs =
-                mapOf(
-                    "mode" to value.mode,
-                ),
-        )
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = localAsrProjection(),
-        )
-    }
-
-    private fun handleLocalAsrPrepare(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-
-        val selected =
-            localAsrSelection.read()
-        val option =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val language =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value =
-                    localAsrSpokenLanguage.read(),
-                replyLanguage =
-                    personSettings.read()
-                        .replyLanguage,
-            )
-        require(
-            (
-                language ==
-                    "auto" &&
-                    option.languageCodes.size >
-                    1
-            ) ||
-                language in
-                    option.languageCodes,
-        ) {
-            "selected local ASR model does not support the current microphone language"
-        }
-
-        val provider =
-            localAsrProvider(
-                selected,
-            )
-        val current =
-            provider.current()
-        if (
-            current.providerRef !=
-                selected.providerRef ||
-            current.modelRef !=
-                selected.modelRef ||
-            !current.ready
-        ) {
-            httpBoundary.respondError(
-                exchange,
-                409,
-                "LOCAL_ASR_NOT_CURRENT",
-                "the selected local speech recognizer is not current on this VexLife service",
-            )
-            return
-        }
-
-        try {
-            provider.prepare()
-        } catch (
-            error: Throwable,
-        ) {
-            httpBoundary.respondError(
-                exchange,
-                503,
-                "LOCAL_ASR_PREPARE_FAILED",
-                "local speech recognition did not become ready",
-            )
-            return
-        }
-
-        exchange.sendResponseHeaders(
-            204,
-            -1,
-        )
-    }
-
-    private fun handleLocalAsrTranscribe(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireContentType(
-            exchange = exchange,
-            expected = "audio/wav",
-        )
-
-        val selected =
-            localAsrSelection.read()
-        val option =
-            VexLifeLocalAsrSelection.option(
-                selected,
-            )
-        val requestedLanguage =
-            exchange.requestHeaders
-                .getFirst(
-                    "x-vexlife-language",
-                )
-                ?.trim()
-                ?.lowercase()
-                ?: throw IllegalArgumentException(
-                    "local ASR requires x-vexlife-language",
-                )
-        val configuredLanguage =
-            VexLifeLocalAsrSpokenLanguage.resolvedLanguageCode(
-                value =
-                    localAsrSpokenLanguage.read(),
-                replyLanguage =
-                    personSettings.read()
-                        .replyLanguage,
-            )
-        require(
-            requestedLanguage ==
-                configuredLanguage,
-        ) {
-            "local ASR request language does not match the current microphone-language setting"
-        }
-        require(
-            (
-                configuredLanguage ==
-                    "auto" &&
-                    option.languageCodes.size >
-                    1
-            ) ||
-                configuredLanguage in
-                    option.languageCodes,
-        ) {
-            "selected local ASR model does not support the requested language"
-        }
-        val language =
-            configuredLanguage
-        val composerOutputMode =
-            localAsrComposerOutput.read()
-                .mode
-        require(
-            VexLifeLocalAsrComposerOutput.supportedBy(
-                modelRef =
-                    selected.modelRef,
-                mode =
-                    composerOutputMode,
-            ),
-        ) {
-            "selected local ASR model does not support the current Composer output"
-        }
-
-        val dictationPass =
-            exchange.requestHeaders
-                .getFirst(
-                    VexLifeProdServiceContract.LocalAsrDictationPassHeader,
-                )
-                ?.trim()
-                ?.lowercase()
-                ?.let {
-                    VexLifeProdServiceContract.LocalAsrDictationPass.forWire(
-                        it,
-                    )
-                }
-                ?: VexLifeProdServiceContract.LocalAsrDictationPass.Final
-
-        val provider =
-            localAsrProvider(
-                selected,
-            )
-        val current =
-            provider.current()
-        if (
-            current.providerRef !=
-                selected.providerRef ||
-            current.modelRef !=
-                selected.modelRef ||
-            !current.ready
-        ) {
-            httpBoundary.respondError(
-                exchange,
-                409,
-                "LOCAL_ASR_NOT_CURRENT",
-                "the selected local speech recognizer is not current on this VexLife service",
-            )
-            return
-        }
-
-        val wav =
-            httpBoundary.requestBytes(
-                exchange = exchange,
-                maximumBytes =
-                    MaxLocalAsrRequestBytes,
-            )
-        require(
-            wav.size >=
-                44 &&
-                wav.copyOfRange(
-                    0,
-                    4,
-                )
-                    .toString(
-                        StandardCharsets.US_ASCII,
-                    ) ==
-                "RIFF" &&
-                wav.copyOfRange(
-                    8,
-                    12,
-                )
-                    .toString(
-                        StandardCharsets.US_ASCII,
-                    ) ==
-                "WAVE",
-        ) {
-            "local ASR request must be one PCM WAV"
-        }
-
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrInferenceStarted,
-            refs =
-                mapOf(
-                    "sourceSha" to sourceSha,
-                            "providerRef" to selected.providerRef,
-                    "modelRef" to selected.modelRef,
-                    "language" to language,
-                    "composerOutputMode" to composerOutputMode,
-                    "dictationPass" to dictationPass.wire,
-                    "audioBytes" to wav.size.toString(),
-                ),
-        )
-
-        val result =
-            try {
-                provider.transcribe(
-                    wavBytes = wav,
-                    languageCode = language,
-                    composerOutputMode =
-                        composerOutputMode,
-                    timeout =
-                        when (
-                            dictationPass
-                        ) {
-                            VexLifeProdServiceContract.LocalAsrDictationPass.Partial ->
-                                Duration.ofSeconds(
-                                    8,
-                                )
-
-                            VexLifeProdServiceContract.LocalAsrDictationPass.Final ->
-                                Duration.ofSeconds(
-                                    45,
-                                )
-                        },
-                )
-            } catch (
-                error: Throwable,
-            ) {
-                VexLogger.record(
-                    VexLogger.Fact.LocalAsrInferenceFailed,
-                    refs =
-                        mapOf(
-                            "sourceSha" to sourceSha,
-                            "providerRef" to selected.providerRef,
-                            "modelRef" to selected.modelRef,
-                            "language" to language,
-                            "composerOutputMode" to composerOutputMode,
-                            "dictationPass" to dictationPass.wire,
-                            "failureType" to error.javaClass.simpleName,
-                        ),
-                )
-                httpBoundary.respondError(
-                    exchange,
-                    503,
-                    "LOCAL_ASR_FAILED",
-                    "local speech recognition did not complete",
-                )
-                return
-            }
-
-        VexLogger.record(
-            VexLogger.Fact.LocalAsrInferenceCompleted,
-            refs =
-                mapOf(
-                    "sourceSha" to sourceSha,
-                            "providerRef" to result.providerRef,
-                    "modelRef" to result.modelRef,
-                    "language" to language,
-                    "composerOutputMode" to composerOutputMode,
-                    "dictationPass" to dictationPass.wire,
-                    "inferenceMillis" to result.inferenceMillis.toString(),
-                ),
-        )
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                VexLifeProdServiceContract.LocalAsrTranscriptionResponse(
-                    schemaVersion =
-                        VexLifeProdServiceContract.LocalAsrTranscriptionResponseSchema,
-                    providerRef = result.providerRef,
-                    modelRef = result.modelRef,
-                    transcript = result.transcript,
-                    composerOutputMode =
-                        composerOutputMode,
-                    inferenceMillis = result.inferenceMillis,
-                    effectsPerformed = true,
-                ),
-        )
     }
 
     /**

@@ -455,4 +455,37 @@ then:
 Do not choose rounds by line count. Choose them by complete relationships with independently provable
 behavior.
 
+
+
+### Round 6 — Local ASR service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeLocalAsrServiceHost
+  exact service-lifetime composition
+  no semantic State
+
+VexLifeLocalAsrServiceRoutes
+  GET/POST Local ASR selection/projection
+  POST model control
+  POST spoken language
+  POST Composer output
+  POST provider prepare
+  POST WAV transcription
+~~~
+
+Preserved owner split:
+
+~~~text
+VoiceInput Family
+!= LocalAsrModelsFamily
+!= LocalAsrSelectionStore
+!= LocalAsrSpokenLanguageStore
+!= LocalAsrComposerOutputStore
+!= LocalAsrProvider / Runtime
+!= Composer presentation
+~~~
+
+The Product service now delegates all six Local ASR routes and retains only child construction +
+close ordering for the ASR realization.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

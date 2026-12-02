@@ -705,4 +705,44 @@ fresh exact-head SourceOwner on Round-4 Conversation service routes
 Do not turn VexLifeConversationServiceRoutes into a semantic owner. It is only the transport adapter
 from the stable local service contract into already-owned Conversation Controls/realizations.
 
+
+
+## Round 6 — Local ASR service braid — AUTHORED / PROOF NEXT
+
+After R4 + R5 SourceOwner A013 PASS and fresh affected Assurance CLEAR, Local ASR is the next
+relationship-local extraction.
+
+~~~text
+VoiceInput Family
+!= Local ASR model selection
+!= spoken-language setting
+!= Composer-output setting
+!= provider/runtime currentness
+!= transcript text
+~~~
+
+New source locality:
+
+~~~text
+VexLifeLocalAsrServiceHost
+  service-lifetime composition only
+  -> existing SelectionStore
+  -> existing SpokenLanguageStore
+  -> existing ComposerOutputStore
+  -> existing LocalAsrModels
+  -> existing LocalAsrRuntime / provider factory
+
+VexLifeLocalAsrServiceRoutes
+  stable HTTP contract
+  -> existing Local ASR owners
+  -> provider/runtime effect when admitted
+  -> fresh LocalAsrProjection
+~~~
+
+The top-level Product service retains construction, dispatch and close ordering. Model selection,
+language compatibility, Composer-output compatibility, provider currentness, WAV admission,
+partial/final timeout behavior and VexLogger facts are moved without semantic changes.
+
+No generic media/ASR manager is introduced. Voice Input remains a separate Family/presentation braid.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
