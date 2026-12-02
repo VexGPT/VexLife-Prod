@@ -414,9 +414,11 @@ states that relationship recovery occurred. The Bridge still performs its ordina
 admission and the capability owner still re-checks authority; recovery itself grants nothing.
 
 A known relationship that is merely unavailable this turn is **not** redirected to a different
-capability. Malformed/unreadable controls remain INVALID_REQUEST because no typed call exists to
-resolve. Invalid typed arguments remain fail-closed unless those exact unchanged arguments uniquely
-fit another lawful relationship under the rules above.
+capability. Host-side registry/evidence refs such as `capability.vexlife.*` are never model-facing
+relationship aliases and are categorically ineligible for adaptive recovery. Malformed/unreadable
+controls remain INVALID_REQUEST because no typed call exists to resolve. Invalid typed arguments
+remain fail-closed unless those exact unchanged arguments uniquely fit another lawful relationship
+under the rules above.
 
 Exact-runtime text-control qualification is evidence about one model/provider representation, not a
 feature entitlement. It may prove that a particular model already completed this Product-owned
