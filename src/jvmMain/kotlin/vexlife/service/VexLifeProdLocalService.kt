@@ -31,7 +31,6 @@ import vexlife.artifact.VexLifeLocalArtifactReader
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.diagnostics.VexLifeDiagnostics
-import vexlife.text.VexLifeStrings
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.browser.VexLifeProdFrameHost
 import vexlife.companion.DirectCompanionCancellation
