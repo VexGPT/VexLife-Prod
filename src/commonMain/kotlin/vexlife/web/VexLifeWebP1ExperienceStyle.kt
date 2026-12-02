@@ -418,13 +418,6 @@ svg { display: block; }
 .viewport-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-tertiary); background: var(--bg-canvas); }
 .viewport[hidden] { display: none; }
 
-.family { display: flex; align-items: center; gap: var(--space-1); padding: 6px var(--space-3); border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }
-.family[hidden] { display: none; }
-.family-member { padding: 5px var(--space-3); border: 1px solid transparent; border-radius: var(--radius-full); background: none; color: var(--text-secondary); font-weight: 600; }
-.family-member:hover { color: var(--text-primary); background: var(--bg-overlay); }
-.family-member[aria-current="page"] { color: var(--text-primary); border-color: var(--border-default); background: var(--bg-overlay); }
-.family-note { margin-left: auto; color: var(--text-tertiary); font-size: var(--step--1); }
-
 .archives { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 28px; background: var(--bg-canvas); }
 .archives[hidden] { display: none; }
 .archives-head h2 { margin: 0; font-size: var(--step-1); }

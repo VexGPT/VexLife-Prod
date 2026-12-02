@@ -519,8 +519,6 @@ object VexLifeWebP1 {
             placement = VexWeb.Placement.FillAvailable,
         )
 
-    val SourceTemplateFamily = blueprintSurface(VexLifeWorkspaceBlueprint.SourceTemplateFamily)
-
     val ArchivesDeleteConversation =
         VexWebAuthoring.element(
             element =
@@ -849,7 +847,6 @@ object VexLifeWebP1 {
             children =
                 listOf(
                     BrowserFrameStatus,
-                    SourceTemplateFamily,
                     BrowserViewport,
                     Archives,
                     VexContext,

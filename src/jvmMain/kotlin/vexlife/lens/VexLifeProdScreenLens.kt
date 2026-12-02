@@ -450,7 +450,7 @@ object VexLifeProdScreenLens {
                             put(
                                 "options",
                                 buildJsonArray {
-                                    add(buildJsonObject { put("value", VexLifeWorkspaceApp.SourceTemplate.key); put("outcome", VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref) })
+                                    add(buildJsonObject { put("value", VexLifeWorkspaceApp.SourceTemplate.key); put("outcome", VexLifeWorkspaceBlueprint.BrowserViewport.ref) })
                                     add(buildJsonObject { put("value", VexLifeWorkspaceApp.Archives.key); put("outcome", VexLifeWorkspaceBlueprint.Archives.ref) })
                                     add(buildJsonObject { put("value", VexLifeWorkspaceApp.VexContext.key); put("outcome", VexLifeWorkspaceBlueprint.VexContext.ref) })
                                     add(buildJsonObject { put("value", VexLifeWorkspaceApp.Browser.key); put("outcome", VexLifeWorkspaceBlueprint.BrowserViewport.ref) })
@@ -601,13 +601,13 @@ object VexLifeProdScreenLens {
                         selection(
                             ref = "presence.vexlife-workspace.browser.app-selection",
                             subjectRef = VexLifeWorkspaceBlueprint.Browser.ref,
-                            defaultRef = VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref,
+                            defaultRef = VexLifeWorkspaceBlueprint.BrowserViewport.ref,
                             choices =
                                 listOf(
                                     choice(
                                         condition = "state.app === apps.sourceTemplate",
-                                        targetRef = VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref,
-                                        realizes = listOf(VexLifeWorkspaceBlueprint.BrowserFrameStatus.ref, VexLifeWorkspaceBlueprint.BrowserViewport.ref),
+                                        targetRef = VexLifeWorkspaceBlueprint.BrowserViewport.ref,
+                                        realizes = listOf(VexLifeWorkspaceBlueprint.BrowserFrameStatus.ref),
                                     ),
                                     choice(condition = "state.app === apps.archives", targetRef = VexLifeWorkspaceBlueprint.Archives.ref),
                                     choice(condition = "state.app === apps.vexContext", targetRef = VexLifeWorkspaceBlueprint.VexContext.ref),

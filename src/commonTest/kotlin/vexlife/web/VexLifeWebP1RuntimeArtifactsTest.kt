@@ -14,6 +14,7 @@ import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.sources.VexLifeLocalSourcesFamily
+import vexlife.workspace.VexLifeSourceTemplate
 import vexlife.workspace.VexLifeWorkspaceBlueprint
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunsFamily
@@ -2840,6 +2841,35 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "Vex Context relationship cards should form responsive rows instead of one endless single column",
         )
     }
+
+
+    @Test
+    fun sourceTemplateUsesBrowserViewportWithoutDuplicateFamilyChrome() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+        val sourceTemplateHome =
+            VexLifeSourceTemplate.Members
+                .first()
+                .home
+
+        assertFalse(
+            bundle.html.contains("id=\"source-template-family\"") ||
+                bundle.html.contains("workspace.description.source-template-family"),
+            "Source Template should not add a second family/header row above the embedded page",
+        )
+        assertFalse(
+            bundle.javascript.contains("ui.family") ||
+                bundle.javascript.contains(".family-member"),
+            "removed Source Template chrome must not leave DOM-owned navigation behavior behind",
+        )
+        assertTrue(
+            bundle.javascript.contains("sourceTemplateHome: \"$sourceTemplateHome\"") &&
+                bundle.javascript.contains("navigate(apps.sourceTemplateHome);"),
+            "Source Template must preserve its source-owned default home without recovering it from a rendered family button",
+        )
+    }
+
 
     @Test
     fun conversationNavigationRetainsAccessibleTargetsAtNarrowCompanionWidths() {

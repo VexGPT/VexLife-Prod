@@ -101,6 +101,7 @@ object VexLifeWebP1RuntimeArtifacts {
             )
         val workspaceApps = jsList(VexLifeWorkspaceApp.entries.map { it.key })
         val sourceTemplateScopes = jsList(VexLifeSourceTemplate.Members.map { it.scope })
+        val sourceTemplateHome = jsString(VexLifeSourceTemplate.Members.first().home)
         val partnerProviders =
             VexLifePartnerProviderCatalog
                 .definitions()
@@ -432,6 +433,7 @@ ${projectionConvergenceRuntime}
                 vexContext: ${jsString(VexLifeWorkspaceApp.VexContext.key)},
                 browser: ${jsString(VexLifeWorkspaceApp.Browser.key)},
                 sourceTemplateScopes: $sourceTemplateScopes,
+                sourceTemplateHome: $sourceTemplateHome,
                 storageKey: 'vexlife-prod.presentation.app'
               });
               const browser = Object.freeze({
@@ -596,7 +598,6 @@ ${projectionConvergenceRuntime}
                 reload: byId('reload'),
                 appSelector: byRef(${jsString(VexLifeWebP1.AppSelector.identity.ref)}),
                 addressForm: byId('address-form'),
-                family: byRef(${jsString(VexLifeWebP1.SourceTemplateFamily.identity.ref)}),
                 viewport: root.querySelector('.viewport'),
                 archives: byRef(${jsString(VexLifeWebP1.Archives.identity.ref)}),
                 archivesSummary: byId('archives-summary'),
@@ -3041,10 +3042,6 @@ ${projectionConvergenceRuntime}
                 ui.pageFrame.src = pageUrl;
                 ui.contextFrame.removeAttribute('src');
                 ui.viewportEmpty.hidden = true;
-                for (const member of ui.family.querySelectorAll('.family-member')) {
-                  if (pageUrl.startsWith(member.dataset.familyScope)) member.setAttribute('aria-current', 'page');
-                  else member.removeAttribute('aria-current');
-                }
                 renderFrameStatus(
                   contextFrameUrl
                     ? workspaceText('workspace.status.browser-opening-context-available')
@@ -4582,18 +4579,12 @@ ${projectionConvergenceRuntime}
               const renderApp = () => {
                 const app = state.app;
                 ui.appSelector.value = app;
-                ui.family.hidden = app !== apps.sourceTemplate;
                 ui.archives.hidden = app !== apps.archives;
                 ui.vexContext.hidden = app !== apps.vexContext;
                 ui.viewport.hidden = app === apps.archives || app === apps.vexContext;
                 ui.addressForm.dataset.app = app;
                 ui.query.disabled = app === apps.archives || app === apps.vexContext;
                 if (app === apps.archives || app === apps.vexContext) ui.frameStatus.hidden = true;
-                for (const member of ui.family.querySelectorAll('.family-member')) {
-                  const current = String(state.humanPageUrl ?? '').startsWith(member.dataset.familyScope);
-                  if (current) member.setAttribute('aria-current', 'page');
-                  else member.removeAttribute('aria-current');
-                }
                 root.dataset.vexApp = app;
                 if (app === apps.archives) renderArchives();
                 if (app === apps.vexContext) renderVexContext();
@@ -6470,8 +6461,7 @@ ${projectionConvergenceRuntime}
                 if (app === apps.archives || app === apps.vexContext) {
                   state.includePage = false;
                 } else if (app === apps.sourceTemplate && !inSourceTemplate(state.humanPageUrl)) {
-                  const home = ui.family.querySelector('.family-member')?.dataset.familyHome;
-                  if (home) navigate(home);
+                  navigate(apps.sourceTemplateHome);
                 }
                 renderApp();
                 renderComposer();
@@ -10374,10 +10364,6 @@ ${projectionConvergenceRuntime}
               });
               ui.privateDecline.addEventListener('click', () => {
                 void privatePost(service.privateNoteDeclinePath, {}).catch(() => {});
-              });
-              ui.family.addEventListener('click', (event) => {
-                const member = event.target.closest('.family-member');
-                if (member?.dataset.familyHome) navigate(member.dataset.familyHome);
               });
               ui.archivesTimeline.addEventListener('click', (event) => {
                 const text = event.target.closest('.archives-entry p');

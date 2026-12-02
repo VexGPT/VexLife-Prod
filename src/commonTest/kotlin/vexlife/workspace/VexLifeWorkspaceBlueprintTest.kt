@@ -23,7 +23,7 @@ class VexLifeWorkspaceBlueprintTest {
             refs.toSet().size,
         )
         assertEquals(
-            149,
+            148,
             refs.size,
         )
 
@@ -64,7 +64,6 @@ class VexLifeWorkspaceBlueprintTest {
                 VexLifeWorkspaceBlueprint.SpeechStop.ref to VexLifeWorkspaceBlueprint.SpeechPanel.ref,
                 VexLifeWorkspaceBlueprint.SpeechNext.ref to VexLifeWorkspaceBlueprint.SpeechPanel.ref,
                 VexLifeWorkspaceBlueprint.SpeechChooseStart.ref to VexLifeWorkspaceBlueprint.SpeechPanel.ref,
-                VexLifeWorkspaceBlueprint.SourceTemplateFamily.ref to VexLifeWorkspaceBlueprint.Browser.ref,
                 VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref to VexLifeWorkspaceBlueprint.ArchivesThreads.ref,
                 VexLifeWorkspaceBlueprint.ArchivesTimeline.ref to VexLifeWorkspaceBlueprint.Archives.ref,
                 VexLifeWorkspaceBlueprint.VexContext.ref to VexLifeWorkspaceBlueprint.Browser.ref,
