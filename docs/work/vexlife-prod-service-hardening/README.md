@@ -780,4 +780,46 @@ that synchronization coordinate does not merge their Families, stores or authori
 
 No WorkspaceManager or generic permission bus is introduced.
 
+
+## Round 8 — Private service braid — AUTHORED / PROOF NEXT
+
+After Round 7 SourceOwner A016 PASS + fresh affected Assurance CLEAR, the Private HTTP/control braid is
+the next relationship-local extraction.
+
+The move preserves three deliberately different truths:
+
+~~~text
+VexLifePrivateModeFamily
+= whether Private mode is semantically open
+
+VexLifePrivateConversation
+= service-local ephemeral transcript + agreed-note/interval realization
+
+canonical Conversation / Memory
+= separate durable Product truth
+~~~
+
+New route locality:
+
+~~~text
+VexLifePrivateServiceRoutes
+  GET Private projection
+  POST Begin/End
+  POST private Send
+  POST propose note
+  POST keep exact proposed note
+  POST decline note
+~~~
+
+The Product host still constructs the exact same `VexLifePrivateConversation` object and continues
+to expose that same object to the lawful cross-braid guards:
+
+- canonical Send refuses while Private is open;
+- Attachment Draft mutation refuses while Private is open;
+- ordinary prompt person-context sees only ended interval metadata / agreed notes, never the private transcript.
+
+The route adapter directly receives existing Memory, reply-language, model-switch and private
+completion dependencies. It does not call back into the God file and does not become a new semantic
+owner.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

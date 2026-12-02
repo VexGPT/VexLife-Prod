@@ -521,4 +521,33 @@ The existing LocalSourceStore plus three Workspace grant stores remain the truth
 mutation/currentness lock is shared only to preserve exact source-generation binding while grants
 change; it is not a generic Workspace manager.
 
+
+### Round 8 — Private service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifePrivateModeFamily
+  kept/private semantic law
+
+VexLifePrivateConversation
+  one service-local in-memory transcript
+  + ended interval/agreed-note realization
+
+VexLifePrivateServiceRoutes
+  six HTTP routes
+  + fresh PrivateProjection
+  + one private provider-call composition
+~~~
+
+Permanent:
+
+~~~text
+PRIVATE TRANSCRIPT != CANONICAL CONVERSATION
+PRIVATE INTERVAL != PRIVATE TRANSCRIPT
+AGREED NOTE != FULL PRIVATE MEMORY
+~~~
+
+The same `VexLifePrivateConversation` instance remains constructed by the sustained Product host
+because ordinary Send, Attachment Draft and ordinary prompt context lawfully observe its current or
+ended-gap truth. Extraction does not hide those cross-braid relationships behind a new manager.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
