@@ -836,7 +836,7 @@ class VexLifeWebP1Test {
 
         assertTrue(
             javascript.contains(
-                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null)",
+                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false)",
             ),
         )
         assertTrue(
@@ -865,7 +865,7 @@ class VexLifeWebP1Test {
         )
         assertTrue(
             javascript.contains(
-                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null)",
+                "applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false)",
             ) &&
                 javascript.contains(
                     "reconciliationPriorStatus ?? companionStatusSnapshot()",
@@ -910,6 +910,33 @@ class VexLifeWebP1Test {
                     "!projectionRefreshFailed",
                 ),
             "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
+        )
+        assertTrue(
+            javascript.contains(
+                "const selectedConversationChanged =",
+            ) &&
+                javascript.contains(
+                    "await loadConversationNavigation(false).catch(() => false)",
+                ) &&
+                javascript.contains(
+                    "if (selectedConversationChanged)",
+                ) &&
+                javascript.contains(
+                    "projectionUnavailable = true",
+                ),
+            "an ambiguous control response that already changed Product selection must refresh that authoritative coordinate before retrying",
+        )
+        assertTrue(
+            javascript.contains(
+                "reconciliationProjectionUnavailable = false",
+            ) &&
+                javascript.contains(
+                    "!projectionUnavailable",
+                ) &&
+                javascript.contains(
+                    "projectionUnavailable",
+                ),
+            "projection unavailability observed during reconciliation must survive the bounded retry instead of restoring stale Ready presentation",
         )
     }
 
