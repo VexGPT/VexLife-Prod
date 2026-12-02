@@ -8932,11 +8932,6 @@ object VexLifeWebP1RuntimeArtifacts {
                   }
                 } catch (error) {
                   const code = String(error?.vexResponse?.code ?? '');
-                  const incompatible =
-                    code === 'CONVERSATION_RETIREMENT_TARGET_NOT_FOUND' ||
-                    code === 'CONVERSATION_RETIREMENT_ADDRESS_MISMATCH' ||
-                    code === 'DIFFERENT_CONVERSATION_RETIREMENT_ALREADY_CURRENT' ||
-                    code === 'SELECTED_CONVERSATION_REQUIRES_REPLACEMENT';
                   const protocolFailure =
                     error?.vexRetirementProtocolFailure === true;
                   const outcomeUnresolved =
@@ -8946,7 +8941,12 @@ object VexLifeWebP1RuntimeArtifacts {
                       code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW' ||
                       code === 'CONVERSATION_RETIREMENT_CANCELLED'
                     );
-                  if (incompatible || protocolFailure) {
+                  const terminalProductOutcome =
+                    Boolean(code) &&
+                    !outcomeUnresolved;
+                  if (protocolFailure || terminalProductOutcome) {
+                    // An explicit Product failure/hold outranks stale browser pending state.
+                    // Only genuine transport/recovery ambiguity keeps this exact retirement alive.
                     state.conversationRetirementPending = null;
                   } else if (outcomeUnresolved) {
                     // A lost response, an execution lease still held by the first request, or a
