@@ -848,9 +848,21 @@ class VexLifeWebP1Test {
                     "selection:",
                 ) &&
                 javascript.contains(
-                    "selectedConversationAddressKey()",
+                    "const conversationTitleDimensionRef =",
+                ) &&
+                javascript.contains(
+                    "'title:' + conversationAddressKey(threadRef, channelRef)",
+                ) &&
+                javascript.contains(
+                    "conversationNavigationDimensions(state.conversationNavigation)",
+                ) &&
+                javascript.contains(
+                    "const conversationHistoricalReachDimensionRef =",
+                ) &&
+                javascript.contains(
+                    "'historical-reach:' + String(threadRef ?? '')",
                 ),
-            "Conversation Navigation currentness must be one explicit Relay-shaped relationship with a bounded selected-coordinate dimension",
+            "Conversation Navigation currentness must be one explicit Relay-shaped relationship with bounded selection, Title and Historical Reach dimensions",
         )
         assertTrue(
             javascript.contains(
@@ -971,6 +983,39 @@ class VexLifeWebP1Test {
                     "navigationObservation.changedDimensions.includes('selection') &&",
                 ),
             "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
+        )
+        assertTrue(
+            javascript.contains(
+                "const titleDimensionRef =",
+            ) &&
+                javascript.contains(
+                    "const expectedTitle =",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.observedDimensions?.[titleDimensionRef] ===",
+                ) &&
+                javascript.contains(
+                    "expectedTitle",
+                ) &&
+                javascript.contains(
+                    "const code = String(error?.vexResponse?.code ?? '');",
+                ),
+            "ambiguous Title transport must reconcile from the exact Product-observed title dimension rather than a request-success flag",
+        )
+        assertTrue(
+            javascript.contains(
+                "const reachDimensionRef =",
+            ) &&
+                javascript.contains(
+                    "const expectedReach = String(Boolean(allowed));",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.observedDimensions?.[reachDimensionRef] ===",
+                ) &&
+                javascript.contains(
+                    "expectedReach",
+                ),
+            "ambiguous Historical Reach transport must reconcile from the exact Product-observed reach dimension rather than a request-success flag",
         )
     }
 
