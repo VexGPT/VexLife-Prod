@@ -88,8 +88,11 @@ class VexWebProjectionConvergenceRelayTest {
                 ) &&
                 javascript.contains(
                     "'RECOVERED_INITIAL'",
+                ) &&
+                javascript.contains(
+                    "current.transition === 'RECOVERED_INITIAL'",
                 ),
-            "initial observation failure/recovery must not pretend a prior Product identity existed",
+            "initial observation failure/recovery must not pretend a prior Product identity existed or hide that recovery from consumers",
         )
         assertFalse(
             javascript.contains(

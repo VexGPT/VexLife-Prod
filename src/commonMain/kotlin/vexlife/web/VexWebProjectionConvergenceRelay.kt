@@ -63,6 +63,7 @@ internal object VexWebProjectionConvergenceRelay {
               current.transition === 'OBSERVED_CHANGED' ||
               current.transition === 'RECOVERED_CHANGED';
             const recovered =
+              current.transition === 'RECOVERED_INITIAL' ||
               current.transition === 'RECOVERED_UNCHANGED' ||
               current.transition === 'RECOVERED_CHANGED';
             return Object.freeze({
