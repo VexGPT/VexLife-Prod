@@ -738,6 +738,64 @@ class VexLifeWorkspaceBridgeTest {
     }
 
     @Test
+    fun ownerExceptionChronologyKeepsOnlyTheExceptionClass() {
+        val privateOwnerMessage =
+            "PRIVATE-OWNER-DETAIL-" +
+                PrivateWorkspaceBody
+
+        VexLogger.capturing {
+            records ->
+            val exchange =
+                performExpression(
+                    capability = "workspace",
+                    action = "write",
+                    arguments =
+                        """{"source":"$sourceRef","path":"hello.txt","content":"$PrivateWorkspaceBody"}""",
+                    available =
+                        setOf(
+                            VexLifeWorkspaceEffectDefinitions.WriteRef,
+                        ),
+                ) {
+                    _,
+                    _,
+                    _,
+                    _,
+                    _,
+                    ->
+                    throw IllegalStateException(
+                        privateOwnerMessage,
+                    )
+                }
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.FAILED,
+                exchange.entry.state,
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    privateOwnerMessage,
+                ),
+            )
+
+            val result =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityResultReturned.wire
+                }
+            assertEquals(
+                "OWNER_EXCEPTION:IllegalStateException",
+                result.detail,
+            )
+            assertFalse(
+                result.detail?.contains(
+                    privateOwnerMessage,
+                ) ==
+                    true,
+            )
+        }
+    }
+
+    @Test
     fun crossScopeWriteIsNeverRecoveredIntoWorkspaceEffect() {
         var ownerCalled =
             false
