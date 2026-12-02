@@ -342,17 +342,91 @@ request header + malformed/unreadable request
 -> Vex may correct the request in the next provider stage of the same human turn
 ~~~
 
-Likewise, a readable request for an unknown / unavailable handle or wrong action receives the
-ordinary owner-shaped result and may be corrected within the same bounded turn. This recovery path
-does not widen authority: only the exact later request that passes current Bridge/owner admission can
-perform an effect.
+A readable request whose relationship words drift from the canonical Atlas name may be recovered
+**only when current typed structure already determines one lawful meaning**. This is not fuzzy effect
+selection and does not make alternate spellings into permanent capability aliases.
+
+~~~text
+READABLE MODEL EXPRESSION
++ exact arguments as emitted
++ current AVAILABLE requestable Atlas relationships
+        ↓
+typed candidate formation
+        ↓
+strongest candidate unique?
+        ├─ yes -> canonicalize relationship only
+        │          preserve argument names + values exactly
+        │          -> ordinary Bridge admission
+        │          -> rightful owner checks/effect
+        │
+        └─ no  -> INVALID_REQUEST
+                  return bounded canonical candidates when useful
+                  perform no effect
+~~~
+
+Candidate strength is deterministic and structural:
+
+1. **embedded canonical relationship** — the emitted capability field itself tokenizes to the
+   complete canonical `<scope>.<relationship>` and the arguments validate. This may canonicalize
+   automatically because the model already emitted the full relationship, merely in the wrong
+   field/depth;
+2. **same scope + unique typed action** — the emitted scope is already canonical and exactly one
+   action in that scope accepts the supplied arguments. This is **correction guidance only**: a
+   different effect verb is not executed on argument shape alone;
+3. **same read action + unique typed scope** — only for non-effect relationships, the emitted action
+   is canonical and exactly one currently AVAILABLE read relationship accepts the supplied
+   arguments. This may canonicalize automatically because owner selection changes while the
+   requested read relationship itself remains exact.
+
+Effect capabilities may not use rule 3, and rule 2 never performs an effect by itself. A model saying
+`sources.write` does not become `workspace.write` merely because both contain `write`; likewise
+`workspace.delete` does not become `workspace.write` merely because supplied fields happen to fit.
+
+Permanent:
+
+~~~text
+DYNAMIC RELATIONSHIP RECOGNITION
+!= DYNAMIC AUTHORITY
+
+ARGUMENT SHAPE MAY DISAMBIGUATE RELATIONSHIP
+!= ARGUMENT VALUE MAY BE INVENTED / REWRITTEN
+
+UNIQUE AVAILABLE RELATIONSHIP
+!= CAPABILITY CREATION
+
+AMBIGUOUS OR ABSENT RELATIONSHIP
+-> NO EFFECT
+~~~
+
+For example, `workspace-write.create` can recover to `workspace.write` when the capability
+field already embeds the canonical `workspace.write` relationship and its unchanged
+`source/path/content` arguments validate. `workspace.create` may be told that
+`workspace.write` is the unique typed candidate, but no write occurs until Vex reissues that
+canonical relationship. `workspace.read` may recover to `sources.read` only when that exact
+`read` action plus the unchanged arguments uniquely identify the currently AVAILABLE Local Source
+read owner. `workspace.create-directory` cannot recover when no directory-creation relationship
+exists. `workspace.list` with an ambiguous shape does not silently choose between Atlas and Local
+Sources; Vex receives canonical candidates and may reissue one exact request.
+
+When recovery succeeds, semantic continuation receives the canonical request form, while chronology
+retains the original control hash plus bounded observed/canonical relationship refs. The result also
+states that relationship recovery occurred. The Bridge still performs its ordinary current-frame
+admission and the capability owner still re-checks authority; recovery itself grants nothing.
+
+A known relationship that is merely unavailable this turn is **not** redirected to a different
+capability. Host-side registry/evidence refs such as `capability.vexlife.*` are never model-facing
+relationship aliases and are categorically ineligible for adaptive recovery. Malformed/unreadable
+controls remain INVALID_REQUEST because no typed call exists to resolve. Invalid typed arguments
+remain fail-closed unless those exact unchanged arguments uniquely fit another lawful relationship
+under the rules above.
 
 Exact-runtime text-control qualification is evidence about one model/provider representation, not a
 feature entitlement. It may prove that a particular model already completed this Product-owned
 recovery relationship, but an absent or stale qualification ref must fall back to the canonical
-text-control carriage rather than hide VexLife capabilities. It does not grant aliases such as
-invented field names, does not pretend malformed control succeeded, and does not require first-shot
-serialization perfection when ordinary VexLife itself would have returned corrective evidence.
+text-control carriage rather than hide VexLife capabilities. Qualification does not itself grant
+aliases, invent missing arguments, or make ambiguous relationship recovery executable. It does not
+require first-shot serialization perfection when ordinary VexLife can recover one structurally
+unique current relationship or return corrective evidence.
 
 Ordinary text-control prompt projection and exact-runtime qualification consume the same
 `VexLifeCapabilityRequest.TextControlProviderInstruction`. Qualification may add only its bounded

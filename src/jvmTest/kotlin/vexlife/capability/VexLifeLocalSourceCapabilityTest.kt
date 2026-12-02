@@ -182,6 +182,39 @@ class VexLifeLocalSourceCapabilityTest {
                 ),
             )
 
+            val recoveredWorkspaceRead =
+                perform(
+                    home,
+                    """{"capability":"workspace","action":"read","arguments":{"source":"$sourceRef","path":"notes/invoice-2026.md","startLine":2,"maxLines":1}}""",
+                )
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.RETURNED,
+                recoveredWorkspaceRead.entry.state,
+            )
+            assertEquals(
+                "sources",
+                recoveredWorkspaceRead.entry.handle,
+            )
+            assertEquals(
+                "read",
+                recoveredWorkspaceRead.entry.action,
+            )
+            assertTrue(
+                recoveredWorkspaceRead.assistantMessage.content.contains(
+                    """"capability":"sources"""",
+                ),
+            )
+            assertTrue(
+                recoveredWorkspaceRead.resultMessage.content.contains(
+                    """"requestResolution":"SAME_READ_ACTION_TYPED_SCOPE"""",
+                ),
+            )
+            assertTrue(
+                recoveredWorkspaceRead.resultMessage.content.contains(
+                    "Total due: 42",
+                ),
+            )
+
             val escape =
                 perform(
                     home,
