@@ -555,6 +555,134 @@ async function runFull(cdp, session) {
   record('selection_release_returns_to_bounded_residency', released.count <= 128, released);
   evidence.metrics.selection = { initial: selection, pinned, extended: copySelection, copied, released };
 
+  // First prove this Chrome/CDP session can create a native text Selection from mouse input at all.
+  // Endpoint coordinates come only from visible text ClientRects that pass elementFromPoint hit-testing.
+  const pointerBaseline = await evalJs(cdp, session, `(() => {
+    const timeline = document.querySelector('#timeline');
+    if (!timeline) return null;
+    const tr = timeline.getBoundingClientRect();
+    const points = [];
+    const messages = Array.from(timeline.querySelectorAll('.message[data-event-ref]'));
+    for (const message of messages) {
+      const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode())) {
+        if (!text.nodeValue?.trim().length) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.width < 2 || rect.height < 2) continue;
+          const left = Math.max(rect.left + 1, tr.left + 2);
+          const right = Math.min(rect.right - 1, tr.right - 2);
+          const top = Math.max(rect.top + 1, tr.top + 2);
+          const bottom = Math.min(rect.bottom - 1, tr.bottom - 2);
+          if (right <= left || bottom <= top) continue;
+          const x = left + (right - left) * 0.5;
+          const y = top + (bottom - top) * 0.5;
+          const hit = document.elementFromPoint(x, y);
+          if (!hit || !message.contains(hit)) continue;
+          points.push({
+            eventRef:message.dataset.eventRef,
+            x, y,
+            timelineTop:tr.top,
+            timelineBottom:tr.bottom,
+            hitTag:hit.tagName,
+            hitClass:String(hit.className || '')
+          });
+          break;
+        }
+        if (points.at(-1)?.eventRef === message.dataset.eventRef) break;
+      }
+    }
+    const start = points[0] || null;
+    const end = points.find((point) => point.eventRef !== start?.eventRef) || points.at(-1) || null;
+    return start && end ? { start, end } : null;
+  })()`);
+  record(
+    'native_pointer_selection_baseline_fixture_ready',
+    Boolean(pointerBaseline?.start?.eventRef) &&
+      Boolean(pointerBaseline?.end?.eventRef) &&
+      pointerBaseline.start.eventRef !== pointerBaseline.end.eventRef,
+    pointerBaseline
+  );
+
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mouseMoved',
+    x:Number(pointerBaseline.start.x),
+    y:Number(pointerBaseline.start.y),
+    button:'none',
+    buttons:0,
+    pointerType:'mouse'
+  }, session);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mousePressed',
+    x:Number(pointerBaseline.start.x),
+    y:Number(pointerBaseline.start.y),
+    button:'left',
+    buttons:1,
+    clickCount:1,
+    pointerType:'mouse'
+  }, session);
+  for (let step = 1; step <= 6; step++) {
+    const t = step / 6;
+    await cdp.send('Input.dispatchMouseEvent', {
+      type:'mouseMoved',
+      x:Number(pointerBaseline.start.x) + (Number(pointerBaseline.end.x) - Number(pointerBaseline.start.x)) * t,
+      y:Number(pointerBaseline.start.y) + (Number(pointerBaseline.end.y) - Number(pointerBaseline.start.y)) * t,
+      button:'left',
+      buttons:1,
+      pointerType:'mouse'
+    }, session);
+    await delay(20);
+  }
+  const pointerBaselineBeforeRelease = await evalJs(cdp, session, `(() => {
+    const sel = window.getSelection();
+    const anchorEl =
+      sel?.anchorNode?.nodeType === Node.ELEMENT_NODE
+        ? sel.anchorNode.closest?.('.message[data-event-ref]')
+        : sel?.anchorNode?.parentElement?.closest?.('.message[data-event-ref]');
+    return {
+      collapsed:Boolean(sel?.isCollapsed),
+      length:String(sel?.toString() || '').length,
+      anchorRef:anchorEl?.dataset?.eventRef || null
+    };
+  })()`);
+  record(
+    'native_pointer_selection_baseline_before_release',
+    pointerBaselineBeforeRelease?.collapsed === false &&
+      pointerBaselineBeforeRelease?.length > 0 &&
+      pointerBaselineBeforeRelease?.anchorRef === pointerBaseline.start.eventRef,
+    { fixture:pointerBaseline, selection:pointerBaselineBeforeRelease }
+  );
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mouseReleased',
+    x:Number(pointerBaseline.end.x),
+    y:Number(pointerBaseline.end.y),
+    button:'left',
+    buttons:0,
+    clickCount:1,
+    pointerType:'mouse'
+  }, session);
+  await delay(60);
+  const pointerBaselineAfterRelease = await evalJs(cdp, session, `(() => ({
+    collapsed:Boolean(window.getSelection()?.isCollapsed),
+    length:String(window.getSelection()?.toString() || '').length
+  }))()`);
+  record(
+    'native_pointer_selection_baseline_survives_release',
+    pointerBaselineAfterRelease?.collapsed === false &&
+      pointerBaselineAfterRelease?.length > 0,
+    pointerBaselineAfterRelease
+  );
+  await evalJs(cdp, session, `(() => { window.getSelection()?.removeAllRanges(); return true; })()`);
+  await waitFor(
+    cdp,
+    session,
+    `document.querySelectorAll('#timeline .message[data-event-ref]').length <= 128`,
+    'baseline pointer selection release re-bounds DOM',
+    5_000
+  );
+
   // Real pointer-start regression: a prior Selection collapses on mouse-down before the new
   // native range is non-collapsed. The pointer gesture itself must pin DOM so the scheduled
   // selectionchange recycle / virtual scroll pressure cannot replace the exact start node.
@@ -627,7 +755,8 @@ async function runFull(cdp, session) {
     y:Number(pointerSelectionSetup.startY),
     button:'left',
     buttons:1,
-    clickCount:1
+    clickCount:1,
+    pointerType:'mouse'
   }, session);
 
   // Let the native mouse-down collapse the prior Selection, then deliberately create one scroll
@@ -669,34 +798,41 @@ async function runFull(cdp, session) {
     const messages = Array.from(timeline?.querySelectorAll('.message[data-event-ref]') || []);
     if (!timeline || !messages.length) return null;
     const tr = timeline.getBoundingClientRect();
-    const visible = messages.filter((node) => {
-      const rect = node.getBoundingClientRect();
-      return rect.bottom >= tr.top && rect.top <= tr.bottom;
-    });
-    const endpointEl =
-      visible.find((node) => node.dataset.eventRef !== window.__l6PointerSelectionStartRef) ||
-      visible.at(-1) ||
-      null;
-    if (!endpointEl) return null;
-    const walker = document.createTreeWalker(endpointEl, NodeFilter.SHOW_TEXT);
-    let text = null, current;
-    while ((current = walker.nextNode())) {
-      if (current.nodeValue?.trim().length) { text = current; break; }
+    for (const message of messages) {
+      if (message.dataset.eventRef === window.__l6PointerSelectionStartRef) continue;
+      const mr = message.getBoundingClientRect();
+      if (mr.bottom < tr.top || mr.top > tr.bottom) continue;
+      const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode())) {
+        if (!text.nodeValue?.trim().length) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const rect of Array.from(range.getClientRects())) {
+          if (rect.width < 2 || rect.height < 2) continue;
+          const left = Math.max(rect.left + 1, tr.left + 2);
+          const right = Math.min(rect.right - 1, tr.right - 2);
+          const top = Math.max(rect.top + 1, tr.top + 2);
+          const bottom = Math.min(rect.bottom - 1, tr.bottom - 2);
+          if (right <= left || bottom <= top) continue;
+          const x = left + (right - left) * 0.5;
+          const y = top + (bottom - top) * 0.5;
+          const hit = document.elementFromPoint(x, y);
+          if (!hit || !message.contains(hit)) continue;
+          return {
+            eventRef:message.dataset.eventRef,
+            x, y,
+            timelineTop:tr.top,
+            timelineBottom:tr.bottom,
+            textRectTop:rect.top,
+            textRectBottom:rect.bottom,
+            hitTag:hit.tagName,
+            hitClass:String(hit.className || '')
+          };
+        }
+      }
     }
-    if (!text) return null;
-    const offset = Math.min(
-      Math.max(1, Math.floor(text.nodeValue.length * 0.65)),
-      Math.max(0, text.nodeValue.length - 1)
-    );
-    const range = document.createRange();
-    range.setStart(text, offset);
-    range.setEnd(text, Math.min(text.nodeValue.length, offset + 1));
-    const rect = range.getBoundingClientRect();
-    return {
-      eventRef:endpointEl.dataset.eventRef,
-      x:rect.left + Math.max(1, rect.width / 2),
-      y:rect.top + Math.max(1, rect.height / 2)
-    };
+    return null;
   })()`);
   record(
     'pointer_selection_post_pressure_endpoint_ready',
@@ -706,22 +842,22 @@ async function runFull(cdp, session) {
     pointerSelectionEndpoint
   );
 
-  // Two held-button moves make the native drag explicit at the current geometry.
-  await cdp.send('Input.dispatchMouseEvent', {
-    type:'mouseMoved',
-    x:Number(pointerSelectionEndpoint.x),
-    y:Number(pointerSelectionEndpoint.y),
-    button:'left',
-    buttons:1
-  }, session);
-  await delay(30);
-  await cdp.send('Input.dispatchMouseEvent', {
-    type:'mouseMoved',
-    x:Number(pointerSelectionEndpoint.x) + 2,
-    y:Number(pointerSelectionEndpoint.y) + 2,
-    button:'left',
-    buttons:1
-  }, session);
+  // Walk the held mouse through intermediate points. CDP coordinates are main-frame CSS pixels;
+  // each endpoint is already hit-tested against selectable text inside the timeline.
+  for (let step = 1; step <= 8; step++) {
+    const t = step / 8;
+    await cdp.send('Input.dispatchMouseEvent', {
+      type:'mouseMoved',
+      x:Number(pointerSelectionSetup.startX) +
+        (Number(pointerSelectionEndpoint.x) - Number(pointerSelectionSetup.startX)) * t,
+      y:Number(pointerSelectionSetup.startY) +
+        (Number(pointerSelectionEndpoint.y) - Number(pointerSelectionSetup.startY)) * t,
+      button:'left',
+      buttons:1,
+      pointerType:'mouse'
+    }, session);
+    await delay(20);
+  }
   await delay(60);
 
   const pointerSelectionBeforeRelease = await evalJs(cdp, session, `(() => {
@@ -754,11 +890,12 @@ async function runFull(cdp, session) {
 
   await cdp.send('Input.dispatchMouseEvent', {
     type:'mouseReleased',
-    x:Number(pointerSelectionEndpoint.x) + 2,
-    y:Number(pointerSelectionEndpoint.y) + 2,
+    x:Number(pointerSelectionEndpoint.x),
+    y:Number(pointerSelectionEndpoint.y),
     button:'left',
     buttons:0,
-    clickCount:1
+    clickCount:1,
+    pointerType:'mouse'
   }, session);
   await delay(80);
 
