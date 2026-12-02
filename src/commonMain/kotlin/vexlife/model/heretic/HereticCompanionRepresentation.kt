@@ -103,8 +103,7 @@ object HereticCompanionRepresentation {
     ): Boolean =
         when (profile.capabilityRepresentation) {
             CapabilityRepresentation.VEXLIFE_CONTROL_TEXT,
-            CapabilityRepresentation.PROVIDER_NATIVE_TOOLS,
-            ->
+            CapabilityRepresentation.PROVIDER_NATIVE_TOOLS ->
                 true
         }
 
