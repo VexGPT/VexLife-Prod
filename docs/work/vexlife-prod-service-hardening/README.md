@@ -860,4 +860,37 @@ The top-level Product host keeps:
 The route adapter receives those cross-braid observations as read-only functions and does not call
 back into the God file for semantics.
 
+
+## Round 10 — Context Profile service braid — AUTHORED / PROOF NEXT
+
+After Round 9 Attachment Draft SourceOwner PASS + fresh affected Assurance CLEAR, Context Profile is
+the next relationship-local extraction.
+
+~~~text
+VexLifeContextProfileFamily
+= which configuration should construct the next accepted Vex turn
+
+VexLifeContextProfileStore
+= durable saved revisions + active selection
+
+DirectPromptContext / Send / PromptPreparation
+= consumers, not profile owners
+~~~
+
+New source locality:
+
+~~~text
+VexLifeContextProfileServiceRoutes
+  GET Context Profiles
+  POST Use / Save / Save As / Restore Default / Import
+  POST reveal profile Home directory
+  GET portable profile export
+~~~
+
+The generic Context inspector route remains outside this adapter because it answers a different
+question: what context a selected Conversation/current turn exposes. Foundation identity also stays
+outside the profile Store and is injected as a current observation.
+
+No profile manager or prompt owner is introduced.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

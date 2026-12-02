@@ -586,4 +586,35 @@ Draft mutability remains a Product-host cross-braid observation because it depen
 Turn readiness, current Send lease and Private mode. Visual-input qualification also remains owned by
 its existing currentness source and is injected read-only into staging.
 
+
+### Round 10 — Context Profile service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeContextProfileFamily
+  which configuration constructs the next accepted Vex turn
+
+VexLifeContextProfileStore
+  immutable saved revisions + active selection
+
+VexLifeContextProfileServiceRoutes
+  GET profiles projection
+  POST profile Control
+  POST reveal profile directory
+  GET portable export
+~~~
+
+Permanent:
+
+~~~text
+CONTEXT PROFILE != CONTEXT CONTENT
+CONTEXT PROFILE != PROMPT ASSEMBLY
+CONTEXT PROFILE != MEMORY
+CONTEXT PROFILE != WORKING CONTINUITY
+CONTEXT PROFILE != FOUNDATION
+~~~
+
+The same `contextProfiles` store instance remains in the Product host because prompt preparation,
+Vex Labs and Send are consumers of the active profile. Product Foundation identity remains a fresh
+outside observation injected into the route adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
