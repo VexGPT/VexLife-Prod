@@ -822,4 +822,42 @@ The route adapter directly receives existing Memory, reply-language, model-switc
 completion dependencies. It does not call back into the God file and does not become a new semantic
 owner.
 
+
+## Round 9 — Attachment Draft service braid — AUTHORED / PROOF NEXT
+
+After Round 8 Private SourceOwner PASS + fresh affected Assurance CLEAR, the Attachment Draft HTTP
+braid is extracted without moving Send or durable request-resource identity.
+
+~~~text
+AttachmentDraft Family
+= unsent Composer draft meaning
+
+AttachmentDraftRuntime
+= ephemeral stage/progress/cancel/remove + Send lease
+
+LocalArtifactStore
+= durable artifact/projection custody
+
+canonical Conversation REQUEST
+= durable sent-resource binding
+~~~
+
+New source locality:
+
+~~~text
+VexLifeAttachmentDraftServiceRoutes
+  GET draft projection
+  POST application/octet-stream stage
+  POST cancel/remove Control
+~~~
+
+The top-level Product host keeps:
+- `attachmentDraftMutableNow()` because its law spans Conversation Turn readiness, Send lease and
+  Private state;
+- `currentVisualInputEvidenceOrNull()` because visual qualification is not Attachment truth;
+- Send's `beginSend/releaseSend/completeSend` flow and request-resource binding.
+
+The route adapter receives those cross-braid observations as read-only functions and does not call
+back into the God file for semantics.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

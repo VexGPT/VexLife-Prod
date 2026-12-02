@@ -550,4 +550,40 @@ The same `VexLifePrivateConversation` instance remains constructed by the sustai
 because ordinary Send, Attachment Draft and ordinary prompt context lawfully observe its current or
 ended-gap truth. Extraction does not hide those cross-braid relationships behind a new manager.
 
+
+### Round 9 — Attachment Draft service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeAttachmentDraftFamily
+  pre-Send semantic draft meaning
+
+VexLifeAttachmentDraftRuntime
+  ephemeral staged-item / progress / cancellation / Send-lease custody
+
+VexLifeAttachmentDraftServiceRoutes
+  GET draft projection
+  POST stage bytes
+  POST cancel/remove Control
+
+VexLifeLocalArtifactStore
+  artifact byte/projection custody
+
+canonical Conversation Send
+  leases READY draft items
+  -> forms exact request-resource binding
+~~~
+
+Permanent:
+
+~~~text
+STAGED != SENT
+SENT != READ
+READY DRAFT ITEM != REQUEST RESOURCE BINDING
+REMOVE FROM DRAFT != DELETE ORIGINAL ARTIFACT
+~~~
+
+Draft mutability remains a Product-host cross-braid observation because it depends on Conversation
+Turn readiness, current Send lease and Private mode. Visual-input qualification also remains owned by
+its existing currentness source and is injected read-only into staging.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
