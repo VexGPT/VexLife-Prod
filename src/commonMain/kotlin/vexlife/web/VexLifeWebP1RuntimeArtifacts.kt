@@ -8696,7 +8696,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (state.app === apps.archives) renderArchives();
               };
 
-              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0) => {
+              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null) => {
                 if (
                   state.conversationNavigationInFlight ||
                   state.sendInFlight ||
@@ -8712,7 +8712,8 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 const startingFresh =
                   body?.controlRef === ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)};
-                const priorCompanionStatus = companionStatusSnapshot();
+                const priorCompanionStatus =
+                  reconciliationPriorStatus ?? companionStatusSnapshot();
                 const pendingStatusText =
                   workspaceText(
                     startingFresh
@@ -8804,7 +8805,8 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (reconciliationNeeded) {
                   return applyConversationNavigationControl(
                     body,
-                    1
+                    1,
+                    priorCompanionStatus
                   );
                 }
                 return navigationCompleted;
