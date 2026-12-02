@@ -4794,53 +4794,56 @@ object VexLifeWebP1RuntimeArtifacts {
                     });
                     menu.append(reach);
 
-                    if (!current) {
-                      const remove = document.createElement('button');
-                      remove.type = 'button';
-                      remove.className = 'archives-thread-action archives-thread-delete';
-                      remove.dataset.vexRef =
-                        ${jsString(VexLifeWebP1.ArchivesDeleteConversation.identity.ref)};
-                      remove.dataset.vexKey = 'workspace.button.conversation-delete';
-                      remove.setAttribute('aria-busy', String(deleting));
-                      remove.textContent = workspaceText(
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'archives-thread-action archives-thread-delete';
+                    remove.dataset.vexRef =
+                      ${jsString(VexLifeWebP1.ArchivesDeleteConversation.identity.ref)};
+                    remove.dataset.vexKey = 'workspace.button.conversation-delete';
+                    remove.setAttribute('aria-busy', String(deleting));
+                    remove.textContent = workspaceText(
+                      deleting
+                        ? 'workspace.status.conversation-deleting'
+                        : 'workspace.button.conversation-delete'
+                    );
+                    remove.disabled =
+                      state.conversationRetirementRequestInFlight ||
+                      state.conversationNavigationInFlight ||
+                      state.conversationTitleRequestInFlight ||
+                      state.sendInFlight ||
+                      state.conversationTurn?.display?.active ||
+                      state.privateInFlight ||
+                      Boolean(state.vexLabsInFlight) ||
+                      Boolean(pendingRetirement && !deleting);
+                    remove.addEventListener('click', () => {
+                      if (remove.disabled) return;
+                      const retirementRef =
                         deleting
-                          ? 'workspace.status.conversation-deleting'
-                          : 'workspace.button.conversation-delete'
+                          ? pendingRetirement.retirementRef
+                          : 'retirement.presentation.' + String(entry.threadRef ?? '');
+                      if (
+                        !deleting &&
+                        !window.confirm(
+                          workspaceText('workspace.description.conversation-delete-confirm') +
+                            (current
+                              ? '\n\n' +
+                                workspaceText('workspace.button.conversation-new') +
+                                ': ' +
+                                workspaceText('workspace.description.conversation-fresh')
+                              : '')
+                        )
+                      ) {
+                        return;
+                      }
+                      actions.open = false;
+                      remove.disabled = true;
+                      void deleteConversationFromArchives(
+                        entry,
+                        current,
+                        retirementRef
                       );
-                      remove.disabled =
-                        state.conversationRetirementRequestInFlight ||
-                        state.conversationNavigationInFlight ||
-                        state.conversationTitleRequestInFlight ||
-                        state.sendInFlight ||
-                        state.conversationTurn?.display?.active ||
-                        state.privateInFlight ||
-                        Boolean(state.vexLabsInFlight) ||
-                        Boolean(pendingRetirement && !deleting);
-                      remove.addEventListener('click', () => {
-                        if (remove.disabled) return;
-                        const retirementRef =
-                          deleting
-                            ? pendingRetirement.retirementRef
-                            : 'retirement.presentation.' + String(entry.threadRef ?? '');
-                        if (
-                          !deleting &&
-                          !window.confirm(
-                            workspaceText('workspace.description.conversation-delete-confirm')
-                          )
-                        ) {
-                          return;
-                        }
-                        actions.open = false;
-                        void applyConversationRetirementControl(
-                          {
-                            threadRef: String(entry.threadRef ?? ''),
-                            channelRef: String(entry.channelRef ?? '')
-                          },
-                          retirementRef
-                        );
-                      });
-                      menu.append(remove);
-                    }
+                    });
+                    menu.append(remove);
 
                     actions.append(summary, menu);
                     main.append(select, actions);
@@ -8601,6 +8604,7 @@ object VexLifeWebP1RuntimeArtifacts {
                   servingModelLabel() || ui.companionStatusModel.textContent
                 );
                 renderCompanionHead();
+                if (state.app === apps.archives) renderArchives();
                 let navigationCompleted = false;
                 try {
                   const response = await effectFetch(
@@ -8646,7 +8650,9 @@ object VexLifeWebP1RuntimeArtifacts {
                     );
                   }
                   renderCompanionHead();
+                  if (state.app === apps.archives) renderArchives();
                 }
+                return navigationCompleted;
               };
 
               const applyConversationTitleControl = async (entry, controlRef, title) => {
@@ -8724,6 +8730,7 @@ object VexLifeWebP1RuntimeArtifacts {
               const applyConversationRetirementControl = async (address, retirementRef) => {
                 if (
                   state.conversationRetirementRequestInFlight ||
+                  state.conversationNavigationInFlight ||
                   state.sendInFlight ||
                   state.conversationTurn?.display?.active ||
                   state.privateInFlight ||
@@ -8822,6 +8829,45 @@ object VexLifeWebP1RuntimeArtifacts {
                   renderConversationNavigation();
                   if (state.app === apps.archives) renderArchives();
                 }
+              };
+
+              const deleteConversationFromArchives = async (
+                entry,
+                current,
+                retirementRef
+              ) => {
+                const address = Object.freeze({
+                  threadRef: String(entry?.threadRef ?? ''),
+                  channelRef: String(entry?.channelRef ?? '')
+                });
+                const targetKey =
+                  conversationAddressKey(
+                    address.threadRef,
+                    address.channelRef
+                  );
+
+                if (current) {
+                  const replacementStarted =
+                    await applyConversationNavigationControl({
+                      controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)},
+                      requestRef:
+                        'conversation-start.delete-replacement.' +
+                        crypto.randomUUID().toLowerCase()
+                    });
+                  if (
+                    !replacementStarted ||
+                    selectedConversationAddressKey() === targetKey
+                  ) {
+                    notify(workspaceText('workspace.status.conversation-delete-failed'));
+                    if (state.app === apps.archives) renderArchives();
+                    return;
+                  }
+                }
+
+                await applyConversationRetirementControl(
+                  address,
+                  retirementRef
+                );
               };
 
               const applyConversationHistoricalReachControl = async (threadRef, allowed) => {

@@ -2494,10 +2494,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 javascript.contains(
                     "menu.append(remove);",
                 ) &&
-                javascript.contains(
-                    "if (!current) {",
+                !javascript.contains(
+                    "if (!current) {\n                      const remove = document.createElement('button');",
                 ),
-            "per-Conversation actions should be nested while selected Delete remains held",
+            "per-Conversation actions should stay nested while Delete remains discoverable for current and non-current Conversations",
         )
         assertTrue(
             bundle.css.contains(
@@ -2562,8 +2562,22 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains("result.navigation ?? state.conversationNavigation") &&
-                javascript.contains("if (!current) {"),
-            "returned Product navigation must remove retired terrain; selected Delete remains outside this slice",
+                javascript.contains(
+                    "const deleteConversationFromArchives = async (",
+                ) &&
+                javascript.contains(
+                    "conversation-start.delete-replacement.",
+                ) &&
+                javascript.contains(
+                    "await applyConversationNavigationControl({",
+                ) &&
+                javascript.contains(
+                    "selectedConversationAddressKey() === targetKey",
+                ) &&
+                javascript.contains(
+                    "await applyConversationRetirementControl(",
+                ),
+            "current Delete must first establish an authoritative fresh replacement and only then retire the original Conversation",
         )
         assertTrue(
             javascript.contains("\"IN_PROGRESS\"") &&

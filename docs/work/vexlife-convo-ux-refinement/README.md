@@ -1243,6 +1243,43 @@ tail -> deep older history -> genesis
 The browser pressure probe must fail if mounted max sequence does not advance or no mounted message
 returns to the viewport while newer loaded source remains.
 
+#### Current Conversation deletion — replacement before retirement
+
+Human acceptance also found that the current Archive row omitted Delete conversation. The retirement
+owner already intentionally refuses selected Conversation retirement:
+
+~~~text
+SELECTED_CONVERSATION_REQUIRES_REPLACEMENT
+~~~
+
+The presentation keeps that safety and restores the action for the current row by sequencing the two
+existing owners:
+
+~~~text
+person chooses Delete on current Conversation
+-> confirm exact target
+-> START_NEW_FRESH through ConversationNavigationFamily
+-> await returned authoritative Product selection
+-> require selected address != target address
+-> invoke existing DELETE_CONVERSATION on original address
+-> existing retirement/quarantine owner moves VexLife-owned payload to local Trash
+~~~
+
+Failure remains non-collapsing:
+
+~~~text
+fresh replacement fails
+-> retirement is not attempted
+
+fresh replacement succeeds but retirement fails
+-> fresh selection remains truthful
+-> original Conversation remains in Archives
+-> failure is surfaced
+~~~
+
+This does not add a delete owner and does not equate Conversation retirement with accepted-Memory
+erasure. Shared resources still in use retain their existing retirement/quarantine custody rules.
+
 ### L6 pressure questions still owed
 
 The next execution surface must measure the whole lived path, not only DOM count:
