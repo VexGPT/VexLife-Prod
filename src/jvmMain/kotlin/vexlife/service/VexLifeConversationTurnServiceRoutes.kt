@@ -130,7 +130,7 @@ internal class VexLifeConversationTurnServiceRoutes(
     }
 
 
-    private fun handleConversationTurn(
+    fun handleConversationTurn(
         exchange: HttpExchange,
     ) {
         httpBoundary.requireMethod(
@@ -145,7 +145,7 @@ internal class VexLifeConversationTurnServiceRoutes(
     }
 
 
-    private fun handleConversationCancel(
+    fun handleConversationCancel(
         exchange: HttpExchange,
     ) {
         httpBoundary.requireMethod(
@@ -232,10 +232,6 @@ internal class VexLifeConversationTurnServiceRoutes(
                 idempotencyKey = idempotencyKey,
                 address = conversationAddress,
             )
-        val productHome =
-            Path.of(
-                startupSetup.productHome,
-            )
         val matchingIndex =
             conversationAttemptIndexForThread
                 ?.invoke(
@@ -283,7 +279,7 @@ internal class VexLifeConversationTurnServiceRoutes(
     }
 
 
-    private fun handleSend(
+    fun handleSend(
         exchange: HttpExchange,
     ) {
         httpBoundary.requireMethod(
