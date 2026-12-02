@@ -3849,14 +3849,11 @@ class VexLifeProdLocalServiceTest {
         try {
             bootstrapHome(root)
             val dreamExecutor =
-                object : VexLifeProdLocalService.DreamExecutor {
-                    override fun observe(
-                        setup: VexLifeProdRuntimeSession.Foundation,
-                    ): VexLifeProdServiceContract.MemoryDreamProjection =
+                object : VexLifeMemoryDreamServiceExecution {
+                    override fun observe(): VexLifeProdServiceContract.MemoryDreamProjection =
                         projection()
 
                     override fun perform(
-                        setup: VexLifeProdRuntimeSession.Foundation,
                         request: VexLifeProdServiceContract.MemoryDreamRunRequest,
                     ): VexLifeDailyMemoryDream.Result {
                         runCount += 1

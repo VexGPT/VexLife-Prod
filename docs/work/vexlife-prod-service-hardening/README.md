@@ -1135,4 +1135,59 @@ VexLifeProdLocalService.kt 5241 lines
 private handle methods          14
 ~~~
 
+
+## Round 17 — Memory Dream service braid — AUTHORED / PROOF NEXT
+
+Round 16 Memory read side is SourceOwner A026 PASS + fresh affected Assurance CLEAR.
+
+The adjacent effectful relationship is moved separately:
+
+~~~text
+VexLifeCurrentMemoryReader.readDreamSourceFrontier
+= exact current Conversation / Score / semantic-authority / Daily frontier observation
+
+VexLifeDailyMemoryDream
+= deterministic manual Memory-only Daily Dream owner
+
+VexLifeMemoryDreamProductExecution
+= service-local realization over the selected thread
+= timestamp/calendar admission + exact owner invocation
+!= Dream semantic/durable owner
+
+VexLifeMemoryDreamServiceRoutes
+= GET frontier projection
+= POST preflight -> execution -> postcondition reconciliation
+~~~
+
+Permanent:
+
+~~~text
+MEMORY READ != MEMORY DREAM
+DREAM FRONTIER OBSERVATION != DREAM MUTATION
+HTTP REQUEST != REST INVOCATION AUTHORITY
+IDEMPOTENT REPLAY != NEW MEMORY MUTATION
+DAILY DREAM != GENERATIVE DREAM
+DAILY DREAM != RHYTHM LEARNING
+DAILY DREAM != TRAINING / WEIGHT / ADAPTER CHANGE
+~~~
+
+The route still requires a new-day request to bind the exact currently-ready Conversation / Score /
+Daily frontier; after execution it re-observes the durable Daily head/stratum and verifies that a
+COMMITTED result names the pre-Dream source frontier. The current later-effect boundaries remain
+explicitly false.
+
+The Product host now constructs only the service-local execution with its Product Home + selected
+thread coordinate and injects it into the route. Tests keep the same injectable execution seam and
+still prove COMMITTED followed by idempotent replay without a Companion turn.
+
+Current locality after authoring:
+
+~~~text
+VexLifeProdLocalService.kt 4999 lines
+private handle methods          13
+~~~
+
+No prompt Memory selection, Memory hot-path policy, semantic acceptance, Score append, model call,
+generative Dream, training, lifecycle, READY, approval or merge authority is added.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->

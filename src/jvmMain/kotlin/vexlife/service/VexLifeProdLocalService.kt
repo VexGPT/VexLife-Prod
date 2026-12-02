@@ -7,10 +7,6 @@ import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import java.time.DateTimeException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -91,7 +87,6 @@ import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileStore
-import vexlife.memory.VexLifeDailyMemoryDream
 import vexlife.person.VexLifePersonSettings
 import vexlife.person.VexLifePersonSettingsStore
 import vexlife.memory.VexLifeMemoryContract
@@ -133,7 +128,7 @@ class VexLifeProdLocalService private constructor(
     private val streamingTurnExecutor: StreamingTurnExecutor?,
     private val partnerTurnExecutor: PartnerTurnExecutor?,
     private val streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor?,
-    private val dreamExecutor: DreamExecutor?,
+    dreamExecutor: VexLifeMemoryDreamServiceExecution?,
     private val visionRuntime: VexLifeVisionServiceRuntime?,
     private val currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
     private val memoryReader: (Path) -> VexLifeMemoryContract.Context,
@@ -230,6 +225,11 @@ class VexLifeProdLocalService private constructor(
                     ?.threadRef
             },
             memoryReader = memoryReader,
+        )
+    private val memoryDreamServiceRoutes =
+        VexLifeMemoryDreamServiceRoutes(
+            httpBoundary = httpBoundary,
+            execution = dreamExecutor,
         )
     private val localAsrServiceHost =
         VexLifeLocalAsrServiceHost(
@@ -1084,119 +1084,6 @@ class VexLifeProdLocalService private constructor(
                     )
             }
 
-        private val ProductDreamExecutor =
-            object : DreamExecutor {
-                override fun observe(
-                    setup: VexLifeProdRuntimeSession.Foundation,
-                ): VexLifeProdServiceContract.MemoryDreamProjection =
-                    Path.of(
-                        setup.productHome,
-                    )
-                        .let {
-                            productHome ->
-                            VexLifeCurrentMemoryReader
-                                .readDreamSourceFrontier(
-                                    productHome = productHome,
-                                    threadRef =
-                                        selectedConversationThreadRef(
-                                            productHome,
-                                        ),
-                                )
-                        }
-                        .let(
-                            ::memoryDreamProjection,
-                        )
-
-                override fun perform(
-                    setup: VexLifeProdRuntimeSession.Foundation,
-                    request: VexLifeProdServiceContract.MemoryDreamRunRequest,
-                ): VexLifeDailyMemoryDream.Result {
-                    val observedAt =
-                        try {
-                            Instant.parse(
-                                request.observedAt,
-                            )
-                        } catch (
-                            _: DateTimeException,
-                        ) {
-                            throw IllegalArgumentException(
-                                "memory Dream observedAt must be one ISO-8601 instant",
-                            )
-                        }
-                    try {
-                        LocalDate.parse(
-                            request.calendarDateRef,
-                        )
-                        ZoneId.of(
-                            request.timeZoneRef,
-                        )
-                    } catch (
-                        _: DateTimeException,
-                    ) {
-                        throw IllegalArgumentException(
-                            "memory Dream calendarDateRef/timeZoneRef is invalid",
-                        )
-                    }
-
-                    val productHome =
-                        Path.of(
-                            setup.productHome,
-                        )
-                    return VexLifeDailyMemoryDream.commit(
-                        productHome =
-                            productHome,
-                        invocation =
-                            VexLifeDailyMemoryDream.Invocation(
-                                instanceRef =
-                                    "instance.vexlife-prod.memory-dream." +
-                                        ProcessHandle.current()
-                                            .pid(),
-                                restInvocationAuthorityRef = request.restInvocationAuthorityRef,
-                                dayRef = request.dayRef,
-                                dayIndex = request.dayIndex,
-                                calendarDateRef = request.calendarDateRef,
-                                timeZoneRef = request.timeZoneRef,
-                                observedAt = observedAt,
-                                expectedConversationHeadSha256 = request.expectedConversationHeadSha256,
-                                expectedScoreHeadSha256 = request.expectedScoreHeadSha256,
-                                expectedDailyDreamHeadSha256 = request.expectedDailyDreamHeadSha256,
-                            ),
-                        threadRef =
-                            selectedConversationThreadRef(
-                                productHome,
-                            ),
-                    )
-                }
-            }
-
-        private fun memoryDreamProjection(
-            frontier: VexLifeCurrentMemoryReader.DreamSourceFrontier,
-        ): VexLifeProdServiceContract.MemoryDreamProjection {
-            val prior = frontier.priorDaily
-            return VexLifeProdServiceContract.MemoryDreamProjection(
-                schemaVersion = VexLifeProdServiceContract.MemoryDreamProjectionSchema,
-                state =
-                    if (frontier.scoreSourceConversationHeadSha256 == frontier.conversationHeadSha256) {
-                        "SOURCE_FRONTIER_READY"
-                    } else {
-                        "SCORE_NOT_CAUGHT_UP"
-                    },
-                sourceConversationHeadSha256 = frontier.conversationHeadSha256,
-                sourceScoreHeadSha256 = frontier.scoreHeadSha256,
-                scoreSourceConversationHeadSha256 = frontier.scoreSourceConversationHeadSha256,
-                sourceSemanticAuthorityHeadSha256 = frontier.semanticAuthorityHeadSha256,
-                currentDailyDreamHeadSha256 = prior?.dailyDreamHeadSha256,
-                currentDailyStratumSha256 = prior?.dailyStratumSha256,
-                currentDayRef = prior?.dayRef,
-                currentDayIndex = prior?.dayIndex,
-                nextDayIndex = prior?.dayIndex?.plus(1) ?: 0L,
-                activeStatementCount = frontier.activeStatementBindings.size,
-                heldStatementCount = frontier.heldStatementBindings.size,
-                openLoopCount = frontier.openLoopBindings.size,
-                effectsPerformed = false,
-            )
-        }
-
         /**
          * Ordinary product entry consumes the already-qualified Session at the fixed source-owned
          * loopback coordinate. Each new Send re-observes runtime currentness through the Session;
@@ -1292,6 +1179,15 @@ class VexLifeProdLocalService private constructor(
             val currentMemoryHotPath =
                 VexLifeCurrentMemoryHotPath(
                     serviceProductHome,
+                )
+            val memoryDreamExecution =
+                VexLifeMemoryDreamProductExecution(
+                    productHome = serviceProductHome,
+                    selectedConversationThreadRef = {
+                        selectedConversationThreadRef(
+                            serviceProductHome,
+                        )
+                    },
                 )
             val memoryHotPaths =
                 ConcurrentHashMap<String, VexLifeCurrentMemoryHotPath>()
@@ -1807,7 +1703,7 @@ class VexLifeProdLocalService private constructor(
                             )
                         }
                     },
-                dreamExecutor = ProductDreamExecutor,
+                dreamExecutor = memoryDreamExecution,
                 memoryReader = {
                     currentMemoryHotPath.readContext()
                 },
@@ -1929,7 +1825,7 @@ class VexLifeProdLocalService private constructor(
                 null,
             streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor? =
                 null,
-            dreamExecutor: DreamExecutor? =
+            dreamExecutor: VexLifeMemoryDreamServiceExecution? =
                 null,
             visionRuntime: VexLifeVisionServiceRuntime? =
                 null,
@@ -2047,7 +1943,7 @@ class VexLifeProdLocalService private constructor(
             streamingTurnExecutor: StreamingTurnExecutor?,
             partnerTurnExecutor: PartnerTurnExecutor? = null,
             streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor? = null,
-            dreamExecutor: DreamExecutor?,
+            dreamExecutor: VexLifeMemoryDreamServiceExecution?,
             visionRuntime: VexLifeVisionServiceRuntime?,
             currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
             memoryReader: (Path) -> VexLifeMemoryContract.Context = ProductMemoryReader,
@@ -2328,18 +2224,6 @@ class VexLifeProdLocalService private constructor(
             cancellation: DirectCompanionCancellation,
         ): DirectCompanionTurn.Result
     }
-
-    internal interface DreamExecutor {
-        fun observe(
-            setup: VexLifeProdRuntimeSession.Foundation,
-        ): VexLifeProdServiceContract.MemoryDreamProjection
-
-        fun perform(
-            setup: VexLifeProdRuntimeSession.Foundation,
-            request: VexLifeProdServiceContract.MemoryDreamRunRequest,
-        ): VexLifeDailyMemoryDream.Result
-    }
-
 
     val origin: String
         get() =
@@ -2876,7 +2760,7 @@ class VexLifeProdLocalService private constructor(
                 VexLifeProdServiceContract.PrivateNoteDeclinePath -> privateServiceRoutes.handlePrivateNoteDecline(exchange)
 
                 VexLifeProdServiceContract.MemoryDreamPath ->
-                    handleMemoryDream(
+                    memoryDreamServiceRoutes.handleMemoryDream(
                         exchange,
                     )
 
@@ -3798,132 +3682,6 @@ class VexLifeProdLocalService private constructor(
         )
     }
 
-    private fun handleMemoryDream(
-        exchange: HttpExchange,
-    ) {
-        val executor =
-            requireNotNull(
-                dreamExecutor,
-            ) {
-                "memory Dream route is not configured"
-            }
-
-        when (
-            exchange.requestMethod
-        ) {
-            "GET" ->
-                httpBoundary.respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value = executor.observe(startupSetup),
-                )
-
-            "POST" -> {
-                httpBoundary.requireJson(
-                    exchange,
-                )
-                val request =
-                    httpBoundary.decodeRequest<VexLifeProdServiceContract.MemoryDreamRunRequest>(exchange)
-                val before =
-                    executor.observe(
-                        startupSetup,
-                    )
-                val sameCommittedDay =
-                    before.currentDayRef ==
-                        request.dayRef
-                if (
-                    !sameCommittedDay
-                ) {
-                    require(
-                        before.state ==
-                            "SOURCE_FRONTIER_READY" &&
-                            before.sourceConversationHeadSha256 ==
-                            request.expectedConversationHeadSha256 &&
-                            before.sourceScoreHeadSha256 ==
-                            request.expectedScoreHeadSha256 &&
-                            before.currentDailyDreamHeadSha256 ==
-                            request.expectedDailyDreamHeadSha256,
-                    ) {
-                        "new memory Dream request does not bind the currently ready source frontier"
-                    }
-                }
-                val result =
-                    executor.perform(
-                        setup = startupSetup,
-                        request = request,
-                    )
-                val after =
-                    executor.observe(
-                        startupSetup,
-                    )
-                require(
-                    after.currentDailyDreamHeadSha256 == result.dailyDreamHeadSha256 &&
-                        after.currentDailyStratumSha256 == result.dailyStratumSha256,
-                ) {
-                    "memory Dream result does not match the observed durable post-Dream head"
-                }
-                if (
-                    result.state ==
-                        "COMMITTED"
-                ) {
-                    require(
-                        result.sourceConversationHeadSha256 == before.sourceConversationHeadSha256 &&
-                            result.sourceScoreHeadSha256 == before.sourceScoreHeadSha256 &&
-                            result.sourceSemanticAuthorityHeadSha256 == before.sourceSemanticAuthorityHeadSha256,
-                    ) {
-                        "new memory Dream result does not bind the observed pre-Dream source frontier"
-                    }
-                }
-                require(
-                    !result.lineageAwareGenerativeDreamRan &&
-                        !result.rhythmLearned &&
-                        !result.trainingRan &&
-                        !result.modelWeightsChanged &&
-                        !result.adapterChanged &&
-                        !result.synchronizationActivated &&
-                        !result.poweredDown &&
-                        !result.publicationPerformed &&
-                        !result.firstPersonAuthorityGranted,
-                ) {
-                    "memory Dream crossed one of its held later-effect boundaries"
-                }
-                val mutated =
-                    result.state ==
-                        "COMMITTED"
-                httpBoundary.respondJson(
-                    exchange = exchange,
-                    status = 200,
-                    value =
-                        VexLifeProdServiceContract.MemoryDreamRunResponse(
-                            schemaVersion = VexLifeProdServiceContract.MemoryDreamRunResponseSchema,
-                            state = result.state,
-                            before = before,
-                            after = after,
-                            dailyDreamHeadSha256 = result.dailyDreamHeadSha256,
-                            dailyStratumSha256 = result.dailyStratumSha256,
-                            memoryFrontierMutationPerformed = mutated,
-                            systemMemoryConsolidationPerformedNow = mutated && result.systemMemoryConsolidationRan,
-                            modelCallPerformed = false,
-                            lineageAwareGenerativeDreamRan = false,
-                            rhythmLearned = false,
-                            trainingRan = false,
-                            modelWeightsChanged = false,
-                            adapterChanged = false,
-                            synchronizationActivated = false,
-                            poweredDown = false,
-                            publicationPerformed = false,
-                            firstPersonAuthorityGranted = false,
-                            effectsPerformed = mutated,
-                        ),
-                )
-            }
-
-            else ->
-                throw IllegalArgumentException(
-                    "memory Dream route requires HTTP GET or POST",
-                )
-        }
-    }
     private fun handleConversationCancel(
         exchange: HttpExchange,
     ) {

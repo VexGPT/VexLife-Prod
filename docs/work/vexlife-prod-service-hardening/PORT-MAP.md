@@ -876,4 +876,45 @@ MEMORY GET != PROMPT MEMORY SELECTION
 No Memory Dream, Score append, semantic-acceptance writer, prompt Memory selection, Conversation,
 runtime/cache policy or durable owner moves into the route adapter.
 
+
+### Round 17 — Memory Dream service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeMemoryDreamProductExecution
+  current selected-thread frontier observation
+  exact request -> VexLifeDailyMemoryDream.commit
+
+VexLifeMemoryDreamServiceRoutes
+  GET current Dream frontier
+  POST exact preflight / commit-or-replay / postcondition reconciliation
+~~~
+
+Preserved owner split:
+
+~~~text
+VexLifeCurrentMemoryReader
+  source-frontier observation
+
+VexLifeDailyMemoryDream
+  durable deterministic Daily Memory Dream
+
+VexLifeMemoryDreamProductExecution
+  Product service realization only
+
+VexLifeMemoryDreamServiceRoutes
+  HTTP carriage + effect reconciliation only
+~~~
+
+Permanent:
+
+~~~text
+MEMORY GET != MEMORY DREAM
+DREAM OBSERVATION != DREAM MUTATION
+IDEMPOTENT REPLAY != NEW MUTATION
+DAILY MEMORY DREAM != GENERATIVE DREAM / TRAINING / RHYTHM / MODEL CHANGE
+~~~
+
+The same explicit execution seam remains injectable for deterministic service tests. This extraction
+does not change the Memory-Depth hot path or provider KV/prompt-cache policy.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->
