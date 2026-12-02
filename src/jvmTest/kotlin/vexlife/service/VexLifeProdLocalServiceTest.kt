@@ -3387,7 +3387,7 @@ class VexLifeProdLocalServiceTest {
             )
 
         val runtime =
-            object : VexLifeProdLocalService.VisionRuntime {
+            object : VexLifeVisionServiceRuntime {
                 override fun project() = response("command.vexlife-prod.vision.project", "PROJECT")
 
                 override fun engage(requestRef: String): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse {
@@ -3567,7 +3567,7 @@ class VexLifeProdLocalServiceTest {
 
         val visionRuntime =
             object :
-                VexLifeProdLocalService.VisionRuntime {
+                VexLifeVisionServiceRuntime {
                 override fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse {
                     projectCount +=
                         1

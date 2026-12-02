@@ -154,7 +154,7 @@ class VexLifeProdLocalService private constructor(
     private val partnerTurnExecutor: PartnerTurnExecutor?,
     private val streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor?,
     private val dreamExecutor: DreamExecutor?,
-    private val visionRuntime: VisionRuntime?,
+    private val visionRuntime: VexLifeVisionServiceRuntime?,
     private val currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
     private val memoryReader: (Path) -> VexLifeMemoryContract.Context,
     private val memoryProviderSelectionAtCap:
@@ -199,6 +199,12 @@ class VexLifeProdLocalService private constructor(
             sourceSha = sourceSha,
             port = server.address.port,
             sourceShaPattern = SourceShaPattern,
+        )
+
+    private val visionServiceRoutes =
+        VexLifeVisionServiceRoutes(
+            httpBoundary = httpBoundary,
+            runtime = visionRuntime,
         )
     private val personSettings = VexLifePersonSettingsStore(Path.of(startupSetup.productHome))
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
@@ -1162,7 +1168,7 @@ class VexLifeProdLocalService private constructor(
                                 ),
                             )
                         object :
-                            VisionRuntime {
+                            VexLifeVisionServiceRuntime {
                             override fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse =
                                 runtime.project()
 
@@ -1874,7 +1880,7 @@ class VexLifeProdLocalService private constructor(
                 null,
             dreamExecutor: DreamExecutor? =
                 null,
-            visionRuntime: VisionRuntime? =
+            visionRuntime: VexLifeVisionServiceRuntime? =
                 null,
             currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)? =
                 null,
@@ -1991,7 +1997,7 @@ class VexLifeProdLocalService private constructor(
             partnerTurnExecutor: PartnerTurnExecutor? = null,
             streamingPartnerTurnExecutor: StreamingPartnerTurnExecutor? = null,
             dreamExecutor: DreamExecutor?,
-            visionRuntime: VisionRuntime?,
+            visionRuntime: VexLifeVisionServiceRuntime?,
             currentStateObserver: (() -> VexLifeProdServiceContract.CurrentStateProjection)?,
             memoryReader: (Path) -> VexLifeMemoryContract.Context = ProductMemoryReader,
             memoryProviderSelectionAtCap:
@@ -2283,18 +2289,6 @@ class VexLifeProdLocalService private constructor(
         ): VexLifeDailyMemoryDream.Result
     }
 
-    internal interface VisionRuntime :
-        AutoCloseable {
-        fun project(): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-
-        fun engage(
-            requestRef: String,
-        ): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-
-        fun stop(
-            requestRef: String,
-        ): VexLifeProdServiceContract.VisionSelectedScopeRuntimeResponse
-    }
 
     val origin: String
         get() =
@@ -2829,29 +2823,29 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.VisionPath ->
-                    handleVision(
+                    visionServiceRoutes.handleVision(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionScopePath ->
-                    handleVisionScope(
+                    visionServiceRoutes.handleVisionScope(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.VisionControlPath -> handleVisionControl(exchange)
+                VexLifeProdServiceContract.VisionControlPath -> visionServiceRoutes.handleVisionControl(exchange)
 
                 VexLifeProdServiceContract.VisionScopeEngagePath ->
-                    handleVisionScopeEngage(
+                    visionServiceRoutes.handleVisionScopeEngage(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionScopeStopPath ->
-                    handleVisionScopeStop(
+                    visionServiceRoutes.handleVisionScopeStop(
                         exchange,
                     )
 
                 VexLifeProdServiceContract.VisionLookNowPath ->
-                    handleVisionLookNow(
+                    visionServiceRoutes.handleVisionLookNow(
                         exchange,
                     )
 
@@ -3144,249 +3138,6 @@ class VexLifeProdLocalService private constructor(
                         result.pageToOpenOrNull
                             ?.value,
                 ),
-        )
-    }
-
-    private fun handleVision(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "GET")
-        httpBoundary.respondJson(exchange = exchange, status = 200, value = observeVision())
-    }
-
-    /**
-     * Fresh no-effect Vision observation: Product route reachability + the runtime's content-absent
-     * selected-scope PROJECT, reconciled by [VexLifeVisionFamily.observe]. A PROJECT that fails or
-     * cannot be read becomes a held State, never a guessed one.
-     */
-    private fun observedVisionState(): VexLifeVisionFamily.State {
-        val runtime = visionRuntime
-        val projected = runtime?.let { runCatching { it.project() }.getOrNull() }
-        return VexLifeVisionFamily.observe(
-            routeReachable = runtime != null,
-            runtimeReadable = projected?.ok == true,
-            scopeState = VexLifeVisionFamily.ScopeState.fromWire(projected?.projectionOrNull?.state),
-        )
-    }
-
-    private fun observeVision(): VexLifeProdServiceContract.VisionProjection {
-        val state = observedVisionState()
-        return VexLifeProdServiceContract.VisionProjection(
-            schemaVersion = VexLifeProdServiceContract.VisionProjectionSchema,
-            state = state.stateRef,
-            routeReachable = visionRuntime != null,
-            display = VexLifeVisionFamily.displayStateFor(state),
-            effectsPerformed = false,
-        )
-    }
-
-    /**
-     * Same activation shape as Product entry: re-observe, let the Family decide whether the Control
-     * is lawful now, realize at most one runtime command, observe again.
-     */
-    private fun handleVisionControl(exchange: HttpExchange) {
-        httpBoundary.requireMethod(exchange, "POST")
-        httpBoundary.requireJson(exchange)
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionControlRequest>(exchange)
-        val control = requireNotNull(VexLifeVisionFamily.controlForRef(request.controlRef))
-        val runtime = visionRuntime
-        val act = VexLifeVisionFamily.resolve(currentState = observedVisionState(), control = control)
-
-        fun result(outcome: String, errorCode: String? = null) =
-            VexLifeProdServiceContract.VisionControlResult(
-                schemaVersion = VexLifeProdServiceContract.VisionControlResultSchema,
-                requestRef = request.requestRef,
-                controlRef = control.controlRef,
-                outcome = outcome,
-                runtimeErrorCodeOrNull = errorCode,
-                vision = observeVision(),
-            )
-
-        if (act == null || runtime == null) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 409,
-                value = result(VexLifeProdServiceContract.VisionControlNotLawfulNow),
-            )
-            return
-        }
-        val response =
-            when (act.effect) {
-                VexLifeVisionFamily.Effect.EngageScope -> runtime.engage(request.requestRef)
-                VexLifeVisionFamily.Effect.StopScope -> runtime.stop(request.requestRef)
-                null -> null
-            }
-        check(response == null || response.commandRef == request.requestRef) {
-            "Vision runtime result does not match the exact Product request"
-        }
-        if (response != null && !response.ok) {
-            httpBoundary.respondJson(
-                exchange = exchange,
-                status = 200,
-                value =
-                    result(
-                        VexLifeProdServiceContract.VisionControlRuntimeRefused,
-                        requireNotNull(response.errorCodeOrNull),
-                    ),
-            )
-            return
-        }
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result(VexLifeProdServiceContract.VisionControlRealized),
-        )
-    }
-
-    private fun handleVisionScope(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                currentVisionRuntime.project(),
-        )
-    }
-
-    private fun handleVisionScopeEngage(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
-        val result =
-            currentVisionRuntime.engage(
-                request.requestRef,
-            )
-
-        check(
-            result.commandRef ==
-                request.requestRef &&
-                result.commandType ==
-                "ENGAGE",
-        ) {
-            "Vision ENGAGE result does not match the exact Product request"
-        }
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result,
-        )
-    }
-
-    private fun handleVisionScopeStop(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-
-        val currentVisionRuntime =
-            visionRuntime
-
-        if (
-            currentVisionRuntime ==
-                null
-        ) {
-            httpBoundary.respondError(
-                exchange = exchange,
-                status = 409,
-                code = "VISION_HELD",
-                message = "VexLife Vision persistent selected-scope route is not reachable",
-            )
-            return
-        }
-
-        val request =
-            httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionScopeCommandRequest>(exchange)
-        val result =
-            currentVisionRuntime.stop(
-                request.requestRef,
-            )
-
-        check(
-            result.commandRef ==
-                request.requestRef &&
-                result.commandType ==
-                "STOP",
-        ) {
-            "Vision STOP result does not match the exact Product request"
-        }
-
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value = result,
-        )
-    }
-
-    private fun handleVisionLookNow(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "POST",
-        )
-        httpBoundary.requireJson(
-            exchange,
-        )
-
-        httpBoundary.decodeRequest<VexLifeProdServiceContract.VisionLookNowRequest>(exchange)
-
-        httpBoundary.respondError(
-            exchange = exchange,
-            status = 409,
-            code = "VISION_LOOK_NOT_YET_ADMITTED_FROM_PERSISTENT_SCOPE",
-            message = "VexLife Vision LOOK remains held until the persistent-scope LOOK executor is accepted",
         )
     }
 
