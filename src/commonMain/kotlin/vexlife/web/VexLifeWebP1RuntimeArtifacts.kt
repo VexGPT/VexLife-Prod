@@ -8701,7 +8701,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (projectionFailure) throw projectionFailure.reason;
               };
 
-              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null) => {
+              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false) => {
                 if (
                   state.conversationNavigationInFlight ||
                   state.sendInFlight ||
@@ -8739,6 +8739,8 @@ object VexLifeWebP1RuntimeArtifacts {
                 let navigationCompleted = false;
                 let reconciliationNeeded = false;
                 let projectionRefreshFailed = false;
+                let projectionUnavailable =
+                  reconciliationProjectionUnavailable;
                 try {
                   const response = await effectFetch(
                     service.conversationNavigationControlPath,
@@ -8781,7 +8783,26 @@ object VexLifeWebP1RuntimeArtifacts {
 
                   // Product Navigation is authoritative even when this control response is lost.
                   // Re-observe it before deciding what the browser may continue to present.
-                  await loadConversationNavigation(false).catch(() => {});
+                  const selectedConversationChanged =
+                    await loadConversationNavigation(false).catch(() => false);
+                  if (selectedConversationChanged) {
+                    try {
+                      await refreshSelectedConversation();
+                      projectionUnavailable = false;
+                    } catch (projectionError) {
+                      projectionUnavailable = true;
+                      setCompanionStatus(
+                        'Unavailable',
+                        workspaceText('workspace.status.companion-unavailable'),
+                        servingModelLabel() || ui.companionStatusModel.textContent
+                      );
+                      notify(
+                        projectionError instanceof Error
+                          ? projectionError.message
+                          : workspaceText('workspace.status.local-service-not-ready')
+                      );
+                    }
+                  }
 
                   if (
                     outcomeUnresolved &&
@@ -8816,7 +8837,8 @@ object VexLifeWebP1RuntimeArtifacts {
                     );
                   } else if (
                     !navigationCompleted &&
-                    !reconciliationNeeded
+                    !reconciliationNeeded &&
+                    !projectionUnavailable
                   ) {
                     restoreCompanionStatusIfPending(
                       priorCompanionStatus,
@@ -8831,7 +8853,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   return applyConversationNavigationControl(
                     body,
                     1,
-                    priorCompanionStatus
+                    priorCompanionStatus,
+                    projectionUnavailable
                   );
                 }
                 return navigationCompleted;
