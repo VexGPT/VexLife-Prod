@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import vexlife.logging.VexLogger
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 
@@ -319,6 +320,172 @@ class VexLifeWorkspaceBridgeTest {
                 "same exact workspace write",
             ),
         )
+    }
+
+    @Test
+    fun rejectedWriteChronologyKeepsTechnicalReasonWithoutPrivateBody() {
+        VexLogger.capturing {
+            records ->
+            val exchange =
+                perform {
+                    _ ->
+                    VexLifeWorkspaceWrite.Outcome.Refused(
+                        VexLifeWorkspaceWrite.RefusedParentMissing,
+                    )
+                }
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.REFUSED,
+                exchange.entry.state,
+            )
+
+            val request =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityRequestObserved.wire
+                }
+            assertEquals(
+                "workspace",
+                request.refs["handle"],
+            )
+            assertEquals(
+                "write",
+                request.refs["action"],
+            )
+            assertEquals(
+                "content,path,source",
+                request.refs["argumentKeys"],
+            )
+            assertEquals(
+                "true",
+                request.refs["headerAtCanonicalPrefix"],
+            )
+            assertEquals(
+                64,
+                assertNotNull(
+                    request.refs["controlSha256"],
+                )
+                    .length,
+            )
+            assertEquals(
+                null,
+                request.detail,
+            )
+
+            val result =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityResultReturned.wire
+                }
+            assertEquals(
+                "REFUSED",
+                result.refs["state"],
+            )
+            assertEquals(
+                VexLifeWorkspaceWrite.RefusedParentMissing,
+                result.detail,
+            )
+            assertFalse(
+                result.detail?.contains(
+                    PrivateWorkspaceBody,
+                ) ==
+                    true,
+            )
+        }
+    }
+
+    @Test
+    fun malformedControlChronologyKeepsParserReasonWithoutProviderText() {
+        val malformed =
+            requireNotNull(
+                VexLifeCapabilityRequest.parseOrNull(
+                    """
+                    VEXLIFE_CAPABILITY_REQUEST/v1
+                    {"capability":"workspace","arguments":{}}
+                    """.trimIndent(),
+                ),
+            )
+        assertTrue(
+            malformed is
+                VexLifeCapabilityRequest.Parsed.Malformed,
+        )
+
+        VexLogger.capturing {
+            records ->
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    parsed =
+                        malformed,
+                    admission =
+                        admission(),
+                    estimateTokens = {
+                        value ->
+                        maxOf(
+                            1,
+                            (
+                                value.length +
+                                    3
+                            ) /
+                                4,
+                        )
+                    },
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+                exchange.entry.state,
+            )
+
+            val request =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityRequestObserved.wire
+                }
+            assertEquals(
+                "unreadable",
+                request.refs["handle"],
+            )
+            assertEquals(
+                "unreadable",
+                request.refs["action"],
+            )
+            assertEquals(
+                "true",
+                request.refs["headerAtCanonicalPrefix"],
+            )
+            assertTrue(
+                assertNotNull(
+                    request.detail,
+                )
+                    .contains(
+                        "missing \"action\"",
+                    ),
+            )
+            assertFalse(
+                request.detail?.contains(
+                    """{"capability":"workspace","arguments":{}}""",
+                ) ==
+                    true,
+            )
+
+            val result =
+                records.single {
+                    it.fact ==
+                        VexLogger.Fact.CapabilityResultReturned.wire
+                }
+            assertEquals(
+                "INVALID_REQUEST",
+                result.refs["state"],
+            )
+            assertTrue(
+                assertNotNull(
+                    result.detail,
+                )
+                    .contains(
+                        "missing \"action\"",
+                    ),
+            )
+        }
     }
 
     @Test
