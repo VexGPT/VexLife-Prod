@@ -662,18 +662,100 @@ async function runFull(cdp, session) {
     { setup:pointerSelectionSetup, during:pointerStartDuringPressure, after:pointerStartAfterPressure }
   );
 
+  // The pressure step intentionally changes scrollTop. Recompute the drag endpoint from the
+  // current viewport instead of using client coordinates captured before that scroll.
+  const pointerSelectionEndpoint = await evalJs(cdp, session, `(() => {
+    const timeline = document.querySelector('#timeline');
+    const messages = Array.from(timeline?.querySelectorAll('.message[data-event-ref]') || []);
+    if (!timeline || !messages.length) return null;
+    const tr = timeline.getBoundingClientRect();
+    const visible = messages.filter((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom >= tr.top && rect.top <= tr.bottom;
+    });
+    const endpointEl =
+      visible.find((node) => node.dataset.eventRef !== window.__l6PointerSelectionStartRef) ||
+      visible.at(-1) ||
+      null;
+    if (!endpointEl) return null;
+    const walker = document.createTreeWalker(endpointEl, NodeFilter.SHOW_TEXT);
+    let text = null, current;
+    while ((current = walker.nextNode())) {
+      if (current.nodeValue?.trim().length) { text = current; break; }
+    }
+    if (!text) return null;
+    const offset = Math.min(
+      Math.max(1, Math.floor(text.nodeValue.length * 0.65)),
+      Math.max(0, text.nodeValue.length - 1)
+    );
+    const range = document.createRange();
+    range.setStart(text, offset);
+    range.setEnd(text, Math.min(text.nodeValue.length, offset + 1));
+    const rect = range.getBoundingClientRect();
+    return {
+      eventRef:endpointEl.dataset.eventRef,
+      x:rect.left + Math.max(1, rect.width / 2),
+      y:rect.top + Math.max(1, rect.height / 2)
+    };
+  })()`);
+  record(
+    'pointer_selection_post_pressure_endpoint_ready',
+    Boolean(pointerSelectionEndpoint?.eventRef) &&
+      Number.isFinite(Number(pointerSelectionEndpoint?.x)) &&
+      Number.isFinite(Number(pointerSelectionEndpoint?.y)),
+    pointerSelectionEndpoint
+  );
+
+  // Two held-button moves make the native drag explicit at the current geometry.
   await cdp.send('Input.dispatchMouseEvent', {
     type:'mouseMoved',
-    x:Number(pointerSelectionSetup.endX),
-    y:Number(pointerSelectionSetup.endY),
+    x:Number(pointerSelectionEndpoint.x),
+    y:Number(pointerSelectionEndpoint.y),
     button:'left',
     buttons:1
   }, session);
-  await delay(40);
+  await delay(30);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type:'mouseMoved',
+    x:Number(pointerSelectionEndpoint.x) + 2,
+    y:Number(pointerSelectionEndpoint.y) + 2,
+    button:'left',
+    buttons:1
+  }, session);
+  await delay(60);
+
+  const pointerSelectionBeforeRelease = await evalJs(cdp, session, `(() => {
+    const sel = window.getSelection();
+    const anchorEl =
+      sel?.anchorNode?.nodeType === Node.ELEMENT_NODE
+        ? sel.anchorNode.closest?.('.message[data-event-ref]')
+        : sel?.anchorNode?.parentElement?.closest?.('.message[data-event-ref]');
+    const focusEl =
+      sel?.focusNode?.nodeType === Node.ELEMENT_NODE
+        ? sel.focusNode.closest?.('.message[data-event-ref]')
+        : sel?.focusNode?.parentElement?.closest?.('.message[data-event-ref]');
+    return {
+      collapsed:Boolean(sel?.isCollapsed),
+      length:String(sel?.toString() || '').length,
+      anchorRef:anchorEl?.dataset?.eventRef || null,
+      focusRef:focusEl?.dataset?.eventRef || null,
+      expectedStartRef:window.__l6PointerSelectionStartRef || null,
+      startConnected:Boolean(window.__l6PointerSelectionStartElement?.isConnected)
+    };
+  })()`);
+  record(
+    'pointer_selection_anchor_starts_at_human_pointer_origin_before_release',
+    pointerSelectionBeforeRelease?.collapsed === false &&
+      pointerSelectionBeforeRelease?.length > 0 &&
+      pointerSelectionBeforeRelease?.anchorRef === pointerSelectionBeforeRelease?.expectedStartRef &&
+      pointerSelectionBeforeRelease?.startConnected === true,
+    { endpoint:pointerSelectionEndpoint, selection:pointerSelectionBeforeRelease }
+  );
+
   await cdp.send('Input.dispatchMouseEvent', {
     type:'mouseReleased',
-    x:Number(pointerSelectionSetup.endX),
-    y:Number(pointerSelectionSetup.endY),
+    x:Number(pointerSelectionEndpoint.x) + 2,
+    y:Number(pointerSelectionEndpoint.y) + 2,
     button:'left',
     buttons:0,
     clickCount:1
@@ -705,7 +787,7 @@ async function runFull(cdp, session) {
       pointerSelectionResult?.length > 0 &&
       pointerSelectionResult?.anchorRef === pointerSelectionResult?.expectedStartRef &&
       pointerSelectionResult?.startConnected === true,
-    pointerSelectionResult
+    { beforeRelease:pointerSelectionBeforeRelease, afterRelease:pointerSelectionResult }
   );
 
   await evalJs(cdp, session, `(() => { window.getSelection()?.removeAllRanges(); return true; })()`);
@@ -714,6 +796,8 @@ async function runFull(cdp, session) {
     setup:pointerSelectionSetup,
     during:pointerStartDuringPressure,
     after:pointerStartAfterPressure,
+    endpoint:pointerSelectionEndpoint,
+    beforeRelease:pointerSelectionBeforeRelease,
     result:pointerSelectionResult
   };
 
