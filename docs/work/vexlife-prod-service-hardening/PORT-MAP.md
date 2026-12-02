@@ -731,4 +731,50 @@ after R12  5434 lines / 20 handle methods
 after R13  5401 lines / 17 handle methods
 ~~~
 
+
+
+### Round 14 — String Presentation service braid — AUTHORED / PROOF NEXT
+
+~~~text
+VexLifeStringsServiceRoutes
+  GET Workspace strings
+  GET Release Alerts strings
+~~~
+
+Preserved relationship split:
+
+~~~text
+VexLifeLanguageFamily
+= reply-language + screen-language movement law
+
+VexLifePersonSettingsStore
+= durable Home language choices
+
+VexLifeStrings
+= shipped catalog + completeness + selected-language rule
+
+VexLifeStringsServiceRoutes
+= fixed-scope HTTP projection only
+~~~
+
+Permanent:
+
+~~~text
+LANGUAGE CHOICE != STRING CATALOG
+CATALOG COMPLETENESS != SAVED LANGUAGE
+STRING PROJECTION != LANGUAGE CONTROL
+WORKSPACE STRINGS != RELEASE-ALERT SEMANTICS
+~~~
+
+The adapter exposes only the two existing Product string routes. It does not accept arbitrary scope
+input, does not write Person Settings and does not move Language Controls.
+
+Current locality:
+
+~~~text
+historical 9423 lines / 61 handle methods
+after R13  5401 lines / 17 handle methods
+after R14  5373 lines / 16 handle methods
+~~~
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][PORT-LEDGER] -->

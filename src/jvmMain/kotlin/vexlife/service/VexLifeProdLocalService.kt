@@ -196,6 +196,11 @@ class VexLifeProdLocalService private constructor(
             httpBoundary = httpBoundary,
             personSettings = personSettings,
         )
+    private val stringsServiceRoutes =
+        VexLifeStringsServiceRoutes(
+            httpBoundary = httpBoundary,
+            personSettings = personSettings,
+        )
     private val releaseAlertsServiceRoutes =
         VexLifeReleaseAlertsServiceRoutes(
             httpBoundary = httpBoundary,
@@ -2827,12 +2832,14 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.WorkspaceStringsPath -> handleStrings(exchange, scope = "workspace")
+                VexLifeProdServiceContract.WorkspaceStringsPath ->
+                    stringsServiceRoutes.handleWorkspaceStrings(
+                        exchange,
+                    )
 
                 VexLifeProdServiceContract.ReleaseAlertsStringsPath ->
-                    handleStrings(
+                    stringsServiceRoutes.handleReleaseAlertsStrings(
                         exchange,
-                        scope = "release-alerts",
                     )
 
                 VexLifeProdServiceContract.PrivatePath -> privateServiceRoutes.handlePrivate(exchange)
@@ -3741,41 +3748,6 @@ class VexLifeProdLocalService private constructor(
 
     @kotlinx.serialization.Serializable
     private data class ModelImportAddRequest(val importRef: String)
-
-    @kotlinx.serialization.Serializable
-    private data class StringsProjection(
-        val schemaVersion: String,
-        val scope: String,
-        val language: String,
-        val strings: Map<String, String>,
-    )
-
-    /**
-     * The keyed words of one scope in the person's language when that scope is complete in it,
-     * otherwise English: a partially translated scope is never shown mixed (docs/foundation/
-     * LOCALIZATION.md, "A language is offered only when complete").
-     */
-    private fun handleStrings(exchange: HttpExchange, scope: String) {
-        httpBoundary.requireMethod(exchange, "GET")
-        require(scope in VexLifeStrings.Scopes) { "unknown string scope" }
-        val requested =
-            VexLifePersonSettings.screenLanguageFor(
-                runCatching { personSettings.read() }.getOrDefault(VexLifePersonSettings.Default),
-            )
-        val language = VexLifeStrings.selectLanguage(scope, requested)
-        val catalog = VexLifeStrings.catalog
-        httpBoundary.respondJson(
-            exchange = exchange,
-            status = 200,
-            value =
-                StringsProjection(
-                    schemaVersion = "vexlife-prod.strings/v1",
-                    scope = scope,
-                    language = language,
-                    strings = catalog.keys.filter { it.startsWith("$scope.") }.sorted().associateWith { catalog.text(it, language) },
-                ),
-        )
-    }
 
     /**
      * What every ordinary prompt tells Vex about the person: the reply language from their Home

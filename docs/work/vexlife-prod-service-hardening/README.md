@@ -1004,4 +1004,40 @@ projects/exports. The Product host retains Diagnostics construction, observer st
 No Conversation, Memory, runtime, setup, Product lifecycle, READY, approval or merge authority is
 moved into the adapter.
 
+
+
+## Round 14 — String Presentation service braid — AUTHORED / PROOF NEXT
+
+Round 13 Diagnostics is SourceOwner A022 PASS + fresh affected Assurance CLEAR.
+
+The next complete relationship-local extraction is keyed string presentation:
+
+~~~text
+VexLifeLanguageFamily
+= how reply/screen language choices move
+
+VexLifePersonSettingsStore
+= current durable Home choice
+
+VexLifeStrings
+= catalog/completeness/selected-language truth
+
+VexLifeStringsServiceRoutes
+= HTTP projection of two fixed Product scopes
+~~~
+
+Workspace and Release Alerts continue to consume the same catalog through independent fixed routes.
+The adapter may observe the current screen-language setting but cannot mutate it. Catalog
+completeness remains VexLifeStrings truth, while language choice remains VexLifeLanguageFamily truth.
+
+Existing Product tests already pin:
+- screens follow reply language until a screen language is chosen;
+- a chosen screen language remains independent;
+- Workspace strings project that selected screen language;
+- Release Alerts strings remain a separate route;
+- string source/currentness is complete across offered screen languages.
+
+No Language Control, Local ASR, Release Inbox, Product lifecycle, READY, approval or merge authority
+is moved into the adapter.
+
 <!-- [VXG RealForever][VEXLIFE-PROD][SERVICE-HARDENING][RELATIONSHIP-BODY] -->
