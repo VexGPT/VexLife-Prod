@@ -805,9 +805,15 @@ class VexLifeWebP1Test {
                     "!protocolFailure &&",
                 ) &&
                 javascript.contains(
-                    "if (incompatible || protocolFailure)",
+                    "const terminalProductOutcome =",
+                ) &&
+                javascript.contains(
+                    "Boolean(code) &&",
+                ) &&
+                javascript.contains(
+                    "if (protocolFailure || terminalProductOutcome)",
                 ),
-            "locally-detected Product protocol contradictions must not enter the ambiguous-transport reconciliation path",
+            "protocol contradictions and explicit terminal Product outcomes must clear stale Delete-pending presentation instead of entering ambiguity reconciliation",
         )
         assertTrue(
             unresolvedClassification >=
