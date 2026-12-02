@@ -4686,6 +4686,9 @@ ${projectionConvergenceRuntime}
               const conversationTitleDimensionRef = (threadRef, channelRef) =>
                 'title:' + conversationAddressKey(threadRef, channelRef);
 
+              const conversationHistoricalReachDimensionRef = (threadRef) =>
+                'historical-reach:' + String(threadRef ?? '');
+
               const conversationNavigationDimensions = (navigation) => {
                 const dimensions = {
                   selection:
@@ -4703,6 +4706,11 @@ ${projectionConvergenceRuntime}
                       entry?.channelRef
                     )
                   ] = String(entry?.title ?? '');
+                  dimensions[
+                    conversationHistoricalReachDimensionRef(
+                      entry?.threadRef
+                    )
+                  ] = String(entry?.historicalReachAllowed !== false);
                 }
                 return dimensions;
               };
@@ -9252,6 +9260,9 @@ ${projectionConvergenceRuntime}
                 const priorCompanionStatus = companionStatusSnapshot();
                 const pendingStatusText =
                   workspaceText('workspace.status.conversation-access-updating');
+                const reachDimensionRef =
+                  conversationHistoricalReachDimensionRef(threadRef);
+                const expectedReach = String(Boolean(allowed));
                 state.conversationNavigationInFlight = true;
                 state.conversationNavigationPendingKind = 'reach';
                 state.conversationNavigationPendingThreadRef = String(threadRef);
@@ -9286,11 +9297,23 @@ ${projectionConvergenceRuntime}
                   }
                   reachCompleted = true;
                 } catch (error) {
-                  notify(
-                    error instanceof Error
-                      ? error.message
-                      : workspaceText('workspace.status.local-service-not-ready')
-                  );
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  const converged =
+                    !code &&
+                    navigationObservation.state === 'CURRENT' &&
+                    navigationObservation.observedDimensions?.[reachDimensionRef] ===
+                      expectedReach;
+                  if (converged) {
+                    reachCompleted = true;
+                  } else {
+                    notify(
+                      error instanceof Error
+                        ? error.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } finally {
                   state.conversationNavigationInFlight = false;
                   state.conversationNavigationPendingKind = null;

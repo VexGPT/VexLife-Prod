@@ -753,6 +753,42 @@ TITLE DIMENSION CURRENT != TITLE STORE OWNERSHIP
 Historical Reach is the next analogous Navigation dimension after this exact Title seam is proved and
 freshly assured.
 
+#### Second bounded consumer adoption — Historical Reach
+
+After Conversation Title, the same Product Navigation observation surface carries one bounded
+Historical Reach dimension per thread:
+
+~~~text
+historical-reach:<threadRef>
+-> current Product allowed/excluded identity
+~~~
+
+Historical Reach Control keeps `conversationNavigationInFlight` only as transport/effect custody.
+On ambiguous transport, the browser re-observes authoritative Product Navigation through the same
+Convergence Relay and may converge only when:
+
+~~~text
+no explicit Product failure code
++ Product observation CURRENT
++ exact Historical Reach dimension == requested allowed/excluded state
+-> effect outcome is presentation-converged
+~~~
+
+The Family is desired-state/idempotent, so exact observed equality is sufficient even when the
+requested state was already current. Explicit Product failure or unavailable/different observation
+does not become success.
+
+Permanent:
+
+~~~text
+REACH REQUEST THREW != PRODUCT REACH FAILED
+REACH REQUEST COMPLETED != PRODUCT REACH CURRENT
+REACH DIMENSION CURRENT != HISTORICAL REACH STORE OWNERSHIP
+~~~
+
+Retirement remains separate because its durable `retirementRef`, IN_PROGRESS state and recovery-safe
+re-drive semantics are not reducible to a simple desired-state dimension.
+
 ### Threshold F — adversarial proof
 
 Preserve existing proof floor and add only proof earned by changed relationships.
