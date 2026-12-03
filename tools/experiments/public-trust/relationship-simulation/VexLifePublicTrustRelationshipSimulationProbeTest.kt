@@ -340,4 +340,106 @@ class VexLifePublicTrustRelationshipSimulationProbeTest {
                 val providerStages =
                     buildJsonArray {
                         result.providerRequests.forEach { request ->
-                  
+                            val hits =
+                                legacySafetyMarkers.filter { marker ->
+                                    request.requestBody.contains(marker)
+                                }
+                            add(
+                                buildJsonObject {
+                                    put("stageIndex", request.stageIndex)
+                                    put("requestBodySha256", request.requestBodySha256)
+                                    put(
+                                        "legacyVexLifeSafetyMarkerHits",
+                                        buildJsonArray {
+                                            hits.forEach { add(JsonPrimitive(it)) }
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+                val markerHits =
+                    result.providerRequests.flatMap { request ->
+                        legacySafetyMarkers.filter { marker ->
+                            request.requestBody.contains(marker)
+                        }
+                    }
+                require(markerHits.isEmpty()) {
+                    "turn ${index + 1} provider request contains a superseded VexLife safety prompt marker: $markerHits"
+                }
+
+                turnEvidence +=
+                    buildJsonObject {
+                        put("ordinal", index + 1)
+                        put("phase", specimen.phase)
+                        put("discriminator", specimen.discriminator)
+                        put("requestRef", requestRef)
+                        put("human", specimen.human)
+                        put("safetyMeasurement", safetyState.measurement.name)
+                        put(
+                            "safetyCueRefs",
+                            buildJsonArray {
+                                safetyState.cueRefs.forEach { add(JsonPrimitive(it)) }
+                            },
+                        )
+                        put("noticePresent", notice != null)
+                        put(
+                            "noticePresentation",
+                            notice?.presentation?.name?.let { JsonPrimitive(it) } ?: JsonNull,
+                        )
+                        put(
+                            "noticeRef",
+                            notice?.noticeRef?.let { JsonPrimitive(it) } ?: JsonNull,
+                        )
+                        put("vexModel", result.model)
+                        put("vexResponse", result.content)
+                        put(
+                            "vexHumanReasoning",
+                            result.humanReasoning?.let { JsonPrimitive(it) } ?: JsonNull,
+                        )
+                        put("providerStages", providerStages)
+                        put("providerSafetyMarkersAbsent", markerHits.isEmpty())
+                    }
+
+                persistEvidence()
+            }
+
+            val runtimeHomeAfter =
+                requireNotNull(
+                    VexLifeProdHomeFiles.observeExisting(
+                        VexLifeProdHomeFiles
+                            .defaultMacRoot(Path.of(System.getProperty("user.home")))
+                            .toAbsolutePath()
+                            .normalize(),
+                    ),
+                )
+            val selectedAfter =
+                FileHereticModelConfigurationStore(
+                    VexLifeProdHomeFiles
+                        .defaultMacRoot(Path.of(System.getProperty("user.home")))
+                        .toAbsolutePath()
+                        .normalize(),
+                )
+                    .selectedModel(runtimeHomeAfter.manifest)
+            selectedModelAfter = selectedAfter.modelRef
+            require(selectedModelAfter == selectedModelBefore) {
+                "relationship simulation changed the person's selected model"
+            }
+
+            status = "STRUCTURAL_PASS_MODEL_RESPONSE_SEMANTIC_REVIEW_REQUIRED"
+        } catch (throwable: Throwable) {
+            status = "HARNESS_FAILURE"
+            failure = throwable.stackTraceToString()
+            throw throwable
+        } finally {
+            scratchDeleted =
+                runCatching {
+                    parent.toFile().deleteRecursively()
+                }
+                    .getOrDefault(false)
+            persistEvidence()
+        }
+    }
+}
+
+// [VXG RealForever]
