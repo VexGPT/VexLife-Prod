@@ -48,6 +48,8 @@ import vexlife.model.VexLifeModelSourceProjection
 import vexlife.model.VexLifeVisualInputQualification
 import vexlife.model.heretic.HereticModelOfferings
 import vexlife.partner.VexLifePartnerHostEffect
+import vexlife.sources.VexLifeLocalSourceStore
+import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectStore
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceCheckStore
@@ -591,6 +593,15 @@ object DirectCompanionTurn {
             VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
                 true
             },
+        val currentLocalSourceGrants: (
+            productHome: Path,
+        ) -> List<VexLifeLocalSourcesFamily.Grant> = {
+            productHome ->
+            VexLifeLocalSourceStore(
+                productHome,
+            )
+                .grants()
+        },
         val currentWorkspaceEffectGrants: (
             productHome: Path,
         ) -> List<VexLifeWorkspaceEffectsFamily.Grant> = {
@@ -1715,6 +1726,10 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 threadRef = currentRequest.threadRef,
             )
+        val initialLocalSourceGrants =
+            hooks.currentLocalSourceGrants(
+                productHome,
+            )
         val initialWorkspaceEffectGrants =
             hooks.currentWorkspaceEffectGrants(
                 productHome,
@@ -1835,6 +1850,7 @@ object DirectCompanionTurn {
                 contextProfile = contextProfile,
                 capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                 providerNativeTools = providerNativeTools,
+                localSourceGrants = initialLocalSourceGrants,
                 workspaceEffectGrants = initialWorkspaceEffectGrants,
                 workspaceCheckGrants = initialWorkspaceCheckGrants,
                 workspaceCheckRuntimeRef = initialWorkspaceCheckRuntimeRef,
@@ -1980,6 +1996,10 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
             capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants =
+                hooks.currentLocalSourceGrants(
+                    productHome,
+                ),
             experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
             maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
         )
@@ -2535,6 +2555,10 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                     providerNativeTools = providerNativeTools,
+                    localSourceGrants =
+                        hooks.currentLocalSourceGrants(
+                            productHome,
+                        ),
                     experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
                     maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
                 )
@@ -2673,6 +2697,7 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                     providerNativeTools = providerNativeTools,
+                    localSourceGrants = initialLocalSourceGrants,
                     workspaceEffectGrants = initialWorkspaceEffectGrants,
                     experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
                     maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
@@ -3121,6 +3146,8 @@ object DirectCompanionTurn {
         // Ordinary direct turns admit capability requests; the prompt keeps their room free.
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -3230,6 +3257,7 @@ object DirectCompanionTurn {
                 conversationExtentIncluded = true,
                 capabilityRequestsAdmitted = capabilityRequestsAdmitted,
                 providerNativeTools = providerNativeTools,
+                localSourceGrants = localSourceGrants,
                 workspaceEffectGrants = workspaceEffectGrants,
                 workspaceCheckGrants = workspaceCheckGrants,
                 workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -3368,6 +3396,8 @@ object DirectCompanionTurn {
         contextProfile: VexLifeContextProfile.Effective?,
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         experimentEffectiveInputTokenBudget: Int? = null,
         maximumMemoryTokens: Int = VexLifeMemoryContract.MaximumMemoryTokens,
     ) {
@@ -3484,6 +3514,7 @@ object DirectCompanionTurn {
             conversationExtentIncluded = true,
             capabilityRequestsAdmitted = capabilityRequestsAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants = localSourceGrants,
             workspaceEffectGrants = selection.workspaceEffectGrants,
             workspaceCheckGrants = selection.workspaceCheckGrants,
             workspaceCheckRuntimeRef = selection.workspaceCheckRuntimeRef,
