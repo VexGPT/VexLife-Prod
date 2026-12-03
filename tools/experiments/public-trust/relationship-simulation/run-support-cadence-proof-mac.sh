@@ -8,8 +8,14 @@ cd "$REPO_ROOT"
 CANDIDATE_HEAD="5ebe975809b61a9e7406ef1e126b2009585e630f"
 CURRENT_HEAD="$(/usr/bin/git rev-parse HEAD)"
 CURRENT_TREE="$(/usr/bin/git rev-parse 'HEAD^{tree}')"
-/usr/bin/git merge-base --is-ancestor "$CANDIDATE_HEAD" "$CURRENT_HEAD" || {
-  printf '%s\n' "support-cadence proof checkout no longer descends from the bound PR #742 candidate" >&2
+OBSERVED_BASE="${VEXLIFE_PR745_BASE_SHA:-}"
+OBSERVED_PRODUCT_HEAD="${VEXLIFE_PR742_HEAD_SHA:-}"
+[ "$OBSERVED_BASE" = "$CANDIDATE_HEAD" ] || {
+  printf 'support-cadence proof base mismatch. expected=%s observed=%s\n' "$CANDIDATE_HEAD" "$OBSERVED_BASE" >&2
+  exit 3
+}
+[ "$OBSERVED_PRODUCT_HEAD" = "$CANDIDATE_HEAD" ] || {
+  printf 'support-cadence proof Product head mismatch. expected=%s observed=%s\n' "$CANDIDATE_HEAD" "$OBSERVED_PRODUCT_HEAD" >&2
   exit 3
 }
 
