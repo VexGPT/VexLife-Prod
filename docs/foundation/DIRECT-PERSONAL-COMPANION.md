@@ -163,6 +163,411 @@ immutable completed-head receipt
 atomic current Conversation head
 ~~~
 
+## Human/Vex behavior traversal contract
+
+This section is the current cross-owner behavioral reference for the canonical human ↔ Vex
+Conversation journey.
+
+It exists because the same human relationship crosses several rightful owners. A future worker must
+not have to reconstruct the whole circuit from isolated implementation details before changing one of
+them.
+
+This is **expected product behavior**, not an implementation prescription. Concrete service,
+renderer, transport, caching and scheduling machinery may evolve while preserving these
+relationships.
+
+Permanent:
+
+~~~text
+HUMAN JOURNEY != ONE IMPLEMENTATION CLASS
+
+ARCHIVE PRESENTATION != CONVERSATION OWNER
+
+SELECTED CONVERSATION != GLOBAL CHAT STATE
+
+EXECUTION TERMINAL != PRESENTATION CONVERGED
+
+PROVIDER READY != HUMAN COMPOSER READY
+
+EPHEMERAL REASONING != DURABLE CONVERSATION
+
+STOPPED PRESENTATION != CANONICAL RESPONSE
+
+CROSS-THREAD MEMORY SOURCE != RECEIVING-THREAD CURRENTNESS
+~~~
+
+### Re-entry rule for future implementation work
+
+Before changing canonical Conversation navigation, Send/Stop, prompt selection, Memory selection,
+Working Continuity/Focus, provider streaming, reconciliation or Conversation presentation:
+
+1. identify the traversal IDs below that the change touches;
+2. identify the rightful owner of every truth being read or mutated;
+3. identify the neighboring traversals that must remain unchanged;
+4. change the narrowest rightful implementation surface;
+5. prove the affected traversals through the proof surface that owns the claim.
+
+A green compiler/JVM result does not by itself clear a human-visible traversal. A screenshot does not
+by itself prove hidden owner state.
+
+### Relationship topology
+
+~~~text
+canonical VexLife Home
+        ↓
+DirectConversationAddressDirectory
+  read-only verified address discovery
+  used by Archives / Memory source descent / restart recovery
+        ↓
+Archives / Conversation navigation presentation
+        ↓ human selects exact address
+VexLifeConversationSelectionStore
+  (threadRef, channelRef)
+        ↓
+VexLifeSelectedConversationCurrentProjection
+  verified selected address
+  + selected Conversation head coordinate
+  + receiving-thread Memory selection
+        ↓
+DirectConversationStore(selected thread/channel)
+  append-only REQUEST / RESPONSE
+  immutable completed heads
+        ↓
+current-turn context composition
+  selected-thread recent Conversation
+  + exact immediate prior completed turn
+  + selected-thread Memory
+  + source-attributed cross-thread accepted Memory
+  + Working Continuity / Working Focus for the selected thread
+  + Context Profile / person settings / capability frame
+  + optional admitted browser context
+  + current human REQUEST
+        ↓
+DirectCompanionTurn
+        ↓
+DirectCompanionConnection / qualified runtime
+        ↓
+ephemeral progress
+  reasoning / reach / response content
+        ↓
+terminal branch
+  completion -> RESPONSE + Context + completed head
+  stop/failure -> failure/recovery evidence; prior valid completed head remains authoritative
+        ↓
+human presentation
+  canonical Conversation
+  + browser-session ephemeral reasoning/process
+  + Conversation-scoped stopped/failure presentation
+        ↓
+next lawful human action
+  continue selected Conversation
+  switch Conversation
+  start fresh Conversation
+  retry/recover only when explicitly presented as that meaning
+~~~
+
+### Three currentness planes
+
+One human turn crosses three distinct currentness planes.
+
+| Plane | Owns | Must not become |
+| --- | --- | --- |
+| Canonical Conversation | REQUEST / RESPONSE bytes, Context evidence, completed head, failure/recovery evidence | browser presentation state |
+| Turn execution | whether the exact attempt is `READY`, `ACTIVE`, or `CANCELLING`; whether `SEND` or `STOP` is semantically lawful | browser socket lifetime or durable Conversation history |
+| Human presentation | selected Conversation surface, live reasoning/process, response streaming, exact pending-Send presentation, Conversation-scoped stopped card | Conversation or execution authority |
+
+A projection may lag its owner. Lag must converge without manufacturing a new semantic effect.
+
+### Human control continuity
+
+The primary Conversation control must remain truthful and understandable through the whole turn.
+
+~~~text
+execution READY
++ no unresolved/presenting exact Send
+-> Send
+
+execution ACTIVE
+-> Stop bound to that exact attempt
+
+execution CANCELLING
+-> no second Send or second Stop effect
+-> human sees cancellation/finishing state
+
+execution terminal
++ exact browser presentation still converging
+-> no false Stop
+-> no new Send yet
+-> the control area remains explicitly understandable as finishing/reconciling
+   rather than silently disappearing
+
+canonical + presentation convergence complete
+-> Send
+
+stale Stop arrives after execution already became terminal
+-> do not cancel another turn
+-> converge to the already-terminal truth
+
+exact prior Send outcome unresolved
+-> recovery meaning must be explicit
+-> ordinary "Send" must not silently mean "retry the old exact idempotency identity"
+-> newly typed draft content must never be silently ignored
+~~~
+
+The renderer may choose a disabled control, status-bearing control, or another VexArchitecture-valid
+manifestation for a non-interactive convergence phase. It may not make an unavailable action appear
+lawful or leave the person unable to understand what Vex is doing.
+
+### Conversation-scoped context shift
+
+Selecting another Conversation changes more than which transcript is visible.
+
+For a new Send, the selected `(threadRef, channelRef)` freezes the receiving Conversation address for
+that attempt. Prompt/context owners then re-form current context for that receiving thread.
+
+~~~text
+select A
+-> A head
+-> A immediate prior
+-> A bounded recent history
+-> A receiving-thread Memory
+-> A Working Continuity / Working Focus
+-> A current request
+-> model
+
+select B
+-> B head
+-> B immediate prior
+-> B bounded recent history
+-> B receiving-thread Memory
+-> B Working Continuity / Working Focus
+-> B current request
+-> model
+~~~
+
+Cross-thread accepted semantic Memory may be admitted only with its source attribution preserved. It
+does not become receiving-thread currentness merely because it is selected into the prompt.
+
+### Canonical behavior traversals
+
+These IDs are stable architecture references. Implementation comments, tests and lived proof may
+refer to them.
+
+#### `CPC-T01` — select an existing archived Conversation
+
+~~~text
+Archive/address projection
+-> exact verified thread/channel
+-> Navigation SelectExisting
+-> SelectionStore converges to that exact address
+-> selected Conversation / Context / Memory projections refresh
+-> no Conversation content is moved or rewritten
+~~~
+
+#### `CPC-T02` — start a fresh Conversation
+
+~~~text
+human Start fresh
+-> deterministic fresh address materialized
+-> selected
+-> empty canonical Conversation surface
+-> existing Conversations/Archives remain unchanged
+~~~
+
+#### `CPC-T03` — admit a new Send
+
+~~~text
+selected Conversation READY
+-> new exact idempotency identity
+-> selected address frozen into the turn
+-> REQUEST durable in that Conversation
+-> current context re-read/reverified
+-> model/provider invocation
+-> Turn execution ACTIVE
+-> Stop is the lawful primary Control
+~~~
+
+A new Send may not silently inherit a pending identity from another Conversation or another human
+request.
+
+#### `CPC-T04` — active reasoning / response stream
+
+~~~text
+ACTIVE exact attempt
+-> Checking / Reconnecting / Generating / Reasoning / Responding / Reach progress
+-> ephemeral reasoning/process becomes human-visible as it arrives
+-> response content may progressively render
+-> Stop remains bound to the exact active attempt while cancellation is still lawful
+~~~
+
+Raw reasoning remains browser/session-scoped and non-durable.
+
+#### `CPC-T05` — normal completion
+
+~~~text
+provider/model terminal
+-> RESPONSE durable
+-> turn Context durable
+-> completed head committed
+-> execution becomes terminal
+-> queued presentation finishes/converges
+-> exact pending presentation retires
+-> canonical response owns the Conversation tail
+-> Send becomes lawful/visible once for the next new human request
+~~~
+
+A completed response must not be followed by an older stopped/failure presentation as if that older
+attempt became the new tail.
+
+#### `CPC-T06` — Stop wins while the attempt is active
+
+~~~text
+ACTIVE exact attempt X
+-> Stop(X)
+-> cancellation requested for X
+-> provider/turn cancellation reaches a checkpoint
+-> no successful completed RESPONSE/head is invented
+-> failure/recovery evidence binds X and the last valid completed head
+-> execution returns terminal
+-> browser may preserve an X stopped card only in X's Conversation
+-> next ordinary Send is a new attempt
+~~~
+
+Stopped presentation is not a canonical Vex RESPONSE.
+
+#### `CPC-T07` — Stop loses the terminal race
+
+~~~text
+browser last observed ACTIVE(X)
+-> provider already completed X
+-> canonical RESPONSE/head already terminal
+-> Stop(X) arrives
+-> current owner refuses it as not lawful now
+-> no different/new turn is cancelled
+-> presentation converges to the completed truth
+~~~
+
+This is ordinary distributed-state convergence, not a new Conversation failure.
+
+#### `CPC-T08` — execution terminal while presentation is still converging
+
+~~~text
+canonical turn already terminal
++ browser still draining exact X reasoning/content/terminal presentation
+-> execution may truthfully be READY
+-> Stop is no longer lawful
+-> a new Send must not yet overlap X's unfinished human presentation
+-> human surface must explicitly communicate finishing/reconciling
+-> live reasoning/process already observed must not be erased merely to recover Send
+~~~
+
+A slow/lost browser transport must never backpressure provider execution or durable Conversation
+truth.
+
+#### `CPC-T09` — ambiguous/lost presentation transport recovery
+
+~~~text
+exact Send X admitted
+-> canonical owner later proves X terminal
+-> presentation transport stalls or is lost
+-> recover/reconcile X through the same exact idempotency identity
+-> never perform a second model turn for X
+-> preserve already-observed ephemeral process/reasoning
+-> retire browser custody only after terminal truth is reconciled
+~~~
+
+#### `CPC-T10` — switch A -> B after A is terminal/stopped
+
+~~~text
+A terminal
+-> select B
+-> refresh B Conversation / Context / Memory / navigation projection
+-> B shows no A browser-session stopped/failure presentation
+-> next Send uses B's exact address and B-scoped prompt context
+~~~
+
+Changing selection does not mutate or transfer A's canonical history.
+
+#### `CPC-T11` — return B -> A
+
+~~~text
+select A
+-> canonical A head/history reload
+-> A-scoped current context reload
+-> browser may additionally restore A's own session-only stopped presentation
+-> B presentation/state does not leak into A
+~~~
+
+#### `CPC-T12` — fresh Send in A after a stopped attempt
+
+~~~text
+A last valid completed head H
++ stopped/failed attempt X evidence
++ new human request Y
+-> form new attempt Y
+-> recover continuity from H/X only through rightful recovery owners
+-> prompt/model receives Y as the current request
+-> successful Y RESPONSE commits new head H2
+-> canonical Y response becomes A's tail
+-> old browser-only stopped X presentation is consumed
+~~~
+
+Typing Y must never silently cause exact X to be retried under an ordinary Send label.
+
+#### `CPC-T13` — Conversation retirement
+
+~~~text
+human retires one Conversation
+-> exact retirement owner acts on that thread
+-> active address discovery no longer resolves it as a selectable current Conversation
+-> remaining Conversations keep their own history/selection/currentness
+-> startup/navigation must converge to one lawful surviving/fresh selected Conversation
+-> optional subsystems may not continue assuming the retired legacy thread is current
+~~~
+
+Retirement is not deletion of unrelated Conversations, Memory, Home identity or model/runtime state.
+
+### Owner map for traversal changes
+
+| Relationship | Rightful source owner |
+| --- | --- |
+| exact Conversation address discovery | `DirectConversationAddressDirectory` |
+| selected Conversation | `VexLifeConversationSelectionStore` / `VexLifeConversationNavigationOwner` |
+| canonical REQUEST / RESPONSE / completed head | `DirectConversationStore` |
+| receiving-thread Memory selection | `VexLifeConversationMemoryProviderSelection` + Memory owners |
+| Working Continuity / Working Focus | their continuity owners |
+| prompt materialization / selected history | `DirectPromptContext` |
+| exact turn composition / recovery | `DirectCompanionTurn` |
+| model/runtime invocation | `DirectCompanionConnection` + qualified runtime owners |
+| `READY` / `ACTIVE` / `CANCELLING`, `SEND` / `STOP` meaning | `VexLifeConversationTurnFamily` |
+| service-side active attempt / cancellation custody | `VexLifeConversationTurnServiceHost` |
+| streaming carriage | Conversation Turn service route / stream projection |
+| browser-session reasoning/process/stopped presentation | VexWeb runtime presentation |
+| archive / Conversation list manifestation | VexWeb projection over verified address/navigation sources |
+
+### Proof obligations
+
+Changes touching any `CPC-Txx` traversal must name the affected traversal IDs and prove the claims at
+the appropriate depth.
+
+At minimum, Conversation lifecycle work must cover the relevant combination of:
+
+~~~text
+semantic Family transition proof
++ exact selected Conversation/address proof
++ exact prompt/context/thread-scope proof
++ model invocation-count/idempotency proof
++ durable Conversation head/failure evidence
++ browser-native traversal proof for human-visible asynchronous behavior
++ lived exact-candidate witness when the claim is human usability
+~~~
+
+Source-string assertions may protect generated syntax where no stronger surface exists; they do not
+replace execution of asynchronous browser behavior.
+
+The expected human/Vex relationship is the durable reference. Current implementation mechanics are
+replaceable realizations of that relationship.
+
 ## Owners
 
 ### `DirectConversationIdentity`
