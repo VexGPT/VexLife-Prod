@@ -2,9 +2,26 @@ package vexlife.web
 
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertFalse
 
 /** Current public-trust runtime behavior must remain a bounded presentation relationship. */
 class VexLifePublicTrustRuntimeTest {
+    @Test
+    fun naturalVoiceUsesPinnedPermissiveRuntimeWithoutEspeakPhonemizer() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertContains(javascript, "@huggingface/transformers@3.5.1/+esm")
+        assertContains(javascript, "phonemize@2.0.1/+esm")
+        assertContains(javascript, "1939ad2a8e416c0acfeecc08a694d14ef25f2231")
+        assertContains(javascript, "StyleTextToSpeech2Model.from_pretrained")
+        assertContains(javascript, "g2p.toIPA")
+        assertFalse(javascript.contains("kokoro-js@1.2.1"))
+        assertFalse(javascript.contains("cdn.jsdelivr.net/npm/phonemizer"))
+    }
+
     @Test
     fun continuingSessionCarriesUniversalThreeHourAiAndBreakReminder() {
         val javascript =
