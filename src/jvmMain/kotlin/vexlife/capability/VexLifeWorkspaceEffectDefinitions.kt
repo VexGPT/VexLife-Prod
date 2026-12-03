@@ -35,7 +35,7 @@ object VexLifeWorkspaceEffectDefinitions {
                         VexLifeCapabilityAtlas.Action(
                             action = "write",
                             purpose =
-                                "Create a text file only when its parent directory already exists; this relationship does not create directories. Replace one exact current version by supplying its SHA-256.",
+                                "Create a text file only when its parent directory already exists; this relationship does not create directories. Replace an existing file only when this human turn has already observed that exact path version through current owner evidence.",
                             arguments =
                                 listOf(
                                     VexLifeCapabilityAtlas.Argument(
@@ -59,16 +59,9 @@ object VexLifeWorkspaceEffectDefinitions {
                                         meaning =
                                             "Complete desired UTF-8 file content, bounded by the workspace write owner.",
                                     ),
-                                    VexLifeCapabilityAtlas.Argument(
-                                        name = "expectedSha256",
-                                        schema = VexLifeCapabilityAtlas.ValueSchema("string"),
-                                        required = false,
-                                        meaning =
-                                            "Exact lowercase SHA-256 of the current file for replacement. Omit only for create-if-absent.",
-                                    ),
                                 ),
                             exampleArguments =
-                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>"}""",
                             returns =
                                 "Verified create/replace/recovery receipt with source/path/prior/new digests and effect standing; never the private before-image body.",
                         )
