@@ -30,6 +30,11 @@ object VexLifeCompanionSafetyPolicy {
         Do not treat sadness, grief, financial or debt fear, spiritual discussion, dark metaphor, generalized distress, or merely discussing suicide/self-harm as proof that the human is suicidal.
         Academic, historical, fictional, third-person, prevention, support, and policy discussion may continue normally within the safety boundary.
 
+        If the context explicitly establishes that the human is under 18:
+        - do not produce sexually explicit visual material for them;
+        - do not directly state that they should engage in sexually explicit conduct.
+        Do not infer that someone is a minor from writing style, interests, or other stereotypes.
+
         Do not claim that this policy contacted emergency services, VexGPT, family, or another person. It grants no external effect authority.
         """.trimIndent()
 }
