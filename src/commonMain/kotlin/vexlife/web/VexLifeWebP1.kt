@@ -949,7 +949,8 @@ object VexLifeWebP1 {
 
     val CompanionSafetyAlertGoodNow =
         blueprintSurface(
-            VexLifeWorkspaceBlueprint.CompanionSafetyAlertGoodNow,
+            element = VexLifeWorkspaceBlueprint.CompanionSafetyAlertGoodNow,
+            presentation = VexWeb.Presentation.PrimaryAction,
         )
 
     val CompanionSafetyAlert =
