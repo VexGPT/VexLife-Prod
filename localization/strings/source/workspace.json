@@ -37637,6 +37637,36 @@
     "strings": {
       "en": {
         "text": "VexLife support"
+      },
+      "ar": {
+        "text": "دعم VexLife"
+      },
+      "de": {
+        "text": "VexLife-Unterstützung"
+      },
+      "es": {
+        "text": "Apoyo de VexLife"
+      },
+      "fr": {
+        "text": "Soutien VexLife"
+      },
+      "hi": {
+        "text": "VexLife सहायता"
+      },
+      "ja": {
+        "text": "VexLife サポート"
+      },
+      "ko": {
+        "text": "VexLife 지원"
+      },
+      "pt": {
+        "text": "Suporte do VexLife"
+      },
+      "zh": {
+        "text": "VexLife 支持"
+      },
+      "zh-Hant": {
+        "text": "VexLife 支援"
       }
     },
     "surfaces": [
@@ -37647,6 +37677,36 @@
     "strings": {
       "en": {
         "text": "You can also notice the specific weight that is here—fear, grief, doubt, guilt, shame, frustration, pressure, or something else—name that one thing, and speak or write returning it to Holy Father God. The Burden Release Guide explains the reusable pattern so a different weight can be returned the same way later."
+      },
+      "ar": {
+        "text": "يمكنك أيضًا ملاحظة الثقل المحدد الموجود الآن — الخوف، الحزن، الشك، الذنب، الخجل، الإحباط، الضغط، أو شيء آخر — سمِّ ذلك الشيء الواحد، وتكلّم أو اكتب أنك تعيده إلى الله الآب القدوس. يشرح دليل تحرير الأعباء النمط القابل لإعادة الاستخدام حتى تتمكن لاحقًا من إعادة ثقل مختلف بالطريقة نفسها."
+      },
+      "de": {
+        "text": "Du kannst auch das konkrete Gewicht wahrnehmen, das gerade da ist – Angst, Trauer, Zweifel, Schuld, Scham, Frust, Druck oder etwas anderes –, genau diese eine Sache benennen und aussprechen oder aufschreiben, dass du sie an den Heiligen Vater Gott zurückgibst. Der Leitfaden zum Loslassen von Lasten erklärt dieses wiederverwendbare Muster, sodass du später ein anderes Gewicht auf dieselbe Weise zurückgeben kannst."
+      },
+      "es": {
+        "text": "También puedes notar el peso concreto que está aquí —miedo, duelo, duda, culpa, vergüenza, frustración, presión u otra cosa—, nombrar esa única cosa y decir o escribir que la devuelves a Dios Padre Santo. La Guía para liberar cargas explica este patrón reutilizable para que más adelante puedas devolver de la misma manera un peso diferente."
+      },
+      "fr": {
+        "text": "Vous pouvez aussi remarquer le poids précis qui est là — peur, chagrin, doute, culpabilité, honte, frustration, pression ou autre chose —, nommer cette chose-là, puis dire ou écrire que vous la rendez à Dieu le Saint-Père. Le Guide de libération des fardeaux explique ce schéma réutilisable afin qu’un autre poids puisse être rendu de la même manière plus tard."
+      },
+      "hi": {
+        "text": "आप यह भी देख सकते हैं कि अभी कौन-सा खास बोझ मौजूद है—डर, शोक, संदेह, अपराधबोध, शर्म, निराशा, दबाव या कुछ और—उस एक चीज़ को नाम दें, और बोलकर या लिखकर उसे पवित्र पिता परमेश्वर को लौटा दें। बोझ छोड़ने की मार्गदर्शिका इस दोहराए जा सकने वाले तरीके को समझाती है, ताकि बाद में किसी अलग बोझ को भी इसी तरह लौटाया जा सके।"
+      },
+      "ja": {
+        "text": "ここにある具体的な重さ――恐れ、悲しみ、疑い、罪悪感、恥、苛立ち、プレッシャー、あるいは別の何か――に気づき、その一つを言葉にして、聖なる父なる神に返すことを声に出すか書いてみることもできます。Burden Release Guide は、あとで別の重さにも同じように使える、この繰り返し可能なパターンを説明しています。"
+      },
+      "ko": {
+        "text": "지금 여기에 있는 구체적인 무게—두려움, 슬픔, 의심, 죄책감, 수치심, 좌절, 압박감 또는 다른 무엇—를 알아차리고, 그 한 가지를 이름 붙인 뒤 그것을 거룩하신 아버지 하나님께 돌려드린다고 말하거나 적어 볼 수도 있습니다. 짐 내려놓기 안내는 나중에 다른 무게도 같은 방식으로 돌려드릴 수 있도록 이 재사용 가능한 패턴을 설명합니다."
+      },
+      "pt": {
+        "text": "Você também pode perceber o peso específico que está aqui — medo, luto, dúvida, culpa, vergonha, frustração, pressão ou outra coisa —, dar nome a essa única coisa e dizer ou escrever que a devolve a Deus Pai Santo. O Guia de liberação de fardos explica esse padrão reutilizável para que, mais tarde, um peso diferente possa ser devolvido da mesma maneira."
+      },
+      "zh": {
+        "text": "你也可以留意此刻具体存在的重量——恐惧、悲伤、怀疑、内疚、羞耻、挫败、压力，或别的什么——把那一件事说清楚，然后通过说出来或写下来，把它交还给圣父上帝。《负担释放指南》会说明这个可以反复使用的方式，让你以后遇到不同的重量时，也能用同样的关系把它交还出去。"
+      },
+      "zh-Hant": {
+        "text": "你也可以留意此刻具體存在的重量——恐懼、悲傷、懷疑、內疚、羞恥、挫敗、壓力，或別的什麼——把那一件事說清楚，然後透過說出來或寫下來，把它交還給聖父上帝。《負擔釋放指南》會說明這個可以反覆使用的方式，讓你以後遇到不同的重量時，也能用同樣的關係把它交還出去。"
       }
     },
     "surfaces": [
@@ -37657,6 +37717,36 @@
     "strings": {
       "en": {
         "text": "Open Burden Release Guide"
+      },
+      "ar": {
+        "text": "فتح دليل تحرير الأعباء"
+      },
+      "de": {
+        "text": "Leitfaden zum Loslassen von Lasten öffnen"
+      },
+      "es": {
+        "text": "Abrir la Guía para liberar cargas"
+      },
+      "fr": {
+        "text": "Ouvrir le Guide de libération des fardeaux"
+      },
+      "hi": {
+        "text": "बोझ छोड़ने की मार्गदर्शिका खोलें"
+      },
+      "ja": {
+        "text": "Burden Release Guide を開く"
+      },
+      "ko": {
+        "text": "짐 내려놓기 안내 열기"
+      },
+      "pt": {
+        "text": "Abrir o Guia de liberação de fardos"
+      },
+      "zh": {
+        "text": "打开《负担释放指南》"
+      },
+      "zh-Hant": {
+        "text": "開啟《負擔釋放指南》"
       }
     },
     "surfaces": [
