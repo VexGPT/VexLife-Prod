@@ -87,19 +87,33 @@ re-forming:
 - probe source is removed afterward;
 - checkout head/tree/cleanliness are rechecked.
 
-## Product-owned command
+## Ordinary human bridge — no ZIP
 
-From an exact checkout of this companion PR:
+The ordinary host path resolves PR #745 itself and executes the source-owned harness from that exact
+head. The person does not download or shuttle a Relay ZIP.
+
+```bash
+H="$(gh api repos/VexGPT/VexLife-Prod/pulls/745 --jq '.head.sha')" && \
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  "repos/VexGPT/VexLife-Prod/contents/tools/experiments/public-trust/relationship-simulation/run-pr745-mac.sh?ref=$H" \
+  | /bin/bash -s -- "$H"
+```
+
+The bootstrap re-observes PR #745 before execution, makes a temporary exact detached checkout, invokes
+the durable runner below, leaves the evidence under Downloads, prints that evidence to the terminal,
+and removes only its temporary checkout.
+
+## Source-owned runner
+
+Inside the exact companion checkout:
 
 ```bash
 bash tools/experiments/public-trust/relationship-simulation/run-mac.sh <result-directory>
 ```
 
-A VexRelay/VexLocalBridge task should invoke that command rather than embedding another copy of the
-Kotlin observer in a chat-formed ZIP.
-
-Relay still owns task/authority/host/result mechanics. Do not vendor SDK task formation or canonical
-RETURN logic into this Product companion PR.
+VexRelay/VexLocalBridge remains available when a canonical Relay task/RETURN is actually needed, but
+it is **not** the ordinary human transport for this experiment. Do not recreate a chat-authored ZIP
+merely to reach source already addressable through PR #745.
 
 ## Expected evidence
 
