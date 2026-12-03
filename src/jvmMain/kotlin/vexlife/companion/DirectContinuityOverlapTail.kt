@@ -27,8 +27,9 @@ import vexlife.conversation.DirectConversationStore
  * When the floor cannot be met because the room is too small, that is reported as
  * [FloorState.DEGRADED_ROOM] rather than claimed. When not even the newest pair fits, preserve the
  * exact prior human REQUEST first when it fits; otherwise preserve the exact prior Vex RESPONSE
- * when that fits. [Evidence.requestBridgeOnly] / [Evidence.responseBridgeOnly] name which
- * one-event bridge was used. When neither exact event fits, the state is
+ * when that fits. [Evidence.responseBridgeOnly] says when the one-event bridge is the prior Vex
+ * RESPONSE; otherwise the exact selected event refs identify the request-only fallback. When
+ * neither exact event fits, the state is
  * [FloorState.HELD_TOKEN_BUDGET]: the successor carries no exact turn at all, and older source is
  * reachable only through continuity revisit and the working coordinates.
  */
@@ -83,20 +84,8 @@ object DirectContinuityOverlapTail {
         val admissibleTokens: Int,
         val expansionBudgetTokens: Int,
         val responseBridgeOnly: Boolean,
-        val requestBridgeOnly: Boolean = false,
         val policyRef: String = PolicyRef,
-    ) {
-        init {
-            require(
-                !(
-                    responseBridgeOnly &&
-                        requestBridgeOnly
-                ),
-            ) {
-                "one overlap-tail fallback cannot be both request-only and response-only"
-            }
-        }
-    }
+    )
 
     const val PolicyRef = "policy.vexlife-prod.continuity.overlap-tail/v2"
 
@@ -160,7 +149,6 @@ object DirectContinuityOverlapTail {
                     admissibleTokens = admissibleTokens,
                     expansionBudgetTokens = expansionBudgetTokens,
                     responseBridgeOnly = false,
-                    requestBridgeOnly = false,
                 ),
         )
     }
@@ -249,8 +237,6 @@ object DirectContinuityOverlapTail {
                         },
                     responseBridgeOnly =
                         responseBridgeOnly,
-                    requestBridgeOnly =
-                        requestBridgeOnly,
                     floorState =
                         if (
                             bridgeEvent !=
