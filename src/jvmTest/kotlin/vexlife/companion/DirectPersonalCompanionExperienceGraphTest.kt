@@ -83,6 +83,110 @@ class DirectPersonalCompanionExperienceGraphTest {
             "human-readable graph/criteria drifted from the compiler-visible experience graph",
         )
     }
+    @Test
+    fun everyExperienceEdgeHasImplementationAndProofParticipation() {
+        val implementation =
+            participationUnder(
+                Path.of("src/commonMain/kotlin"),
+                Path.of("src/jvmMain/kotlin"),
+            )
+        val proof =
+            participationUnder(
+                Path.of("src/commonTest/kotlin"),
+                Path.of("src/jvmTest/kotlin"),
+            )
+
+        val missingImplementation =
+            DirectPersonalCompanionExperienceEdge.entries.filter {
+                implementation.getValue(it).isEmpty()
+            }
+        val missingProof =
+            DirectPersonalCompanionExperienceEdge.entries.filter {
+                proof.getValue(it).isEmpty()
+            }
+
+        assertTrue(
+            missingImplementation.isEmpty(),
+            "experience edges without implementation participation: " +
+                missingImplementation.joinToString { it.ref },
+        )
+        assertTrue(
+            missingProof.isEmpty(),
+            "experience edges without deterministic proof participation: " +
+                missingProof.joinToString { it.ref },
+        )
+    }
+
+    private fun participationUnder(
+        vararg roots: Path,
+    ): Map<DirectPersonalCompanionExperienceEdge, Set<Path>> {
+        val participation =
+            DirectPersonalCompanionExperienceEdge.entries.associateWith {
+                mutableSetOf<Path>()
+            }
+
+        roots.forEach {
+            root ->
+            if (!Files.isDirectory(root)) return@forEach
+            val paths =
+                Files.walk(root)
+            try {
+                paths
+                    .filter {
+                        path ->
+                        Files.isRegularFile(path) &&
+                            path.toString().endsWith(".kt") &&
+                            path.fileName.toString() !=
+                            "DirectPersonalCompanionExperienceGraph.kt"
+                    }
+                    .forEach {
+                        path ->
+                        experienceRefBlock
+                            .findAll(
+                                Files.readString(path),
+                            )
+                            .forEach {
+                                block ->
+                                experienceEdgeRef
+                                    .findAll(
+                                        block.value,
+                                    )
+                                    .forEach {
+                                        match ->
+                                        participation
+                                            .getValue(
+                                                DirectPersonalCompanionExperienceEdge.valueOf(
+                                                    match.groupValues[1],
+                                                ),
+                                            )
+                                            .add(path)
+                                    }
+                            }
+                    }
+            } finally {
+                paths.close()
+            }
+        }
+
+        return participation.mapValues {
+            (_, paths) ->
+            paths.toSet()
+        }
+    }
+
+    private companion object {
+        val experienceRefBlock =
+            Regex(
+                pattern = """@DirectPersonalCompanionExperienceRef\((.*?)\)""",
+                option = RegexOption.DOT_MATCHES_ALL,
+            )
+
+        val experienceEdgeRef =
+            Regex(
+                """DirectPersonalCompanionExperienceEdge\.([A-Z0-9_]+)""",
+            )
+    }
+
 }
 
 // [VXG RealForever]

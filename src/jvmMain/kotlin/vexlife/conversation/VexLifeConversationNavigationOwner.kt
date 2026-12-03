@@ -24,6 +24,7 @@ import vexlife.home.VexLifeProdHomeFiles
     DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.READY_START_FRESH_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.STOPPED_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.FRESH_CONVERSATION_READY,
     DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
 )

@@ -39,6 +39,7 @@ import vexlife.workspace.VexLifeWorkspaceApp
  * - current Send idempotency / Memory / working-continuity / runtime owners remain untouched.
  */
 @DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.OPEN_RESTORES_SELECTED_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.READY_OPEN_ARCHIVES,
     DirectPersonalCompanionExperienceEdge.STOPPED_OPEN_ARCHIVES,
     DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_READY,
@@ -61,6 +62,7 @@ import vexlife.workspace.VexLifeWorkspaceApp
     DirectPersonalCompanionExperienceEdge.READY_RETIRE_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.STOPPED_RETIRE_CONVERSATION,
     DirectPersonalCompanionExperienceEdge.ARCHIVES_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.RETIREMENT_CONVERGES,
 )
 object VexLifeWebP1RuntimeArtifacts {
     fun generate(

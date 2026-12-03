@@ -186,6 +186,12 @@ GENERATED CRITERIA != INDEPENDENT REQUIREMENTS SOURCE
 IMPLEMENTATION CHANGE != PERMISSION TO CHANGE THE HUMAN JOURNEY
 ~~~
 
+`DirectPersonalCompanionExperienceGraphTest` enforces the source-addressability floor: every
+expected graph edge must have at least one implementation participation reference and at least one
+deterministic proof participation reference across Product source/tests. That coverage proves the
+edge is connected and exercised; it does **not** promote deterministic source proof into
+browser-native or lived human acceptance.
+
 ### Canonical Conversation experience graph
 
 <!-- BEGIN GENERATED DIRECT PERSONAL COMPANION EXPERIENCE -->

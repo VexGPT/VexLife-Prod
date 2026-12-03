@@ -2718,6 +2718,71 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
         DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
     )
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.OPEN_RESTORES_SELECTED_CONVERSATION,
+    )
+    @Test
+    fun startupRestoresTheSelectedConversationBeforeTheFirstUsableRender() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        val startup =
+            javascript
+                .substringAfter("void Promise.all([")
+                .substringBefore("setInterval(() =>")
+        assertTrue(
+            startup.contains("loadConversationNavigation(),") &&
+                startup.contains("loadConversation(),") &&
+                startup.contains(".then(() => {") &&
+                startup.contains("render();"),
+            "startup must restore Product Conversation selection + canonical Conversation before the first settled presentation",
+        )
+        assertTrue(
+            javascript.contains("const selectedConversationAddressKey = () =>") &&
+                javascript.contains("state.conversationNavigation?.selectedThreadRef") &&
+                javascript.contains("state.conversationNavigation?.selectedChannelRef"),
+            "presentation identity must continue to derive from Product-selected Conversation address",
+        )
+    }
+
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_OPEN_ARCHIVES,
+        DirectPersonalCompanionExperienceEdge.STOPPED_OPEN_ARCHIVES,
+        DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_READY,
+        DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_STOPPED,
+    )
+    @Test
+    fun archivesEntryAndReturnPreserveConversationAndScopedStoppedPresentation() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val chooseApp =
+            javascript
+                .substringAfter("const chooseApp = (app) => {")
+                .substringBefore("const activeConversationController = () => {")
+
+        assertTrue(
+            chooseApp.contains("state.app = app;") &&
+                chooseApp.contains("renderApp();") &&
+                chooseApp.contains("renderComposer();"),
+            "opening/leaving Archives should remain a presentation selection",
+        )
+        assertFalse(
+            chooseApp.contains("conversationNavigationControlPath") ||
+                chooseApp.contains("failedAttemptsByConversation.delete"),
+            "opening/leaving Archives must not mutate canonical Conversation selection or consume stopped presentation",
+        )
+        assertTrue(
+            javascript.contains("const currentFailedAttempts = () =>") &&
+                javascript.contains("state.failedAttemptsByConversation.get(") &&
+                javascript.contains("selectedConversationAddressKey()"),
+            "stopped presentation must remain scoped to the exact selected Conversation across Archives traversal",
+        )
+    }
+
     @Test
     fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
         val bundle =
@@ -3047,6 +3112,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_RETIRE_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.STOPPED_RETIRE_CONVERSATION,
         DirectPersonalCompanionExperienceEdge.ARCHIVES_RETIRE_CONVERSATION,
         DirectPersonalCompanionExperienceEdge.RETIREMENT_CONVERGES,
     )
