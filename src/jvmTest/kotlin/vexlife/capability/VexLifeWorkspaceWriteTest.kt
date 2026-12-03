@@ -237,6 +237,47 @@ class VexLifeWorkspaceWriteTest {
         }
 
     @Test
+    fun existingNonDirectoryParentReturnsTypedRefusal() =
+        withFixture { fixture ->
+            val nonDirectoryParent =
+                fixture.source.resolve(
+                    "src",
+                )
+            Files.writeString(
+                nonDirectoryParent,
+                "not a directory",
+            )
+
+            val refused =
+                assertIs<VexLifeWorkspaceWrite.Outcome.Refused>(
+                    fixture.writer.write(
+                        operationRef = "operation.test.parent-invalid",
+                        sourceRef = fixture.sourceRef,
+                        relativePath = "src/Main.java",
+                        content = "class Main {}",
+                    ),
+                )
+
+            assertEquals(
+                VexLifeWorkspaceWrite.RefusedParentInvalid,
+                refused.reason,
+            )
+            assertEquals(
+                "not a directory",
+                Files.readString(
+                    nonDirectoryParent,
+                ),
+            )
+            assertTrue(
+                !Files.exists(
+                    fixture.source.resolve(
+                        "src/Main.java",
+                    ),
+                ),
+            )
+        }
+
+    @Test
     fun pathEscapeMissingParentAndSymlinkTargetsFailClosed() =
         withFixture { fixture ->
             assertEquals(
