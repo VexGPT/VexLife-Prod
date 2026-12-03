@@ -147,6 +147,8 @@ else
     echo
     echo "**Trust:** this open-source build is ad-hoc signed but is not Apple Developer ID signed or notarized. macOS may require explicit approval before first launch and may separately ask to open the bundled Java runtime."
     echo
+    echo "Third-party license and runtime notices are published as THIRD-PARTY-NOTICES.txt beside this release."
+    echo
     echo "source-sha: $SOURCE_SHA"
     for file in "$DMG" "$SERVICE_DIR"/*.command; do
       echo "sha256 $(basename "$file") $(shasum -a 256 "$file" | awk '{print $1}')"
