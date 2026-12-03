@@ -6101,8 +6101,8 @@ class VexLifeProdLocalServiceTest {
                             root,
                         ).current()
                     assertEquals(
-                        canonicalBeforeStop.currentHead,
-                        canonicalAfter.currentHead,
+                        canonicalBeforeStop.head,
+                        canonicalAfter.head,
                         "late accepted Stop must not replace or roll back the already-committed completed head",
                     )
                     assertTrue(
