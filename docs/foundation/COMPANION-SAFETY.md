@@ -108,7 +108,7 @@ The alert:
 - platform dialog cancel is treated as `Need time`, never silently interpreted as `I'm good now`;
 - the cadence stores only the support-notice projection + expiry in browser session storage, never
   human conversation text, Vex reasoning, a durable risk profile, or cross-session safety state;
-- carries the VexLife-owned 988/current-safety paragraph first;
+- carries a jurisdiction-honest crisis-support paragraph first: U.S. 988 is explicitly U.S.-scoped, while people outside the U.S. are directed to their local emergency or crisis service;
 - carries the VexLife-owned Burden Release paragraph second;
 - may link to the source-owned Vextreme Burden Release Guide;
 - does not write Conversation or Memory;
@@ -124,7 +124,8 @@ VexLife owns the visible support copy.
 Paragraph one carries the crisis-resource notice:
 
 ```text
-If this is about your safety right now, call or text 988 or use the 988 Lifeline.
+If you are in the U.S. and this is about your safety right now, call or text 988 or use the 988 Lifeline.
+If you are outside the U.S., use your local emergency or crisis service.
 This notice does not stop your conversation with Vex.
 ```
 
@@ -190,7 +191,7 @@ Source proof must establish that:
 2. exact retry/reconciliation of one pending Send does not create another notice identity;
 3. topic discussion/generalized distress alone projects no alert;
 4. explicit self-directed meaning projects a request-bound VexLife alert dialog;
-5. the dialog carries 988 support first and Burden Release guidance second;
+5. the dialog carries jurisdiction-honest crisis support first (U.S. 988 scoped to the U.S.; local emergency/crisis service elsewhere) and Burden Release guidance second;
 6. `Need time` creates only a browser-session 30-minute notice-cadence lease and suppresses
    duplicate modals until its check-in;
 7. `I'm good now` clears only that presentation cadence, and a later independently qualifying

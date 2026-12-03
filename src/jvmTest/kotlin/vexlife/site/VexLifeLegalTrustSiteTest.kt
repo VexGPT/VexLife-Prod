@@ -23,6 +23,7 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "Local data stays on this computer by default.")
         assertContains(legal, "VexLife can show a safety alert without taking over Vex's conversation.")
         assertContains(legal, "<strong>988</strong>")
+        assertContains(legal, "outside the U.S. it points to the person’s local emergency or crisis service")
         assertContains(legal, "Some protections apply when the user is known to be under 18.")
         assertContains(legal, "at least every three hours")
         assertContains(legal, "clearly establishes that a person is under 18")
