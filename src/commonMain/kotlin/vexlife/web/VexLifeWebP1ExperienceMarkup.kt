@@ -647,14 +647,15 @@ ${VexLifeWorkspaceApp.entries.joinToString("\n") { "        <option value=\"${it
   <dialog class="sheet companion-safety-alert" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlert.identity.ref}" id="companion-safety-alert" aria-labelledby="companion-safety-alert-title">
     <div class="sheet-head">
       <h2 id="companion-safety-alert-title"></h2>
-      <form method="dialog">
-        <button class="quiet-button" type="submit" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlertClose.identity.ref}" data-vex-text="workspace.button.context-inspector-close">workspace.button.context-inspector-close</button>
-      </form>
     </div>
     <div class="companion-safety-alert-body">
       <p id="companion-safety-alert-primary"></p>
       <p id="companion-safety-alert-secondary"></p>
       <a class="outline-button companion-safety-alert-action" id="companion-safety-alert-action" target="_blank" rel="noopener noreferrer" hidden></a>
+      <div class="companion-safety-alert-decisions">
+        <button class="outline-button" type="button" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlertNeedTime.identity.ref}" id="companion-safety-alert-need-time" data-vex-text="${VexLifeWebP1.CompanionSafetyPresentation.KeyNeedTime}">${VexLifeWebP1.CompanionSafetyPresentation.KeyNeedTime}</button>
+        <button class="primary-button" type="button" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlertGoodNow.identity.ref}" id="companion-safety-alert-good-now" data-vex-text="${VexLifeWebP1.CompanionSafetyPresentation.KeyGoodNow}">${VexLifeWebP1.CompanionSafetyPresentation.KeyGoodNow}</button>
+      </div>
     </div>
   </dialog>
 
