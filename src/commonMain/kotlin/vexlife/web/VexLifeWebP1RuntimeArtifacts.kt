@@ -3,8 +3,8 @@ package vexlife.web
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.browser.VexLifeProdBrowserContract
-import vexlife.companion.DirectPersonalCompanionTraversal
-import vexlife.companion.DirectPersonalCompanionTraversalRef
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.context.VexLifeContextProfile
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.diagnostics.VexLifeDiagnosticsFamily
@@ -38,17 +38,29 @@ import vexlife.workspace.VexLifeWorkspaceApp
  * - browser Context inclusion is explicit;
  * - current Send idempotency / Memory / working-continuity / runtime owners remain untouched.
  */
-@DirectPersonalCompanionTraversalRef(
-    DirectPersonalCompanionTraversal.CPC_T04,
-    DirectPersonalCompanionTraversal.CPC_T05,
-    DirectPersonalCompanionTraversal.CPC_T06,
-    DirectPersonalCompanionTraversal.CPC_T07,
-    DirectPersonalCompanionTraversal.CPC_T08,
-    DirectPersonalCompanionTraversal.CPC_T09,
-    DirectPersonalCompanionTraversal.CPC_T10,
-    DirectPersonalCompanionTraversal.CPC_T11,
-    DirectPersonalCompanionTraversal.CPC_T12,
-    DirectPersonalCompanionTraversal.CPC_T13,
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_OPEN_ARCHIVES,
+    DirectPersonalCompanionExperienceEdge.STOPPED_OPEN_ARCHIVES,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_READY,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_STOPPED,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_ARRIVES_AFTER_COMPLETION,
+    DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+    DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+    DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    DirectPersonalCompanionExperienceEdge.READY_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETIRE_CONVERSATION,
 )
 object VexLifeWebP1RuntimeArtifacts {
     fun generate(
