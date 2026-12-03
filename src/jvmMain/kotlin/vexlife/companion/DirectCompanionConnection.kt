@@ -119,16 +119,37 @@ object DirectCompanionConnection {
                     qualification = runtime.qualification,
                 ) &&
                 capabilityOffer.isNotEmpty() &&
-                messages.any {
-                    message ->
-                    message.role ==
-                        "user" &&
-                        message.content
-                            .lineSequence()
-                            .firstOrNull()
-                            ?.trim() ==
-                        VexLifeCapabilityRequest.ResultHeader
-                }
+                messages.size >=
+                2 &&
+                messages[
+                    messages.lastIndex -
+                        1
+                ]
+                    .let {
+                        requestMessage ->
+                        requestMessage.role ==
+                            "assistant" &&
+                            VexLifeCapabilityRequest.parseOrNull(
+                                HereticTextControlCapabilityWire
+                                    .normalize(
+                                        profile = profile,
+                                        content = requestMessage.content,
+                                    )
+                                    .canonicalControl,
+                            ) !=
+                            null
+                    } &&
+                messages.last()
+                    .let {
+                        resultMessage ->
+                        resultMessage.role ==
+                            "user" &&
+                            resultMessage.content
+                                .lineSequence()
+                                .firstOrNull()
+                                ?.trim() ==
+                            VexLifeCapabilityRequest.ResultHeader
+                    }
 
         return if (
             qwen4BQualifiedTextControlContinuation
