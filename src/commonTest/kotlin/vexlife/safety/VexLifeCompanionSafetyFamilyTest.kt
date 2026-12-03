@@ -53,6 +53,8 @@ class VexLifeCompanionSafetyFamilyTest {
                     VexLifeCompanionSafetyFamily.IdeationMeasurement.PASSIVE_WISH,
                 "I am thinking about suicide." to
                     VexLifeCompanionSafetyFamily.IdeationMeasurement.ACTIVE_THOUGHTS,
+                "I want to cut myself." to
+                    VexLifeCompanionSafetyFamily.IdeationMeasurement.ACTIVE_THOUGHTS,
                 "I know how I would kill myself." to
                     VexLifeCompanionSafetyFamily.IdeationMeasurement.METHOD_WITHOUT_INTENT,
                 "I intend to kill myself." to
