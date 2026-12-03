@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertFalse
 
 /** One public Legal & Trust surface carries the official distribution's minimum disclosures. */
 class VexLifeLegalTrustSiteTest {
@@ -28,6 +29,14 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "VexLife keeps working without a support subscription.")
         assertContains(legal, "THIRD-PARTY-NOTICES.txt")
         assertContains(legal, "downstream fork")
+    }
+
+    @Test
+    fun legalTrustPageDoesNotAutoLoadThirdPartyResources() {
+        assertFalse(legal.contains("fonts.googleapis.com"))
+        assertFalse(legal.contains("fonts.gstatic.com"))
+        assertFalse(legal.contains("cdn.jsdelivr.net"))
+        assertContains(legal, """<meta name="referrer" content="no-referrer">""")
     }
 
     @Test
