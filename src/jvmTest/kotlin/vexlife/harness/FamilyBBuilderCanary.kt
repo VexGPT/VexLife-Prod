@@ -528,7 +528,7 @@ object FamilyBBuilderCanary {
                                 transport =
                                     DirectCompanionConnection.SystemTransport,
                                 currentRuntimeEvidence = {
-                                    runtimeSession.observeCurrentQualifiedRuntimeEvidence()
+                                    runtimeSession.currentQualifiedRuntimeEvidence()
                                 },
                                 reobserveSameRuntimeEvidence = {
                                     runtimeSession.observeCurrentQualifiedRuntimeEvidence()
@@ -569,7 +569,7 @@ object FamilyBBuilderCanary {
                 setup = scratchSetup,
                 turnExecutor = executor,
                 currentQualifiedRuntimeEvidence = {
-                    runtimeSession.observeCurrentQualifiedRuntimeEvidence()
+                    runtimeSession.currentQualifiedRuntimeEvidence()
                 },
                 servingModelRef = {
                     runtimeEvidence.modelRef
