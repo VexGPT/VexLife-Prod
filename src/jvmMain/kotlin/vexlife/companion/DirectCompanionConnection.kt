@@ -114,10 +114,8 @@ object DirectCompanionConnection {
                 HereticCompanionRepresentation.Profiles.Qwen4B.profileRef &&
                 profile.capabilityRepresentation ==
                 HereticCompanionRepresentation.CapabilityRepresentation.VEXLIFE_CONTROL_TEXT &&
-                HereticCompanionRepresentation.vexReachActive(
-                    profile = profile,
-                    qualification = runtime.qualification,
-                ) &&
+                runtime.qualification.vexReachQualificationRef ==
+                    HereticRuntimeQualification.VexReachQualificationRef &&
                 capabilityOffer.isNotEmpty() &&
                 messages.size >=
                 2 &&
