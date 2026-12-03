@@ -101,6 +101,75 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun productOwnedDownloadsCrossPresentationCurrentnessBridge() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate(
+                    presentationSourceSha = "a".repeat(40),
+                )
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "diagnosticsExportPath: \"${VexLifeProdServiceContract.DiagnosticsExportPath}\"",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "const downloadProductArtifact = async (path, fallbackName) =>",
+            ) &&
+                javascript.contains(
+                    "const response = await productFetch(path",
+                ) &&
+                javascript.contains(
+                    "URL.createObjectURL(blob)",
+                ),
+            "downloadable Product bytes must cross productFetch so presentation-source currentness is preserved",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.diagnosticsExport?.addEventListener('click', (event) =>",
+            ) &&
+                javascript.contains(
+                    "service.diagnosticsExportPath",
+                ),
+            "Debug ZIP download must not navigate directly around the Product request bridge",
+        )
+        assertTrue(
+            javascript.contains(
+                "ui.contextProfileExport?.addEventListener('click', (event) =>",
+            ) &&
+                javascript.contains(
+                    "service.contextProfileExportPath",
+                ),
+            "Context Profile export has the same Product-currentness requirement as Debug ZIP",
+        )
+    }
+
+    @Test
+    fun completedCanonicalSendConsumesPriorSessionOnlyFailedTail() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val completion =
+            javascript
+                .substringAfter(
+                    "const completeCanonicalSend = async",
+                )
+                .substringBefore(
+                    "const reconcileSendOutcome = async",
+                )
+
+        assertTrue(
+            completion.contains(
+                "state.failedAttempts = [];",
+            ),
+            "a later durable canonical completion must become the visual tail instead of re-appending an older Stopped/Try Again card",
+        )
+    }
+
+    @Test
     fun modelsChooserObservesSourceRowsAndRoutesOnlySelectUseThroughSourceControl() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
