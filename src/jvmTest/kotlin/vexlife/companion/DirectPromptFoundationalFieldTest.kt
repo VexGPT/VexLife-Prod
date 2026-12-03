@@ -20,7 +20,6 @@ import vexlife.conversation.DirectConversationStore
 import vexlife.foundational.VexLifeFoundationalField
 import vexlife.foundational.VexLifeFoundationalField.HeldReason
 import vexlife.foundational.VexLifeFoundationalField.State
-import vexlife.safety.VexLifeCompanionSafetyPolicy
 import vexlife.foundational.VexLifeFoundationalFieldFixture
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.memory.VexLifeMemoryContextFixture
@@ -268,14 +267,9 @@ class DirectPromptFoundationalFieldTest {
         val currentHuman = "Current request"
         val priorVex = "Prior response"
         val wholeTokens = whole.evidence.estimatedSystemMessageTokens
-        val safetyTokens =
-            tokens(
-                VexLifeCompanionSafetyPolicy.systemContent,
-            )
         fun priorHumanLeaving(room: Int) =
             textOf(
                 DirectPromptContext.InputTokenBudget -
-                    safetyTokens -
                     tokens(currentHuman) -
                     protocolTokens -
                     tokens(priorVex) -
