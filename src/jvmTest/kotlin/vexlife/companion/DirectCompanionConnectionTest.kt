@@ -590,6 +590,93 @@ class DirectCompanionConnectionTest {
     }
 
     @Test
+    fun unqualifiedMacQwen4BTextControlContinuationKeepsOrdinaryOutputCeiling() {
+        var call: DirectCompanionConnection.HttpCall? =
+            null
+        val request =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"atlas","action":"list","arguments":{}}"""
+        val result =
+            VexLifeCapabilityRequest.ResultHeader +
+                "\n" +
+                """{"callRef":"call.test","state":"RETURNED"}"""
+
+        DirectCompanionConnection.invoke(
+            runtime =
+                qualifiedMac4BRuntime(),
+            model =
+                HereticModelCatalog.Models.Qwen4B,
+            messages =
+                listOf(
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = "Build the project.",
+                    ),
+                    CompanionProviderMessage(
+                        role = "assistant",
+                        content = request,
+                    ),
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = result,
+                    ),
+                ),
+            capabilityOffer =
+                VexLifeCapabilityAtlas
+                    .definitions()
+                    .filter {
+                        it.actions.isNotEmpty()
+                    },
+            transport =
+                DirectCompanionConnection.Transport {
+                    observed ->
+                    call =
+                        observed
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "finish_reason": "stop",
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": "Fallback response."
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                },
+        )
+
+        val body =
+            Json
+                .parseToJsonElement(
+                    requireNotNull(
+                        call,
+                    )
+                        .body,
+                )
+                .jsonObject
+
+        assertEquals(
+            16_000,
+            body[
+                "max_tokens"
+            ]
+                ?.jsonPrimitive
+                ?.content
+                ?.toInt(),
+            "absent exact Vex Reach qualification must retain ordinary fallback output capacity",
+        )
+    }
+
+    @Test
     fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
         var call: DirectCompanionConnection.HttpCall? =
             null
