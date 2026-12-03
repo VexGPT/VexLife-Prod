@@ -1609,9 +1609,18 @@ object VexLifeCapabilityBridge {
                             ":" +
                             relativePath,
                     text =
-                        "The workspace write was refused: " +
-                            outcome.reason +
-                            ". No new write was performed.",
+                        if (
+                            outcome.reason ==
+                                VexLifeWorkspaceWrite.RefusedExpectedSha
+                        ) {
+                            "The workspace write was refused because expectedSha256 is not exactly 64 lowercase hexadecimal characters. " +
+                                "Do not invent or copy a placeholder SHA. If replacing an existing file, use workspace-check.check on that exact path and copy its returned observedSha256 unchanged into workspace.write.expectedSha256. " +
+                                "If creating a path that is absent, omit expectedSha256. No new write was performed."
+                        } else {
+                            "The workspace write was refused: " +
+                                outcome.reason +
+                                ". No new write was performed."
+                        },
                     untrusted = false,
                     facts =
                         buildMap {

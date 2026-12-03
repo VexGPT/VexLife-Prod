@@ -3961,7 +3961,20 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
-                        "Omit expectedSha256 only when creating a path that is absent",
+                        "create-shape example intentionally omits expectedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "never invent or copy a placeholder concurrency token",
+                    )
+                    assertContains(
+                        current,
+                        "Omit expectedSha256 when creating a path that is absent",
+                    )
+                    assertFalse(
+                        current.contains(
+                            "<current-sha256-if-replacing>",
+                        ),
                     )
                     assertContains(
                         current,
@@ -4081,7 +4094,7 @@ class DirectPromptContextTest {
                             .exampleArguments,
                     )
                     assertEquals(
-                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>"}""",
                         VexLifeWorkspaceEffectDefinitions
                             .Definitions
                             .single()

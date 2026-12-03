@@ -398,6 +398,53 @@ class VexLifeWorkspaceBridgeTest {
     }
 
     @Test
+    fun invalidExpectedShaRefusalExplainsExactRecoveryWithoutInventingConcurrencyEvidence() {
+        val exchange =
+            perform {
+                _ ->
+                VexLifeWorkspaceWrite.Outcome.Refused(
+                    VexLifeWorkspaceWrite.RefusedExpectedSha,
+                )
+            }
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.REFUSED,
+            exchange.entry.state,
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "exactly 64 lowercase hexadecimal characters",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "workspace-check.check",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "observedSha256",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "Do not invent or copy a placeholder SHA",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "omit expectedSha256",
+            ),
+        )
+        assertFalse(
+            exchange.entry.externalEffectsExecuted,
+        )
+        assertFalse(
+            exchange.entry.effectAuthorityGranted,
+        )
+    }
+
+    @Test
     fun rejectedWriteChronologyKeepsTechnicalReasonWithoutPrivateBody() {
         VexLogger.capturing {
             records ->

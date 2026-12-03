@@ -4650,7 +4650,7 @@ object DirectPromptContext {
                             }
                         ) {
                             appendLine(
-                                "To replace an existing text file, use workspace-check.check on that exact path to obtain its current observedSha256, then pass that exact observedSha256 unchanged as workspace.write.expectedSha256. Omit expectedSha256 only when creating a path that is absent.",
+                                "To replace an existing text file, use workspace-check.check on that exact path to obtain its current observedSha256, then pass that exact observedSha256 unchanged as workspace.write.expectedSha256. The workspace.write create-shape example intentionally omits expectedSha256: never invent or copy a placeholder concurrency token. Omit expectedSha256 when creating a path that is absent.",
                             )
                         }
                         appendLine(

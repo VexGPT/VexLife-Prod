@@ -64,11 +64,11 @@ object VexLifeWorkspaceEffectDefinitions {
                                         schema = VexLifeCapabilityAtlas.ValueSchema("string"),
                                         required = false,
                                         meaning =
-                                            "Exact lowercase SHA-256 of the current file for replacement. Omit only for create-if-absent.",
+                                            "Optional exact lowercase SHA-256 of the current file for replacement. Use only a SHA observed from current workspace owner/check evidence; never invent or copy a placeholder. Omit for create-if-absent.",
                                     ),
                                 ),
                             exampleArguments =
-                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>"}""",
                             returns =
                                 "Verified create/replace/recovery receipt with source/path/prior/new digests and effect standing; never the private before-image body.",
                         )
