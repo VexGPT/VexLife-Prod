@@ -311,10 +311,18 @@ For Atlas `describe`, that target is `arguments.handle`:
 This avoids using `capability` simultaneously for the invoked owner and the capability being described.
 Canonical JSON key sorting remains only a deterministic byte representation for hashing/evidence.
 
-For the exact Qwen 4B text-control relationship, lived A020 evidence observed one sibling-version
-JSON wire form. `HereticTextControlCapabilityWire` recognizes only that exact Qwen 4B shape and
-normalizes it to the same canonical header-line control before `VexLifeCapabilityRequest` and the
-Bridge. Unknown versions, extra keys, other model profiles and unmarked bare JSON are not normalized.
+For the exact Qwen 4B text-control relationship, lived evidence has observed two provider wire
+forms that preserve the same canonical request meaning:
+
+- A020: one sibling-version object carrying `VEXLIFE_CAPABILITY_REQUEST: "v1"` beside
+  `capability/action/arguments`;
+- Basic Reach A001: the model's whole reply was one optionally code-fenced object containing exactly
+  `capability/action/arguments`, with no prose or extra keys.
+
+`HereticTextControlCapabilityWire` recognizes only those exact Qwen 4B whole-reply shapes and
+normalizes them to the same canonical header-line control before `VexLifeCapabilityRequest` and the
+Bridge. Unknown versions, extra keys, other model profiles, partial/prose-surrounded JSON and unrelated
+bare JSON are not normalized.
 
 ~~~text
 PROVIDER / MODEL WIRE DIALECT
@@ -543,10 +551,13 @@ The stable capability instruction is generated from the Atlas and names the call
 their actions/examples and the exact request relationship.
 
 The current-state block then carries this turn's exact frame state
-(`Now: AVAILABLE — … Not present this turn — … (frame ref)`). For separately-owned bounded effect
-capabilities such as `workspace`, `workspace-check` and `workspace-test`, an AVAILABLE frame
-entry also projects that capability's exact Atlas-derived action/example plus its current Local Source
-coordinate. A HELD / UNAVAILABLE / UNKNOWN effect capability does **not** project its action form as a
+(`Now: AVAILABLE — … Not present this turn — … (frame ref)`). When Local Sources are currently
+granted, the read-only `sources` relationship also projects each exact current grant name + source
+ref so Vex does not have to invent or rediscover a body-owned coordinate before an ordinary read.
+The Local Source owner still revalidates that exact grant on every request; prompt visibility grants
+nothing. For separately-owned bounded effect capabilities such as `workspace`, `workspace-check`
+and `workspace-test`, an AVAILABLE frame entry also projects that capability's exact Atlas-derived
+action/example plus its current Local Source coordinate. A HELD / UNAVAILABLE / UNKNOWN effect capability does **not** project its action form as a
 currently usable hand.
 
 ~~~text

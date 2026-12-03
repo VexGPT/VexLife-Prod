@@ -1022,6 +1022,209 @@ class DirectCompanionTurnTest {
     }
 
     @Test
+    fun qwen4BWholeReplyRequestObjectNormalizesToCanonicalEnvelopeBeforeBridgeAndContinuation() {
+        val home =
+            productHome()
+        val livedWire =
+            """
+            ```json
+            {"capability":"atlas","action":"list","arguments":{}}
+            ```
+            """.trimIndent()
+        val providerBodies =
+            mutableListOf<String>()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                call ->
+                calls +=
+                    1
+                providerBodies +=
+                    call.body
+                val content =
+                    if (
+                        calls ==
+                            1
+                    ) {
+                        livedWire
+                    } else {
+                        assertTrue(
+                            call.body.contains(
+                                VexLifeCapabilityRequest.RequestHeader,
+                            ),
+                            "the second provider stage must carry the canonical Vex request envelope",
+                        )
+                        assertTrue(
+                            call.body.contains(
+                                VexLifeCapabilityRequest.ResultHeader,
+                            ),
+                            "the second provider stage must carry the canonical Bridge result",
+                        )
+                        assertFalse(
+                            call.body.contains(
+                                livedWire,
+                            ),
+                            "the Qwen-specific whole-reply wire dialect must not survive semantic continuation",
+                        )
+                        "Whole-reply Qwen wire continuation reached."
+                    }
+                DirectCompanionConnection.HttpResult(
+                    status = 200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model = HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.text-control-whole-reply-wire-normalization.001",
+                            content =
+                                "Use Atlas if needed, then continue from the real owner result.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-12-03T17:06:44Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                "Whole-reply Qwen wire continuation reached.",
+                result.content,
+            )
+            assertTrue(
+                result.capabilityUses.any {
+                    it.handle ==
+                        "atlas" &&
+                        it.action ==
+                        "list" &&
+                        it.state ==
+                        VexLifeCapabilityBridge.ResultState.RETURNED
+                },
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun qwen4BWholeReplyRequestObjectWithExtraKeyRemainsOrdinaryAssistantText() {
+        val home =
+            productHome()
+        val content =
+            """{"capability":"atlas","action":"list","arguments":{},"note":"explanation"}"""
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                DirectCompanionConnection.HttpResult(
+                    status = 200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model = HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.text-control-whole-reply-wire-extra-key.001",
+                            content =
+                                "Answer normally.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                        ),
+                )
+
+            assertEquals(
+                1,
+                calls,
+            )
+            assertEquals(
+                content,
+                result.content,
+            )
+            assertTrue(
+                result.capabilityUses.isEmpty(),
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun selfContextReadsTheExactCurrentTurnWithoutReturningPromptOrWorkingFocusProse() {
         val home =
             productHome()

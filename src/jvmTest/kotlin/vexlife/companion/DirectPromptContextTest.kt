@@ -18,6 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
@@ -3626,6 +3627,128 @@ class DirectPromptContextTest {
                     )
                     assertFalse(
                         available.effectAuthorityGranted,
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun readOnlyLocalSourcesProjectExactCurrentGrantCoordinates() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-prompt-local-source-currentness-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                ".vexlife",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            DirectConversationStore(
+                productHome,
+            )
+                .withWriterLease {
+                    val request =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.local-source-currentness",
+                            requestMessageRef =
+                                "message.self-development.human.local-source-currentness",
+                            content =
+                                "Read the file from the folder I granted you.",
+                        )
+                    val sourceRef =
+                        VexLifeLocalSourcesFamily.sourceRefForSha256(
+                            "7".repeat(
+                                64,
+                            ),
+                        )
+                    val grant =
+                        VexLifeLocalSourcesFamily.Grant(
+                            sourceRef = sourceRef,
+                            name = "project-notes",
+                            path = "/tmp/project-notes",
+                            grantedAt = "2026-12-03T17:16:42Z",
+                        )
+
+                    val materialized =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                null,
+                            currentRequest =
+                                request,
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                runtimeEvidence(),
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                true,
+                            providerNativeTools =
+                                false,
+                            localSourceGrants =
+                                listOf(
+                                    grant,
+                                ),
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+
+                    val frame =
+                        requireNotNull(
+                            materialized.receipt.capabilityFrameSnapshot,
+                        )
+                    assertTrue(
+                        VexLifeReachDefinitions.LocalSourceRef in
+                            frame.availableCapabilityRefs,
+                    )
+                    val current =
+                        materialized.messages[
+                            materialized.messages.size -
+                                2
+                        ]
+                            .content
+                    assertContains(
+                        current,
+                        "Current Local Sources — project-notes ($sourceRef)",
+                    )
+                    assertContains(
+                        current,
+                        sourceRef,
+                    )
+                    assertFalse(
+                        current.contains(
+                            "Writable Local Sources —",
+                        ),
+                        "read-only Local Source identity must not imply write authority",
                     )
                 }
         } finally {
