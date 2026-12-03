@@ -899,6 +899,11 @@ ${projectionConvergenceRuntime}
                 collapsed: 'none',
                 pending: null,
                 sendInFlight: false,
+                // Presentation transport is not ConversationTurn truth. This controller exists only
+                // so owner-current READY can abandon one stale SSE observation and fall back to the
+                // exact-idempotency reconciliation contract already owned by Send.
+                sendTransportAbortController: null,
+                sendTransportAdmitted: false,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -8724,6 +8729,31 @@ ${projectionConvergenceRuntime}
                   cache: 'no-store'
                 });
                 state.conversationTurn = await readJson(response);
+
+                const ownerReady =
+                  state.conversationTurn?.display?.primaryControlRef ===
+                    conversationTurn.control.send &&
+                  state.conversationTurn?.display?.active === false &&
+                  state.conversationTurn?.display?.cancelling === false;
+                if (
+                  ownerReady &&
+                  state.sendInFlight &&
+                  state.pending &&
+                  state.sendTransportAdmitted
+                ) {
+                  const transport = state.sendTransportAbortController;
+                  if (
+                    transport &&
+                    !transport.signal.aborted
+                  ) {
+                    // Canonical turn custody has already reached READY. The browser transport is now
+                    // only a stale observation leg; aborting it routes the exact pending identity
+                    // through the existing reconciliation path instead of letting presentation
+                    // bookkeeping veto the Family's lawful Send Control.
+                    transport.abort();
+                  }
+                }
+
                 renderComposer();
                 return state.conversationTurn;
               };
@@ -9917,6 +9947,8 @@ ${projectionConvergenceRuntime}
               ) => {
                 if (streamed) followStreamSpeech(true);
                 state.sendInFlight = false;
+                state.sendTransportAbortController = null;
+                state.sendTransportAdmitted = false;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
@@ -10103,6 +10135,9 @@ ${projectionConvergenceRuntime}
                       });
                 state.pending = pending;
                 state.sendInFlight = true;
+                const transportAbortController = new AbortController();
+                state.sendTransportAbortController = transportAbortController;
+                state.sendTransportAdmitted = false;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10140,10 +10175,20 @@ ${projectionConvergenceRuntime}
                   const response = await effectFetch(service.sendPath, {
                     method: 'POST',
                     headers: { accept: 'text/event-stream', 'content-type': 'application/json' },
-                    body: JSON.stringify(pending)
+                    body: JSON.stringify(pending),
+                    signal: transportAbortController.signal
                   });
+                  const responseContentType =
+                    String(response.headers.get('content-type') ?? '')
+                      .toLowerCase();
+                  state.sendTransportAdmitted =
+                    response.ok &&
+                    responseContentType.includes('text/event-stream');
+
                   // The service registers the exact Family BeginTurn before it emits SSE headers.
-                  // Re-observe that outside execution truth before offering Stop.
+                  // Re-observe that outside execution truth before offering Stop. If provider work
+                  // already became terminal before this observation, owner READY will abort only the
+                  // stale browser SSE leg and the catch path will reconcile this exact pending Send.
                   await loadConversationTurn();
                   let result = null;
                   await readEventStream(response, (event) => {
@@ -10244,6 +10289,8 @@ ${projectionConvergenceRuntime}
                   }
 
                   state.sendInFlight = false;
+                  state.sendTransportAbortController = null;
+                  state.sendTransportAdmitted = false;
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),
