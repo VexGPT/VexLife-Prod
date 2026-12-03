@@ -11,8 +11,8 @@ import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.companion.DirectCompanionTurn
-import vexlife.companion.DirectPersonalCompanionTraversal
-import vexlife.companion.DirectPersonalCompanionTraversalRef
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.companion.DirectPromptContext
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileStore
@@ -42,14 +42,17 @@ import vexlife.service.VexLifeProdLocalService.TurnExecutor
  * Memory, Models, Partner currentness, attachment custody and provider execution keep their existing
  * owners. This adapter owns only service admission/orchestration and streaming presentation carriage.
  */
-@DirectPersonalCompanionTraversalRef(
-    DirectPersonalCompanionTraversal.CPC_T03,
-    DirectPersonalCompanionTraversal.CPC_T04,
-    DirectPersonalCompanionTraversal.CPC_T05,
-    DirectPersonalCompanionTraversal.CPC_T06,
-    DirectPersonalCompanionTraversal.CPC_T07,
-    DirectPersonalCompanionTraversal.CPC_T08,
-    DirectPersonalCompanionTraversal.CPC_T09,
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_ARRIVES_AFTER_COMPLETION,
+    DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+    DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+    DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
 )
 internal class VexLifeConversationTurnServiceRoutes(
     private val httpBoundary: VexLifeProdHttpBoundary,
