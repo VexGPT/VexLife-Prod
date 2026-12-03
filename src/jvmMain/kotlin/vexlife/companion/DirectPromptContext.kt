@@ -44,8 +44,9 @@ import vexlife.workspace.VexLifeWorkspaceRunsFamily
  * contract and is reverified before provider materialization. A working-checkpoint successor does
  * not replay the Conversation: on the continuity path it keeps an exact overlap tail of the most
  * recent whole turns ([DirectContinuityOverlapTail], at least three when they fit, the triggering
- * turn always first), falling back to the prior Vex RESPONSE alone only when not even that turn
- * fits; the legacy [materialize] path still carries that RESPONSE as its bridge. This owner performs
+ * turn always first). When that whole turn does not fit, the overlap owner preserves the exact
+ * prior human REQUEST first when it fits, otherwise the exact prior Vex RESPONSE when that fits;
+ * the legacy [materialize] path still carries that RESPONSE as its bridge. This owner performs
  * no provider call and no durable mutation.
  *
  * The foundational field is placed first in every mode when a caller supplies its Reading. Its words,

@@ -24,8 +24,8 @@ VexRelay / VexLocalBridge
 The bound Product candidate is:
 
 ```text
-PR #742 head  5ebe975809b61a9e7406ef1e126b2009585e630f
-tree          9a3fb12e93fccf44de798e493b212c182bfc9f7c
+PR #742 head  01707390df6d85d908fcd42e2b4833f8ac105cbe
+tree          bfea18d7890a51b7af938b951a9c52886291e7df
 DirectCompanionTurn blob
               212817886273faac1b1dc7e3b23a8860077f3859
 CompanionSafetyFamily blob
@@ -138,3 +138,14 @@ Current next proof edge is therefore a fresh canonical ExactHeadSourceOwnerProof
 head/tree, followed by the remaining Public Trust completion trajectory.
 
 <!-- [VXG RealForever][PR742][PUBLIC-TRUST][RELATIONSHIP-SIMULATION] -->
+
+
+## Natural-voice lived witness
+
+After A033 SourceOwner PASS and fresh Independent Assurance CLEAR, the remaining lived Public Trust gate is the real browser/audio quality of the exact current-main-composed Product candidate.
+
+run-natural-voice-mac.sh is lived witness source, not repository-proof transport. It binds exact PR #742 head 01707390df6d85d908fcd42e2b4833f8ac105cbe / tree bfea18d7890a51b7af938b951a9c52886291e7df, forms the source-bound app, discovers an existing Home, and follows only the Product Entry Family's already-lawful OPEN_CURRENT / CONVERGE_DESIRED / RECOVER_STALE_SERVICE / START controls.
+
+It refuses FORM_HOME and SET_UP, verifies exact live source currentness and the served pinned natural-voice runtime identity, then opens the real Product. Victor listens to Heart at 1.0x with thoughts off and supplies PASS / FAIL / HELD. That human acoustic judgment is intentionally not inferred from an audio checksum.
+
+<!-- [VXG RealForever][PR742][A034][NATURAL-VOICE-LIVED] -->
