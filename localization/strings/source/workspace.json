@@ -37791,7 +37791,8 @@
     },
     "surfaces": [
       "workspace.overlay"
-    ]
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.companion-safety-alert.need-time"
   },
   "workspace.button.companion-safety-good-now": {
     "strings": {
@@ -37831,7 +37832,8 @@
     },
     "surfaces": [
       "workspace.overlay"
-    ]
+    ],
+    "lens": "element.vexlife-workspace.companion.conversation.companion-safety-alert.good-now"
   },
   "workspace.status.companion-safety-support-reminder": {
     "strings": {
