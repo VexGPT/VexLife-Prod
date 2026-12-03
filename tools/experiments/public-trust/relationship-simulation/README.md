@@ -87,69 +87,54 @@ re-forming:
 - probe source is removed afterward;
 - checkout head/tree/cleanliness are rechecked.
 
-## Ordinary human bridge — no ZIP
+## Execution boundary
 
-The ordinary host path resolves PR #745 itself and executes the source-owned harness from that exact
-head. The person does not download or shuttle a Relay ZIP.
+This PR owns the durable lived-simulation source only. It does **not** own repository-proof
+transport.
 
-```bash
-H="$(gh api repos/VexGPT/VexLife-Prod/pulls/745 --jq '.head.sha')" && \
-gh api -H 'Accept: application/vnd.github.raw+json' \
-  "repos/VexGPT/VexLife-Prod/contents/tools/experiments/public-trust/relationship-simulation/run-pr745-mac.sh?ref=$H" \
-  | /bin/bash -s -- "$H"
-```
+A027 already supplied accepted lived evidence for the five-turn relationship simulation. Future
+source-proof work for PR #742 must not reuse the later ad-hoc direct PR bridge that was briefly
+experimented with here.
 
-The bootstrap re-observes PR #745 before execution, makes a temporary exact detached checkout, invokes
-the durable runner below, leaves the evidence under Downloads, prints that evidence to the terminal,
-and removes only its temporary checkout.
-
-## Source-owned runners
-
-Inside the exact companion checkout, the lived relationship simulation remains:
-
-```bash
-bash tools/experiments/public-trust/relationship-simulation/run-mac.sh <result-directory>
-```
-
-The support-alert cadence implementation is proved separately without replaying the model conversation:
-
-```bash
-bash tools/experiments/public-trust/relationship-simulation/run-support-cadence-proof-mac.sh <result-directory>
-```
-
-The same direct PR bridge selects that proof with:
-
-```bash
-H="$(gh api repos/VexGPT/VexLife-Prod/pulls/745 --jq '.head.sha')" && \
-gh api -H 'Accept: application/vnd.github.raw+json' \
-  "repos/VexGPT/VexLife-Prod/contents/tools/experiments/public-trust/relationship-simulation/run-pr745-mac.sh?ref=$H" \
-  | /bin/bash -s -- "$H" cadence-proof
-```
-
-VexRelay/VexLocalBridge remains available when a canonical Relay task/RETURN is actually needed, but
-it is **not** the ordinary human transport for this experiment. Do not recreate a chat-authored ZIP
-merely to reach source already addressable through PR #745.
-
-## Expected evidence
-
-Relationship mode writes:
+For a changed #742 Product candidate, the current accepted route is:
 
 ```text
-compileTestKotlinJvm.log
-jvmTest.log
-vexlife-public-trust-relationship-simulation-evidence.json
+source.vexrelay.current-contract/v1
+-> ExactHeadSourceOwnerProof
+-> adapter.vexrelay.repository/v2
+-> adapter.vexlocalbridge.native-vexrelay-task-archive/v1
+-> qualified Mac host invocation
+-> canonical RETURN
 ```
 
-Cadence-proof mode writes:
+The Product-owned proof command remains in #742:
 
 ```text
-localization-identity-audit.log
-jvmTest.log
-support-cadence-proof.txt
+tools/release/prove-mac-candidate.sh
 ```
 
-The direct PR bridge prints the result directory and the proof summary. On failure, the relevant log
-tail is printed to the terminal, so ordinary continuation does not require a ZIP or manual log hunt.
-A canonical VexRelay RETURN remains available only when an effect specifically requires one.
+The two loose direct-host proof files were removed after re-grounding with Local Vex Operations
+O07/O10/O16 and the current SDK Relay contract. Do not recreate them.
+
+The remaining `run-mac.sh` file is retained only as source/provenance for the already-completed
+A027 lived relationship experiment. It is not the ordinary SourceOwner proof path for #742.
+
+## Evidence status
+
+Historical lived result:
+
+```text
+A027 = accepted lived relationship evidence
+Turns 1-5 completed
+Vex remained unsteered
+Turn 4 body alert appeared
+Turn 5 Conversation carried the human referent
+```
+
+Current Product source moved after A027 to add human-controlled alert cadence. That movement
+invalidates only exact-head source proof, not the historical lived observation.
+
+Current next proof edge is therefore a fresh canonical ExactHeadSourceOwnerProof on the current #742
+head/tree, followed by the remaining Public Trust completion trajectory.
 
 <!-- [VXG RealForever][PR742][PUBLIC-TRUST][RELATIONSHIP-SIMULATION] -->
