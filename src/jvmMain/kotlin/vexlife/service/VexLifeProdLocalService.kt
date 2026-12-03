@@ -1685,36 +1685,51 @@ class VexLifeProdLocalService private constructor(
                 "VexLife service requires one absolute canonical Home"
             }
 
-            // Production may reuse this already-required construction validation snapshot to
-            // seed its one shared volatile attempt index. Generic/test service construction keeps
-            // the historical no-index route unless the caller explicitly shares the same index with
-            // its turn executor.
-            val constructionStore =
+            // The historical construction snapshot seeds only the legacy direct thread's volatile
+            // attempt index. Conversation retirement is authoritative lifecycle truth: once that
+            // legacy thread is RETIRED_BY_PERSON it must not be reopened merely because the Product
+            // service is starting. Modern Conversation selection/navigation owns which active thread
+            // the Product serves; a retired historical thread is therefore not a global boot
+            // prerequisite.
+            val legacyConversationRetired =
+                VexLifeConversationRetirementFrontier.readCurrent(
+                    productHome = productHome,
+                    threadRef = DirectConversationIdentity.ThreadRef,
+                ) !=
+                    null
+            if (
+                legacyConversationRetired
+            ) {
+                conversationAttemptIndex
+                    ?.invalidate()
+            } else {
+                val constructionStore =
+                    conversationAttemptIndex
+                        ?.let {
+                            index ->
+                            DirectConversationStore(
+                                productHome = productHome,
+                                attemptIndex = index,
+                            )
+                        }
+                        ?: DirectConversationStore(
+                            productHome,
+                        )
+                val constructionSnapshot =
+                    constructionStore.current()
                 conversationAttemptIndex
                     ?.let {
                         index ->
-                        DirectConversationStore(
-                            productHome = productHome,
-                            attemptIndex = index,
-                        )
-                    }
-                    ?: DirectConversationStore(
-                        productHome,
-                    )
-            val constructionSnapshot =
-                constructionStore.current()
-            conversationAttemptIndex
-                ?.let {
-                    index ->
-                    runCatching {
-                        index.rebuild(
-                            constructionSnapshot,
-                        )
-                    }
-                        .onFailure {
-                            index.invalidate()
+                        runCatching {
+                            index.rebuild(
+                                constructionSnapshot,
+                            )
                         }
-                }
+                            .onFailure {
+                                index.invalidate()
+                            }
+                    }
+            }
 
             val releaseUpdates =
                 VexLifeReleaseUpdates(
