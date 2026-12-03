@@ -98,7 +98,7 @@ object DirectContinuityOverlapTail {
         }
     }
 
-    const val PolicyRef = "policy.vexlife-prod.continuity.overlap-tail/v1"
+    const val PolicyRef = "policy.vexlife-prod.continuity.overlap-tail/v2"
 
     data class Selection(
         /** Exact events in Conversation order. */
