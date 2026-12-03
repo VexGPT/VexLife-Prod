@@ -4048,6 +4048,61 @@ tasks.register<JavaExec>("continuityPressure") {
 }
 
 /**
+ * L6 long-Conversation lived browser pressure. Test scope only: the adapter forms a synthetic
+ * scratch Home, starts the real Product loopback service with deterministic external-model
+ * streaming, and drives generated VexWeb through an installed Chromium-family browser.
+ */
+tasks.register<JavaExec>("conversationLongThreadPressure") {
+    group = "verification"
+    description = "Run L6 long-Conversation browser/service pressure (test-only, scratch Home)."
+
+    val test =
+        kotlin.jvm()
+            .compilations
+            .getByName(
+                "test",
+            )
+
+    dependsOn(
+        "jvmTestClasses",
+    )
+
+    classpath =
+        files(
+            test.output.allOutputs,
+            test.runtimeDependencyFiles,
+        )
+
+    javaLauncher.set(
+        serviceImageJavaLauncher21,
+    )
+    mainClass.set(
+        "vexlife.harness.ConversationLongThreadPressureKt",
+    )
+    workingDir =
+        projectDir
+
+    doFirst {
+        args(
+            "--result-root",
+            providers.gradleProperty("vexlifeLongThreadPressureResultRoot").get(),
+            "--browser-probe",
+            providers.gradleProperty("vexlifeLongThreadPressureBrowserProbe").get(),
+            "--chrome",
+            providers.gradleProperty("vexlifeLongThreadPressureChrome").get(),
+            "--node",
+            providers.gradleProperty("vexlifeLongThreadPressureNode").get(),
+            "--source-sha",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceSha").get(),
+            "--source-tree",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceTree").get(),
+            "--source-clean",
+            providers.gradleProperty("vexlifeLongThreadPressureSourceClean").get(),
+        )
+    }
+}
+
+/**
  * Mac-only C3-R1 proof. This stays on the JVM test classpath so the probe itself does not ship in
  * Product. The assembled private service image is the runtime under proof.
  */
@@ -4148,6 +4203,108 @@ tasks.register<JavaExec>("proveVexLifeWorkspaceJavaTestMac") {
             listOf(
                 imageRoot.toString(),
                 sourceSha,
+            ),
+        )
+    }
+}
+
+/**
+ * A5-R3 shared Family-B + Memory + Self-Inspection lived observer. Test scope only: it does not ship in Product and does not
+ * become a builder owner. It borrows the selected live model, uses a synthetic scratch Home and the
+ * exact private-service-image Java-test runtime, and writes one result JSON for RETURN consumption.
+ */
+tasks.register<JavaExec>("familyBBuilderCanary") {
+    group = "verification"
+    description = "Run the A5-R3 shared whole-body lived canary (test-only, synthetic scratch Home)."
+
+    val test =
+        kotlin.jvm()
+            .compilations
+            .getByName(
+                "test",
+            )
+
+    dependsOn(
+        "assembleVexLifeProdServiceImage",
+        "jvmTestClasses",
+    )
+
+    classpath =
+        files(
+            test.output.allOutputs,
+            test.runtimeDependencyFiles,
+        )
+
+    javaLauncher.set(
+        serviceImageJavaLauncher21,
+    )
+    mainClass.set(
+        "vexlife.harness.FamilyBBuilderCanaryKt",
+    )
+    workingDir =
+        projectDir
+
+    doFirst {
+        val sourceSha =
+            Files.readString(
+                serviceImageSourceIdentityFile
+                    .get()
+                    .asFile
+                    .toPath(),
+                StandardCharsets.UTF_8,
+            )
+                .trim()
+        require(
+            sourceSha.matches(
+                Regex(
+                    "[0-9a-f]{40}",
+                ),
+            ),
+        ) {
+            "Family-B canary requires one exact Product source SHA"
+        }
+
+        val imageRoot =
+            serviceImageOutputRoot
+                .get()
+                .asFile
+                .toPath()
+                .resolve(
+                    sourceSha,
+                )
+                .toAbsolutePath()
+                .normalize()
+        require(
+            Files.isDirectory(
+                imageRoot,
+                LinkOption.NOFOLLOW_LINKS,
+            ),
+        ) {
+            "Family-B canary private service image is missing: " + imageRoot
+        }
+
+        val resultDir =
+            (project.findProperty("vexlifeFamilyBResultDir") as String?)
+                ?.let(
+                    ::file,
+                )
+                ?: layout
+                    .buildDirectory
+                    .dir(
+                        "family-b/a5-r3",
+                    )
+                    .get()
+                    .asFile
+        val effectiveBudget =
+            (project.findProperty("vexlifeFamilyBEffectiveInputTokenBudget") as String?)
+                ?: "52000"
+
+        setArgs(
+            listOf(
+                imageRoot.toString(),
+                sourceSha,
+                resultDir.absolutePath,
+                effectiveBudget,
             ),
         )
     }

@@ -44,8 +44,9 @@ import vexlife.workspace.VexLifeWorkspaceRunsFamily
  * contract and is reverified before provider materialization. A working-checkpoint successor does
  * not replay the Conversation: on the continuity path it keeps an exact overlap tail of the most
  * recent whole turns ([DirectContinuityOverlapTail], at least three when they fit, the triggering
- * turn always first), falling back to the prior Vex RESPONSE alone only when not even that turn
- * fits; the legacy [materialize] path still carries that RESPONSE as its bridge. This owner performs
+ * turn always first). When that whole turn does not fit, the overlap owner preserves the exact
+ * prior human REQUEST first when it fits, otherwise the exact prior Vex RESPONSE when that fits;
+ * the legacy [materialize] path still carries that RESPONSE as its bridge. This owner performs
  * no provider call and no durable mutation.
  *
  * The foundational field is placed first in every mode when a caller supplies its Reading. Its words,
@@ -4066,6 +4067,9 @@ object DirectPromptContext {
                 "not by itself state or explain a different person, project, or subject in the Conversation. " +
                 "It comes after the Conversation because it is current now; earlier turns happened under " +
                 "whatever host context was current then.",
+            "Use current state for facts it already contains. A listed relationship is available to check more; " +
+                "its presence does not mean that check already happened. When the human asks for a current fact not shown here, " +
+                "use the smallest available relationship that can check it rather than infer it.",
         )
             .joinToString("\n")
 
@@ -4454,7 +4458,7 @@ object DirectPromptContext {
                             definition.actions.forEach {
                                 action ->
                                 add(
-                                    "    ${action.action} ${action.exampleArguments} — ${action.purpose}",
+                                    "    ${definition.relationship(action).ref} ${action.exampleArguments} — ${action.purpose}",
                                 )
                             }
                         }
@@ -4612,6 +4616,18 @@ object DirectPromptContext {
                         appendLine(
                             "Use sources, not workspace, for list/find/read. These handles stay separate because reading, changing, checking, and executing have different rightful owners.",
                         )
+                        appendLine(
+                            "One provider stage carries one bounded effect request. Wait for its returned owner evidence before forming the next request.",
+                        )
+                        appendLine(
+                            "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
+                        )
+                        appendLine(
+                            "A Local Source grant admits an already-existing folder the person selected; the grant does not create directories or projects. If desired structure is absent and no current directory-creation relationship is available, the formation need stays held or work must use an already-existing lawful shape.",
+                        )
+                        appendLine(
+                            "Run workspace-test.test only after the source paths it names actually exist from returned workspace/source evidence; a test request cannot establish source that was never created.",
+                        )
                     }
                     appendLine(
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
@@ -4663,7 +4679,10 @@ object DirectPromptContext {
                             action ->
                             append("    ")
                                 .append(
-                                    action.action,
+                                    definition.relationship(
+                                        action,
+                                    )
+                                        .ref,
                                 )
                                 .append(' ')
                                 .append(
@@ -4679,11 +4698,10 @@ object DirectPromptContext {
                                 appendLine(
                                     "    complete request:",
                                 )
-                                append("    ")
-                                    .appendLine(
-                                        VexLifeCapabilityRequest.RequestHeader,
-                                    )
-                                append("    {\"capability\":\"")
+                                appendLine(
+                                    VexLifeCapabilityRequest.RequestHeader,
+                                )
+                                append("{\"capability\":\"")
                                     .append(
                                         definition.handle,
                                     )

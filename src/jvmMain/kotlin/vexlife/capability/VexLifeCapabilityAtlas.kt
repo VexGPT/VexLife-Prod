@@ -29,6 +29,9 @@ object VexLifeCapabilityAtlas {
     const val PermissionNone =
         "permission.none"
 
+    private val VexFacingRelationshipSegment =
+        Regex("[a-z][a-z0-9-]*")
+
     enum class Stage {
         DISCOVERABLE,
         EXPLAINABLE,
@@ -112,9 +115,16 @@ object VexLifeCapabilityAtlas {
     }
 
     /**
-     * One action Vex may request through the capability request envelope. The Atlas describes it;
-     * the host bridge performs it through the capability's rightful owner. Describing an action is
-     * not performing it.
+     * One action Vex may request through the capability request envelope.
+     *
+     * Vex-facing callable relationship language is intentionally exactly two semantic depths:
+     * `<scope>.<relationship>` = [Definition.handle].[action]. The handle and action are therefore
+     * each one undotted semantic word/phrase. Runtime, format, owner, version, language, subtype and
+     * other specificity belong in arguments, current evidence or returned owner evidence — never
+     * in a third Vex-facing relationship segment.
+     *
+     * The Atlas describes the relationship; the host bridge performs it through the capability's
+     * rightful owner. Describing an action is not performing it.
      */
     @Serializable
     data class Action(
@@ -125,10 +135,40 @@ object VexLifeCapabilityAtlas {
         val returns: String,
     )
 
+    /**
+     * One Vex-facing semantic relationship.
+     *
+     * This type owns the repeated `scope.relationship` invariant. Provider wire, owner identity,
+     * runtime provenance and arguments remain separate relationships and are not encoded here.
+     */
+    @Serializable
+    data class Relationship(
+        val scope: String,
+        val name: String,
+    ) {
+        init {
+            require(VexFacingRelationshipSegment.matches(scope)) {
+                "relationship scope must be one undotted Vex-facing segment"
+            }
+            require(VexFacingRelationshipSegment.matches(name)) {
+                "relationship name must be one undotted Vex-facing segment"
+            }
+        }
+
+        val ref: String
+            get() = "$scope.$name"
+    }
+
     @Serializable
     data class Definition(
         val capabilityRef: String,
-        /** The short name Vex uses in a request; unique, stable, and listed in the frame. */
+        /**
+         * The Vex-facing relationship scope. For callable definitions this is one undotted scope
+         * and combines with an action as exactly `scope.relationship`.
+         *
+         * [capabilityRef] is host-side registry/evidence identity. It is never a second Vex-facing
+         * alias for the callable relationship.
+         */
         val handle: String,
         val purpose: String,
         val defaultStage: Stage,
@@ -143,7 +183,21 @@ object VexLifeCapabilityAtlas {
         val priority: Int,
         /** Empty for context the prompt already carries; non-empty for request/return reach. */
         val actions: List<Action> = emptyList(),
-    )
+    ) {
+        fun relationship(
+            action: Action,
+        ): Relationship =
+            Relationship(
+                scope = handle,
+                name = action.action,
+            )
+
+        val relationships: List<Relationship>
+            get() =
+                actions.map(
+                    ::relationship,
+                )
+    }
 
     @Serializable
     private data class RegistryCore(
@@ -485,9 +539,13 @@ object VexLifeCapabilityAtlas {
         }
     }
 
-    /** The registered definition named by a handle or a full capabilityRef, or null. */
+    /** Host-side lookup by either registry identity or Vex-facing scope. */
     fun resolve(nameOrRef: String): Definition? =
         ReachableDefinitions.firstOrNull { it.handle == nameOrRef || it.capabilityRef == nameOrRef }
+
+    /** Vex-facing lookup by scope only; internal registry refs are not request aliases. */
+    fun resolveHandle(handle: String): Definition? =
+        ReachableDefinitions.firstOrNull { it.handle == handle }
 
     /** Every registered definition, in canonical order. */
     fun definitions(): List<Definition> = ReachableDefinitions
@@ -1099,12 +1157,17 @@ object VexLifeCapabilityAtlas {
         require(value.handle.matches(Regex("[a-z][a-z0-9.-]*"))) {
             "definition handle must be one short lowercase name"
         }
+        if (value.actions.isNotEmpty()) {
+            require(VexFacingRelationshipSegment.matches(value.handle)) {
+                "callable Vex-facing relationship scope must be one undotted segment"
+            }
+        }
         require(value.actions.map { it.action }.distinct().size == value.actions.size) {
             "definition actions must be unique"
         }
         value.actions.forEach { action ->
             require(
-                action.action.matches(Regex("[a-z][a-z0-9-]*")) &&
+                VexFacingRelationshipSegment.matches(action.action) &&
                     action.purpose.isNotBlank() &&
                     action.returns.isNotBlank() &&
                     action.arguments.map { it.name }.distinct().size == action.arguments.size &&

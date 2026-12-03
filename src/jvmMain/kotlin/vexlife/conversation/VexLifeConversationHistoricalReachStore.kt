@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import vexlife.contract.VexDurableContractFile
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * Home-backed Product realization of historical Conversation reach.
@@ -24,6 +25,9 @@ internal class VexLifeConversationHistoricalReachStore(
 
         const val RootRelativePath =
             "runtime/vexlife-prod/conversation/historical-reach"
+
+        const val LockRootRelativePath =
+            "runtime/vexlife-prod/conversation/historical-reach-locks"
     }
 
     @Serializable
@@ -154,13 +158,30 @@ internal class VexLifeConversationHistoricalReachStore(
             ) {
                 "historical Conversation reach Control requires one persistence Effect"
             }
-        val current =
-            requireNotNull(
-                VexLifeProdHomeFiles.observeExisting(
-                    home,
-                ),
+        val lockPath =
+            retirementLockPath(
+                effect.threadRef.value,
             )
-        VexDurableContractFile.write(
+        VexOwnedPath.ensureParent(
+            home,
+            lockPath,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                lockPath,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = effect.threadRef.value,
+                )
+                val current =
+                    requireNotNull(
+                        VexLifeProdHomeFiles.observeExisting(
+                            home,
+                        ),
+                    )
+                VexDurableContractFile.write(
             ownedRoot = home,
             path =
                 path(
@@ -179,11 +200,35 @@ internal class VexLifeConversationHistoricalReachStore(
                     changedAt =
                         changedAt.toString(),
                 ),
-        )
-        return read(
-            effect.threadRef.value,
-        )
+                )
+                read(
+                    effect.threadRef.value,
+                )
+            }
     }
+
+    internal fun retirementLockPath(
+        threadRef: String,
+    ): Path =
+        VexOwnedPath.resolveInside(
+            home,
+            LockRootRelativePath +
+                "/" +
+                sha256(
+                    threadRef,
+                )
+                    .take(
+                        32,
+                    ) +
+                ".lock",
+        )
+
+    internal fun retirementPath(
+        threadRef: String,
+    ): Path =
+        path(
+            threadRef,
+        )
 
     private fun path(
         threadRef: String,

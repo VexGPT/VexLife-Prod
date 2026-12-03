@@ -274,6 +274,96 @@ internal class VexLifePromptPreparation(
     }
 
     /**
+     * Re-observe the exact current prefix and keep or replace preparation by currentness.
+     *
+     * This is used when Product meaning may have changed without changing the runtime itself, such
+     * as selecting another Conversation. Exact matching PREPARING/READY_REUSABLE work is preserved;
+     * a different binding is drained before a new generation is admitted. Terminal/cold states are
+     * simply re-armed. Preparation remains best-effort and never owns Conversation truth.
+     */
+    internal fun refreshCurrent(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+        reasonRef: String,
+    ) {
+        val currentExecutor =
+            requireNotNull(
+                executor.get(),
+            ) {
+                "prompt preparation execution custody is not attached"
+            }
+        val currentPrefixProvider =
+            requireNotNull(
+                prefixProvider.get(),
+            ) {
+                "prompt preparation prefix owner is not attached"
+            }
+        val prefix =
+            try {
+                currentPrefixProvider.current(
+                    runtime,
+                )
+            } catch (
+                error: Throwable,
+            ) {
+                failBeforeStart(
+                    error,
+                )
+                return
+            }
+        val validation =
+            currentValidation(
+                runtime = runtime,
+                prefix = prefix,
+            )
+        val activeBinding =
+            when (
+                val current =
+                    state.get()
+            ) {
+                is State.Preparing ->
+                    current.binding
+
+                is State.ReadyReusable ->
+                    current.binding
+
+                else ->
+                    null
+            }
+        if (
+            activeBinding !=
+                null &&
+            mismatchReason(
+                binding = activeBinding,
+                validation = validation,
+            ) ==
+            null
+        ) {
+            return
+        }
+        if (
+            activeBinding !=
+                null
+        ) {
+            invalidateAndAwait(
+                reasonRef,
+            )
+        }
+        try {
+            start(
+                executor = currentExecutor,
+                runtime = runtime,
+                prefix = prefix,
+            )
+        } catch (
+            error: Throwable,
+        ) {
+            failBeforeStart(
+                error,
+            )
+        }
+    }
+
+    /**
      * Whether the next human turn still has one current preparation generation that may become
      * reusable. This is not limited to Product boot; a successful model/runtime switch can re-arm it.
      */
@@ -294,6 +384,41 @@ internal class VexLifePromptPreparation(
             ->
                 false
         }
+
+    /**
+     * Whether PREPARING still belongs to the exact current Product prefix.
+     *
+     * This is read-only projection support. A stale prior-Conversation preparation must never be
+     * surfaced as current merely because its worker is still alive.
+     */
+    internal fun exactCurrentPreparationPending(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+    ): Boolean {
+        val preparing =
+            state.get() as?
+                State.Preparing
+                ?: return false
+        val currentPrefixProvider =
+            prefixProvider.get()
+                ?: return false
+        val prefix =
+            runCatching {
+                currentPrefixProvider.current(
+                    runtime,
+                )
+            }
+                .getOrNull()
+                ?: return false
+        return mismatchReason(
+            binding = preparing.binding,
+            validation =
+                currentValidation(
+                    runtime = runtime,
+                    prefix = prefix,
+                ),
+        ) ==
+            null
+    }
 
     /** Preparation formation is best-effort; failure never controls Product availability. */
     internal fun failBeforeStart(
@@ -899,6 +1024,37 @@ internal class VexLifePromptPreparation(
         )
         attempt.cancellation.request()
     }
+
+    private fun currentValidation(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+        prefix: DirectPromptContext.ProviderPreparationPrefix,
+    ): Validation =
+        Validation(
+            runtime = runtime,
+            leadingMessage =
+                prefix.messages.singleOrNull(),
+            foundationalFieldRef =
+                prefix.foundationalField
+                    ?.fieldRef,
+            foundationalFieldVersion =
+                prefix.foundationalField
+                    ?.fieldVersion,
+            foundationalBodySha256 =
+                prefix.foundationalField
+                    ?.bodySha256,
+            contextProfileRef =
+                prefix.contextProfileRef,
+            contextProfileFingerprint =
+                prefix.contextProfileFingerprint,
+            memoryContextRef =
+                prefix.memoryContextRef,
+            memoryContextFingerprint =
+                prefix.memoryContextFingerprint,
+            capabilityRequestsAdmitted =
+                prefix.capabilityRequestsAdmitted,
+            providerNativeTools =
+                prefix.providerNativeTools,
+        )
 
     private fun mismatchReason(
         binding: Binding,

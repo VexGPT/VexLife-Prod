@@ -54,6 +54,16 @@ class VexLifeWebP1Test {
             VexLifeWebP1.Refs.AttachmentDraftCapability,
             (coordinates.getValue(VexLifeWorkspaceBlueprint.Attach.ref).binding as VexWeb.Binding.Capability).capabilityRef,
         )
+        assertEquals(
+            VexLifeWorkspaceBlueprint.ArchivesThreads.ref,
+            coordinates.getValue(VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref).containerRef,
+            "Archive Delete remains a child of the Threads collection",
+        )
+        assertEquals(
+            VexLifeWebP1.Refs.ConversationDeleteCapability,
+            (coordinates.getValue(VexLifeWorkspaceBlueprint.ArchivesDeleteConversation.ref).binding as VexWeb.Binding.Capability).capabilityRef,
+            "Archive Delete manifests the typed Conversation retirement doorway",
+        )
 
         assertEquals(
             VexLifeWebP1.Refs.LocalSourcesCapability,
@@ -737,6 +747,278 @@ class VexLifeWebP1Test {
                 reconciliation,
         )
     }
+
+    @Test
+    fun ambiguousConversationRetirementReconcilesTheSameProductIdentityBeforeFailure() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        val unresolvedClassification =
+            javascript.indexOf(
+                "const outcomeUnresolved =",
+            )
+        val failureNotice =
+            javascript.indexOf(
+                "workspace.status.conversation-delete-failed",
+                unresolvedClassification,
+            )
+
+        assertTrue(
+            javascript.contains(
+                "applyConversationRetirementControl = async (address, retirementRef, reconciliationAttempt = 0)",
+            ),
+        )
+        assertTrue(
+            javascript.contains(
+                "code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW'",
+            ) &&
+                javascript.contains(
+                    "code === 'CONVERSATION_RETIREMENT_CANCELLED'",
+                ),
+            "recovery-safe Product outcomes stay unresolved instead of becoming browser-authored failure",
+        )
+        assertTrue(
+            javascript.contains(
+                "current.retirementRef !== pending.retirementRef",
+            ) &&
+                javascript.contains(
+                    "void applyConversationRetirementControl(",
+                ) &&
+                javascript.contains(
+                    "current.retirementRef,",
+                ) &&
+                javascript.contains(
+                    "reconciliationAttempt === 0",
+                ),
+            "automatic reconciliation must preserve the exact Product retirement identity and remain bounded",
+        )
+        assertTrue(
+            javascript.contains(
+                "protocolFailure.vexRetirementProtocolFailure = true",
+            ) &&
+                javascript.contains(
+                    "const protocolFailure =",
+                ) &&
+                javascript.contains(
+                    "!protocolFailure &&",
+                ) &&
+                javascript.contains(
+                    "const terminalProductOutcome =",
+                ) &&
+                javascript.contains(
+                    "Boolean(code) &&",
+                ) &&
+                javascript.contains(
+                    "if (protocolFailure || terminalProductOutcome)",
+                ),
+            "protocol contradictions and explicit terminal Product outcomes must clear stale Delete-pending presentation instead of entering ambiguity reconciliation",
+        )
+        assertTrue(
+            unresolvedClassification >=
+                0,
+        )
+        assertTrue(
+            failureNotice >
+                unresolvedClassification,
+            "ambiguous/recovery-safe classification must occur before any Delete-failed presentation",
+        )
+    }
+
+
+    @Test
+    fun conversationNavigationUsesProjectionConvergenceRelayAndRetriesTheExactControlOnce() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "const createProjectionConvergenceRelay =",
+            ) &&
+                javascript.contains(
+                    "const conversationNavigationConvergenceRelay =",
+                ) &&
+                javascript.contains(
+                    "relay.vexlife.web.conversation-navigation-projection",
+                ) &&
+                javascript.contains(
+                    "selection:",
+                ) &&
+                javascript.contains(
+                    "const conversationTitleDimensionRef =",
+                ) &&
+                javascript.contains(
+                    "'title:' + conversationAddressKey(threadRef, channelRef)",
+                ) &&
+                javascript.contains(
+                    "conversationNavigationDimensions(state.conversationNavigation)",
+                ) &&
+                javascript.contains(
+                    "const conversationHistoricalReachDimensionRef =",
+                ) &&
+                javascript.contains(
+                    "'historical-reach:' + String(threadRef ?? '')",
+                ),
+            "Conversation Navigation currentness must be one explicit Relay-shaped relationship with bounded selection, Title and Historical Reach dimensions",
+        )
+        assertTrue(
+            javascript.contains(
+                "const observeConversationNavigation = async",
+            ) &&
+                javascript.contains(
+                    "conversationNavigationConvergenceRelay.observe(",
+                ) &&
+                javascript.contains(
+                    "'PRODUCT_GET'",
+                ),
+            "Product GET re-observation must enter the Navigation projection Convergence Relay",
+        )
+        assertTrue(
+            javascript.contains(
+                "conversationNavigationConvergenceRelay.acceptCurrent(",
+            ) &&
+                javascript.contains(
+                    "'NAVIGATION_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'TITLE_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'RETIREMENT_CONTROL_RESPONSE'",
+                ) &&
+                javascript.contains(
+                    "'HISTORICAL_REACH_CONTROL_RESPONSE'",
+                ),
+            "authoritative Product responses that already carry Navigation truth must admit that truth through the same Relay",
+        )
+        assertTrue(
+            javascript.contains(
+                "code === 'CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW'",
+            ) &&
+                javascript.contains(
+                    "const navigationObservation =",
+                ) &&
+                javascript.contains(
+                    "await observeConversationNavigation(false)",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.state === 'UNAVAILABLE'",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.changedDimensions.includes('selection')",
+                ),
+            "Navigation ambiguity must consume the Relay's selected-coordinate dimension instead of treating every Navigation projection change as selection movement",
+        )
+        assertFalse(
+            javascript.contains(
+                "let selectedConversationChanged = false;",
+            ) ||
+                javascript.contains(
+                    "await loadConversationNavigation(false).catch(() => {})",
+                ),
+            "old local currentness folklore must not remain beside the Convergence Relay",
+        )
+        assertTrue(
+            javascript.contains(
+                "reconciliationAttempt === 0",
+            ) &&
+                javascript.contains(
+                    "return applyConversationNavigationControl(",
+                ) &&
+                javascript.contains(
+                    "body,",
+                ) &&
+                javascript.contains(
+                    "1",
+                ),
+            "Navigation reconciliation must re-drive the exact same control at most once",
+        )
+        assertTrue(
+            javascript.contains(
+                "reconciliationPriorStatus ?? companionStatusSnapshot()",
+            ) &&
+                javascript.contains(
+                    "priorCompanionStatus",
+                ) &&
+                javascript.contains(
+                    "reconciliationProjectionUnavailable = false",
+                ),
+            "the bounded retry must carry presentation currentness without making presentation the Product owner",
+        )
+        assertTrue(
+            javascript.contains(
+                "await Promise.allSettled([",
+            ) &&
+                javascript.contains(
+                    "const projectionFailure =",
+                ) &&
+                javascript.contains(
+                    "if (projectionFailure) throw projectionFailure.reason",
+                ),
+            "selected Conversation projections must settle and render before downstream refresh failure is surfaced",
+        )
+        assertTrue(
+            javascript.indexOf(
+                "navigationCompleted = true;",
+            ) <
+                javascript.indexOf(
+                    "await refreshSelectedConversation();",
+                ) &&
+                javascript.contains(
+                    "let projectionRefreshFailed = false;",
+                ) &&
+                javascript.contains(
+                    "!projectionRefreshFailed",
+                ),
+            "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
+        )
+        assertTrue(
+            javascript.contains(
+                ".then((navigationObservation) =>",
+            ) &&
+                javascript.contains(
+                    "navigationObservation.changedDimensions.includes('selection') &&",
+                ),
+            "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
+        )
+        assertTrue(
+            javascript.contains(
+                "const titleDimensionRef =",
+            ) &&
+                javascript.contains(
+                    "const expectedTitle =",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.observedDimensions?.[titleDimensionRef] ===",
+                ) &&
+                javascript.contains(
+                    "expectedTitle",
+                ) &&
+                javascript.contains(
+                    "const code = String(error?.vexResponse?.code ?? '');",
+                ),
+            "ambiguous Title transport must reconcile from the exact Product-observed title dimension rather than a request-success flag",
+        )
+        assertTrue(
+            javascript.contains(
+                "const reachDimensionRef =",
+            ) &&
+                javascript.contains(
+                    "const expectedReach = String(Boolean(allowed));",
+                ) &&
+                javascript.contains(
+                    "navigationObservation.observedDimensions?.[reachDimensionRef] ===",
+                ) &&
+                javascript.contains(
+                    "expectedReach",
+                ),
+            "ambiguous Historical Reach transport must reconcile from the exact Product-observed reach dimension rather than a request-success flag",
+        )
+    }
+
 
 }
 

@@ -204,9 +204,12 @@ class VexLifeWebP1ThoughtVisibilityTest {
         )
         assertTrue(
             bundle.javascript.contains(
-                "state.timelineFollowTail = isElementAtBottom(ui.timeline);",
-            ),
-            "human scrolling must own Conversation follow mode",
+                "state.timelineFollowTail =",
+            ) &&
+                bundle.javascript.contains(
+                    "!hasUnmountedNewer && isElementAtBottom(ui.timeline);",
+                ),
+            "human scrolling must own Conversation follow mode without treating virtual newer history as the true tail",
         )
         assertTrue(
             bundle.javascript.contains(
@@ -327,10 +330,31 @@ class VexLifeWebP1ThoughtVisibilityTest {
             ),
             "idle Conversation polling must compare projection identity before rebuilding the timeline",
         )
+        val idlePollReconciliation =
+            bundle.javascript
+                .substringAfter(
+                    "if (renderNow && priorIdentity !== nextIdentity) {",
+                )
+                .substringBefore(
+                    "if (state.app === apps.archives) renderArchives();",
+                )
         assertTrue(
-            Regex("""if \(renderNow && priorIdentity !== nextIdentity\) \{\s*renderTimeline\(\);""")
-                .containsMatchIn(bundle.javascript),
-            "unchanged idle Conversation polls must not pulse the presentation with redundant DOM replacement",
+            bundle.javascript.contains(
+                "if (renderNow && priorIdentity !== nextIdentity) {",
+            ) &&
+                idlePollReconciliation.contains(
+                    "if (!conversationDomInteractionPinned()) {",
+                ) &&
+                idlePollReconciliation.contains(
+                    "const anchor = state.timelineFollowTail ? null : captureTimelineAnchor();",
+                ) &&
+                idlePollReconciliation.contains(
+                    "renderTimeline({ restoreViewport: anchor == null });",
+                ) &&
+                idlePollReconciliation.contains(
+                    "if (anchor) restoreTimelineAnchor(anchor);",
+                ),
+            "changed idle Conversation polls may rebuild only after honoring interaction pinning and preserving the human reading anchor",
         )
         assertTrue(
             bundle.css.contains(

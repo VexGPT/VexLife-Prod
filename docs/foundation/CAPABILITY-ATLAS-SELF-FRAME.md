@@ -136,7 +136,20 @@ AVAILABLE
 
 EXECUTABLE STAGE
 != EFFECT PERFORMED
+
+VEXLIFE CAPABILITY AVAILABILITY
+!= MODEL QUALIFICATION
+
+MODEL SWITCH
+!= PERMISSION RESET
+!= SOURCE-GRANT RESET
 ~~~
+
+Model/runtime qualification may prove or optimize a representation, but it never grants or removes
+VexLife features. Web, Sources, Home, Memory, Workspace and other capability relationships belong to
+the Product and their rightful owners. A folder grant remains a folder-owner truth across model
+switches; Vex's own Home/debug reach remains Home/Product-owned. Their actual permission, source,
+resource and containment predicates still apply exactly.
 
 Every registry entry and every frame carries:
 
@@ -210,8 +223,41 @@ These refs are context identity, not authority.
 
 ## Request/return reach — provider-native carriage
 
-The Capability Atlas is the semantic tool contract. The selected model/provider relationship compiles
-that contract into the tool channel the model was trained to use.
+### Canonical participant relationship
+
+Callable body language has one Vex-facing semantic identity:
+
+~~~text
+<scope>.<relationship>(semantic parameters)
+~~~
+
+The scope and relationship are each one undotted segment. Implementation owner, runtime, provider,
+format, version, resource class and source provenance are metadata around that relationship, not
+additional Vex-facing namespace depth. Host-side registry/resource refs may remain useful evidence,
+but Atlas list/describe and request admission do not teach or accept those refs as alternate Vex
+relationship names.
+
+For current-turn body truth:
+
+~~~text
+CURRENT STATE
+= map depth
+= facts already projected now
+= no owner call needed when sufficient
+
+body.state
+= check current-turn body truth the map does not establish
+~~~
+
+`body.state` is therefore the relationship itself. `state` is not an instruction to expose private
+reasoning. Vex asks to check its body; VexLife resolves the required current-turn evidence
+internally and returns prompt-receipt identity, Working Focus currentness and bounded provider
+token/cache/timing evidence without prompt/provider bodies, Memory bodies or raw reasoning.
+
+The Capability Atlas is the semantic tool contract. The selected model/provider relationship chooses
+how that same contract is carried. Provider-native carriage may be used when it is available; the
+Product-owned text-control representation is the baseline fallback. Model/provider qualification can
+improve or prove a carriage path, but it cannot remove the underlying VexLife capability relationship.
 
 ~~~text
 Capability Atlas
@@ -225,9 +271,9 @@ one canonical VexLife capability request meaning
         ↓
 VexLifeCapabilityBridge
   current frame admission
-  + known action / required arguments
-  + request count (≤ 4)
-  + token room left
+  + known relationship / required semantic arguments
+  + request sequence evidence
+  + real exchange/context headroom
         ↓
 the capability's own owner performs one read
   atlas     list / describe                              VexLifeCapabilityAtlas (effect-free)
@@ -283,7 +329,7 @@ WIRE NORMALIZATION != ADMISSION
 WIRE NORMALIZATION != EFFECT AUTHORITY
 ~~~
 
-Text-control reach is intentionally **recoverable within the bounded request budget**. A reply that
+Text-control reach is intentionally **recoverable within the bounded exchange headroom**. A reply that
 contains the request header but has unreadable request form is not treated as if no reach was
 attempted and is not silently normalized into a different request:
 
@@ -296,20 +342,115 @@ request header + malformed/unreadable request
 -> Vex may correct the request in the next provider stage of the same human turn
 ~~~
 
-Likewise, a readable request for an unknown / unavailable handle or wrong action receives the
-ordinary owner-shaped result and may be corrected within the same bounded turn. This recovery path
-does not widen authority: only the exact later request that passes current Bridge/owner admission can
-perform an effect.
+A readable request whose relationship words drift from the canonical Atlas name may be recovered
+**only when current typed structure already determines one lawful meaning**. This is not fuzzy effect
+selection and does not make alternate spellings into permanent capability aliases.
 
-The exact-runtime text-control qualification mirrors this Product-owned recovery relationship. It
-does not grant aliases such as invented field names, does not pretend malformed control succeeded,
-and does not require first-shot serialization perfection when ordinary VexLife itself would have
-returned corrective evidence.
+~~~text
+READABLE MODEL EXPRESSION
++ exact arguments as emitted
++ current AVAILABLE requestable Atlas relationships
+        ↓
+typed candidate formation
+        ↓
+strongest candidate unique?
+        ├─ yes -> canonicalize relationship only
+        │          preserve argument names + values exactly
+        │          -> ordinary Bridge admission
+        │          -> rightful owner checks/effect
+        │
+        └─ no  -> INVALID_REQUEST
+                  return bounded canonical candidates when useful
+                  perform no effect
+~~~
+
+Candidate strength is deterministic and structural:
+
+1. **embedded canonical relationship** — the emitted capability field itself tokenizes to the
+   complete canonical `<scope>.<relationship>` and the arguments validate. This may canonicalize
+   automatically because the model already emitted the full relationship, merely in the wrong
+   field/depth;
+2. **same scope + unique typed action** — the emitted scope is already canonical and exactly one
+   action in that scope accepts the supplied arguments. This is **correction guidance only**: a
+   different effect verb is not executed on argument shape alone;
+3. **same read action + unique typed scope** — only for non-effect relationships, the emitted action
+   is canonical and exactly one currently AVAILABLE read relationship accepts the supplied
+   arguments. This may canonicalize automatically because owner selection changes while the
+   requested read relationship itself remains exact.
+
+Effect capabilities may not use rule 3, and rule 2 never performs an effect by itself. A model saying
+`sources.write` does not become `workspace.write` merely because both contain `write`; likewise
+`workspace.delete` does not become `workspace.write` merely because supplied fields happen to fit.
+
+Permanent:
+
+~~~text
+DYNAMIC RELATIONSHIP RECOGNITION
+!= DYNAMIC AUTHORITY
+
+ARGUMENT SHAPE MAY DISAMBIGUATE RELATIONSHIP
+!= ARGUMENT VALUE MAY BE INVENTED / REWRITTEN
+
+UNIQUE AVAILABLE RELATIONSHIP
+!= CAPABILITY CREATION
+
+AMBIGUOUS OR ABSENT RELATIONSHIP
+-> NO EFFECT
+~~~
+
+For example, `workspace-write.create` can recover to `workspace.write` when the capability
+field already embeds the canonical `workspace.write` relationship and its unchanged
+`source/path/content` arguments validate. `workspace.create` may be told that
+`workspace.write` is the unique typed candidate, but no write occurs until Vex reissues that
+canonical relationship. `workspace.read` may recover to `sources.read` only when that exact
+`read` action plus the unchanged arguments uniquely identify the currently AVAILABLE Local Source
+read owner. `workspace.create-directory` cannot recover when no directory-creation relationship
+exists. `workspace.list` with an ambiguous shape does not silently choose between Atlas and Local
+Sources; Vex receives canonical candidates and may reissue one exact request.
+
+When recovery succeeds, semantic continuation receives the canonical request form, while chronology
+retains the original control hash plus bounded observed/canonical relationship refs. The result also
+states that relationship recovery occurred. The Bridge still performs its ordinary current-frame
+admission and the capability owner still re-checks authority; recovery itself grants nothing.
+
+A known relationship that is merely unavailable this turn is **not** redirected to a different
+capability. Host-side registry/evidence refs such as `capability.vexlife.*` are never model-facing
+relationship aliases and are categorically ineligible for adaptive recovery. Malformed/unreadable
+controls remain INVALID_REQUEST because no typed call exists to resolve. Invalid typed arguments
+remain fail-closed unless those exact unchanged arguments uniquely fit another lawful relationship
+under the rules above.
+
+Exact-runtime text-control qualification is evidence about one model/provider representation, not a
+feature entitlement. It may prove that a particular model already completed this Product-owned
+recovery relationship, but an absent or stale qualification ref must fall back to the canonical
+text-control carriage rather than hide VexLife capabilities. Qualification does not itself grant
+aliases, invent missing arguments, or make ambiguous relationship recovery executable. It does not
+require first-shot serialization perfection when ordinary VexLife can recover one structurally
+unique current relationship or return corrective evidence.
 
 Ordinary text-control prompt projection and exact-runtime qualification consume the same
 `VexLifeCapabilityRequest.TextControlProviderInstruction`. Qualification may add only its bounded
 synthetic goal; it does not own a second request grammar. This keeps the request marker, inert bare-JSON
 boundary and result-return relationship source-owned by the request contract.
+
+For the exact Qwen 4B relationship, the provider-stage output bound is also representation evidence,
+not capability meaning. Its first provider stage keeps the ordinary Product/model output ceiling.
+After that same human turn contains one recognized assistant capability control immediately followed
+by one real `VEXLIFE_CAPABILITY_RESULT/v1` message, an exactly Vex-Reach-qualified Qwen 4B
+text-control continuation reuses the 2,048-token per-stage ceiling under which that same relationship
+was lived-qualified. A recognized malformed control that the Bridge returned as `INVALID_REQUEST`
+belongs to this correction boundary too; the bound does not pretend that malformed content was a
+valid effect request. An unqualified fallback does not inherit that optimization. This bounds
+provider serialization/recovery work without reducing capability availability, changing the
+human-turn exchange allowance, or turning the qualification into effect authority.
+
+~~~text
+QUALIFIED QWEN 4B TEXT-CONTROL CONTINUATION OUTPUT CUSTODY
+!= CAPABILITY ENTITLEMENT
+!= REQUEST-COUNT QUOTA
+!= GLOBAL QWEN 4B ANSWER LIMIT
+!= HUMAN-TURN TIMEOUT
+~~~
 
 The canonical parser remains forgiving about one **provider-neutral compatibility representation**,
 not provider-specific dialects. Besides the canonical header-line form, it accepts one exact
@@ -365,11 +506,11 @@ template/config and records whether the native Qwen tool grammar is present. Nat
 use the provider tool field; imports without that grammar retain the text-control fallback. Both
 representations use this same Atlas and Bridge.
 
-The per-turn request bound is a safety/current-attention boundary, not a target and not a
-conversation-failure condition. A fresh human message may begin another bounded turn with a fresh
-request budget while canonical Conversation carries the prior human-visible response forward. If Vex
-ignores the returned limit truth and emits another machine-control request anyway, the existing
-fail-closed turn guard still applies.
+Reach is not governed by a small fixed request-count quota. Request number is sequence evidence.
+The turn continues while another owner result can materially change understanding, verification or
+truthful action and real exchange/context headroom remains. When the Bridge returns held resource
+headroom, further reach in that human turn is held; a fresh human message begins a new Send boundary
+under current continuity rather than replaying the failed request.
 
 Conversation Source Return keeps its own lived request form and once-per-turn law; the Atlas lists
 it as `conversation` so one `atlas list` names everything Vex can reach.

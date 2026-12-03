@@ -20,8 +20,15 @@ import vexlife.capability.VexLifeCapabilityAtlas.ValueSchema
  * being hidden.
  */
 internal object VexLifeReachDefinitions {
+    object BodyState {
+        const val Ref = "body.state"
+        const val Scope = "body"
+        const val Relationship = "state"
+    }
+
     const val AtlasRef = "capability.vexlife.atlas.describe"
-    const val SelfContextRef = "capability.vexlife.self.context"
+    /** Host-side compatibility symbol only; Vex sees and requests [BodyState.Ref]. */
+    const val SelfContextRef = BodyState.Ref
     const val WebRef = "capability.vexlife.web.read"
     const val RepositoryRef = "capability.vexlife.repository.read"
     const val HomeRef = "capability.vexlife.home.read"
@@ -148,7 +155,7 @@ internal object VexLifeReachDefinitions {
                                         "handle",
                                         "string",
                                         true,
-                                        "A capability handle such as web, or a full capabilityRef.",
+                                        "A Vex-facing capability scope such as web or body.",
                                     )
                                 ),
                             exampleArguments = """{"handle":"github"}""",
@@ -158,13 +165,13 @@ internal object VexLifeReachDefinitions {
                     ),
             ),
             Definition(
-                capabilityRef = SelfContextRef,
-                handle = "self-context",
+                capabilityRef = BodyState.Ref,
+                handle = BodyState.Scope,
                 purpose =
-                    "Inspect the exact prompt/body evidence this human turn already holds: prompt " +
-                        "receipt identity, component placement/currentness, Working Focus standing, " +
-                        "held detail/source coordinates and bounded provider token/cache/timing facts. " +
-                        "This reads no source content and exposes no private reasoning.",
+                    "Check machine-backed state for this exact human turn when current state is not enough: prompt " +
+                        "receipt identity, component placement, Working Focus currentness, held detail/source coordinates, " +
+                        "and bounded provider token/cache/timing facts. VexLife resolves the required evidence internally. " +
+                        "It reads no source content and exposes no private reasoning.",
                 defaultStage = VexLifeCapabilityAtlas.Stage.EXECUTABLE,
                 roleRefs = Roles,
                 platformRefs = Platforms,
@@ -179,9 +186,9 @@ internal object VexLifeReachDefinitions {
                 actions =
                     listOf(
                         Action(
-                            action = "inspect",
+                            action = BodyState.Relationship,
                             purpose =
-                                "Read bounded evidence for what this current human turn is carrying now.",
+                                "Check bounded machine-backed state for this exact human turn when receipt/currentness/token/cache/timing facts are needed beyond current state.",
                             arguments = emptyList(),
                             exampleArguments = "{}",
                             returns =
@@ -779,7 +786,7 @@ internal object VexLifeReachDefinitions {
      * Conversation source return keeps its dedicated semantic owner/control internally.
      */
     val EnvelopeCapabilityRefs: List<String> =
-        listOf(AtlasRef, SelfContextRef, AttachmentRef, LocalSourceRef, WebRef, RepositoryRef, HomeRef, MemoryRef, RevisitRef)
+        listOf(AtlasRef, BodyState.Ref, AttachmentRef, LocalSourceRef, WebRef, RepositoryRef, HomeRef, MemoryRef, RevisitRef)
 
     /** Every read route declared to provider-native tool-capable shipped models. */
     val ProviderToolCapabilityRefs: List<String> =

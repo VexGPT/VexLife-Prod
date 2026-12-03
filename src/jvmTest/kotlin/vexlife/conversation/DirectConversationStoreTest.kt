@@ -699,6 +699,489 @@ class DirectConversationStoreTest {
     }
 
     @Test
+    fun conversationReadWindowKeepsOlderBoundaryStableAfterNewTailAppend() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-conversation-read-window-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            val store =
+                DirectConversationStore(
+                    productHome,
+                )
+
+            assertFailsWith<IllegalArgumentException> {
+                store.readConversationWindow(
+                    maxCompletedTurns = 1,
+                    before =
+                        DirectConversationStore.CompletedTurnCoordinate(
+                            conversationHeadSha256 =
+                                "f".repeat(
+                                    64,
+                                ),
+                            turnRef =
+                                "turn.self-development.read-window.stale",
+                            responseSequence =
+                                1,
+                        ),
+                )
+            }
+
+            fun appendTurns(
+                start: Int,
+                endInclusive: Int,
+            ) {
+                store.withWriterLease(
+                    instanceRef =
+                        "instance.vexlife-prod.read-window." +
+                            start,
+                ) {
+                    for (
+                        ordinal in
+                        start..endInclusive
+                    ) {
+                        val base =
+                            Instant.parse(
+                                "2026-11-30T18:00:00Z",
+                            )
+                                .plusSeconds(
+                                    ordinal.toLong() *
+                                        4,
+                                )
+                        val request =
+                            beginRequest(
+                                turnRef =
+                                    "turn.self-development.read-window." +
+                                        ordinal,
+                                requestMessageRef =
+                                    "message.self-development.human.read-window." +
+                                        ordinal,
+                                content =
+                                    "Human request " +
+                                        ordinal,
+                                formedAt =
+                                    base,
+                            )
+                        val response =
+                            appendResponse(
+                                request = request,
+                                responseMessageRef =
+                                    "message.self-development.companion.read-window." +
+                                        ordinal,
+                                content =
+                                    "Vex response " +
+                                        ordinal,
+                                model =
+                                    "default_model",
+                                endpointOrigin =
+                                    "http://127.0.0.1:8765",
+                                runtimeObservationRef =
+                                    "observation.vexlife-prod.model-runtime.read-window." +
+                                        ordinal,
+                                invocationEvidenceRef =
+                                    "evidence.vexlife-prod.model-runtime-invocation.read-window." +
+                                        ordinal,
+                                formedAt =
+                                    base.plusSeconds(
+                                        1,
+                                    ),
+                            )
+                        val context =
+                            CanonicalLivedContextFixture.write(
+                                productHome = productHome,
+                                request = request,
+                                response = response,
+                                formedAt =
+                                    base.plusSeconds(
+                                        2,
+                                    ),
+                            )
+                        commitCompletedTurn(
+                            request = request,
+                            response = response,
+                            contextSha256 =
+                                context.sha256,
+                            formedAt =
+                                base.plusSeconds(
+                                    3,
+                                ),
+                        )
+                    }
+                }
+            }
+
+            appendTurns(
+                start = 1,
+                endInclusive = 4,
+            )
+
+            val newest =
+                store.readConversationWindow(
+                    maxCompletedTurns = 2,
+                )
+            assertEquals(
+                listOf(
+                    "Human request 3",
+                    "Vex response 3",
+                    "Human request 4",
+                    "Vex response 4",
+                ),
+                newest.events.map(
+                    DirectConversationStore.Event::content,
+                ),
+            )
+            assertEquals(
+                7L,
+                assertNotNull(
+                    newest.currentHead,
+                )
+                    .sequence,
+            )
+            assertEquals(
+                "turn.self-development.read-window.3",
+                assertNotNull(
+                    newest.oldestReturned,
+                )
+                    .turnRef,
+            )
+            assertEquals(
+                "turn.self-development.read-window.4",
+                assertNotNull(
+                    newest.newestReturned,
+                )
+                    .turnRef,
+            )
+            assertTrue(
+                newest.hasOlder,
+            )
+            assertEquals(
+                4,
+                newest.exactEventFileReadCount,
+            )
+            assertEquals(
+                2,
+                newest.exactHeadFileReadCount,
+            )
+            assertEquals(
+                2,
+                newest.exactContextFileReadCount,
+            )
+            assertFalse(
+                newest.wholeHistoryEventEnumerationPerformed,
+            )
+
+            val stableBoundary =
+                assertNotNull(
+                    newest.oldestReturned,
+                )
+            val older =
+                store.readConversationWindow(
+                    maxCompletedTurns = 2,
+                    before =
+                        stableBoundary,
+                )
+            assertEquals(
+                listOf(
+                    "Human request 1",
+                    "Vex response 1",
+                    "Human request 2",
+                    "Vex response 2",
+                ),
+                older.events.map(
+                    DirectConversationStore.Event::content,
+                ),
+            )
+            assertFalse(
+                older.hasOlder,
+            )
+            assertEquals(
+                4,
+                older.exactEventFileReadCount,
+            )
+            assertEquals(
+                4,
+                older.exactHeadFileReadCount,
+                "current head + immutable boundary + requested older heads remain bounded",
+            )
+            assertEquals(
+                2,
+                older.exactContextFileReadCount,
+            )
+            assertFalse(
+                older.wholeHistoryEventEnumerationPerformed,
+            )
+
+            val beforeGenesis =
+                store.readConversationWindow(
+                    maxCompletedTurns = 1,
+                    before =
+                        assertNotNull(
+                            older.oldestReturned,
+                        ),
+                )
+            assertTrue(
+                beforeGenesis.events.isEmpty(),
+            )
+            assertFalse(
+                beforeGenesis.hasOlder,
+            )
+            assertFalse(
+                beforeGenesis.wholeHistoryEventEnumerationPerformed,
+            )
+
+            appendTurns(
+                start = 5,
+                endInclusive = 5,
+            )
+
+            val olderAfterAppend =
+                store.readConversationWindow(
+                    maxCompletedTurns = 2,
+                    before =
+                        stableBoundary,
+                )
+            assertEquals(
+                older.events,
+                olderAfterAppend.events,
+                "a new tail must not reinterpret an already-issued older boundary",
+            )
+            assertEquals(
+                9L,
+                assertNotNull(
+                    olderAfterAppend.currentHead,
+                )
+                    .sequence,
+            )
+            assertFalse(
+                olderAfterAppend.hasOlder,
+            )
+            assertFalse(
+                olderAfterAppend.wholeHistoryEventEnumerationPerformed,
+            )
+
+            assertFailsWith<IllegalArgumentException> {
+                store.readConversationWindow(
+                    maxCompletedTurns = 1,
+                    before =
+                        stableBoundary.copy(
+                            turnRef =
+                                "turn.self-development.read-window.substituted",
+                        ),
+                )
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun conversationReadWindowCostStaysBoundedAcrossHundredsOfCompletedTurns() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-conversation-read-window-pressure-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            val store =
+                DirectConversationStore(
+                    productHome,
+                )
+            var midpointBoundary: DirectConversationStore.CompletedTurnCoordinate? =
+                null
+
+            store.withWriterLease(
+                instanceRef =
+                    "instance.vexlife-prod.read-window-pressure",
+            ) {
+                val base =
+                    Instant.parse(
+                        "2026-12-01T03:00:00Z",
+                    )
+                for (
+                    ordinal in
+                    1..256
+                ) {
+                    val formed =
+                        base.plusSeconds(
+                            ordinal.toLong() *
+                                4,
+                        )
+                    val request =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.read-window-pressure." +
+                                    ordinal,
+                            requestMessageRef =
+                                "message.self-development.human.read-window-pressure." +
+                                    ordinal,
+                            content =
+                                "Human pressure request " +
+                                    ordinal,
+                            formedAt =
+                                formed,
+                        )
+                    val response =
+                        appendResponse(
+                            request = request,
+                            responseMessageRef =
+                                "message.self-development.companion.read-window-pressure." +
+                                    ordinal,
+                            content =
+                                "Vex pressure response " +
+                                    ordinal,
+                            model =
+                                "default_model",
+                            endpointOrigin =
+                                "http://127.0.0.1:8765",
+                            runtimeObservationRef =
+                                "observation.vexlife-prod.model-runtime.read-window-pressure." +
+                                    ordinal,
+                            invocationEvidenceRef =
+                                "evidence.vexlife-prod.model-runtime-invocation.read-window-pressure." +
+                                    ordinal,
+                            formedAt =
+                                formed.plusSeconds(
+                                    1,
+                                ),
+                        )
+                    val context =
+                        CanonicalLivedContextFixture.write(
+                            productHome = productHome,
+                            request = request,
+                            response = response,
+                            formedAt =
+                                formed.plusSeconds(
+                                    2,
+                                ),
+                        )
+                    val head =
+                        commitCompletedTurn(
+                            request = request,
+                            response = response,
+                            contextSha256 =
+                                context.sha256,
+                            formedAt =
+                                formed.plusSeconds(
+                                    3,
+                                ),
+                        )
+                    if (
+                        ordinal ==
+                            129
+                    ) {
+                        midpointBoundary =
+                            DirectConversationStore.CompletedTurnCoordinate(
+                                conversationHeadSha256 =
+                                    head.conversationHeadSha256,
+                                turnRef =
+                                    head.turnRef,
+                                responseSequence =
+                                    head.sequence,
+                            )
+                    }
+                }
+            }
+
+            val newest =
+                store.readConversationWindow(
+                    maxCompletedTurns = 8,
+                )
+            assertEquals(
+                "Human pressure request 249",
+                newest.events.first()
+                    .content,
+            )
+            assertEquals(
+                "Vex pressure response 256",
+                newest.events.last()
+                    .content,
+            )
+            assertEquals(
+                16,
+                newest.exactEventFileReadCount,
+            )
+            assertEquals(
+                8,
+                newest.exactHeadFileReadCount,
+                "newest read cost must scale with returned turns rather than lifetime depth",
+            )
+            assertEquals(
+                8,
+                newest.exactContextFileReadCount,
+                "context validation cost must scale with returned turns rather than lifetime depth",
+            )
+            assertTrue(
+                newest.hasOlder,
+            )
+            assertFalse(
+                newest.wholeHistoryEventEnumerationPerformed,
+            )
+
+            val older =
+                store.readConversationWindow(
+                    maxCompletedTurns = 8,
+                    before =
+                        requireNotNull(
+                            midpointBoundary,
+                        ),
+                )
+            assertEquals(
+                "Human pressure request 121",
+                older.events.first()
+                    .content,
+            )
+            assertEquals(
+                "Vex pressure response 128",
+                older.events.last()
+                    .content,
+            )
+            assertEquals(
+                16,
+                older.exactEventFileReadCount,
+            )
+            assertEquals(
+                10,
+                older.exactHeadFileReadCount,
+                "older read cost is current head + exact boundary + returned turns, not boundary age",
+            )
+            assertEquals(
+                8,
+                older.exactContextFileReadCount,
+                "older context validation stays proportional to returned turns",
+            )
+            assertTrue(
+                older.hasOlder,
+            )
+            assertFalse(
+                older.wholeHistoryEventEnumerationPerformed,
+            )
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun exactConversationReturnResolvesOnlyCurrentCommittedSourceAddresses() {
         val parent =
             Files.createTempDirectory(

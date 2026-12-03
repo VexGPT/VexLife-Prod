@@ -10,6 +10,8 @@ import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
@@ -39,11 +41,26 @@ object VexLifeProdServiceContract {
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
 
+    const val ConversationWindowProjectionSchema =
+        "vexlife-prod.local-service-conversation-window/v1"
+
     const val ConversationNavigationProjectionSchema =
-        "vexlife-prod.local-service-conversation-navigation/v1"
+        "vexlife-prod.local-service-conversation-navigation/v2"
 
     const val ConversationNavigationControlResultSchema =
         "vexlife-prod.local-service-conversation-navigation-control/v1"
+
+    const val ConversationTitleControlResultSchema =
+        "vexlife-prod.local-service-conversation-title-control/v1"
+
+    const val ConversationRetirementControlResultSchema =
+        "vexlife-prod.local-service-conversation-retirement-control/v1"
+
+    const val ConversationRetirementStateInProgress =
+        "IN_PROGRESS"
+
+    const val ConversationRetirementStateCompleted =
+        "COMPLETED"
 
     const val ConversationHistoricalReachControlResultSchema =
         "vexlife-prod.local-service-conversation-historical-reach-control/v1"
@@ -235,11 +252,35 @@ object VexLifeProdServiceContract {
     const val ConversationPath =
         "/api/v1/conversation"
 
+    const val ConversationWindowPath =
+        "/api/v1/conversation/window"
+
+    const val ConversationWindowTurnLimitHeader =
+        "x-vexlife-conversation-window-turn-limit"
+
+    const val ConversationWindowBeforeHeadSha256Header =
+        "x-vexlife-conversation-window-before-head-sha256"
+
+    const val ConversationWindowBeforeTurnRefHeader =
+        "x-vexlife-conversation-window-before-turn-ref"
+
+    const val ConversationWindowBeforeResponseSequenceHeader =
+        "x-vexlife-conversation-window-before-response-sequence"
+
+    const val ConversationWindowMaximumCompletedTurns =
+        1_000
+
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
+
+    const val ConversationTitleControlPath =
+        "/api/v1/conversation-title/control"
+
+    const val ConversationRetirementControlPath =
+        "/api/v1/conversation-retirement/control"
 
     const val ConversationHistoricalReachControlPath =
         "/api/v1/conversation-historical-reach/control"
@@ -985,6 +1026,7 @@ object VexLifeProdServiceContract {
         val threadRef: String,
         val channelRef: String,
         val formedAt: String?,
+        val title: String? = null,
         val addressSource: String,
         val selected: Boolean,
         val historicalReachAllowed: Boolean = true,
@@ -998,6 +1040,11 @@ object VexLifeProdServiceContract {
                 channelRef,
                 "channelRef",
             )
+            title?.let {
+                VexLifeConversationTitleFamily.Title(
+                    it,
+                )
+            }
             require(
                 addressSource.isNotBlank()
             ) {
@@ -1047,6 +1094,80 @@ object VexLifeProdServiceContract {
                     conversations.size
             ) {
                 "Conversation navigation projection contains duplicate threads"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationTitleControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val title: String? = null,
+    ) {
+        init {
+            require(
+                controlRef in
+                    VexLifeConversationTitleFamily.ControlRefs
+            ) {
+                "Conversation title Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            if (
+                controlRef ==
+                VexLifeConversationTitleFamily.ControlRename
+            ) {
+                VexLifeConversationTitleFamily.Title(
+                    requireNotNull(
+                        title,
+                    ) {
+                        "Rename Conversation requires one human title"
+                    },
+                )
+            } else {
+                require(
+                    title ==
+                    null
+                ) {
+                    "Clear Conversation title does not take a replacement title"
+                }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationTitleControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val threadRef: String,
+        val title: String?,
+        val titleMutationPerformed: Boolean,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationTitleControlResultSchema &&
+                    controlRef in
+                    VexLifeConversationTitleFamily.ControlRefs
+            ) {
+                "Conversation title Control result is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            title?.let {
+                VexLifeConversationTitleFamily.Title(
+                    it,
+                )
             }
         }
     }
@@ -1113,6 +1234,156 @@ object VexLifeProdServiceContract {
                         null
                 ) {
                     "Start New Fresh Control does not take a target address"
+                }
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementControlRequest(
+        val controlRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val retirementRef: String,
+    ) {
+        init {
+            require(
+                controlRef ==
+                    VexLifeConversationRetirementFamily.ControlDelete
+            ) {
+                "Conversation retirement Control is unknown"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            requirePortableRef(
+                retirementRef,
+                "retirementRef",
+            )
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementWorkloadProjection(
+        val addressDirectoryCount: Int,
+        val targetTurnCount: Int,
+        val targetRequestResourceCount: Int,
+    ) {
+        init {
+            require(
+                addressDirectoryCount >=
+                    1 &&
+                    targetTurnCount >=
+                    0 &&
+                    targetRequestResourceCount >=
+                    0
+            ) {
+                "Conversation retirement workload projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementTimingProjection(
+        val planningNanos: Long,
+        val frontierNanos: Long,
+        val relationshipQuarantineNanos: Long,
+        val artifactCustodyNanos: Long,
+        val totalNanos: Long,
+    ) {
+        init {
+            require(
+                planningNanos >=
+                    0 &&
+                    frontierNanos >=
+                    0 &&
+                    relationshipQuarantineNanos >=
+                    0 &&
+                    artifactCustodyNanos >=
+                    0 &&
+                    totalNanos >=
+                    planningNanos &&
+                    totalNanos >=
+                    frontierNanos &&
+                    totalNanos >=
+                    relationshipQuarantineNanos &&
+                    totalNanos >=
+                    artifactCustodyNanos
+            ) {
+                "Conversation retirement timing projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationRetirementControlResult(
+        val schemaVersion: String,
+        val controlRef: String,
+        val retirementRef: String,
+        val state: String,
+        val completedPhase: String? = null,
+        val resumedFromFrontier: Boolean? = null,
+        val workload: ConversationRetirementWorkloadProjection? = null,
+        val timing: ConversationRetirementTimingProjection? = null,
+        val effectsPerformedNow: Boolean? = null,
+        val navigation: ConversationNavigationProjection,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationRetirementControlResultSchema &&
+                    controlRef ==
+                    VexLifeConversationRetirementFamily.ControlDelete &&
+                    state in
+                    setOf(
+                        ConversationRetirementStateInProgress,
+                        ConversationRetirementStateCompleted,
+                    )
+            ) {
+                "Conversation retirement Control result is invalid"
+            }
+            requirePortableRef(
+                retirementRef,
+                "retirementRef",
+            )
+
+            if (
+                state ==
+                ConversationRetirementStateCompleted
+            ) {
+                require(
+                    completedPhase !=
+                        null &&
+                        resumedFromFrontier !=
+                        null &&
+                        workload !=
+                        null &&
+                        timing !=
+                        null &&
+                        effectsPerformedNow !=
+                        null
+                ) {
+                    "completed Conversation retirement requires exact execution evidence"
+                }
+            } else {
+                require(
+                    completedPhase ==
+                        null &&
+                        resumedFromFrontier ==
+                        null &&
+                        workload ==
+                        null &&
+                        timing ==
+                        null &&
+                        effectsPerformedNow ==
+                        null
+                ) {
+                    "in-progress Conversation retirement cannot claim terminal execution evidence"
                 }
             }
         }
@@ -1201,6 +1472,179 @@ object VexLifeProdServiceContract {
         val abandonedAttemptCount: Int,
         val effectsPerformed: Boolean,
     )
+
+    @Serializable
+    data class ConversationCompletedTurnCoordinateProjection(
+        val conversationHeadSha256: String,
+        val turnRef: String,
+        val responseSequence: Long,
+    ) {
+        init {
+            requireSha256(
+                conversationHeadSha256,
+                "conversationHeadSha256",
+            )
+            requirePortableRef(
+                turnRef,
+                "turnRef",
+            )
+            require(
+                responseSequence >=
+                    1,
+            ) {
+                "Conversation completed-turn responseSequence must identify one completed response"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationWindowProjection(
+        val schemaVersion: String,
+        val projectRef: String,
+        val threadRef: String,
+        val channelRef: String,
+        val currentConversationHeadSha256: String?,
+        val messages: List<ConversationMessage>,
+        val oldestReturned: ConversationCompletedTurnCoordinateProjection?,
+        val newestReturned: ConversationCompletedTurnCoordinateProjection?,
+        val hasOlder: Boolean,
+        val exactEventFileReadCount: Int,
+        val exactHeadFileReadCount: Int,
+        val exactContextFileReadCount: Int,
+        val wholeHistoryEventEnumerationPerformed: Boolean,
+        val effectsPerformed: Boolean,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationWindowProjectionSchema &&
+                    messages.size %
+                    2 ==
+                    0 &&
+                    exactEventFileReadCount >=
+                    0 &&
+                    exactHeadFileReadCount >=
+                    0 &&
+                    exactContextFileReadCount >=
+                    0 &&
+                    !wholeHistoryEventEnumerationPerformed &&
+                    !effectsPerformed
+            ) {
+                "Conversation window projection is invalid"
+            }
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            currentConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "currentConversationHeadSha256",
+                    )
+                }
+            require(
+                (
+                    messages.isEmpty() &&
+                        oldestReturned ==
+                        null &&
+                        newestReturned ==
+                        null &&
+                        !hasOlder
+                    ) ||
+                    (
+                        messages.isNotEmpty() &&
+                            oldestReturned !=
+                            null &&
+                            newestReturned !=
+                            null
+                    )
+            ) {
+                "Conversation window coordinate presence does not match returned messages"
+            }
+            require(
+                messages
+                    .map(
+                        ConversationMessage::sequence,
+                    )
+                    .zipWithNext()
+                    .all {
+                        pair ->
+                        pair.second ==
+                            pair.first +
+                            1
+                    }
+            ) {
+                "Conversation window messages must remain one contiguous canonical source range"
+            }
+            require(
+                messages
+                    .chunked(
+                        2,
+                    )
+                    .all {
+                        pair ->
+                        pair.size ==
+                            2 &&
+                            pair[0].role ==
+                            "human" &&
+                            pair[1].role ==
+                            "vex" &&
+                            pair[0].turnRef ==
+                            pair[1].turnRef &&
+                            pair[1].sequence ==
+                            pair[0].sequence +
+                            1
+                    }
+            ) {
+                "Conversation window messages must contain complete canonical request/response turns"
+            }
+            require(
+                exactEventFileReadCount ==
+                    messages.size &&
+                    exactContextFileReadCount ==
+                    messages.size /
+                    2 &&
+                    exactHeadFileReadCount >=
+                    messages.size /
+                    2
+            ) {
+                "Conversation window read evidence does not match its returned source"
+            }
+            if (
+                messages.isNotEmpty()
+            ) {
+                val oldest =
+                    requireNotNull(
+                        oldestReturned,
+                    )
+                val newest =
+                    requireNotNull(
+                        newestReturned,
+                    )
+                require(
+                    oldest.turnRef ==
+                        messages.first()
+                            .turnRef &&
+                        oldest.responseSequence ==
+                        messages[1]
+                            .sequence &&
+                        newest.turnRef ==
+                        messages.last()
+                            .turnRef &&
+                        newest.responseSequence ==
+                        messages.last()
+                            .sequence
+                ) {
+                    "Conversation window edge coordinates do not bind the returned source range"
+                }
+            }
+        }
+    }
 
     @Serializable
     data class MemoryDreamProjection(

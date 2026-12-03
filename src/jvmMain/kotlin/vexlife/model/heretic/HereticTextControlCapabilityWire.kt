@@ -18,6 +18,14 @@ import vexlife.contract.VexContractJson
  * WIRE NORMALIZATION != EFFECT AUTHORITY
  */
 internal object HereticTextControlCapabilityWire {
+    /**
+     * Exact per-stage output bound under which the Qwen 4B text-control relationship was lived
+     * qualified. Ordinary first-answer capacity is not reduced by this value; it is reused only for
+     * same-turn continuation after VexLife has already returned one real capability result.
+     */
+    const val QualifiedContinuationOutputTokenCeiling =
+        2_048
+
     enum class Adaptation {
         NONE,
         QWEN4B_SIBLING_VERSION_V1,

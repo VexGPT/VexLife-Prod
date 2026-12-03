@@ -9,6 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
 import vexlife.foundational.VexLifeFoundationalFieldFixture
@@ -140,6 +141,16 @@ class DirectPromptCurrentStateTest {
             val envelope = chinese.messages[chinese.messages.size - 2]
             assertEquals("user", envelope.role)
             assertTrue(envelope.content.startsWith(DirectPromptContext.CurrentStateHeader))
+            assertTrue(
+                envelope.content.contains(
+                    "Use current state for facts it already contains.",
+                ),
+            )
+            assertTrue(
+                envelope.content.contains(
+                    "use the smallest available relationship that can check it rather than infer it.",
+                ),
+            )
             assertTrue("\"replyLanguage\":\"zh\"" in envelope.content)
             assertTrue("\"replyLanguage\":\"en\"" !in envelope.content)
             assertNotEquals(english.messages[english.messages.size - 2], envelope)
@@ -208,6 +219,25 @@ class DirectPromptCurrentStateTest {
             assertTrue(VexLifeCapabilityRequest.RequestHeader !in nativeSystem)
             assertTrue(fallbackSystem.contains("text-control fallback"))
             assertTrue(fallbackSystem.contains("same Capability Atlas and Bridge"))
+            assertTrue(
+                fallbackSystem.contains(
+                    "Check machine-backed state for this exact human turn when current state is not enough",
+                ),
+            )
+            assertTrue(
+                fallbackSystem.contains(
+                    "VexLife resolves the required evidence internally.",
+                ),
+            )
+            assertTrue(
+                fallbackSystem.contains(
+                    VexLifeReachDefinitions.BodyState.Ref + " {}",
+                ),
+            )
+            assertFalse(fallbackSystem.contains("depth=owner"))
+            assertFalse(fallbackSystem.contains("owner depth"))
+            assertFalse(fallbackSystem.contains("capability.vexlife.self.context"))
+            assertFalse(fallbackSystem.contains("self-context"))
             assertFalse(fallbackSystem.contains("imported model"))
             assertFalse(fallbackSystem.contains("no native tool channel"))
             assertTrue(fallbackSystem.contains(VexLifeCapabilityRequest.RequestHeader))

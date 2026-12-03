@@ -19,6 +19,8 @@ import vexlife.conversation.VexLifeConversationContract
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.model.VexLifeModelSourceProjection
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.filesystem.VexExclusiveFileLease
 
 /**
  * Context/evidence owner for one completed direct Companion turn.
@@ -283,6 +285,16 @@ class DirectTurnContextStore(
             "runtime/vexlife-prod/turn-evidence",
         )
 
+    private val retirementMutationLockPath =
+        VexOwnedPath.resolveInside(
+            this.productHome,
+            "runtime/vexlife-prod/turn-context-owner-locks/" +
+                manifest.currentCompanionLineageRef +
+                "/" +
+                threadRef +
+                ".lock",
+        )
+
     /**
      * Inspect only the durable envelope needed to decide whether this source generation may decode
      * the nested prompt receipt. This does not reinterpret newer fields, weaken strict JSON, or
@@ -423,6 +435,20 @@ class DirectTurnContextStore(
         capabilityTrace: VexLifeCapabilityBridge.Trace? = null,
         formedAt: Instant = Instant.now(),
     ): Record {
+        VexOwnedPath.ensureParent(
+            productHome,
+            retirementMutationLockPath,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                retirementMutationLockPath,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                )
+
         validateTurnInputs(
             request = request,
             response = response,
@@ -551,6 +577,7 @@ class DirectTurnContextStore(
                 request.turnRef,
             ),
         )
+            }
     }
 
     fun recordPartnerText(
@@ -562,6 +589,20 @@ class DirectTurnContextStore(
         providerMeasurement: DirectCompanionConnection.StageMeasurement,
         formedAt: Instant = Instant.now(),
     ): Record {
+        VexOwnedPath.ensureParent(
+            productHome,
+            retirementMutationLockPath,
+        )
+        return VexExclusiveFileLease
+            .acquire(
+                retirementMutationLockPath,
+            )
+            .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = productHome,
+                    threadRef = threadRef,
+                )
+
         validatePartnerTurnInputs(
             request = request,
             response = response,
@@ -683,6 +724,7 @@ class DirectTurnContextStore(
                 request.turnRef,
             ),
         )
+            }
     }
 
     fun read(
@@ -1727,6 +1769,16 @@ class DirectTurnContextStore(
             )
     }
 
+    internal fun retirementMutationLockPath(): Path =
+        retirementMutationLockPath
+
+    internal fun retirementRuntimeEvidencePath(
+        turnRef: String,
+    ): Path =
+        runtimeEvidencePath(
+            turnRef,
+        )
+
     private fun pathFor(
         turnRef: String,
     ): Path =
@@ -1761,8 +1813,10 @@ class DirectTurnContextStore(
             "turnRef",
         )
         return VexOwnedPath.resolveInside(
-            runtimeEvidenceDirectory,
-            "$turnRef.json",
+            productHome,
+            "runtime/vexlife-prod/turn-evidence/" +
+                turnRef +
+                ".json",
         )
     }
 

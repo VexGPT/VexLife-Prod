@@ -55,6 +55,16 @@ object DirectConversationAddressDirectory {
             }
 
         if (
+            VexLifeConversationRetirementFrontier.readCurrent(
+                productHome = home,
+                threadRef = threadRef,
+            ) !=
+            null
+        ) {
+            return null
+        }
+
+        if (
             threadRef ==
                 DirectConversationIdentity.ThreadRef
         ) {
@@ -150,13 +160,13 @@ object DirectConversationAddressDirectory {
             )
 
         val bindings =
-            mutableListOf(
-                requireNotNull(
-                    resolve(
-                        productHome = home,
-                        threadRef = DirectConversationIdentity.ThreadRef,
-                    ),
-                ),
+            mutableListOf<Binding>()
+        resolve(
+            productHome = home,
+            threadRef = DirectConversationIdentity.ThreadRef,
+        )
+            ?.let(
+                bindings::add,
             )
 
         if (

@@ -226,11 +226,21 @@ class VexLifeWorkspaceWrite(
                 root,
                 normalizedRelative,
             )
+        val parentState =
+            runCatching {
+                    VexOwnedPath.observeParent(
+                        root,
+                        target,
+                    )
+                }
+                .getOrElse {
+                    return Outcome.Refused(
+                        RefusedParentInvalid,
+                        existingIntent?.intentRef,
+                    )
+                }
         if (
-            VexOwnedPath.observeParent(
-                root,
-                target,
-            ) !=
+            parentState !=
             VexOwnedPath.DirectoryState.Present
         ) {
             return Outcome.Refused(
@@ -663,6 +673,7 @@ class VexLifeWorkspaceWrite(
         const val RefusedSourceNotCurrent = "WORKSPACE_SOURCE_NOT_CURRENT"
         const val RefusedPath = "WORKSPACE_PATH_INVALID"
         const val RefusedParentMissing = "WORKSPACE_PARENT_MISSING"
+        const val RefusedParentInvalid = "WORKSPACE_PARENT_INVALID"
         const val RefusedContentTooLarge = "WORKSPACE_CONTENT_TOO_LARGE"
         const val RefusedExpectedSha = "WORKSPACE_EXPECTED_SHA_INVALID"
         const val RefusedExpectedMissing = "WORKSPACE_EXPECTED_FILE_MISSING"

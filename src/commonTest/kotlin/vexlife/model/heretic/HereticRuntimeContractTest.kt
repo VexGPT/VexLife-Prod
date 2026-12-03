@@ -246,6 +246,61 @@ class HereticRuntimeContractTest {
 
 
     @Test
+    fun vexLifeReachAvailabilityDoesNotDependOnModelQualification() {
+        HereticModelCatalog.Entries.forEach {
+            model ->
+            assertTrue(
+                HereticCompanionRepresentation.vexReachActive(
+                    profile = model.companionProfile,
+                    qualification = null,
+                ),
+                "VexLife capabilities must remain reachable for ${model.modelRef} without model-specific approval",
+            )
+        }
+
+        val imported =
+            HereticCompanionRepresentation.Profiles.importedQwen(
+                profileRef = "companion-profile.vexlife-prod.imported.test.qwen3.v1",
+                nativeToolCalling = true,
+            )
+        val ordinary =
+            HereticRuntimeQualification.qualified()
+
+        assertTrue(
+            HereticCompanionRepresentation.vexReachActive(
+                profile = imported,
+                qualification = ordinary,
+            ),
+            "imported models keep VexLife's text-control capability baseline",
+        )
+        assertFalse(
+            HereticCompanionRepresentation.providerNativeToolsActive(
+                profile = imported,
+                qualification = ordinary,
+            ),
+            "optional native-tool qualification may stay held without removing VexLife capabilities",
+        )
+
+        val nativeQualified =
+            HereticRuntimeQualification.qualified(
+                providerNativeToolsQualified = true,
+            )
+        assertTrue(
+            HereticCompanionRepresentation.vexReachActive(
+                profile = imported,
+                qualification = nativeQualified,
+            ),
+        )
+        assertTrue(
+            HereticCompanionRepresentation.providerNativeToolsActive(
+                profile = imported,
+                qualification = nativeQualified,
+            ),
+            "qualification may improve carriage without granting the underlying Product capabilities",
+        )
+    }
+
+    @Test
     fun runtimeStateWireValuesRemainCompatibleWithCurrentVexLifeReceipts() {
         assertEquals(
             "PERSISTENT_MLX_RUNTIME_STARTING",

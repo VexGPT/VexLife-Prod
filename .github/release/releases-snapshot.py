@@ -19,6 +19,32 @@ SOURCE = re.compile(r"source-sha:\s*([0-9a-f]{40})")
 DIGEST = re.compile(r"^sha256\s+(\S+)\s+([0-9a-f]{64})\s*$", re.M)
 
 
+def latest_stable(repository):
+    result = subprocess.run(
+        ["gh", "api", f"repos/{repository}/releases/latest"],
+        check=False, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return json.loads(result.stdout)
+
+
+def reconcile_latest_stable(items, latest):
+    if not latest or latest.get("draft") or latest.get("prerelease"):
+        return items
+    tag = latest.get("tag_name", "")
+    if not STABLE.match(tag):
+        return items
+    latest_id = latest.get("id")
+    if any(
+        (latest_id is not None and release.get("id") == latest_id)
+        or release.get("tag_name") == tag
+        for release in items
+    ):
+        return items
+    return [latest, *items]
+
+
 def releases(repository):
     out = subprocess.run(
         ["gh", "api", "--paginate", f"repos/{repository}/releases?per_page=100"],
@@ -29,7 +55,11 @@ def releases(repository):
     for chunk in re.split(r"(?<=\])\s*(?=\[)", out.strip()):
         if chunk:
             items.extend(json.loads(chunk))
-    return items
+
+    # GitHub can expose a newly-created stable release through /releases/latest before the
+    # releases collection catches up. Reconcile that authoritative stable edge so an immediate
+    # post-release Pages formation does not publish a catalog that omits the release it just made.
+    return reconcile_latest_stable(items, latest_stable(repository))
 
 
 def snapshot(items, repository, main_sha):

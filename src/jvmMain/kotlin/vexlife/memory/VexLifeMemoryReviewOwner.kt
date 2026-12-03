@@ -29,6 +29,7 @@ import vexlife.conversation.DirectConversationStore
 import vexlife.filesystem.VexExclusiveFileLease
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHomeFiles
+import vexlife.conversation.VexLifeConversationRetirementFrontier
 
 /**
  * Durable owner for one human-correction Memory review.
@@ -202,6 +203,10 @@ internal object VexLifeMemoryReviewOwner {
                 productHome,
                 "canonical VexLife Home",
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
         val identity =
             currentIdentity(
                 home = home,
@@ -212,18 +217,33 @@ internal object VexLifeMemoryReviewOwner {
                 home = home,
                 identity = identity,
             )
-        VexOwnedPath.ensureDirectory(
+        val ownerLock =
+            retirementLockPath(
+                productHome = home,
+                threadRef = threadRef,
+            )
+        VexOwnedPath.ensureParent(
             home,
-            root,
+            ownerLock,
         )
 
         return VexExclusiveFileLease
             .acquire(
-                root.resolve(
-                    ".review.lock",
-                ),
+                ownerLock,
             )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
+                VexOwnedPath.ensureDirectory(
+                    home,
+                    root,
+                )
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val semanticCandidate =
                     VexLifeScoreContinuity.formCandidate(
                         productHome = home,
@@ -436,6 +456,10 @@ internal object VexLifeMemoryReviewOwner {
                 productHome,
                 "canonical VexLife Home",
             )
+        VexLifeConversationRetirementFrontier.requireNotRetired(
+            productHome = home,
+            threadRef = threadRef,
+        )
         val identity =
             currentIdentity(
                 home = home,
@@ -456,13 +480,24 @@ internal object VexLifeMemoryReviewOwner {
             "Memory review has no current pending candidate"
         }
 
+        val ownerLock =
+            retirementLockPath(
+                productHome = home,
+                threadRef = threadRef,
+            )
+        VexOwnedPath.ensureParent(
+            home,
+            ownerLock,
+        )
         return VexExclusiveFileLease
             .acquire(
-                root.resolve(
-                    ".review.lock",
-                ),
+                ownerLock,
             )
             .use {
+                VexLifeConversationRetirementFrontier.requireNotRetired(
+                    productHome = home,
+                    threadRef = threadRef,
+                )
                 val state =
                     requireNotNull(
                         readState(
@@ -1549,6 +1584,49 @@ internal object VexLifeMemoryReviewOwner {
                     ),
                 ),
         )
+
+    internal fun retirementLockPath(
+        productHome: Path,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        val identity =
+            currentIdentity(
+                home = home,
+                threadRef = threadRef,
+            )
+        return VexOwnedPath.resolveInside(
+            home,
+            "runtime/vexlife-prod/memory-review-owner-locks/" +
+                identity.lineageRef +
+                "/" +
+                identity.threadRef +
+                ".lock",
+        )
+    }
+
+    internal fun retirementRoot(
+        productHome: Path,
+        threadRef: String,
+    ): Path {
+        val home =
+            VexOwnedPath.requireRoot(
+                productHome,
+                "canonical VexLife Home",
+            )
+        return reviewRoot(
+            home = home,
+            identity =
+                currentIdentity(
+                    home = home,
+                    threadRef = threadRef,
+                ),
+        )
+    }
 
     private fun currentIdentity(
         home: Path,

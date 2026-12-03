@@ -17,6 +17,8 @@ import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.person.VexLifePersonSettings
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
 import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.voiceinput.VexLifeVoiceInputFamily
@@ -99,6 +101,7 @@ object VexLifeWebP1RuntimeArtifacts {
             )
         val workspaceApps = jsList(VexLifeWorkspaceApp.entries.map { it.key })
         val sourceTemplateScopes = jsList(VexLifeSourceTemplate.Members.map { it.scope })
+        val sourceTemplateHome = jsString(VexLifeSourceTemplate.Members.first().home)
         val partnerProviders =
             VexLifePartnerProviderCatalog
                 .definitions()
@@ -320,12 +323,20 @@ object VexLifeWebP1RuntimeArtifacts {
             voiceSemanticState(
                 VexLifeVoiceInputFamily.observeRecognitionStarted()
             )
+        val projectionConvergenceRuntime =
+            VexWebProjectionConvergenceRelay
+                .runtimeJavascript()
+                .prependIndent(
+                    "              ",
+                )
 
         return """
             // Generated VexLife-Prod A003-faithful presentation over current New-Beginnings owners.
             (() => {
               const root = document.getElementById('workspace');
               if (!root) return;
+
+${projectionConvergenceRuntime}
 
               const service = Object.freeze({
                 presentationSourceSha: ${jsNullable(presentationSourceSha)},
@@ -334,8 +345,15 @@ object VexLifeWebP1RuntimeArtifacts {
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationWindowPath: ${jsString(VexLifeProdServiceContract.ConversationWindowPath)},
+                conversationWindowTurnLimitHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowTurnLimitHeader)},
+                conversationWindowBeforeHeadSha256Header: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header)},
+                conversationWindowBeforeTurnRefHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader)},
+                conversationWindowBeforeResponseSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
+                conversationTitleControlPath: ${jsString(VexLifeProdServiceContract.ConversationTitleControlPath)},
+                conversationRetirementControlPath: ${jsString(VexLifeProdServiceContract.ConversationRetirementControlPath)},
                 conversationHistoricalReachControlPath: ${jsString(VexLifeProdServiceContract.ConversationHistoricalReachControlPath)},
                 conversationResourceMetadataPath: ${jsString(VexLifeProdServiceContract.ConversationResourceMetadataPath)},
                 conversationResourceContentPath: ${jsString(VexLifeProdServiceContract.ConversationResourceContentPath)},
@@ -415,6 +433,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 vexContext: ${jsString(VexLifeWorkspaceApp.VexContext.key)},
                 browser: ${jsString(VexLifeWorkspaceApp.Browser.key)},
                 sourceTemplateScopes: $sourceTemplateScopes,
+                sourceTemplateHome: $sourceTemplateHome,
                 storageKey: 'vexlife-prod.presentation.app'
               });
               const browser = Object.freeze({
@@ -579,7 +598,6 @@ object VexLifeWebP1RuntimeArtifacts {
                 reload: byId('reload'),
                 appSelector: byRef(${jsString(VexLifeWebP1.AppSelector.identity.ref)}),
                 addressForm: byId('address-form'),
-                family: byRef(${jsString(VexLifeWebP1.SourceTemplateFamily.identity.ref)}),
                 viewport: root.querySelector('.viewport'),
                 archives: byRef(${jsString(VexLifeWebP1.Archives.identity.ref)}),
                 archivesSummary: byId('archives-summary'),
@@ -674,6 +692,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 conversation: byRef(${jsString(VexLifeWebP1.Conversation.identity.ref)}),
                 settings: byRef(${jsString(VexLifeWebP1.Settings.identity.ref)}),
                 timeline: byRef(${jsString(VexLifeWebP1.ConversationTimeline.identity.ref)}),
+                conversationDayJump: byId('conversation-day-jump'),
                 jumpLatest: byRef(${jsString(VexLifeWebP1.ConversationJumpLatest.identity.ref)}),
                 responseProgress: byRef(${jsString(VexLifeWebP1.ResponseProgress.identity.ref)}),
                 responseProgressTitle: byId('response-progress-title'),
@@ -777,8 +796,34 @@ object VexLifeWebP1RuntimeArtifacts {
 
               const state = {
                 conversation: null,
+                // Browser-session read projection over canonical Conversation truth. These values
+                // never become Conversation identity/source; they only remember what exact history
+                // this browser has loaded so polling can merge new tail source without discarding it.
+                conversationWindowOldestReturned: null,
+                conversationWindowHasOlder: false,
+                conversationWindowLoadingOlder: false,
+                // Mounted canonical-history neighborhood. Loaded history remains in
+                // state.conversation; these bounds own presentation residency only.
+                conversationDomStartSequence: null,
+                conversationDomEndSequence: null,
+                conversationDomAdjusting: false,
+                conversationAverageMessageHeight: null,
                 conversationNavigation: null,
                 conversationNavigationInFlight: false,
+                // Browser-session manifestation of the one Product Control currently in flight.
+                // It never becomes Conversation or Historical Reach truth; returned projections do.
+                conversationNavigationPendingKind: null,
+                conversationNavigationPendingThreadRef: null,
+                conversationTitleRequestInFlight: false,
+                // Browser-session projection for the exact Product retirement request currently being
+                // presented. The retirementRef itself is re-formable from the portable threadRef, so
+                // presentation reload does not strand the durable RETIRED_BY_PERSON + prepared Plan.
+                conversationRetirementPending: null,
+                conversationRetirementRequestInFlight: false,
+                // Browser-session menu residency only. Navigation remains Product-owned; this key
+                // merely prevents a harmless poll from replacing an open Archives action menu.
+                archivesOpenActionKey: null,
+                freshConversationAddressKey: null,
                 conversationTurn: null,
                 attachmentDraft: null,
                 // Browser-only upload transport/progress. Semantic draft truth remains service-owned.
@@ -880,6 +925,10 @@ object VexLifeWebP1RuntimeArtifacts {
                 expandedThoughts: new Set(),
                 timelineFollowTail: true,
                 timelineScrollTop: 0,
+                // Native Selection becomes non-collapsed only after a pointer drag begins. Pin the
+                // mounted timeline from pointer-down so a selectionchange collapse/recycle cannot
+                // replace the exact text node the human started from before the new range exists.
+                timelineSelectionPointerId: null,
                 reasoningViewports: new Map(),
                 theme: null
               };
@@ -2904,6 +2953,24 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.companionStatusModel.textContent = model;
               };
 
+              const companionStatusSnapshot = () =>
+                Object.freeze({
+                  state: String(ui.companionStatus?.dataset.state ?? ''),
+                  text: String(ui.companionStatusText?.textContent ?? ''),
+                  model: String(ui.companionStatusModel?.textContent ?? '')
+                });
+
+              const restoreCompanionStatusIfPending = (snapshot, pendingText) => {
+                if (
+                  !snapshot ||
+                  ui.companionStatus?.dataset.state !== 'Checking' ||
+                  String(ui.companionStatusText?.textContent ?? '') !== pendingText
+                ) {
+                  return;
+                }
+                setCompanionStatus(snapshot.state, snapshot.text, snapshot.model);
+              };
+
               const contextFrameUrlFor = (pageUrl) => {
                 const page = new URL(pageUrl);
                 if (page.protocol !== 'https:' || page.port || !browser.admittedHosts.includes(page.hostname)) return null;
@@ -2975,10 +3042,6 @@ object VexLifeWebP1RuntimeArtifacts {
                 ui.pageFrame.src = pageUrl;
                 ui.contextFrame.removeAttribute('src');
                 ui.viewportEmpty.hidden = true;
-                for (const member of ui.family.querySelectorAll('.family-member')) {
-                  if (pageUrl.startsWith(member.dataset.familyScope)) member.setAttribute('aria-current', 'page');
-                  else member.removeAttribute('aria-current');
-                }
                 renderFrameStatus(
                   contextFrameUrl
                     ? workspaceText('workspace.status.browser-opening-context-available')
@@ -2989,6 +3052,14 @@ object VexLifeWebP1RuntimeArtifacts {
               };
 
               const SCROLL_END_EPSILON = 2;
+              // Provisional request bound for L4 browser integration. Pressure proof owns the
+              // release value; this constant is deliberately not a semantic/source boundary.
+              const CONVERSATION_WINDOW_DEVELOPMENT_TURNS = 32;
+              const CONVERSATION_DOM_DEVELOPMENT_MESSAGES =
+                CONVERSATION_WINDOW_DEVELOPMENT_TURNS * 4;
+              const CONVERSATION_DOM_SHIFT_MESSAGES =
+                CONVERSATION_WINDOW_DEVELOPMENT_TURNS * 2;
+              const CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT = 96;
 
               const isElementAtBottom = (element) =>
                 element.scrollHeight - element.scrollTop - element.clientHeight <= SCROLL_END_EPSILON;
@@ -3906,6 +3977,12 @@ object VexLifeWebP1RuntimeArtifacts {
                 const human = message.role === 'human';
                 item.className = 'message ' + (human ? 'message-you' : 'message-vex');
                 item.dataset.eventRef = String(message.eventRef ?? '');
+                item.dataset.sequence = String(Number(message.sequence) || 0);
+                const formedAt = String(message.formedAt ?? '');
+                if (!Number.isNaN(Date.parse(formedAt))) {
+                  item.dataset.formedAt = formedAt;
+                  item.dataset.day = archiveDayKey(new Date(formedAt));
+                }
 
                 const index = document.createElement('p');
                 index.className = 'message-index';
@@ -4102,10 +4179,15 @@ object VexLifeWebP1RuntimeArtifacts {
                     emptyNote: workspaceText('workspace.description.conversation-empty-private')
                   });
                 }
+                const canonicalMessages = state.conversation?.messages ?? [];
+                const freshSelected =
+                  canonicalMessages.length === 0 &&
+                  Boolean(state.freshConversationAddressKey) &&
+                  state.freshConversationAddressKey === selectedConversationAddressKey();
                 return {
                   kind: 'canonical',
                   reasoningPrefix: null,
-                  messages: state.conversation?.messages ?? [],
+                  messages: canonicalMessages,
                   pending: state.pending
                     ? {
                         content: state.pending.content,
@@ -4114,8 +4196,16 @@ object VexLifeWebP1RuntimeArtifacts {
                       }
                     : null,
                   failedAttempts: state.failedAttempts,
-                  emptyHeading: workspaceText('workspace.heading.conversation-empty'),
-                  emptyNote: workspaceText('workspace.description.conversation-empty')
+                  emptyHeading: workspaceText(
+                    freshSelected
+                      ? 'workspace.heading.conversation-fresh'
+                      : 'workspace.heading.conversation-empty'
+                  ),
+                  emptyNote: workspaceText(
+                    freshSelected
+                      ? 'workspace.description.conversation-fresh'
+                      : 'workspace.description.conversation-empty'
+                  )
                 };
               };
 
@@ -4129,14 +4219,135 @@ object VexLifeWebP1RuntimeArtifacts {
                 }
               };
 
-              const renderTimeline = () => {
+              const loadedCanonicalMessages = () =>
+                state.conversation?.messages ?? [];
+
+              const conversationIndexForSequence = (messages, sequence) => {
+                if (!messages.length || !Number.isSafeInteger(Number(sequence))) return -1;
+                const firstSequence = Number(messages[0].sequence);
+                const index = Number(sequence) - firstSequence;
+                if (
+                  !Number.isSafeInteger(index) ||
+                  index < 0 ||
+                  index >= messages.length ||
+                  Number(messages[index]?.sequence) !== Number(sequence)
+                ) {
+                  return -1;
+                }
+                return index;
+              };
+
+              const ensureConversationDomRange = (messages) => {
+                if (!messages.length) {
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                  return;
+                }
+                const firstSequence = Number(messages[0].sequence);
+                const lastSequence = Number(messages[messages.length - 1].sequence);
+                const startStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence) >= 0;
+                const endStillLoaded =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence) >= 0;
+                if (
+                  state.conversationDomStartSequence == null ||
+                  state.conversationDomEndSequence == null ||
+                  !startStillLoaded ||
+                  !endStillLoaded
+                ) {
+                  state.conversationDomStartSequence = firstSequence;
+                  state.conversationDomEndSequence = lastSequence;
+                }
+              };
+
+              const conversationDomIndexes = (messages) => {
+                ensureConversationDomRange(messages);
+                if (!messages.length) return { start: 0, end: -1 };
+                let start =
+                  conversationIndexForSequence(messages, state.conversationDomStartSequence);
+                let end =
+                  conversationIndexForSequence(messages, state.conversationDomEndSequence);
+                if (start < 0) start = 0;
+                if (end < start) end = messages.length - 1;
+                return { start, end };
+              };
+
+              const conversationAverageMessageHeight = () =>
+                Number.isFinite(state.conversationAverageMessageHeight) &&
+                state.conversationAverageMessageHeight > 0
+                  ? state.conversationAverageMessageHeight
+                  : CONVERSATION_DOM_FALLBACK_MESSAGE_HEIGHT;
+
+              const conversationSpacerNode = (direction, messageCount) => {
+                if (messageCount <= 0) return null;
+                const spacer = document.createElement('li');
+                spacer.className = 'timeline-spacer';
+                spacer.dataset.direction = direction;
+                spacer.setAttribute('aria-hidden', 'true');
+                spacer.style.height =
+                  Math.max(1, Math.round(messageCount * conversationAverageMessageHeight())) + 'px';
+                return spacer;
+              };
+
+              const canonicalConversationNodes = (messages) => {
+                const ordered = [...messages]
+                  .sort((left, right) => Number(left.sequence) - Number(right.sequence));
+                const { start, end } = conversationDomIndexes(ordered);
+                const mounted = end >= start ? ordered.slice(start, end + 1) : [];
+                const nodes = [];
+                const topSpacer = conversationSpacerNode('older-loaded', start);
+                if (topSpacer) nodes.push(topSpacer);
+                nodes.push(...mounted.map(messageNode));
+                const bottomSpacer = conversationSpacerNode(
+                  'newer-loaded',
+                  Math.max(0, ordered.length - end - 1)
+                );
+                if (bottomSpacer) nodes.push(bottomSpacer);
+                return nodes;
+              };
+
+              const measureConversationDomHeights = () => {
+                if (!ui.timeline) return;
+                const heights =
+                  Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                    .map((item) => item.getBoundingClientRect().height)
+                    .filter((height) => Number.isFinite(height) && height > 0);
+                if (!heights.length) return;
+                const observed =
+                  heights.reduce((sum, height) => sum + height, 0) /
+                  heights.length;
+                state.conversationAverageMessageHeight =
+                  Number.isFinite(state.conversationAverageMessageHeight) &&
+                  state.conversationAverageMessageHeight > 0
+                    ? (state.conversationAverageMessageHeight * 0.75) + (observed * 0.25)
+                    : observed;
+              };
+
+              const conversationHasUnmountedNewer = () => {
+                if (
+                  state.sendInFlight ||
+                  state.pending ||
+                  state.failedAttempts.length > 0
+                ) {
+                  return false;
+                }
+                const messages = loadedCanonicalMessages();
+                if (!messages.length || state.conversationDomEndSequence == null) return false;
+                return Number(state.conversationDomEndSequence) <
+                  Number(messages[messages.length - 1].sequence);
+              };
+
+              const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
                 ui.timeline.dataset.private = String(surface.kind === 'private');
                 ui.timeline.dataset.vexLabs = String(surface.kind === 'vex-labs');
                 pruneInactiveEphemeralReasoning(surface.reasoningPrefix);
 
-                const nodes = surface.messages.map(messageNode);
+                const nodes =
+                  surface.kind === 'canonical'
+                    ? canonicalConversationNodes(surface.messages)
+                    : surface.messages.map(messageNode);
                 let sequence =
                   surface.kind === 'canonical'
                     ? nextSequence()
@@ -4182,8 +4393,10 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
-                applyTimelineViewport();
+                measureConversationDomHeights();
+                if (restoreViewport) applyTimelineViewport();
                 markReading();
+                updateConversationDayJump();
               };
 
               const updateLiveTurn = () => {
@@ -4366,18 +4579,12 @@ object VexLifeWebP1RuntimeArtifacts {
               const renderApp = () => {
                 const app = state.app;
                 ui.appSelector.value = app;
-                ui.family.hidden = app !== apps.sourceTemplate;
                 ui.archives.hidden = app !== apps.archives;
                 ui.vexContext.hidden = app !== apps.vexContext;
                 ui.viewport.hidden = app === apps.archives || app === apps.vexContext;
                 ui.addressForm.dataset.app = app;
                 ui.query.disabled = app === apps.archives || app === apps.vexContext;
                 if (app === apps.archives || app === apps.vexContext) ui.frameStatus.hidden = true;
-                for (const member of ui.family.querySelectorAll('.family-member')) {
-                  const current = String(state.humanPageUrl ?? '').startsWith(member.dataset.familyScope);
-                  if (current) member.setAttribute('aria-current', 'page');
-                  else member.removeAttribute('aria-current');
-                }
                 root.dataset.vexApp = app;
                 if (app === apps.archives) renderArchives();
                 if (app === apps.vexContext) renderVexContext();
@@ -4392,204 +4599,523 @@ object VexLifeWebP1RuntimeArtifacts {
                   state.conversationNavigation?.selectedChannelRef
                 );
 
-              const conversationOptionLabel = (entry) => {
-                const base = workspaceText('workspace.label.companion-mode-conversation');
+              const conversationMinuteKey = (entry) => {
                 const formedAt = String(entry?.formedAt ?? '');
-                if (!formedAt || Number.isNaN(Date.parse(formedAt))) return base;
-                const time = new Date(formedAt).toLocaleString(
-                  document.documentElement.lang || undefined,
-                  { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }
-                );
-                return base + ' · ' + time;
+                const millis = Date.parse(formedAt);
+                return !formedAt || Number.isNaN(millis)
+                  ? ''
+                  : String(Math.floor(millis / 60_000));
               };
+
+              const conversationPresentationOrder = (entries) =>
+                [...(entries ?? [])].sort((left, right) => {
+                  const leftTime = Date.parse(String(left?.formedAt ?? ''));
+                  const rightTime = Date.parse(String(right?.formedAt ?? ''));
+                  const leftValid = !Number.isNaN(leftTime);
+                  const rightValid = !Number.isNaN(rightTime);
+                  if (leftValid && rightValid && leftTime !== rightTime) return rightTime - leftTime;
+                  if (leftValid !== rightValid) return leftValid ? -1 : 1;
+                  return conversationAddressKey(left?.threadRef, left?.channelRef)
+                    .localeCompare(conversationAddressKey(right?.threadRef, right?.channelRef));
+                });
+
+              const conversationMinuteCollisionCounts = (entries) => {
+                const counts = new Map();
+                for (const entry of entries ?? []) {
+                  if (String(entry?.title ?? '').trim()) continue;
+                  const minuteKey = conversationMinuteKey(entry);
+                  if (!minuteKey) continue;
+                  counts.set(minuteKey, Number(counts.get(minuteKey) ?? 0) + 1);
+                }
+                return counts;
+              };
+
+              const conversationTimeLabel = (entry, minuteCollisions = null) => {
+                const formedAt = String(entry?.formedAt ?? '');
+                const millis = Date.parse(formedAt);
+                if (!formedAt || Number.isNaN(millis)) {
+                  return workspaceText('workspace.label.companion-mode-conversation');
+                }
+                const options = {
+                  month: 'short',
+                  day: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit'
+                };
+                const minuteKey = conversationMinuteKey(entry);
+                if (
+                  minuteKey &&
+                  Number(minuteCollisions?.get(minuteKey) ?? 0) > 1
+                ) {
+                  options.second = '2-digit';
+                }
+                return new Date(millis).toLocaleString(
+                  document.documentElement.lang || undefined,
+                  options
+                );
+              };
+
+              const conversationOptionLabel = (entry, minuteCollisions = null) => {
+                const title = String(entry?.title ?? '').trim();
+                return title || conversationTimeLabel(entry, minuteCollisions);
+              };
+
+              const conversationNavigationRenderIdentity = (navigation) =>
+                [
+                  String(navigation?.state ?? ''),
+                  String(navigation?.selectedThreadRef ?? ''),
+                  String(navigation?.selectedChannelRef ?? ''),
+                  ...(navigation?.conversations ?? []).flatMap((entry) => [
+                    String(entry?.threadRef ?? ''),
+                    String(entry?.channelRef ?? ''),
+                    String(entry?.formedAt ?? ''),
+                    String(entry?.title ?? ''),
+                    String(entry?.historicalReachAllowed !== false)
+                  ])
+                ].join('|');
+
+              const conversationTitleDimensionRef = (threadRef, channelRef) =>
+                'title:' + conversationAddressKey(threadRef, channelRef);
+
+              const conversationHistoricalReachDimensionRef = (threadRef) =>
+                'historical-reach:' + String(threadRef ?? '');
+
+              const conversationNavigationDimensions = (navigation) => {
+                const dimensions = {
+                  selection:
+                    navigation
+                      ? conversationAddressKey(
+                          navigation.selectedThreadRef,
+                          navigation.selectedChannelRef
+                        )
+                      : null
+                };
+                for (const entry of navigation?.conversations ?? []) {
+                  dimensions[
+                    conversationTitleDimensionRef(
+                      entry?.threadRef,
+                      entry?.channelRef
+                    )
+                  ] = String(entry?.title ?? '');
+                  dimensions[
+                    conversationHistoricalReachDimensionRef(
+                      entry?.threadRef
+                    )
+                  ] = String(entry?.historicalReachAllowed !== false);
+                }
+                return dimensions;
+              };
+
+              const conversationNavigationConvergenceRelay =
+                createProjectionConvergenceRelay(
+                  'relay.vexlife.web.conversation-navigation-projection',
+                  () =>
+                    state.conversationNavigation
+                      ? conversationNavigationRenderIdentity(state.conversationNavigation)
+                      : null,
+                  () => conversationNavigationDimensions(state.conversationNavigation)
+                );
 
               const archiveDayKey = (date) =>
                 date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
 
+              const conversationDayLabel = (formedAt) => {
+                const date = new Date(String(formedAt ?? ''));
+                if (Number.isNaN(date.getTime())) return '';
+                return date.toLocaleDateString(
+                  document.documentElement.lang || undefined,
+                  { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }
+                );
+              };
+
+              const updateConversationDayJump = () => {
+                if (
+                  !ui.conversationDayJump ||
+                  !ui.timeline ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  if (ui.conversationDayJump) ui.conversationDayJump.hidden = true;
+                  return;
+                }
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const visible = Array.from(
+                  ui.timeline.querySelectorAll('.message[data-day][data-formed-at]')
+                ).find((item) => item.getBoundingClientRect().bottom >= timelineRect.top);
+                const day = String(visible?.dataset.day ?? '');
+                const formedAt = String(visible?.dataset.formedAt ?? '');
+                if (!day || !formedAt) {
+                  ui.conversationDayJump.hidden = true;
+                  ui.conversationDayJump.textContent = '';
+                  ui.conversationDayJump.dataset.day = '';
+                  return;
+                }
+                const label = conversationDayLabel(formedAt);
+                ui.conversationDayJump.hidden = !label;
+                ui.conversationDayJump.textContent = label;
+                ui.conversationDayJump.dataset.day = day;
+                ui.conversationDayJump.title = label;
+                ui.conversationDayJump.setAttribute('aria-label', label);
+              };
+
+              const jumpConversationToDayStart = async (dayKey) => {
+                if (
+                  !dayKey ||
+                  !ui.timeline ||
+                  !ui.conversationDayJump ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return;
+
+                ui.conversationDayJump.setAttribute('aria-busy', 'true');
+                ui.conversationDayJump.disabled = true;
+                try {
+                  let sourceLoads = 0;
+                  while (
+                    state.conversationWindowHasOlder &&
+                    sourceLoads < 512
+                  ) {
+                    const loaded = loadedCanonicalMessages();
+                    const oldest = loaded[0] ?? null;
+                    if (
+                      !oldest ||
+                      Number.isNaN(Date.parse(oldest.formedAt)) ||
+                      archiveDayKey(new Date(oldest.formedAt)) !== dayKey
+                    ) {
+                      break;
+                    }
+                    const before = String(state.conversationWindowOldestReturned ?? '');
+                    await loadOlderConversation();
+                    sourceLoads += 1;
+                    if (String(state.conversationWindowOldestReturned ?? '') === before) break;
+                  }
+
+                  const messages = loadedCanonicalMessages();
+                  const targetIndex = messages.findIndex((message) =>
+                    !Number.isNaN(Date.parse(message.formedAt)) &&
+                    archiveDayKey(new Date(message.formedAt)) === dayKey
+                  );
+                  if (targetIndex < 0) return;
+
+                  const targetSequence = Number(messages[targetIndex].sequence);
+                  const start = Math.max(0, targetIndex - 4);
+                  const end = Math.min(
+                    messages.length - 1,
+                    start + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                  );
+                  state.timelineFollowTail = false;
+                  state.conversationDomAdjusting = true;
+                  try {
+                    setConversationDomRangeByIndexes(messages, start, end);
+                    renderTimeline({ restoreViewport: false });
+                  } finally {
+                    state.conversationDomAdjusting = false;
+                  }
+
+                  const target = Array.from(
+                    ui.timeline.querySelectorAll('.message[data-sequence]')
+                  ).find((item) => Number(item.dataset.sequence) === targetSequence);
+                  if (target) {
+                    const timelineRect = ui.timeline.getBoundingClientRect();
+                    const delta = target.getBoundingClientRect().top - timelineRect.top;
+                    ui.timeline.scrollTop += delta;
+                    state.timelineScrollTop = ui.timeline.scrollTop;
+                    ui.jumpLatest.hidden = false;
+                    updateConversationDayJump();
+                  }
+                } finally {
+                  ui.conversationDayJump.removeAttribute('aria-busy');
+                  ui.conversationDayJump.disabled = false;
+                }
+              };
+
               const renderArchives = () => {
-                if (!ui.archivesTimeline) return;
+                if (!ui.archivesThreads) return;
 
                 if (ui.archivesThreads) {
                   const navigation = state.conversationNavigation;
+                  const conversations =
+                    conversationPresentationOrder(navigation?.conversations ?? []);
+                  const minuteCollisions =
+                    conversationMinuteCollisionCounts(conversations);
                   const selectedKey = conversationAddressKey(
                     navigation?.selectedThreadRef,
                     navigation?.selectedChannelRef
                   );
+                  const pendingRetirement =
+                    state.conversationRetirementPending &&
+                    conversations.some((entry) =>
+                      conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
+                        conversationAddressKey(
+                          state.conversationRetirementPending.threadRef,
+                          state.conversationRetirementPending.channelRef
+                        )
+                    )
+                      ? state.conversationRetirementPending
+                      : null;
                   const disabled =
                     state.conversationNavigationInFlight ||
+                    state.conversationTitleRequestInFlight ||
                     state.sendInFlight ||
                     state.conversationTurn?.display?.active ||
                     state.privateInFlight ||
-                    Boolean(state.vexLabsInFlight);
-                  const threadItems = (navigation?.conversations ?? []).map((entry) => {
+                    Boolean(state.vexLabsInFlight) ||
+                    Boolean(pendingRetirement);
+                  if (
+                    state.archivesOpenActionKey &&
+                    !conversations.some((entry) =>
+                      conversationAddressKey(entry?.threadRef, entry?.channelRef) ===
+                        state.archivesOpenActionKey
+                    )
+                  ) {
+                    state.archivesOpenActionKey = null;
+                  }
+                  const threadItems = conversations.map((entry) => {
                     const item = document.createElement('li');
                     item.className = 'archives-thread';
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.dataset.threadRef = String(entry.threadRef ?? '');
-                    button.dataset.channelRef = String(entry.channelRef ?? '');
-                    button.setAttribute(
-                      'aria-current',
-                      String(
-                        conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey
-                      )
-                    );
-                    button.disabled = disabled;
+                    const entryKey =
+                      conversationAddressKey(entry.threadRef, entry.channelRef);
+                    const current =
+                      conversationAddressKey(entry.threadRef, entry.channelRef) === selectedKey;
+                    const title = String(entry?.title ?? '').trim();
+                    const timeLabel =
+                      conversationTimeLabel(entry, minuteCollisions);
+                    const deleting =
+                      Boolean(pendingRetirement) &&
+                      conversationAddressKey(entry.threadRef, entry.channelRef) ===
+                        conversationAddressKey(
+                          pendingRetirement.threadRef,
+                          pendingRetirement.channelRef
+                        );
+                    item.dataset.current = String(current);
+
+                    const main = document.createElement('div');
+                    main.className = 'archives-thread-main';
+
+                    const select = document.createElement('button');
+                    select.type = 'button';
+                    select.className = 'archives-thread-select';
+                    select.dataset.threadRef = String(entry.threadRef ?? '');
+                    select.dataset.channelRef = String(entry.channelRef ?? '');
+                    select.setAttribute('aria-current', String(current));
+                    select.disabled = disabled || current;
+                    select.title = String(entry.threadRef ?? '');
+
                     const label = document.createElement('span');
                     label.className = 'archives-thread-label';
-                    label.textContent = conversationOptionLabel(entry);
+                    label.textContent =
+                      conversationOptionLabel(entry, minuteCollisions);
                     const meta = document.createElement('span');
                     meta.className = 'archives-thread-meta';
-                    meta.textContent = String(entry.threadRef ?? '');
-                    button.append(label, meta);
-                    button.addEventListener('click', () => {
-                      if (button.disabled) return;
+                    meta.textContent = current
+                      ? (title && timeLabel
+                          ? workspaceText('workspace.label.conversation-current-time')
+                              .replace('{time}', timeLabel)
+                          : workspaceText('workspace.label.conversation-current'))
+                      : (title ? timeLabel : '');
+                    select.append(label, meta);
+                    select.addEventListener('click', () => {
+                      if (select.disabled) return;
                       void applyConversationNavigationControl({
                         controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlSelect)},
-                        threadRef: button.dataset.threadRef,
-                        channelRef: button.dataset.channelRef
+                        threadRef: select.dataset.threadRef,
+                        channelRef: select.dataset.channelRef
                       });
                     });
 
+                    const actions = document.createElement('details');
+                    actions.className = 'archives-thread-actions';
+                    actions.dataset.conversationKey = entryKey;
+                    actions.open = state.archivesOpenActionKey === entryKey;
+                    actions.addEventListener('toggle', () => {
+                      if (actions.open) {
+                        state.archivesOpenActionKey = entryKey;
+                        for (const other of ui.archivesThreads.querySelectorAll(
+                          '.archives-thread-actions[open]'
+                        )) {
+                          if (other !== actions) other.open = false;
+                        }
+                      } else if (state.archivesOpenActionKey === entryKey) {
+                        state.archivesOpenActionKey = null;
+                      }
+                    });
+                    const summary = document.createElement('summary');
+                    summary.className = 'archives-thread-actions-trigger';
+                    summary.textContent = '⋯';
+                    summary.setAttribute(
+                      'aria-label',
+                      workspaceText('workspace.button.conversation-options')
+                    );
+                    summary.title = workspaceText('workspace.button.conversation-options');
+                    summary.setAttribute('aria-disabled', String(disabled));
+                    summary.addEventListener('click', (event) => {
+                      if (disabled) event.preventDefault();
+                    });
+                    const menu = document.createElement('div');
+                    menu.className = 'archives-thread-actions-menu';
+
+                    const rename = document.createElement('button');
+                    rename.type = 'button';
+                    rename.className = 'archives-thread-action';
+                    rename.dataset.vexKey = 'workspace.button.conversation-rename';
+                    rename.textContent = workspaceText('workspace.button.conversation-rename');
+                    rename.disabled = disabled;
+                    rename.addEventListener('click', () => {
+                      if (rename.disabled) return;
+                      const proposed = window.prompt(
+                        workspaceText('workspace.description.conversation-title-prompt'),
+                        title
+                      );
+                      if (proposed === null) return;
+                      const nextTitle = String(proposed).trim();
+                      if (!nextTitle) return;
+                      actions.open = false;
+                      void applyConversationTitleControl(
+                        entry,
+                        ${jsString(VexLifeConversationTitleFamily.ControlRename)},
+                        nextTitle
+                      );
+                    });
+                    menu.append(rename);
+
+                    if (title) {
+                      const clearTitle = document.createElement('button');
+                      clearTitle.type = 'button';
+                      clearTitle.className = 'archives-thread-action';
+                      clearTitle.dataset.vexKey = 'workspace.button.conversation-title-clear';
+                      clearTitle.textContent = workspaceText('workspace.button.conversation-title-clear');
+                      clearTitle.disabled = disabled;
+                      clearTitle.addEventListener('click', () => {
+                        if (clearTitle.disabled) return;
+                        actions.open = false;
+                        void applyConversationTitleControl(
+                          entry,
+                          ${jsString(VexLifeConversationTitleFamily.ControlClear)},
+                          null
+                        );
+                      });
+                      menu.append(clearTitle);
+                    }
+
+                    const reachAllowed = entry.historicalReachAllowed !== false;
+                    const reachPending =
+                      state.conversationNavigationPendingKind === 'reach' &&
+                      state.conversationNavigationPendingThreadRef === String(entry.threadRef ?? '');
                     const reach = document.createElement('button');
                     reach.type = 'button';
                     reach.className = 'archives-thread-reach';
                     reach.setAttribute('role', 'switch');
-                    reach.setAttribute('aria-checked', String(entry.historicalReachAllowed !== false));
+                    reach.setAttribute('aria-checked', String(reachAllowed));
+                    reach.setAttribute('aria-busy', String(reachPending));
+                    reach.disabled = disabled;
+                    reach.dataset.vexKey = reachAllowed
+                      ? 'workspace.button.conversation-reach-disable'
+                      : 'workspace.button.conversation-reach-enable';
+                    const reachLabel = document.createElement('span');
+                    reachLabel.className = 'archives-thread-reach-label';
+                    reachLabel.textContent = workspaceText('workspace.label.conversation-reach');
+                    const reachState = document.createElement('span');
+                    reachState.className = 'archives-thread-reach-state';
+                    reachState.textContent = reachPending
+                      ? workspaceText('workspace.status.conversation-access-updating')
+                      : workspaceText(reachAllowed
+                          ? 'workspace.status.conversation-reach-on'
+                          : 'workspace.status.conversation-reach-off');
+                    const reachNote = document.createElement('span');
+                    reachNote.className = 'archives-thread-reach-note';
+                    reachNote.textContent = workspaceText(reachAllowed
+                      ? 'workspace.description.conversation-reach-on'
+                      : 'workspace.description.conversation-reach-off');
+                    const reachAction = workspaceText(reachAllowed
+                      ? 'workspace.button.conversation-reach-disable'
+                      : 'workspace.button.conversation-reach-enable');
                     reach.setAttribute(
                       'aria-label',
-                      workspaceText('workspace.label.context-conversation-source')
+                      workspaceText('workspace.label.conversation-reach') + ': ' +
+                        workspaceText(reachAllowed
+                          ? 'workspace.status.conversation-reach-on'
+                          : 'workspace.status.conversation-reach-off') +
+                        '. ' + reachAction
                     );
-                    reach.title = workspaceText('workspace.label.context-conversation-source');
-                    reach.disabled = disabled;
-                    reach.textContent =
-                      (entry.historicalReachAllowed !== false ? '✓ ' : '○ ') +
-                      workspaceText('workspace.label.context-conversation-source');
+                    reach.title = reachAction;
+                    reach.replaceChildren(reachLabel, reachState, reachNote);
                     reach.addEventListener('click', () => {
                       if (reach.disabled) return;
+                      actions.open = false;
                       void applyConversationHistoricalReachControl(
                         String(entry.threadRef ?? ''),
-                        entry.historicalReachAllowed === false
+                        !reachAllowed
                       );
                     });
+                    menu.append(reach);
 
-                    item.append(button, reach);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'archives-thread-action archives-thread-delete';
+                    remove.dataset.vexRef =
+                      ${jsString(VexLifeWebP1.ArchivesDeleteConversation.identity.ref)};
+                    remove.dataset.vexKey = 'workspace.button.conversation-delete';
+                    remove.setAttribute('aria-busy', String(deleting));
+                    remove.textContent = workspaceText(
+                      deleting
+                        ? 'workspace.status.conversation-deleting'
+                        : 'workspace.button.conversation-delete'
+                    );
+                    remove.disabled =
+                      state.conversationRetirementRequestInFlight ||
+                      state.conversationNavigationInFlight ||
+                      state.conversationTitleRequestInFlight ||
+                      state.sendInFlight ||
+                      state.conversationTurn?.display?.active ||
+                      state.privateInFlight ||
+                      Boolean(state.vexLabsInFlight) ||
+                      Boolean(pendingRetirement && !deleting);
+                    remove.addEventListener('click', () => {
+                      if (remove.disabled) return;
+                      const retirementRef =
+                        deleting
+                          ? pendingRetirement.retirementRef
+                          : 'retirement.presentation.' + String(entry.threadRef ?? '');
+                      if (
+                        !deleting &&
+                        !window.confirm(
+                          workspaceText('workspace.description.conversation-delete-confirm') +
+                            (current
+                              ? '\n\n' +
+                                workspaceText('workspace.button.conversation-new') +
+                                ': ' +
+                                workspaceText('workspace.description.conversation-fresh')
+                              : '')
+                        )
+                      ) {
+                        return;
+                      }
+                      actions.open = false;
+                      remove.disabled = true;
+                      void deleteConversationFromArchives(
+                        entry,
+                        current,
+                        retirementRef
+                      );
+                    });
+                    menu.append(remove);
+
+                    actions.append(summary, menu);
+                    main.append(select, actions);
+                    item.append(main);
                     return item;
                   });
                   ui.archivesThreads.replaceChildren(...threadItems);
                 }
 
-                const messages = (state.conversation?.messages ?? []).filter((message) => !Number.isNaN(Date.parse(message.formedAt)));
-                if (!messages.length) {
-                  ui.archivesSummary.textContent = workspaceText('workspace.description.archives-empty');
-                  const empty = document.createElement('li');
-                  empty.className = 'archives-empty';
-                  empty.textContent = workspaceText('workspace.status.archives-empty');
-                  ui.archivesTimeline.replaceChildren(empty);
-                  return;
-                }
-                const days = new Map();
-                const place = (at, entry) => {
-                  const key = archiveDayKey(at);
-                  if (!days.has(key)) days.set(key, { date: at, messages: [] });
-                  days.get(key).messages.push(entry);
-                };
-                for (const message of messages) place(new Date(message.formedAt), message);
-                for (const interval of state.privateMode?.intervals ?? []) {
-                  if (!Number.isNaN(Date.parse(interval.startedAt))) {
-                    place(new Date(interval.startedAt), { privateInterval: interval, formedAt: interval.startedAt });
-                  }
-                }
-                for (const day of days.values()) day.messages.sort((a, b) => Date.parse(a.formedAt) - Date.parse(b.formedAt));
-                const first = new Date(messages[0].formedAt);
                 ui.archivesSummary.textContent =
-                  workspaceText('workspace.status.archives-summary')
-                    .replace(
-                      '{date}',
-                      first.toLocaleDateString(
-                        document.documentElement.lang || undefined,
-                        { year: 'numeric', month: 'long', day: 'numeric' }
-                      )
-                    )
-                    .replace('{messages}', String(messages.length))
-                    .replace('{days}', String(days.size));
-                const items = [...days.entries()].reverse().map(([key, day]) => {
-                  const item = document.createElement('li');
-                  item.className = 'archives-day';
-                  item.dataset.day = key;
-                  const heading = document.createElement('h3');
-                  heading.textContent = day.date.toLocaleDateString(
-                    document.documentElement.lang || undefined,
-                    { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
-                  );
-                  const count = document.createElement('span');
-                  const spoken = day.messages.filter((entry) => !entry.privateInterval).length;
-                  count.textContent = workspaceText('workspace.label.archives-day-count')
-                    .replace('{count}', String(spoken));
-                  heading.append(count);
-                  const entries = document.createElement('ol');
-                  entries.className = 'archives-entries';
-                  for (const message of day.messages) {
-                    const entry = document.createElement('li');
-                    if (message.privateInterval) {
-                      const interval = message.privateInterval;
-                      const from = new Date(interval.startedAt);
-                      const to = new Date(interval.endedAt);
-                      entry.className = 'archives-entry archives-private';
-                      const time = document.createElement('time');
-                      time.dateTime = String(interval.startedAt);
-                      time.textContent = from.toLocaleTimeString(
-                        document.documentElement.lang || undefined,
-                        { hour: 'numeric', minute: '2-digit' }
-                      );
-                      const who = document.createElement('span');
-                      who.className = 'who';
-                      who.textContent = workspaceText('workspace.label.archives-private');
-                      const text = document.createElement('p');
-                      const until =
-                        to.toLocaleTimeString(
-                          document.documentElement.lang || undefined,
-                          { hour: 'numeric', minute: '2-digit' }
-                        );
-                      const kept =
-                        (interval.keptNotes ?? [])
-                          .map((note) =>
-                            workspaceText('workspace.label.archives-kept-note')
-                              .replace('{note}', String(note))
-                          );
-                      text.textContent =
-                        workspaceText('workspace.description.archives-private-interval')
-                          .replace('{time}', until)
-                          .replace('{count}', String(interval.exchangeCount)) +
-                        (kept.length ? '\n' + kept.join('\n') : '');
-                      entry.append(time, who, text);
-                      entries.append(entry);
-                      continue;
-                    }
-                    entry.className = 'archives-entry';
-                    entry.dataset.eventRef = String(message.eventRef ?? '');
-                    const time = document.createElement('time');
-                    time.dateTime = String(message.formedAt);
-                    time.textContent = new Date(message.formedAt).toLocaleTimeString(
-                      document.documentElement.lang || undefined,
-                      { hour: 'numeric', minute: '2-digit' }
-                    );
-                    const who = document.createElement('span');
-                    who.className = 'who';
-                    who.textContent = workspaceText(
-                      message.role === 'human'
-                        ? 'workspace.label.archives-role-you'
-                        : 'workspace.label.archives-role-vex'
-                    );
-                    const text = document.createElement('p');
-                    text.textContent = String(message.content ?? '');
-                    entry.append(time, who, text);
-                    entries.append(entry);
-                  }
-                  item.append(heading, entries);
-                  return item;
-                });
-                ui.archivesTimeline.replaceChildren(...items);
+                  state.conversationNavigation
+                    ? workspaceText('workspace.description.archives-empty')
+                    : workspaceText('workspace.status.archives-checking');
+                if (ui.archivesTimeline) {
+                  ui.archivesTimeline.hidden = true;
+                  ui.archivesTimeline.replaceChildren();
+                }
               };
 
               const shortIdentity = (value) => {
@@ -5243,16 +5769,32 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (crossThreadSemanticMemoryUsed) {
                     const sourceThreads = (prompt.crossThreadMemorySourceThreadRefs ?? []).map(String);
                     const sourceStatements = (prompt.crossThreadMemoryStatementRefs ?? []).map(String);
+                    const crossThreadMemoryCount = sourceStatements.length;
                     contextLine(
                       ui.contextMemoryBody,
-                      sourceThreads.join(' · ') || workspaceText('workspace.description.context-memory-evidence'),
+                      crossThreadMemoryCount === 1
+                        ? keyedText('workspace.description.context-memory-cross-thread-one')
+                        : crossThreadMemoryCount > 1
+                          ? keyedText(
+                              'workspace.description.context-memory-cross-thread-many',
+                              {
+                                count: crossThreadMemoryCount.toLocaleString(
+                                  document.documentElement.lang || undefined
+                                )
+                              }
+                            )
+                          : keyedText('workspace.description.context-memory-evidence'),
                       keyedText('workspace.label.context-memory-accepted-semantic')
                     );
-                    if (sourceStatements.length > 0) {
+                    const crossThreadMemoryEvidence = [
+                      ...sourceThreads,
+                      ...sourceStatements
+                    ].filter(Boolean);
+                    if (crossThreadMemoryEvidence.length > 0) {
                       contextEvidenceDisclosure(
                         ui.contextMemoryBody,
-                        keyedText('workspace.button.context-memory-show-reference'),
-                        sourceStatements.join('\n')
+                        keyedText('workspace.label.context-memory-evidence'),
+                        crossThreadMemoryEvidence.join('\n')
                       );
                     }
                   }
@@ -5315,7 +5857,7 @@ object VexLifeWebP1RuntimeArtifacts {
                           messages: selectedMessages.length.toLocaleString(document.documentElement.lang || undefined)
                         }
                       ),
-                  keyedText('workspace.label.context-conversation-source')
+                  keyedText('workspace.label.conversation-current')
                 );
                 for (const message of selectedMessages) {
                   const card = document.createElement('div');
@@ -5376,38 +5918,57 @@ object VexLifeWebP1RuntimeArtifacts {
                   (prompt.federatedConversationSourceFallbackThreadRefs ?? []).map(String);
                 const federatedGapThreads =
                   (prompt.federatedConversationSourceGapThreadRefs ?? []).map(String);
-                if (prompt.federatedConversationSourceState) {
+                const federatedSourceState =
+                  String(prompt.federatedConversationSourceState ?? '');
+                const federatedExactMessageCount = federatedSourceEvents.length;
+                if (
+                  federatedExactMessageCount > 0 &&
+                  (federatedSourceState === 'RETURNED' || federatedSourceState === 'PARTIAL')
+                ) {
                   contextLine(
                     ui.contextConversationBody,
-                    [
-                      String(prompt.federatedConversationSourceState),
-                      ...federatedSourceThreads
-                    ].join(' · '),
-                    keyedText('workspace.label.context-conversation-source')
+                    federatedExactMessageCount === 1
+                      ? keyedText('workspace.description.context-source-another-conversation-one')
+                      : keyedText(
+                          'workspace.description.context-source-another-conversation-many',
+                          {
+                            count: federatedExactMessageCount.toLocaleString(
+                              document.documentElement.lang || undefined
+                            )
+                          }
+                        ),
+                    keyedText('workspace.label.context-source-another-conversation')
                   );
-                  if (federatedSourceEvents.length > 0) {
-                    contextEvidenceDisclosure(
-                      ui.contextConversationBody,
-                      keyedText('workspace.button.context-conversation-show'),
-                      federatedSourceEvents.join('\n')
-                    );
-                  }
-                  if (
-                    federatedBoundedTurns.length > 0 ||
-                    Number(prompt.federatedConversationSourceFrontierThreadCount ?? 0) > 0 ||
-                    federatedFallbackThreads.length > 0 ||
-                    federatedGapThreads.length > 0
-                  ) {
+                }
+                if (federatedSourceState === 'PARTIAL') {
+                  contextLine(
+                    ui.contextConversationBody,
+                    keyedText('workspace.description.context-source-partial'),
+                    keyedText('workspace.status.context-source-partial')
+                  );
+                } else if (federatedSourceState === 'NOT_FOUND') {
+                  contextLine(
+                    ui.contextConversationBody,
+                    keyedText('workspace.description.context-source-not-found'),
+                    keyedText('workspace.status.context-source-not-found')
+                  );
+                }
+                if (federatedSourceState) {
+                  const federatedEvidence = [
+                    federatedSourceState,
+                    ...federatedSourceThreads,
+                    ...federatedSourceEvents,
+                    ...federatedBoundedThreads,
+                    ...federatedBoundedTurns,
+                    ...federatedFrontierThreads,
+                    ...federatedFallbackThreads,
+                    ...federatedGapThreads
+                  ].filter(Boolean);
+                  if (federatedEvidence.length > 0) {
                     contextEvidenceDisclosure(
                       ui.contextConversationBody,
                       keyedText('workspace.label.context-memory-evidence'),
-                      [
-                        ...federatedBoundedThreads,
-                        ...federatedBoundedTurns,
-                        ...federatedFrontierThreads,
-                        ...federatedFallbackThreads,
-                        ...federatedGapThreads
-                      ].join('\n')
+                      federatedEvidence.join('\n')
                     );
                   }
                 }
@@ -5900,8 +6461,7 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (app === apps.archives || app === apps.vexContext) {
                   state.includePage = false;
                 } else if (app === apps.sourceTemplate && !inSourceTemplate(state.humanPageUrl)) {
-                  const home = ui.family.querySelector('.family-member')?.dataset.familyHome;
-                  if (home) navigate(home);
+                  navigate(apps.sourceTemplateHome);
                 }
                 renderApp();
                 renderComposer();
@@ -6737,12 +7297,17 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!visible) return;
 
                 const selectedKey = selectedConversationAddressKey();
-                const options = (projection.conversations ?? []).map((entry) => {
+                const conversations =
+                  conversationPresentationOrder(projection.conversations ?? []);
+                const minuteCollisions =
+                  conversationMinuteCollisionCounts(conversations);
+                const options = conversations.map((entry) => {
                   const option = document.createElement('option');
                   option.value = conversationAddressKey(entry.threadRef, entry.channelRef);
                   option.dataset.threadRef = String(entry.threadRef ?? '');
                   option.dataset.channelRef = String(entry.channelRef ?? '');
-                  option.textContent = conversationOptionLabel(entry);
+                  option.textContent =
+                    conversationOptionLabel(entry, minuteCollisions);
                   return option;
                 });
                 if (selectedKey && !options.some((option) => option.value === selectedKey)) {
@@ -6750,10 +7315,8 @@ object VexLifeWebP1RuntimeArtifacts {
                   held.value = selectedKey;
                   held.dataset.threadRef = String(projection.selectedThreadRef ?? '');
                   held.dataset.channelRef = String(projection.selectedChannelRef ?? '');
-                  const suffix = String(projection.selectedThreadRef ?? '').slice(-10);
-                  held.textContent =
-                    workspaceText('workspace.label.companion-mode-conversation') +
-                    (suffix ? ' · ' + suffix : '');
+                  held.textContent = workspaceText('workspace.label.conversation-current');
+                  held.title = String(projection.selectedThreadRef ?? '');
                   held.disabled = true;
                   options.unshift(held);
                 }
@@ -8102,10 +8665,14 @@ object VexLifeWebP1RuntimeArtifacts {
               const conversationRenderIdentity = (conversation) => {
                 if (!conversation) return 'NONE';
                 const messages = conversation.messages ?? [];
+                const first = messages[0] ?? null;
+                const last = messages.length > 0 ? messages[messages.length - 1] : null;
                 return [
                   String(conversation.currentConversationHeadSha256 ?? 'NONE'),
                   String(conversation.abandonedAttemptCount ?? 0),
-                  ...messages.map((message) => String(message.eventSha256 ?? ''))
+                  String(messages.length),
+                  String(first?.eventSha256 ?? 'NONE'),
+                  String(last?.eventSha256 ?? 'NONE')
                 ].join(':');
               };
 
@@ -8129,37 +8696,64 @@ object VexLifeWebP1RuntimeArtifacts {
                 return state.attachmentDraft;
               };
 
-              const loadConversationNavigation = async (renderNow = true) => {
-                const priorSelected = selectedConversationAddressKey();
-                const response = await productFetch(service.conversationNavigationPath, {
-                  headers: { accept: 'application/json' },
-                  cache: 'no-store'
-                });
-                state.conversationNavigation = await readJson(response);
-                const nextSelected = selectedConversationAddressKey();
+              const observeConversationNavigation = async (renderNow = true) => {
+                const observation =
+                  await conversationNavigationConvergenceRelay.observe(
+                    'PRODUCT_GET',
+                    async () => {
+                      const response = await productFetch(
+                        service.conversationNavigationPath,
+                        {
+                          headers: { accept: 'application/json' },
+                          cache: 'no-store'
+                        }
+                      );
+                      state.conversationNavigation = await readJson(response);
+                    }
+                  );
                 if (renderNow) {
                   renderCompanionHead();
-                  if (state.app === apps.archives) renderArchives();
+                  if (
+                    state.app === apps.archives &&
+                    observation.meaningChanged
+                  ) {
+                    renderArchives();
+                  }
                 }
-                return Boolean(priorSelected && nextSelected && priorSelected !== nextSelected);
+                return observation;
+              };
+
+              const loadConversationNavigation = async (renderNow = true) => {
+                const observation =
+                  await observeConversationNavigation(renderNow);
+                if (observation.state === 'UNAVAILABLE') {
+                  throw observation.error;
+                }
+                return observation;
               };
 
               const refreshSelectedConversation = async () => {
-                await Promise.all([
-                  loadConversation(false),
-                  loadContext(),
-                  loadMemory(),
-                  loadConversationTurn().catch(() => {})
-                ]);
+                resetConversationWindow();
+                const projectionResults =
+                  await Promise.allSettled([
+                    loadConversation(false),
+                    loadContext(),
+                    loadMemory()
+                  ]);
+                await loadConversationTurn().catch(() => {});
                 state.timelineFollowTail = true;
                 renderCompanionHead();
                 renderTimeline();
                 renderComposer();
                 renderVexContext();
                 if (state.app === apps.archives) renderArchives();
+
+                const projectionFailure =
+                  projectionResults.find((result) => result.status === 'rejected');
+                if (projectionFailure) throw projectionFailure.reason;
               };
 
-              const applyConversationNavigationControl = async (body) => {
+              const applyConversationNavigationControl = async (body, reconciliationAttempt = 0, reconciliationPriorStatus = null, reconciliationProjectionUnavailable = false) => {
                 if (
                   state.conversationNavigationInFlight ||
                   state.sendInFlight ||
@@ -8173,8 +8767,32 @@ object VexLifeWebP1RuntimeArtifacts {
                   return;
                 }
 
+                const startingFresh =
+                  body?.controlRef === ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)};
+                const priorCompanionStatus =
+                  reconciliationPriorStatus ?? companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText(
+                    startingFresh
+                      ? 'workspace.status.conversation-starting'
+                      : 'workspace.status.conversation-switching'
+                  );
                 state.conversationNavigationInFlight = true;
+                state.conversationNavigationPendingKind = startingFresh ? 'start' : 'switch';
+                state.conversationNavigationPendingThreadRef =
+                  startingFresh ? null : String(body?.threadRef ?? '');
+                setCompanionStatus(
+                  'Checking',
+                  pendingStatusText,
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
                 renderCompanionHead();
+                if (state.app === apps.archives) renderArchives();
+                let navigationCompleted = false;
+                let reconciliationNeeded = false;
+                let projectionRefreshFailed = false;
+                let projectionUnavailable =
+                  reconciliationProjectionUnavailable;
                 try {
                   const response = await effectFetch(
                     service.conversationNavigationControlPath,
@@ -8185,19 +8803,437 @@ object VexLifeWebP1RuntimeArtifacts {
                     }
                   );
                   const result = await readJson(response);
-                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
-                  await refreshSelectedConversation();
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'NAVIGATION_CONTROL_RESPONSE'
+                    );
+                  }
+                  if (startingFresh) {
+                    state.freshConversationAddressKey = selectedConversationAddressKey();
+                  }
+
+                  // The Product effect is complete once its authoritative Navigation projection
+                  // returns. Downstream Conversation/Context/Memory refresh belongs to presentation
+                  // currentness and must never cause the Navigation Control to replay.
+                  navigationCompleted = true;
+                  try {
+                    await refreshSelectedConversation();
+                  } catch (projectionError) {
+                    projectionRefreshFailed = true;
+                    setCompanionStatus(
+                      'Unavailable',
+                      workspaceText('workspace.status.companion-unavailable'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                    notify(
+                      projectionError instanceof Error
+                        ? projectionError.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } catch (error) {
-                  renderCompanionHead();
-                  notify(
-                    error instanceof Error
-                      ? error.message
-                      : workspaceText('workspace.status.local-service-not-ready')
-                  );
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const outcomeUnresolved =
+                    !code ||
+                    code === 'CONVERSATION_NAVIGATION_NOT_LAWFUL_NOW';
+
+                  // Product Navigation is authoritative even when this control response is lost.
+                  // Re-observe it before deciding what the browser may continue to present.
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  if (navigationObservation.state === 'UNAVAILABLE') {
+                    projectionUnavailable = true;
+                    setCompanionStatus(
+                      'Unavailable',
+                      workspaceText('workspace.status.companion-unavailable'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                    notify(
+                      navigationObservation.error instanceof Error
+                        ? navigationObservation.error.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  } else {
+                    projectionUnavailable = false;
+                  }
+                  if (
+                    navigationObservation.changedDimensions.includes('selection')
+                  ) {
+                    try {
+                      await refreshSelectedConversation();
+                      projectionUnavailable = false;
+                    } catch (projectionError) {
+                      projectionUnavailable = true;
+                      setCompanionStatus(
+                        'Unavailable',
+                        workspaceText('workspace.status.companion-unavailable'),
+                        servingModelLabel() || ui.companionStatusModel.textContent
+                      );
+                      notify(
+                        projectionError instanceof Error
+                          ? projectionError.message
+                          : workspaceText('workspace.status.local-service-not-ready')
+                      );
+                    }
+                  }
+
+                  if (
+                    outcomeUnresolved &&
+                    reconciliationAttempt === 0
+                  ) {
+                    // Both SELECT and START_NEW_FRESH are safe to re-drive with the exact same
+                    // control identity: Select is idempotent and Start New is deterministic from
+                    // requestRef. Keep this bounded so the browser never becomes a lifecycle owner.
+                    reconciliationNeeded = true;
+                  } else {
+                    renderCompanionHead();
+                    notify(
+                      error instanceof Error
+                        ? error.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } finally {
                   state.conversationNavigationInFlight = false;
+                  state.conversationNavigationPendingKind = null;
+                  state.conversationNavigationPendingThreadRef = null;
+                  if (
+                    navigationCompleted &&
+                    !projectionRefreshFailed &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (
+                    !navigationCompleted &&
+                    !reconciliationNeeded &&
+                    !projectionUnavailable
+                  ) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
+                  }
                   renderCompanionHead();
+                  if (state.app === apps.archives) renderArchives();
                 }
+
+                if (reconciliationNeeded) {
+                  return applyConversationNavigationControl(
+                    body,
+                    1,
+                    priorCompanionStatus,
+                    projectionUnavailable
+                  );
+                }
+                return navigationCompleted;
+              };
+
+              const applyConversationTitleControl = async (entry, controlRef, title) => {
+                if (
+                  state.conversationTitleRequestInFlight ||
+                  state.conversationNavigationInFlight ||
+                  state.conversationRetirementRequestInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight
+                ) {
+                  if (state.app === apps.archives) renderArchives();
+                  return;
+                }
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText('workspace.status.conversation-title-updating');
+                const titleDimensionRef =
+                  conversationTitleDimensionRef(
+                    entry?.threadRef,
+                    entry?.channelRef
+                  );
+                const expectedTitle =
+                  controlRef === ${jsString(VexLifeConversationTitleFamily.ControlRename)}
+                    ? String(title ?? '').trim()
+                    : '';
+                state.conversationTitleRequestInFlight = true;
+                setCompanionStatus(
+                  'Checking',
+                  pendingStatusText,
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
+                if (state.app === apps.archives) renderArchives();
+                let completed = false;
+                try {
+                  const response = await effectFetch(
+                    service.conversationTitleControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify({
+                        controlRef,
+                        threadRef: String(entry?.threadRef ?? ''),
+                        channelRef: String(entry?.channelRef ?? ''),
+                        title:
+                          controlRef === ${jsString(VexLifeConversationTitleFamily.ControlRename)}
+                            ? String(title ?? '')
+                            : null
+                      })
+                    }
+                  );
+                  const result = await readJson(response);
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'TITLE_CONTROL_RESPONSE'
+                    );
+                  }
+                  completed = true;
+                  notify(workspaceText('workspace.status.conversation-title-updated'));
+                } catch (error) {
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  const converged =
+                    !code &&
+                    navigationObservation.state === 'CURRENT' &&
+                    navigationObservation.observedDimensions?.[titleDimensionRef] ===
+                      expectedTitle;
+                  if (converged) {
+                    completed = true;
+                    notify(workspaceText('workspace.status.conversation-title-updated'));
+                  } else {
+                    notify(workspaceText('workspace.status.conversation-title-failed'));
+                  }
+                } finally {
+                  state.conversationTitleRequestInFlight = false;
+                  if (
+                    completed &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (!completed) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
+                  }
+                  renderConversationNavigation();
+                  if (state.app === apps.archives) renderArchives();
+                }
+              };
+
+              const applyConversationRetirementControl = async (address, retirementRef, reconciliationAttempt = 0) => {
+                if (
+                  state.conversationRetirementRequestInFlight ||
+                  state.conversationNavigationInFlight ||
+                  state.sendInFlight ||
+                  state.conversationTurn?.display?.active ||
+                  state.privateInFlight ||
+                  state.vexLabsInFlight
+                ) {
+                  if (state.app === apps.archives) renderArchives();
+                  return;
+                }
+
+                const pending = Object.freeze({
+                  threadRef: String(address?.threadRef ?? ''),
+                  channelRef: String(address?.channelRef ?? ''),
+                  retirementRef: String(retirementRef ?? '')
+                });
+                state.conversationRetirementPending = pending;
+                state.conversationRetirementRequestInFlight = true;
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText('workspace.status.conversation-deleting');
+                setCompanionStatus(
+                  'Checking',
+                  pendingStatusText,
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
+                renderCompanionHead();
+                if (state.app === apps.archives) renderArchives();
+
+                let completed = false;
+                let reconciliationNeeded = false;
+                try {
+                  const response = await effectFetch(
+                    service.conversationRetirementControlPath,
+                    {
+                      method: 'POST',
+                      headers: { accept: 'application/json', 'content-type': 'application/json' },
+                      body: JSON.stringify({
+                        controlRef: ${jsString(VexLifeConversationRetirementFamily.ControlDelete)},
+                        threadRef: pending.threadRef,
+                        channelRef: pending.channelRef,
+                        retirementRef: pending.retirementRef
+                      })
+                    }
+                  );
+                  const result = await readJson(response);
+                  if (String(result?.retirementRef ?? '') !== pending.retirementRef) {
+                    const protocolFailure =
+                      new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    protocolFailure.vexRetirementProtocolFailure = true;
+                    throw protocolFailure;
+                  }
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'RETIREMENT_CONTROL_RESPONSE'
+                    );
+                  }
+                  if (
+                    result.state ===
+                      ${jsString(VexLifeProdServiceContract.ConversationRetirementStateCompleted)}
+                  ) {
+                    state.conversationRetirementPending = null;
+                    completed = true;
+                    notify(workspaceText('workspace.status.conversation-deleted'));
+                  } else if (
+                    result.state ===
+                      ${jsString(VexLifeProdServiceContract.ConversationRetirementStateInProgress)}
+                  ) {
+                    // Product explicitly says the exact retirement is still running. Keep the
+                    // browser pending projection and make one bounded same-identity reconciliation
+                    // after this request settles; do not turn 202 into a Product failure.
+                    reconciliationNeeded = true;
+                    notify(workspaceText('workspace.status.conversation-deleting'));
+                  } else {
+                    const protocolFailure =
+                      new Error(workspaceText('workspace.status.conversation-delete-failed'));
+                    protocolFailure.vexRetirementProtocolFailure = true;
+                    throw protocolFailure;
+                  }
+                } catch (error) {
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const protocolFailure =
+                    error?.vexRetirementProtocolFailure === true;
+                  const outcomeUnresolved =
+                    !protocolFailure &&
+                    (
+                      !code ||
+                      code === 'CONVERSATION_RETIREMENT_NOT_LAWFUL_NOW' ||
+                      code === 'CONVERSATION_RETIREMENT_CANCELLED'
+                    );
+                  const terminalProductOutcome =
+                    Boolean(code) &&
+                    !outcomeUnresolved;
+                  if (protocolFailure || terminalProductOutcome) {
+                    // An explicit Product failure/hold outranks stale browser pending state.
+                    // Only genuine transport/recovery ambiguity keeps this exact retirement alive.
+                    state.conversationRetirementPending = null;
+                  } else if (outcomeUnresolved) {
+                    // A lost response, an execution lease still held by the first request, or a
+                    // recovery-safe cancellation does not prove Delete failed. The Product owns a
+                    // durable frontier keyed by this same retirementRef, so preserve the pending
+                    // projection and re-drive that exact identity once.
+                    reconciliationNeeded = true;
+                  }
+                  notify(
+                    outcomeUnresolved
+                      ? workspaceText('workspace.status.conversation-deleting')
+                      : workspaceText('workspace.status.conversation-delete-failed')
+                  );
+                  await observeConversationNavigation(false);
+                } finally {
+                  state.conversationRetirementRequestInFlight = false;
+                  if (
+                    completed &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (!completed) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
+                  }
+                  renderConversationNavigation();
+                  if (state.app === apps.archives) renderArchives();
+
+                  // One bounded automatic reconciliation is enough to cover an ambiguous transport
+                  // leg without creating a browser polling owner. If Product still reports the
+                  // operation unresolved, the exact pending retirementRef stays visible and the
+                  // person may re-drive that same durable operation later.
+                  const currentPending = state.conversationRetirementPending;
+                  if (
+                    reconciliationNeeded &&
+                    reconciliationAttempt === 0 &&
+                    currentPending &&
+                    currentPending.retirementRef === pending.retirementRef &&
+                    currentPending.threadRef === pending.threadRef &&
+                    currentPending.channelRef === pending.channelRef
+                  ) {
+                    window.setTimeout(() => {
+                      const current = state.conversationRetirementPending;
+                      if (
+                        !current ||
+                        state.conversationRetirementRequestInFlight ||
+                        current.retirementRef !== pending.retirementRef ||
+                        current.threadRef !== pending.threadRef ||
+                        current.channelRef !== pending.channelRef
+                      ) return;
+                      void applyConversationRetirementControl(
+                        current,
+                        current.retirementRef,
+                        1
+                      );
+                    }, 1000);
+                  }
+                }
+              };
+
+              const deleteConversationFromArchives = async (
+                entry,
+                current,
+                retirementRef
+              ) => {
+                const address = Object.freeze({
+                  threadRef: String(entry?.threadRef ?? ''),
+                  channelRef: String(entry?.channelRef ?? '')
+                });
+                const targetKey =
+                  conversationAddressKey(
+                    address.threadRef,
+                    address.channelRef
+                  );
+
+                if (current) {
+                  const replacementStarted =
+                    await applyConversationNavigationControl({
+                      controlRef: ${jsString(VexLifeConversationNavigationFamily.ControlStartNewFresh)},
+                      requestRef:
+                        'conversation-start.delete-replacement.' +
+                        crypto.randomUUID().toLowerCase()
+                    });
+                  if (
+                    !replacementStarted ||
+                    selectedConversationAddressKey() === targetKey
+                  ) {
+                    notify(workspaceText('workspace.status.conversation-delete-failed'));
+                    if (state.app === apps.archives) renderArchives();
+                    return;
+                  }
+                }
+
+                await applyConversationRetirementControl(
+                  address,
+                  retirementRef
+                );
               };
 
               const applyConversationHistoricalReachControl = async (threadRef, allowed) => {
@@ -8211,9 +9247,23 @@ object VexLifeWebP1RuntimeArtifacts {
                   if (state.app === apps.archives) renderArchives();
                   return;
                 }
+                const priorCompanionStatus = companionStatusSnapshot();
+                const pendingStatusText =
+                  workspaceText('workspace.status.conversation-access-updating');
+                const reachDimensionRef =
+                  conversationHistoricalReachDimensionRef(threadRef);
+                const expectedReach = String(Boolean(allowed));
                 state.conversationNavigationInFlight = true;
+                state.conversationNavigationPendingKind = 'reach';
+                state.conversationNavigationPendingThreadRef = String(threadRef);
+                setCompanionStatus(
+                  'Checking',
+                  pendingStatusText,
+                  servingModelLabel() || ui.companionStatusModel.textContent
+                );
                 renderConversationNavigation();
                 if (state.app === apps.archives) renderArchives();
+                let reachCompleted = false;
                 try {
                   const response = await effectFetch(
                     service.conversationHistoricalReachControlPath,
@@ -8229,29 +9279,206 @@ object VexLifeWebP1RuntimeArtifacts {
                     }
                   );
                   const result = await readJson(response);
-                  state.conversationNavigation = result.navigation ?? state.conversationNavigation;
+                  if (result.navigation) {
+                    state.conversationNavigation = result.navigation;
+                    conversationNavigationConvergenceRelay.acceptCurrent(
+                      'HISTORICAL_REACH_CONTROL_RESPONSE'
+                    );
+                  }
+                  reachCompleted = true;
                 } catch (error) {
-                  notify(
-                    error instanceof Error
-                      ? error.message
-                      : workspaceText('workspace.status.local-service-not-ready')
-                  );
+                  const code = String(error?.vexResponse?.code ?? '');
+                  const navigationObservation =
+                    await observeConversationNavigation(false);
+                  const converged =
+                    !code &&
+                    navigationObservation.state === 'CURRENT' &&
+                    navigationObservation.observedDimensions?.[reachDimensionRef] ===
+                      expectedReach;
+                  if (converged) {
+                    reachCompleted = true;
+                  } else {
+                    notify(
+                      error instanceof Error
+                        ? error.message
+                        : workspaceText('workspace.status.local-service-not-ready')
+                    );
+                  }
                 } finally {
                   state.conversationNavigationInFlight = false;
+                  state.conversationNavigationPendingKind = null;
+                  state.conversationNavigationPendingThreadRef = null;
+                  if (
+                    reachCompleted &&
+                    !state.sendInFlight &&
+                    !state.conversationTurn?.display?.active
+                  ) {
+                    setCompanionStatus(
+                      'Ready',
+                      workspaceText('workspace.status.conversation-ready'),
+                      servingModelLabel() || ui.companionStatusModel.textContent
+                    );
+                  } else if (!reachCompleted) {
+                    restoreCompanionStatusIfPending(
+                      priorCompanionStatus,
+                      pendingStatusText
+                    );
+                  }
                   renderConversationNavigation();
                   if (state.app === apps.archives) renderArchives();
                 }
               };
 
+              const conversationWindowAddressKey = (projection) => {
+                if (!projection?.threadRef || !projection?.channelRef) return null;
+                return String(projection.threadRef) + '|' + String(projection.channelRef);
+              };
+
+              const conversationWindowHeaders = (before = null) => {
+                const headers = new Headers({ accept: 'application/json' });
+                headers.set(
+                  service.conversationWindowTurnLimitHeader,
+                  String(CONVERSATION_WINDOW_DEVELOPMENT_TURNS)
+                );
+                if (before) {
+                  headers.set(
+                    service.conversationWindowBeforeHeadSha256Header,
+                    String(before.conversationHeadSha256 ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeTurnRefHeader,
+                    String(before.turnRef ?? '')
+                  );
+                  headers.set(
+                    service.conversationWindowBeforeResponseSequenceHeader,
+                    String(Number(before.responseSequence))
+                  );
+                }
+                return headers;
+              };
+
+              const validateExactConversationRange = (messages) => {
+                let prior = null;
+                for (const message of messages) {
+                  const eventRef = String(message?.eventRef ?? '');
+                  const eventSha256 = String(message?.eventSha256 ?? '');
+                  const sequence = Number(message?.sequence);
+                  if (!eventRef || !eventSha256 || !Number.isSafeInteger(sequence) || sequence < 0) {
+                    throw new Error('Conversation window returned an invalid exact event coordinate.');
+                  }
+                  if (prior && sequence !== Number(prior.sequence) + 1) {
+                    throw new Error('Conversation window returned a non-contiguous canonical source range.');
+                  }
+                  prior = message;
+                }
+              };
+
+              const mergeExactConversationMessages = (prior, incoming) => {
+                validateExactConversationRange(incoming);
+                if (!prior.length) return [...incoming];
+                if (!incoming.length) return prior;
+
+                const priorStart = Number(prior[0].sequence);
+                const priorEnd = Number(prior[prior.length - 1].sequence);
+                const older = [];
+                const newer = [];
+
+                for (const message of incoming) {
+                  const sequence = Number(message.sequence);
+                  if (sequence < priorStart) {
+                    older.push(message);
+                    continue;
+                  }
+                  if (sequence > priorEnd) {
+                    newer.push(message);
+                    continue;
+                  }
+                  const existing = prior[sequence - priorStart];
+                  if (
+                    !existing ||
+                    String(existing.eventRef ?? '') !== String(message.eventRef ?? '') ||
+                    String(existing.eventSha256 ?? '') !== String(message.eventSha256 ?? '')
+                  ) {
+                    throw new Error('Conversation window disagrees with already-loaded canonical source.');
+                  }
+                }
+
+                if (
+                  older.length > 0 &&
+                  Number(older[older.length - 1].sequence) !== priorStart - 1
+                ) {
+                  throw new Error('Conversation window left a gap before already-loaded canonical source.');
+                }
+                if (
+                  newer.length > 0 &&
+                  Number(newer[0].sequence) !== priorEnd + 1
+                ) {
+                  throw new Error('Conversation window left a gap after already-loaded canonical source.');
+                }
+                if (!older.length && !newer.length) return prior;
+                return [...older, ...prior, ...newer];
+              };
+
+              const resetConversationWindow = () => {
+                state.conversation = null;
+                state.conversationWindowOldestReturned = null;
+                state.conversationWindowHasOlder = false;
+                state.conversationWindowLoadingOlder = false;
+                state.conversationDomStartSequence = null;
+                state.conversationDomEndSequence = null;
+                state.conversationDomAdjusting = false;
+                state.conversationAverageMessageHeight = null;
+              };
+
+              const applyNewestConversationWindow = (nextConversation) => {
+                const prior = state.conversation;
+                const sameConversation =
+                  conversationWindowAddressKey(prior) !== null &&
+                  conversationWindowAddressKey(prior) === conversationWindowAddressKey(nextConversation);
+                const priorMessages = sameConversation ? (prior?.messages ?? []) : [];
+                state.conversation = {
+                  ...nextConversation,
+                  messages: mergeExactConversationMessages(priorMessages, nextConversation?.messages ?? [])
+                };
+                if (!sameConversation) {
+                  state.conversationWindowOldestReturned = nextConversation?.oldestReturned ?? null;
+                  state.conversationWindowHasOlder = Boolean(nextConversation?.hasOlder);
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                } else if (state.timelineFollowTail) {
+                  const ordered = loadedCanonicalMessages();
+                  if (ordered.length > 0) {
+                    const end = ordered.length - 1;
+                    const start = Math.max(
+                      0,
+                      end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                    );
+                    setConversationDomRangeByIndexes(ordered, start, end);
+                  }
+                }
+              };
+
               const loadConversation = async (renderNow = true) => {
-                const response = await productFetch(service.conversationPath, { headers: { accept: 'application/json' }, cache: 'no-store' });
+                const response = await productFetch(service.conversationWindowPath, {
+                  headers: conversationWindowHeaders(),
+                  cache: 'no-store'
+                });
                 const priorIdentity = conversationRenderIdentity(state.conversation);
                 const nextConversation = await readJson(response);
-                const nextIdentity = conversationRenderIdentity(nextConversation);
-                state.conversation = nextConversation;
+                applyNewestConversationWindow(nextConversation);
+                const nextIdentity = conversationRenderIdentity(state.conversation);
                 const messages = state.conversation?.messages ?? [];
+                if (
+                  messages.length > 0 &&
+                  state.freshConversationAddressKey === selectedConversationAddressKey()
+                ) {
+                  state.freshConversationAddressKey = null;
+                }
                 const latest = [...messages].reverse().find((message) => message.role === 'vex' && message.model);
-                if (!state.conversationTurn?.display?.active) {
+                if (
+                  !state.conversationTurn?.display?.active &&
+                  !state.conversationNavigationInFlight
+                ) {
                   setCompanionStatus(
                     'Ready',
                     workspaceText('workspace.status.conversation-ready'),
@@ -8259,9 +9486,366 @@ object VexLifeWebP1RuntimeArtifacts {
                   );
                 }
                 if (renderNow && priorIdentity !== nextIdentity) {
-                  renderTimeline();
-                  if (state.app === apps.archives) renderArchives();
+                  if (!conversationDomInteractionPinned()) {
+                    const anchor = state.timelineFollowTail ? null : captureTimelineAnchor();
+                    renderTimeline({ restoreViewport: anchor == null });
+                    if (anchor) restoreTimelineAnchor(anchor);
+                  }
                   if (state.app === apps.vexContext) renderVexContext();
+                }
+              };
+
+              const captureTimelineAnchor = () => {
+                if (!ui.timeline) return null;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                for (const item of ui.timeline.querySelectorAll('.message[data-event-ref]')) {
+                  const rect = item.getBoundingClientRect();
+                  if (rect.bottom >= timelineRect.top) {
+                    return {
+                      eventRef: String(item.dataset.eventRef ?? ''),
+                      sequence: Number(item.dataset.sequence),
+                      offsetTop: rect.top - timelineRect.top
+                    };
+                  }
+                }
+                return null;
+              };
+
+              const restoreTimelineAnchor = (anchor) => {
+                if (!anchor?.eventRef || !ui.timeline) return;
+                const item = Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'))
+                  .find((candidate) => String(candidate.dataset.eventRef ?? '') === anchor.eventRef);
+                if (!item) return;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const nextOffsetTop = item.getBoundingClientRect().top - timelineRect.top;
+                ui.timeline.scrollTop += nextOffsetTop - anchor.offsetTop;
+                state.timelineScrollTop = ui.timeline.scrollTop;
+                state.timelineFollowTail = false;
+                ui.jumpLatest.hidden = false;
+              };
+
+              // A fast human scroll can move the viewport fully inside a virtual spacer, leaving no
+              // mounted message intersecting the viewport. Residency still has to move in the human's
+              // direction. The mounted edge overlaps the next 64-message shift, so it can preserve
+              // the same virtual reading position without becoming a new source/history identity.
+              const captureConversationDomShiftAnchor = (direction) => {
+                const visible = captureTimelineAnchor();
+                if (visible?.eventRef || !ui.timeline) return visible;
+                const items =
+                  Array.from(ui.timeline.querySelectorAll('.message[data-event-ref]'));
+                const item =
+                  direction === 'newer-loaded'
+                    ? items.at(-1)
+                    : items[0];
+                if (!item) return null;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                const rect = item.getBoundingClientRect();
+                return {
+                  eventRef: String(item.dataset.eventRef ?? ''),
+                  sequence: Number(item.dataset.sequence),
+                  offsetTop: rect.top - timelineRect.top
+                };
+              };
+
+              const conversationViewportHasMountedMessage = () => {
+                if (!ui.timeline) return false;
+                const timelineRect = ui.timeline.getBoundingClientRect();
+                return Array.from(
+                  ui.timeline.querySelectorAll('.message[data-event-ref]')
+                ).some((item) => {
+                  const rect = item.getBoundingClientRect();
+                  return rect.bottom >= timelineRect.top && rect.top <= timelineRect.bottom;
+                });
+              };
+
+              const conversationNativeSelectionActive = () => {
+                const selection = window.getSelection?.();
+                return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0);
+              };
+
+              const conversationDomInteractionPinned = () => {
+                const timelineOwnsFocus =
+                  Boolean(ui.timeline && document.activeElement && ui.timeline.contains(document.activeElement));
+                return (
+                  state.timelineSelectionPointerId !== null ||
+                  conversationNativeSelectionActive() ||
+                  timelineOwnsFocus ||
+                  state.sendInFlight ||
+                  Boolean(state.pending)
+                );
+              };
+
+              const setConversationDomRangeByIndexes = (messages, start, end) => {
+                if (!messages.length || end < start) {
+                  state.conversationDomStartSequence = null;
+                  state.conversationDomEndSequence = null;
+                  return;
+                }
+                state.conversationDomStartSequence = Number(messages[start].sequence);
+                state.conversationDomEndSequence = Number(messages[end].sequence);
+              };
+
+              const recycleConversationDom = (preferredAnchor = null) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  conversationDomInteractionPinned() ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                if (state.timelineFollowTail) {
+                  const mounted = mountConversationTail();
+                  if (mounted) applyTimelineViewport();
+                  return mounted;
+                }
+
+                const messages = loadedCanonicalMessages();
+                if (messages.length <= CONVERSATION_DOM_DEVELOPMENT_MESSAGES) return false;
+                const anchor = preferredAnchor ?? captureTimelineAnchor();
+                if (!anchor?.eventRef) return false;
+                const anchorIndex =
+                  conversationIndexForSequence(messages, anchor.sequence);
+                if (
+                  anchorIndex < 0 ||
+                  String(messages[anchorIndex]?.eventRef ?? '') !== anchor.eventRef
+                ) return false;
+
+                const beforeAnchor = Math.floor(CONVERSATION_DOM_DEVELOPMENT_MESSAGES * 0.25);
+                let start = Math.max(0, anchorIndex - beforeAnchor);
+                let end = Math.min(
+                  messages.length - 1,
+                  start + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                );
+                start = Math.max(0, end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1);
+
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, start, end);
+                  renderTimeline({ restoreViewport: false });
+                  restoreTimelineAnchor(anchor);
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+                return true;
+              };
+
+              const shiftConversationDom = (direction) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  conversationDomInteractionPinned() ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                const messages = loadedCanonicalMessages();
+                const { start, end } = conversationDomIndexes(messages);
+                if (!messages.length) return false;
+                const anchor = captureConversationDomShiftAnchor(direction);
+                if (!anchor?.eventRef) return false;
+
+                let nextStart = start;
+                let nextEnd = end;
+                if (direction === 'older-loaded' && start > 0) {
+                  nextStart = Math.max(0, start - CONVERSATION_DOM_SHIFT_MESSAGES);
+                  nextEnd = Math.min(
+                    messages.length - 1,
+                    nextStart + CONVERSATION_DOM_DEVELOPMENT_MESSAGES - 1
+                  );
+                } else if (direction === 'newer-loaded' && end < messages.length - 1) {
+                  nextEnd = Math.min(
+                    messages.length - 1,
+                    end + CONVERSATION_DOM_SHIFT_MESSAGES
+                  );
+                  nextStart = Math.max(
+                    0,
+                    nextEnd - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                  );
+                } else {
+                  return false;
+                }
+
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, nextStart, nextEnd);
+                  renderTimeline({ restoreViewport: false });
+                  restoreTimelineAnchor(anchor);
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+
+                // If one large trackpad/wheel movement still leaves the viewport wholly inside the
+                // remaining virtual spacer, continue one bounded residency shift per animation frame
+                // until mounted content intersects the human viewport (or the spacer is exhausted).
+                const remainingSpacer =
+                  ui.timeline?.querySelector(
+                    '.timeline-spacer[data-direction="' + direction + '"]'
+                  ) ?? null;
+                if (
+                  remainingSpacer &&
+                  !conversationViewportHasMountedMessage()
+                ) {
+                  window.requestAnimationFrame(() => {
+                    if (
+                      !state.conversationDomAdjusting &&
+                      !conversationDomInteractionPinned()
+                    ) {
+                      shiftConversationDom(direction);
+                    }
+                  });
+                }
+                return true;
+              };
+
+              const expandConversationDomInPlace = (direction) => {
+                if (
+                  state.conversationDomAdjusting ||
+                  !ui.timeline ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) return false;
+
+                const messages = loadedCanonicalMessages();
+                const { start, end } = conversationDomIndexes(messages);
+                if (!messages.length) return false;
+                const anchor = captureTimelineAnchor();
+                let added = [];
+                let spacer = null;
+
+                if (direction === 'older-loaded' && start > 0) {
+                  const nextStart = Math.max(0, start - CONVERSATION_DOM_SHIFT_MESSAGES);
+                  added = messages.slice(nextStart, start);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.after(...nodes);
+                  else ui.timeline.prepend(...nodes);
+                  state.conversationDomStartSequence = Number(messages[nextStart].sequence);
+                  if (spacer) {
+                    if (nextStart === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(nextStart * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else if (direction === 'newer-loaded' && end < messages.length - 1) {
+                  const nextEnd = Math.min(
+                    messages.length - 1,
+                    end + CONVERSATION_DOM_SHIFT_MESSAGES
+                  );
+                  added = messages.slice(end + 1, nextEnd + 1);
+                  spacer =
+                    ui.timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+                  const nodes = added.map(messageNode);
+                  if (spacer) spacer.before(...nodes);
+                  else ui.timeline.append(...nodes);
+                  state.conversationDomEndSequence = Number(messages[nextEnd].sequence);
+                  if (spacer) {
+                    const remaining = messages.length - nextEnd - 1;
+                    if (remaining === 0) spacer.remove();
+                    else {
+                      spacer.style.height =
+                        Math.max(
+                          1,
+                          Math.round(remaining * conversationAverageMessageHeight())
+                        ) + 'px';
+                    }
+                  }
+                } else {
+                  return false;
+                }
+
+                if (added.length > 0) {
+                  restoreReasoningViewports();
+                  measureConversationDomHeights();
+                  markReading();
+                  restoreTimelineAnchor(anchor);
+                  return true;
+                }
+                return false;
+              };
+
+              const mountConversationTail = () => {
+                if (state.sendInFlight || state.pending || isPrivate() || isVexLabs()) return false;
+                const messages = loadedCanonicalMessages();
+                if (!messages.length) return false;
+                const end = messages.length - 1;
+                const start = Math.max(
+                  0,
+                  end - CONVERSATION_DOM_DEVELOPMENT_MESSAGES + 1
+                );
+                state.conversationDomAdjusting = true;
+                try {
+                  setConversationDomRangeByIndexes(messages, start, end);
+                  renderTimeline({ restoreViewport: false });
+                } finally {
+                  state.conversationDomAdjusting = false;
+                }
+                return true;
+              };
+
+              const loadOlderConversation = async () => {
+                if (
+                  state.conversationWindowLoadingOlder ||
+                  !state.conversationWindowHasOlder ||
+                  !state.conversationWindowOldestReturned ||
+                  isPrivate() ||
+                  isVexLabs()
+                ) {
+                  return;
+                }
+
+                const before = state.conversationWindowOldestReturned;
+                const selectedAtStart = selectedConversationAddressKey();
+                const anchor = captureTimelineAnchor();
+                state.conversationWindowLoadingOlder = true;
+                try {
+                  const response = await productFetch(service.conversationWindowPath, {
+                    headers: conversationWindowHeaders(before),
+                    cache: 'no-store'
+                  });
+                  const older = await readJson(response);
+                  if (
+                    selectedAtStart !== selectedConversationAddressKey() ||
+                    conversationWindowAddressKey(older) !== selectedAtStart
+                  ) {
+                    return;
+                  }
+                  const priorMessages = state.conversation?.messages ?? [];
+                  const priorFirstSequence =
+                    priorMessages.length > 0 ? Number(priorMessages[0].sequence) : null;
+                  const olderMessages = (older.messages ?? []).filter(
+                    (message) =>
+                      priorFirstSequence == null ||
+                      Number(message.sequence) < priorFirstSequence
+                  );
+                  state.conversation = {
+                    ...state.conversation,
+                    currentConversationHeadSha256:
+                      older.currentConversationHeadSha256 ?? state.conversation?.currentConversationHeadSha256 ?? null,
+                    messages: mergeExactConversationMessages(priorMessages, older.messages ?? [])
+                  };
+                  state.conversationWindowOldestReturned =
+                    older.oldestReturned ?? state.conversationWindowOldestReturned;
+                  state.conversationWindowHasOlder = Boolean(older.hasOlder);
+                  state.timelineFollowTail = false;
+
+                  // Prepend only the newly returned canonical nodes. Existing DOM—including an
+                  // active live response/thought node and any native Selection/focus—keeps identity.
+                  if (olderMessages.length > 0 && ui.timeline) {
+                    ui.timeline.prepend(...olderMessages.map(messageNode));
+                    state.conversationDomStartSequence =
+                      Number(olderMessages[0].sequence);
+                    restoreReasoningViewports();
+                    measureConversationDomHeights();
+                    markReading();
+                  }
+                  restoreTimelineAnchor(anchor);
+                  recycleConversationDom(anchor);
+                } finally {
+                  state.conversationWindowLoadingOlder = false;
                 }
               };
 
@@ -8367,6 +9951,7 @@ object VexLifeWebP1RuntimeArtifacts {
 
                 state.pending = null;
                 clearLiveProcessState();
+                recycleConversationDom(captureTimelineAnchor());
                 setCompanionStatus(
                   'Ready',
                   workspaceText('workspace.status.companion-ready'),
@@ -8779,10 +10364,6 @@ object VexLifeWebP1RuntimeArtifacts {
               });
               ui.privateDecline.addEventListener('click', () => {
                 void privatePost(service.privateNoteDeclinePath, {}).catch(() => {});
-              });
-              ui.family.addEventListener('click', (event) => {
-                const member = event.target.closest('.family-member');
-                if (member?.dataset.familyHome) navigate(member.dataset.familyHome);
               });
               ui.archivesTimeline.addEventListener('click', (event) => {
                 const text = event.target.closest('.archives-entry p');
@@ -9391,8 +10972,53 @@ object VexLifeWebP1RuntimeArtifacts {
               });
               ui.timeline.addEventListener('scroll', () => {
                 state.timelineScrollTop = ui.timeline.scrollTop;
-                state.timelineFollowTail = isElementAtBottom(ui.timeline);
+                const hasUnmountedNewer =
+                  !isPrivate() && !isVexLabs() && conversationHasUnmountedNewer();
+                state.timelineFollowTail =
+                  !hasUnmountedNewer && isElementAtBottom(ui.timeline);
                 ui.jumpLatest.hidden = state.timelineFollowTail;
+                updateConversationDayJump();
+                if (state.conversationDomAdjusting || isPrivate() || isVexLabs()) return;
+
+                const threshold = Math.max(96, ui.timeline.clientHeight * 0.2);
+                const topSpacer =
+                  ui.timeline.querySelector('.timeline-spacer[data-direction="older-loaded"]');
+                const bottomSpacer =
+                  ui.timeline.querySelector('.timeline-spacer[data-direction="newer-loaded"]');
+
+                if (
+                  topSpacer &&
+                  ui.timeline.scrollTop <= topSpacer.offsetHeight + threshold
+                ) {
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('older-loaded');
+                  } else {
+                    shiftConversationDom('older-loaded');
+                  }
+                  return;
+                }
+                if (
+                  bottomSpacer &&
+                  ui.timeline.scrollTop + ui.timeline.clientHeight >=
+                    bottomSpacer.offsetTop - threshold
+                ) {
+                  if (conversationDomInteractionPinned()) {
+                    expandConversationDomInPlace('newer-loaded');
+                  } else {
+                    shiftConversationDom('newer-loaded');
+                  }
+                  return;
+                }
+                if (
+                  !topSpacer &&
+                  ui.timeline.scrollTop <= threshold &&
+                  state.conversationWindowHasOlder &&
+                  !state.conversationWindowLoadingOlder
+                ) {
+                  void loadOlderConversation().catch((error) => {
+                    notify(error instanceof Error ? error.message : workspaceText('workspace.status.local-service-not-ready'));
+                  });
+                }
               });
               ui.timeline.addEventListener('click', (event) => {
                 const retryFailed = event.target.closest('.failed-attempt-retry');
@@ -9430,8 +11056,64 @@ object VexLifeWebP1RuntimeArtifacts {
                 renderTimeline();
               });
               ui.jumpLatest.addEventListener('click', () => {
+                mountConversationTail();
                 state.timelineFollowTail = true;
                 applyTimelineViewport();
+              });
+              ui.conversationDayJump?.addEventListener('click', () => {
+                void jumpConversationToDayStart(
+                  String(ui.conversationDayJump.dataset.day ?? '')
+                );
+              });
+
+              const timelineSelectionPointerTarget = (target) =>
+                Boolean(
+                  target instanceof Element &&
+                  target.closest('.message[data-event-ref]') &&
+                  !target.closest(
+                    'button, input, textarea, select, a, [contenteditable="true"]'
+                  )
+                );
+
+              const releaseTimelineSelectionPointer = (event = null) => {
+                if (state.timelineSelectionPointerId === null) return;
+                if (
+                  event?.pointerId != null &&
+                  Number(event.pointerId) !== Number(state.timelineSelectionPointerId)
+                ) return;
+                state.timelineSelectionPointerId = null;
+                window.setTimeout(() => {
+                  if (!conversationNativeSelectionActive()) {
+                    recycleConversationDom(captureTimelineAnchor());
+                  }
+                }, 0);
+              };
+
+              ui.timeline.addEventListener('pointerdown', (event) => {
+                if (
+                  event.button !== 0 ||
+                  event.isPrimary === false ||
+                  !timelineSelectionPointerTarget(event.target)
+                ) return;
+                state.timelineSelectionPointerId = Number(event.pointerId);
+              });
+              document.addEventListener('pointerup', releaseTimelineSelectionPointer);
+              document.addEventListener('pointercancel', releaseTimelineSelectionPointer);
+              window.addEventListener('blur', () => releaseTimelineSelectionPointer());
+
+              document.addEventListener('selectionchange', () => {
+                const selection = window.getSelection?.();
+                if (selection && !selection.isCollapsed) return;
+                window.setTimeout(() => {
+                  recycleConversationDom(captureTimelineAnchor());
+                }, 0);
+              });
+              ui.timeline.addEventListener('focusout', () => {
+                window.setTimeout(() => {
+                  if (!ui.timeline.contains(document.activeElement)) {
+                    recycleConversationDom(captureTimelineAnchor());
+                  }
+                }, 0);
               });
 
               ui.ticketView.addEventListener('click', openCurrentContext);
@@ -9625,9 +11307,9 @@ object VexLifeWebP1RuntimeArtifacts {
                 if (!state.privateInFlight) void loadPrivate().catch(() => {});
                 if (!state.conversationNavigationInFlight) {
                   void loadConversationNavigation()
-                    .then((selectionChanged) => {
+                    .then((navigationObservation) => {
                       if (
-                        selectionChanged &&
+                        navigationObservation.changedDimensions.includes('selection') &&
                         state.conversationNavigation?.state === 'CURRENT' &&
                         !state.pending &&
                         !state.sendInFlight &&
