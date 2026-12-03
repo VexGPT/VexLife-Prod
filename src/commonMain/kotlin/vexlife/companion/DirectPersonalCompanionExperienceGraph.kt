@@ -421,7 +421,7 @@ object DirectPersonalCompanionExperienceGraph {
 
     fun renderFoundationProjection(): String =
         buildString {
-            appendLine("~~~mermaid")
+            appendLine("```mermaid")
             appendLine("flowchart TD")
             DirectPersonalCompanionExperienceNode.entries.forEach {
                 node ->
@@ -446,7 +446,7 @@ object DirectPersonalCompanionExperienceGraph {
                         edge.to.name,
                 )
             }
-            appendLine("~~~")
+            appendLine("```")
             appendLine()
             appendLine("### Generated edge criteria")
             appendLine()
