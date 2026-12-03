@@ -269,6 +269,132 @@ class DirectContinuityOverlapTailTest {
     }
 
     @Test
+    fun whenTheHumanGoalFitsButVexsHugeReplyDoesNotTheExactHumanRequestIsKept() {
+        ContinuityTurnFixture().use { fixture ->
+            fixture.commit(
+                Line(
+                    "Build a small offline Java task manager with executable tests and a README.",
+                    "Here is a very large implementation draft. " +
+                        "implementation ".repeat(
+                            80_000,
+                        ).trim(),
+                    at(
+                        1,
+                    ),
+                ),
+            )
+            rollover(
+                fixture,
+                openLoop =
+                    "loop.family-b.finish-java-task-manager",
+            )
+
+            fixture.store.withWriterLease {
+                val prior =
+                    requireNotNull(
+                        immediatePriorCompletedTurn(),
+                    )
+                val current =
+                    beginRequest(
+                        turnRef =
+                            "turn.continuity.human-goal-bridge.002",
+                        requestMessageRef =
+                            "message.continuity.human-goal-bridge.002",
+                        content =
+                            "Continue the unfinished work.",
+                        formedAt =
+                            at(
+                                2,
+                            ),
+                    )
+                val successor =
+                    requireNotNull(
+                        DirectWorkingContinuity.resolveSuccessorContext(
+                            productHome =
+                                fixture.home,
+                            prior =
+                                prior,
+                            currentRequest =
+                                current,
+                            issuedAt =
+                                at(
+                                    3,
+                                ),
+                        ),
+                    )
+                val materialized =
+                    DirectPromptContext.materializeContinuity(
+                        conversationOwner =
+                            this,
+                        prior =
+                            prior,
+                        currentRequest =
+                            current,
+                        workingContinuityContext =
+                            successor,
+                    )
+
+                val evidence =
+                    requireNotNull(
+                        materialized.receipt.overlapTail,
+                    )
+                assertEquals(
+                    FloorState.DEGRADED_ROOM,
+                    evidence.floorState,
+                )
+                assertFalse(
+                    evidence.responseBridgeOnly,
+                )
+                assertEquals(
+                    listOf(
+                        prior.requestEvent.eventRef,
+                    ),
+                    materialized.receipt.selectedConversationEventRefs,
+                )
+                assertEquals(
+                    listOf(
+                        "user",
+                        "user",
+                        "user",
+                    ),
+                    materialized.messages.map {
+                        it.role
+                    },
+                )
+                assertEquals(
+                    prior.requestEvent.content,
+                    materialized.messages.first().content,
+                )
+                assertFalse(
+                    materialized.messages.any {
+                        it.content.startsWith(
+                            "Here is a very large implementation draft.",
+                        )
+                    },
+                    "an oversized Vex reply must not displace an exact human goal that still fits",
+                )
+                assertEquals(
+                    current.content,
+                    materialized.messages.last().content,
+                )
+
+                DirectPromptContext.reverifyContinuity(
+                    materialization =
+                        materialized,
+                    conversationOwner =
+                        this,
+                    prior =
+                        prior,
+                    currentRequest =
+                        current,
+                    workingContinuityContext =
+                        successor,
+                )
+            }
+        }
+    }
+
+    @Test
     fun whenNotEvenTheNewestExchangeFitsOnlyVexsPriorReplyIsKeptAndThatIsSaid() {
         ContinuityTurnFixture().use { fixture ->
             fixture.commit(
