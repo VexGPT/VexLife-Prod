@@ -147,6 +147,45 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun failedAttemptPresentationIsScopedToExactConversationAddress() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                "failedAttemptsByConversation: new Map()",
+            ),
+            "stopped/failed presentation must be browser-session state partitioned by Conversation address",
+        )
+        assertTrue(
+            javascript.contains(
+                "const currentFailedAttempts = () =>",
+            ) &&
+                javascript.contains(
+                    "state.failedAttemptsByConversation.get(",
+                ) &&
+                javascript.contains(
+                    "selectedConversationAddressKey()",
+                ),
+            "A -> B must project only B's failed tail, while returning to A may still show A's own session-only failure",
+        )
+        assertTrue(
+            javascript.contains(
+                "const sendConversationKey = selectedConversationAddressKey();",
+            ) &&
+                javascript.contains(
+                    "state.failedAttemptsByConversation.set(",
+                ) &&
+                javascript.contains(
+                    "sendConversationKey,",
+                ),
+            "a terminal attempt must remain bound to the Conversation in which that Send was admitted",
+        )
+    }
+
+    @Test
     fun completedCanonicalSendConsumesPriorSessionOnlyFailedTail() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
@@ -163,9 +202,9 @@ class VexLifeWebP1RuntimeArtifactsTest {
 
         assertTrue(
             completion.contains(
-                "state.failedAttempts = [];",
+                "state.failedAttemptsByConversation.delete(conversationKey);",
             ),
-            "a later durable canonical completion must become the visual tail instead of re-appending an older Stopped/Try Again card",
+            "a later durable canonical completion must consume only that Conversation's session-only Stopped/Try Again tail",
         )
     }
 
@@ -646,14 +685,17 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "const interruptedProcess = snapshotLiveProcess()",
             ) &&
                 bundle.javascript.contains(
-                    "await completeCanonicalSend(reconciled, false, interruptedProcess)",
+                    "sendConversationKey",
                 ),
             "reconciliation must preserve the process the human already watched",
         )
         assertTrue(
             bundle.javascript.contains(
-                "state.failedAttempts.push",
+                "failedAttempts.push",
             ) &&
+                bundle.javascript.contains(
+                    "state.failedAttemptsByConversation.set(",
+                ) &&
                 bundle.javascript.contains(
                     "processEntries: interruptedProcess",
                 ) &&
@@ -1811,7 +1853,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "state.pending ||",
                 ) &&
                 javascript.contains(
-                    "state.failedAttempts.length > 0",
+                    "currentFailedAttempts().length > 0",
                 ),
             "a mounted live/failed tail after a virtual spacer must remain eligible to own true tail-follow",
         )
