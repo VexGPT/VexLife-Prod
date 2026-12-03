@@ -2038,9 +2038,12 @@ ${projectionConvergenceRuntime}
               const COMPANION_BREAK_REMINDER_SESSION_KEY =
                 'vexlife-prod.presentation.companion-break-reminder-started-at';
 
-              // The current California known-minor rule asks for an AI + take-a-break reminder at
-              // least every three hours of continuing interaction. VexLife applies this lightweight
-              // reminder to every person instead of creating an age-surveillance owner.
+              // California BPC §22602(c), as effective during 2026, asks for an AI + take-a-break
+              // reminder at least every three hours for a user the operator knows is a minor.
+              // VexLife applies this lightweight reminder to every person instead of creating an
+              // age-surveillance owner. SB 1119 (Ch. 190, Stats. 2026) deletes §22602(c) when its
+              // non-urgency amendment takes effect in 2027; keeping/removing this universal Product
+              // reminder after that is therefore a Product decision, not permanent statutory truth.
               const scheduleCompanionBreakAiReminder = () => {
                 let lastReminderAt = Date.now();
                 try {
