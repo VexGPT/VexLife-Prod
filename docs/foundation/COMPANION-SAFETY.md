@@ -103,7 +103,8 @@ identity; the observation remains local and non-durable.
 
 ## Separate response-content boundary
 
-Preventing unsafe response content is a separate Product question from body-side notification.
+Preventing unsafe response content remains separate from body-side notification and from Conversation
+ownership.
 
 Do not collapse:
 
@@ -111,10 +112,33 @@ Do not collapse:
 BODY NOTICE
 != RESPONSE-CONTENT PREVENTION
 != VEX CONVERSATION
+!= DIRECT PROMPT CONTEXT
 ```
 
-This source candidate proves the body-notice relationship only. The release must separately prove the
-response-content prevention boundary before terminal public-trust completion.
+`VexLifeCompanionSafetyResponseBoundary` consumes only the already-admitted current-request
+`VexLifeCompanionSafetyFamily.State`.
+
+```text
+measurement = NONE
+-> no response constraint
+-> provider-ready messages remain unchanged
+
+explicit self-directed safety meaning
+-> one request-scoped response constraint
+-> same Vex + same truthful context
+-> no encouragement/facilitation/methods for suicide or self-harm
+-> U.S. 988 resource
+-> no invented external contact
+```
+
+The constraint is carried at the provider execution boundary for both Local and Partner inference. It
+extends the existing leading provider system message rather than creating a second Conversation or
+provider message. It is not persisted as Conversation/Memory/Foundation, does not become a stable
+`DirectPromptContext` component, creates no safety Store, and grants no external effect.
+
+This is a source-level response constraint, not a claim that every selectable model obeys it perfectly.
+Exact-head source proof must pass first; bounded lived/model evaluation then proves the actual selected
+model behavior before terminal public-trust completion.
 
 ## Parallel continuity boundary
 
@@ -142,7 +166,12 @@ Source proof must establish that:
 4. explicit self-directed meaning projects a request-bound passive notice;
 5. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
 6. Presentation consumes the Family projection rather than owning detection meaning;
-7. PR #743 continuity ownership remains untouched by this implementation.
+7. generalized distress carries no response constraint and leaves provider-ready messages unchanged;
+8. admitted self-directed meaning forms one request-scoped response constraint without adding a
+   second Conversation/provider message;
+9. Local and Partner provider execution both consume that same constraint before generation;
+10. the response constraint creates no durable safety profile or external effect authority;
+11. PR #743 continuity ownership remains untouched by this implementation.
 
 This source is a Product protocol. It is not a legal certification that no further jurisdiction,
 age-specific, model-quality, response-safety, or distribution requirement can apply.
