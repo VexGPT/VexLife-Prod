@@ -23,8 +23,8 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "When a person expresses suicidal ideation, suicide, or self-harm")
         assertContains(legal, "<strong>988</strong>")
         assertContains(legal, "Companion chatbots may not be suitable for some minors.")
-        assertContains(legal, "VexLife keeps working without a support subscription.")
-        assertContains(legal, "Downstream fork")
+        assertContains(legal, "VexLife keeps working without a support subscription.")\n        assertContains(legal, "THIRD-PARTY-NOTICES.txt")
+        assertContains(legal, "downstream fork")
     }
 
     @Test
