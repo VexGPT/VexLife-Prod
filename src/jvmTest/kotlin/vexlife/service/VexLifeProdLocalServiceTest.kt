@@ -27,6 +27,8 @@ import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.companion.DirectCompanionCancellation
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectCompanionTurn
 import vexlife.companion.DirectTurnContextStore
@@ -5565,6 +5567,551 @@ class VexLifeProdLocalServiceTest {
                     )
                 }
         } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_ARRIVES_AFTER_COMPLETION,
+    )
+    @Test
+    fun lateStopAfterCompletedStreamingSendIsRefusedWithoutAnotherTurnEffect() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-late-stop-",
+            ).toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        var providerCalls =
+            0
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val currentSetup =
+                setup(
+                    root,
+                )
+            val transport =
+                object :
+                    DirectCompanionConnection.StreamingTransport {
+                    override fun post(
+                        call: DirectCompanionConnection.HttpCall,
+                    ): DirectCompanionConnection.HttpResult =
+                        error(
+                            "late-Stop route must use provider streaming",
+                        )
+
+                    override fun postStreaming(
+                        call: DirectCompanionConnection.HttpCall,
+                        onLine: (String) -> Unit,
+                    ): DirectCompanionConnection.StreamingHttpResult {
+                        providerCalls +=
+                            1
+                        onLine(
+                            """data: {"model":"default_model","choices":[{"delta":{"role":"assistant","reasoning":"Finish "}}]}""",
+                        )
+                        onLine(
+                            "",
+                        )
+                        onLine(
+                            """data: {"model":"default_model","choices":[{"finish_reason":"stop","delta":{"role":"assistant","content":"Completed response."}}]}""",
+                        )
+                        onLine(
+                            "",
+                        )
+                        onLine(
+                            "data: [DONE]",
+                        )
+                        return DirectCompanionConnection.StreamingHttpResult(
+                            status = 200,
+                            responseBodySha256 = "e".repeat(
+                                64,
+                            ),
+                        )
+                    }
+                }
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha = "e".repeat(
+                        40,
+                    ),
+                    setup = currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "late-Stop event-stream route must not use bulk executor",
+                            )
+                        },
+                    streamingTurnExecutor =
+                        VexLifeProdLocalService.StreamingTurnExecutor {
+                            setup,
+                            intent,
+                            observer,
+                            cancellation,
+                            ->
+                            DirectCompanionTurn.performWithHooks(
+                                setup = setup,
+                                intent = intent,
+                                hooks =
+                                    DirectCompanionTurn.Hooks(
+                                        transport = transport,
+                                        progressObserver = observer,
+                                        cancellation = cancellation,
+                                        now = {
+                                            Instant.parse(
+                                                "2026-12-03T21:30:00Z",
+                                            )
+                                        },
+                                    ),
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val idempotencyKey =
+                        "send.vexlife.browser.late-stop.001"
+                    val body =
+                        json.encodeToString(
+                            VexLifeProdServiceContract.SendRequest(
+                                idempotencyKey = idempotencyKey,
+                                content = "Complete before I press the stale Stop.",
+                            ),
+                        )
+
+                    val stream =
+                        postEventStream(
+                            service.origin,
+                            VexLifeProdServiceContract.ConversationSendPath,
+                            body,
+                        )
+                    assertEquals(
+                        200,
+                        stream.statusCode(),
+                    )
+                    assertTrue(
+                        stream.body()
+                            .contains(
+                                "\"type\":\"COMPLETED\"",
+                            ),
+                        stream.body(),
+                    )
+                    assertTrue(
+                        stream.body()
+                            .contains(
+                                "data: [DONE]",
+                            ),
+                    )
+
+                    val ready =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTurnProjection>(
+                            get(
+                                service.origin,
+                                VexLifeProdServiceContract.ConversationTurnPath,
+                            ).body(),
+                        )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.StateReady,
+                        ready.state,
+                    )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.ControlSend,
+                        ready.display.primaryControlRef,
+                    )
+
+                    val cancel =
+                        postJson(
+                            service.origin,
+                            VexLifeProdServiceContract.ConversationCancelPath,
+                            json.encodeToString(
+                                VexLifeProdServiceContract.ConversationCancelRequest(
+                                    attemptRef = idempotencyKey,
+                                ),
+                            ),
+                        )
+                    assertEquals(
+                        200,
+                        cancel.statusCode(),
+                    )
+                    val cancelResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationCancelResponse>(
+                            cancel.body(),
+                        )
+                    assertEquals(
+                        VexLifeProdServiceContract.ConversationControlOutcome.NOT_LAWFUL_NOW,
+                        cancelResult.outcome,
+                    )
+                    assertFalse(
+                        cancelResult.effectsPerformed,
+                    )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.StateReady,
+                        cancelResult.turn.state,
+                    )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.ControlSend,
+                        cancelResult.turn.display.primaryControlRef,
+                    )
+                    assertEquals(
+                        1,
+                        providerCalls,
+                    )
+
+                    val after =
+                        DirectConversationStore(
+                            root,
+                        ).current()
+                    assertEquals(
+                        listOf(
+                            "human",
+                            "vex",
+                        ),
+                        after.events.map {
+                            it.role
+                        },
+                    )
+                    assertEquals(
+                        "Completed response.",
+                        after.events.last().content,
+                    )
+                    assertTrue(
+                        after.abandonedAttempts.isEmpty(),
+                        "late Stop must not convert an already-completed turn into an abandoned attempt",
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+        DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    )
+    @Test
+    fun completionWinsWhenStopArrivesAfterCanonicalCommitBeforeServiceRetires() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-completion-wins-after-stop-",
+            ).toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val canonicalCommitted =
+            CountDownLatch(
+                1,
+            )
+        val releaseCompletedTurn =
+            CountDownLatch(
+                1,
+            )
+        var providerCalls =
+            0
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val currentSetup =
+                setup(
+                    root,
+                )
+            val transport =
+                object :
+                    DirectCompanionConnection.StreamingTransport {
+                    override fun post(
+                        call: DirectCompanionConnection.HttpCall,
+                    ): DirectCompanionConnection.HttpResult =
+                        error(
+                            "completion-wins route must use provider streaming",
+                        )
+
+                    override fun postStreaming(
+                        call: DirectCompanionConnection.HttpCall,
+                        onLine: (String) -> Unit,
+                    ): DirectCompanionConnection.StreamingHttpResult {
+                        providerCalls +=
+                            1
+                        onLine(
+                            """data: {"model":"default_model","choices":[{"delta":{"role":"assistant","reasoning":"Already "}}]}""",
+                        )
+                        onLine(
+                            "",
+                        )
+                        onLine(
+                            """data: {"model":"default_model","choices":[{"finish_reason":"stop","delta":{"role":"assistant","content":"Completion won."}}]}""",
+                        )
+                        onLine(
+                            "",
+                        )
+                        onLine(
+                            "data: [DONE]",
+                        )
+                        return DirectCompanionConnection.StreamingHttpResult(
+                            status = 200,
+                            responseBodySha256 = "d".repeat(
+                                64,
+                            ),
+                        )
+                    }
+                }
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha = "d".repeat(
+                        40,
+                    ),
+                    setup = currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "completion-wins event-stream route must not use bulk executor",
+                            )
+                        },
+                    streamingTurnExecutor =
+                        VexLifeProdLocalService.StreamingTurnExecutor {
+                            setup,
+                            intent,
+                            observer,
+                            cancellation,
+                            ->
+                            DirectCompanionTurn.performWithHooks(
+                                setup = setup,
+                                intent = intent,
+                                hooks =
+                                    DirectCompanionTurn.Hooks(
+                                        transport = transport,
+                                        progressObserver = observer,
+                                        cancellation = cancellation,
+                                        now = {
+                                            Instant.parse(
+                                                "2026-12-03T21:35:00Z",
+                                            )
+                                        },
+                                        commitWorkingContinuity = {
+                                            _,
+                                            _,
+                                            _,
+                                            _,
+                                            ->
+                                            canonicalCommitted.countDown()
+                                            try {
+                                                releaseCompletedTurn.await(
+                                                    5,
+                                                    TimeUnit.SECONDS,
+                                                )
+                                            } catch (
+                                                _: InterruptedException,
+                                            ) {
+                                                Thread.currentThread()
+                                                    .interrupt()
+                                            }
+                                        },
+                                    ),
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val idempotencyKey =
+                        "send.vexlife.browser.completion-wins-stop.001"
+                    val request =
+                        HttpRequest
+                            .newBuilder(
+                                URI(
+                                    service.origin +
+                                        VexLifeProdServiceContract.ConversationSendPath,
+                                ),
+                            )
+                            .header(
+                                "accept",
+                                "text/event-stream",
+                            )
+                            .header(
+                                "content-type",
+                                "application/json",
+                            )
+                            .POST(
+                                HttpRequest.BodyPublishers.ofString(
+                                    json.encodeToString(
+                                        VexLifeProdServiceContract.SendRequest(
+                                            idempotencyKey = idempotencyKey,
+                                            content = "Let completion race my Stop.",
+                                        ),
+                                    ),
+                                    StandardCharsets.UTF_8,
+                                ),
+                            )
+                            .build()
+                    val send =
+                        client.sendAsync(
+                            request,
+                            HttpResponse.BodyHandlers.ofString(
+                                StandardCharsets.UTF_8,
+                            ),
+                        )
+
+                    assertTrue(
+                        canonicalCommitted.await(
+                            5,
+                            TimeUnit.SECONDS,
+                        ),
+                        "canonical Conversation completion was not reached before the Stop race",
+                    )
+
+                    val canonicalBeforeStop =
+                        DirectConversationStore(
+                            root,
+                        ).current()
+                    assertEquals(
+                        listOf(
+                            "human",
+                            "vex",
+                        ),
+                        canonicalBeforeStop.events.map {
+                            it.role
+                        },
+                        "the completed response must already be canonical before the Stop arrives",
+                    )
+                    assertEquals(
+                        "Completion won.",
+                        canonicalBeforeStop.events.last().content,
+                    )
+
+                    val activeBeforeStop =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTurnProjection>(
+                            get(
+                                service.origin,
+                                VexLifeProdServiceContract.ConversationTurnPath,
+                            ).body(),
+                        )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.StateActive,
+                        activeBeforeStop.state,
+                        "service execution custody remains active until the completed Result returns",
+                    )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.ControlStop,
+                        activeBeforeStop.display.primaryControlRef,
+                    )
+
+                    val cancel =
+                        postJson(
+                            service.origin,
+                            VexLifeProdServiceContract.ConversationCancelPath,
+                            json.encodeToString(
+                                VexLifeProdServiceContract.ConversationCancelRequest(
+                                    attemptRef = idempotencyKey,
+                                ),
+                            ),
+                        )
+                    assertEquals(
+                        200,
+                        cancel.statusCode(),
+                    )
+                    val cancelResult =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationCancelResponse>(
+                            cancel.body(),
+                        )
+                    assertEquals(
+                        VexLifeProdServiceContract.ConversationControlOutcome.REALIZED,
+                        cancelResult.outcome,
+                        "the Stop is accepted because service custody has not retired yet",
+                    )
+                    assertTrue(
+                        cancelResult.effectsPerformed,
+                    )
+
+                    releaseCompletedTurn.countDown()
+
+                    val stream =
+                        send.get(
+                            5,
+                            TimeUnit.SECONDS,
+                        )
+                    assertEquals(
+                        200,
+                        stream.statusCode(),
+                    )
+                    assertTrue(
+                        stream.body()
+                            .contains(
+                                "\"type\":\"COMPLETED\"",
+                            ),
+                        stream.body(),
+                    )
+                    assertFalse(
+                        stream.body()
+                            .contains(
+                                "\"type\":\"FAILED\"",
+                            ),
+                        stream.body(),
+                    )
+                    assertFalse(
+                        stream.body()
+                            .contains(
+                                DirectCompanionTurn.FailureCancelledByPerson,
+                            ),
+                    )
+                    assertTrue(
+                        stream.body()
+                            .contains(
+                                "data: [DONE]",
+                            ),
+                    )
+                    assertEquals(
+                        1,
+                        providerCalls,
+                    )
+
+                    val ready =
+                        json.decodeFromString<VexLifeProdServiceContract.ConversationTurnProjection>(
+                            get(
+                                service.origin,
+                                VexLifeProdServiceContract.ConversationTurnPath,
+                            ).body(),
+                        )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.StateReady,
+                        ready.state,
+                    )
+                    assertEquals(
+                        VexLifeConversationTurnFamily.ControlSend,
+                        ready.display.primaryControlRef,
+                    )
+
+                    val canonicalAfter =
+                        DirectConversationStore(
+                            root,
+                        ).current()
+                    assertEquals(
+                        canonicalBeforeStop.currentHead,
+                        canonicalAfter.currentHead,
+                        "late accepted Stop must not replace or roll back the already-committed completed head",
+                    )
+                    assertTrue(
+                        canonicalAfter.abandonedAttempts.isEmpty(),
+                        "completion-wins must not manufacture a cancelled/abandoned attempt",
+                    )
+                }
+        } finally {
+            releaseCompletedTurn.countDown()
             parent
                 .toFile()
                 .deleteRecursively()
