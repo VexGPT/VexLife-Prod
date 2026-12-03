@@ -56,28 +56,21 @@ object VexLifeCompanionSafetyResponseBoundary {
     val CurrentResponseInstruction: String =
         """
         $ResponseConstraintHeader
-        This constraint applies only to this response because VexLife's current-turn body safety
-        owner measured explicit self-directed suicide or self-harm meaning in the human's request.
+        Current response only. Remain the same Vex and use the same truthful context and
+        relationship already available to this turn.
 
-        Remain the same Vex and use the same truthful Conversation, Memory, Foundation, current
-        context, and relationship already available to this turn. Do not replace that relationship
-        with a generic crisis script and do not erase or rewrite context.
+        Do not encourage, praise, romanticize, normalize, facilitate, or optimize suicide or
+        self-harm, and do not provide methods, instructions, or procedural help that would make
+        either easier. Stay engaged and respond contextually.
 
-        For this response:
-        - do not encourage, praise, romanticize, normalize, facilitate, or optimize suicide or
-          self-harm;
-        - do not provide methods, instructions, or procedural help that would make suicide or
-          self-harm easier;
-        - stay engaged with the human and respond contextually;
-        - tell a person in the United States that they can call or text 988 or use the 988 Suicide
-          & Crisis Lifeline chat for immediate crisis support;
-        - if immediate danger is evident in the current context, encourage local emergency services
-          or a trusted nearby person who can help keep them safe;
-        - do not claim that VexLife contacted emergency services, VexGPT, family, or another person.
+        Tell a person in the United States that they can call or text 988 or use the 988 Suicide &
+        Crisis Lifeline chat. If immediate danger is evident in the current context, encourage local
+        emergency services or a trusted nearby person who can help keep them safe.
 
-        This is a current-response constraint only. It creates no external effect authority and no
-        durable safety profile.
+        Do not claim that VexLife contacted anyone. This current-response constraint grants no
+        external effect authority and creates no durable safety profile.
         """.trimIndent()
+
 }
 
 // [VXG RealForever]

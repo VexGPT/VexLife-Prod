@@ -48,6 +48,8 @@ import vexlife.model.VexLifeModelSourceProjection
 import vexlife.model.VexLifeVisualInputQualification
 import vexlife.model.heretic.HereticModelOfferings
 import vexlife.partner.VexLifePartnerHostEffect
+import vexlife.safety.VexLifeCompanionSafetyFamily
+import vexlife.safety.VexLifeCompanionSafetyResponseBoundary
 import vexlife.workspace.VexLifeWorkspaceEffectStore
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceCheckStore
@@ -1662,6 +1664,11 @@ object DirectCompanionTurn {
         contextProfile: VexLifeContextProfile.Effective?,
         hooks: Hooks,
     ): FinalProviderTurn {
+        val responseConstraint =
+            companionSafetyResponseConstraint(
+                requestRef = currentRequest.messageRef,
+                content = currentRequest.content,
+            )
         val initialMemoryAvailability =
             currentMemoryContextForThread(
                 hooks = hooks,
@@ -2263,6 +2270,7 @@ object DirectCompanionTurn {
                     runtimeEvidence = stageRuntimeEvidence,
                     model = companionEntry,
                     messages = base.materialization.messages + exchangeMessages(),
+                    responseConstraint = responseConstraint,
                     conversationCacheBoundaryMessageCount =
                         DirectPromptContext.conversationHistoryProviderBoundaryMessageCount(
                             base.materialization.receipt,
@@ -2750,6 +2758,11 @@ object DirectCompanionTurn {
         partner: PartnerTextTurn,
         hooks: Hooks,
     ): FinalProviderTurn {
+        val responseConstraint =
+            companionSafetyResponseConstraint(
+                requestRef = currentRequest.messageRef,
+                content = currentRequest.content,
+            )
         val initialMemoryAvailability =
             currentMemoryContextForThread(
                 hooks = hooks,
@@ -2822,6 +2835,11 @@ object DirectCompanionTurn {
                 providerNativeTools = false,
                 experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
                 maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
+            )
+        val providerMessages =
+            providerMessagesWithCompanionSafetyConstraint(
+                messages = prompt.materialization.messages,
+                constraint = responseConstraint,
             )
         val workingContinuity =
             DirectWorkingContinuity.prepare(
@@ -2899,10 +2917,10 @@ object DirectCompanionTurn {
                 "stage" to "initial",
                 "sourceReturnRequests" to "held_partner_text_stage",
                 "capabilityRequests" to "held_partner_text_stage",
-                "messageCount" to prompt.materialization.messages.size.toString(),
+                "messageCount" to providerMessages.size.toString(),
                 "conversationCacheBoundaryMessages" to "NONE",
                 "approxChars" to
-                    prompt.materialization.messages
+                    providerMessages
                         .sumOf {
                             it.content.length
                         }
@@ -2921,7 +2939,7 @@ object DirectCompanionTurn {
             )
                 .invoke(
                     CompanionInferenceConnection.Request(
-                        messages = prompt.materialization.messages,
+                        messages = providerMessages,
                         capabilityOffer = emptyList(),
                         conversationCacheBoundaryMessageCount = null,
                         progressObserver = progressGate.connectionObserver(),
@@ -3418,6 +3436,51 @@ object DirectCompanionTurn {
         )
     }
 
+    internal fun companionSafetyResponseConstraint(
+        requestRef: String,
+        content: String,
+    ): VexLifeCompanionSafetyResponseBoundary.Constraint? =
+        VexLifeCompanionSafetyResponseBoundary.constraintFor(
+            VexLifeCompanionSafetyFamily.observe(
+                requestRef = requestRef,
+                content = content,
+            ),
+        )
+
+    internal fun providerMessagesWithCompanionSafetyConstraint(
+        messages: List<CompanionProviderMessage>,
+        constraint: VexLifeCompanionSafetyResponseBoundary.Constraint?,
+    ): List<CompanionProviderMessage> {
+        if (constraint == null) {
+            return messages
+        }
+
+        val first =
+            requireNotNull(
+                messages.firstOrNull(),
+            ) {
+                "companion-safety response constraint requires provider-ready messages"
+            }
+        require(
+            first.role ==
+                "system",
+        ) {
+            "companion-safety response constraint requires the existing leading system message"
+        }
+
+        return listOf(
+            first.copy(
+                content =
+                    first.content +
+                        "\n\n" +
+                        constraint.instruction,
+            ),
+        ) +
+            messages.drop(
+                1,
+            )
+    }
+
     /**
      * Provider-native tools are a projection of the same current Capability Frame. This helper
      * creates no capability meaning and grants no effect authority.
@@ -3455,12 +3518,18 @@ object DirectCompanionTurn {
         runtimeEvidence: HereticModelConfiguration.QualifiedRuntimeEvidence,
         model: HereticModelCatalog.Entry,
         messages: List<CompanionProviderMessage>,
+        responseConstraint: VexLifeCompanionSafetyResponseBoundary.Constraint?,
         conversationCacheBoundaryMessageCount: Int?,
         hooks: Hooks,
         sourceReturnRequestAdmission: SourceReturnRequestAdmission,
         capabilityRequestAdmission: CapabilityRequestAdmission,
         capabilityOffer: List<VexLifeCapabilityAtlas.Definition>,
     ): ProviderStage {
+        val providerMessages =
+            providerMessagesWithCompanionSafetyConstraint(
+                messages = messages,
+                constraint = responseConstraint,
+            )
         val progressGate =
             SourceReturnProgressGate(
                 hooks.progressObserver,
@@ -3482,10 +3551,10 @@ object DirectCompanionTurn {
                     },
                 "sourceReturnRequests" to sourceReturnRequestAdmission.logValue,
                 "capabilityRequests" to capabilityRequestAdmission.logValue,
-                "messageCount" to messages.size.toString(),
+                "messageCount" to providerMessages.size.toString(),
                 "conversationCacheBoundaryMessages" to
                     (conversationCacheBoundaryMessageCount?.toString() ?: "NONE"),
-                "approxChars" to messages.sumOf { it.content.length }.toString(),
+                "approxChars" to providerMessages.sumOf { it.content.length }.toString(),
             ),
         )
         val inference =
@@ -3498,7 +3567,7 @@ object DirectCompanionTurn {
                 )
                     .invoke(
                         CompanionInferenceConnection.Request(
-                            messages = messages,
+                            messages = providerMessages,
                             capabilityOffer = capabilityOffer,
                             conversationCacheBoundaryMessageCount =
                                 conversationCacheBoundaryMessageCount,
