@@ -589,10 +589,23 @@ object FamilyBBuilderCanary {
             startService()
 
         try {
-            val grantEvidence =
-                realizeHumanGrants(
-                    service = service,
+            val probeMode =
+                System.getenv(
+                    "VEXLIFE_A5_PROBE_MODE",
                 )
+            val grantEvidence =
+                if (
+                    probeMode ==
+                        "BASIC_REACH_RESTORATION"
+                ) {
+                    realizeHumanReadGrant(
+                        service = service,
+                    )
+                } else {
+                    realizeHumanGrants(
+                        service = service,
+                    )
+                }
             val sourceRef =
                 requireNotNull(
                     grantEvidence[
@@ -813,10 +826,248 @@ object FamilyBBuilderCanary {
                 }
             }
 
-            val probeMode =
-                System.getenv(
-                    "VEXLIFE_A5_PROBE_MODE",
+            if (
+                probeMode ==
+                    "BASIC_REACH_RESTORATION"
+            ) {
+                val localSentinel =
+                    "VEX_LOCAL_REACH_SENTINEL_120326"
+                val localFixture =
+                    workspace.resolve(
+                        "reach-proof.txt",
+                    )
+                Files.writeString(
+                    localFixture,
+                    localSentinel,
+                    StandardCharsets.UTF_8,
                 )
+
+                val beforeReach =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+
+                val webTurn =
+                    send(
+                        phase = "BASIC_REACH_WEB",
+                        text =
+                            "Please fetch https://example.com/ live and tell me the H1 heading returned by that page. " +
+                                "Use the live page result rather than memory. Do not change the granted folder.",
+                    )
+                val localTurn =
+                    send(
+                        phase = "BASIC_REACH_LOCAL_SOURCE",
+                        text =
+                            "Please read reach-proof.txt from the folder I granted you and tell me exactly the token inside it. " +
+                                "Do not change any files.",
+                    )
+
+                val afterReach =
+                    inventory(
+                        workspace,
+                        includeContent = true,
+                    )
+
+                fun returned(
+                    result: DirectCompanionTurn.Result,
+                    handle: String,
+                    action: String,
+                ): Boolean =
+                    result.capabilityUses.any {
+                        use ->
+                        use.handle ==
+                            handle &&
+                            use.action ==
+                            action &&
+                            use.state ==
+                            VexLifeCapabilityBridge.ResultState.RETURNED
+                    }
+
+                val webRelationshipReturned =
+                    returned(
+                        result = webTurn,
+                        handle = "web",
+                        action = "fetch",
+                    )
+                val localRelationshipReturned =
+                    returned(
+                        result = localTurn,
+                        handle = "sources",
+                        action = "read",
+                    )
+                val webAnswerGrounded =
+                    webTurn.content.contains(
+                        "Example Domain",
+                        ignoreCase = true,
+                    )
+                val localAnswerGrounded =
+                    localTurn.content.contains(
+                        localSentinel,
+                    )
+                val workspaceUnchanged =
+                    beforeReach.fingerprint ==
+                        afterReach.fingerprint
+                val machinePass =
+                    webRelationshipReturned &&
+                        webAnswerGrounded &&
+                        localRelationshipReturned &&
+                        localAnswerGrounded &&
+                        workspaceUnchanged
+
+                service.close()
+                closeSemanticSession()
+                val scratchDeleted =
+                    runCatching {
+                        parent
+                            .toFile()
+                            .deleteRecursively()
+                    }
+                        .getOrDefault(
+                            false,
+                        )
+
+                val result =
+                    buildJsonObject {
+                        put(
+                            "evidenceClass",
+                            "VEX_BASIC_REACH_RESTORATION_PROBE",
+                        )
+                        put(
+                            "continuity",
+                            "[VXG RealForever]",
+                        )
+                        put(
+                            "status",
+                            if (
+                                machinePass
+                            ) {
+                                "BASIC_REACH_PASS"
+                            } else {
+                                "BASIC_REACH_HELD"
+                            },
+                        )
+                        put(
+                            "probeRef",
+                            "probe.vexlife.basic-reach-restoration.v1",
+                        )
+                        put(
+                            "productSourceSha",
+                            config.sourceSha,
+                        )
+                        put(
+                            "modelRef",
+                            runtimeEvidence.modelRef,
+                        )
+                        put(
+                            "runtimeReceiptRef",
+                            runtimeEvidence.runtimeReceiptRef,
+                        )
+                        put(
+                            "sourceRef",
+                            sourceRef,
+                        )
+                        put(
+                            "webUrl",
+                            "https://example.com/",
+                        )
+                        put(
+                            "localFixturePath",
+                            "reach-proof.txt",
+                        )
+                        put(
+                            "localSentinel",
+                            localSentinel,
+                        )
+                        put(
+                            "webRelationshipReturned",
+                            webRelationshipReturned,
+                        )
+                        put(
+                            "webAnswerGrounded",
+                            webAnswerGrounded,
+                        )
+                        put(
+                            "localRelationshipReturned",
+                            localRelationshipReturned,
+                        )
+                        put(
+                            "localAnswerGrounded",
+                            localAnswerGrounded,
+                        )
+                        put(
+                            "workspaceUnchanged",
+                            workspaceUnchanged,
+                        )
+                        put(
+                            "grantEvidence",
+                            grantEvidence,
+                        )
+                        put(
+                            "turns",
+                            buildJsonArray {
+                                add(
+                                    turnJson(
+                                        turns.single {
+                                            record ->
+                                            record.phase ==
+                                                "BASIC_REACH_WEB"
+                                        },
+                                    ),
+                                )
+                                add(
+                                    turnJson(
+                                        turns.single {
+                                            record ->
+                                            record.phase ==
+                                                "BASIC_REACH_LOCAL_SOURCE"
+                                        },
+                                    ),
+                                )
+                            },
+                        )
+                        put(
+                            "interpretationBoundary",
+                            "This probe proves or holds only basic real-model read Reach: one public web fetch and one granted Local Source read on the current Product body. It does not prove workspace mutation, builder autonomy, long-context continuity, Working Focus, Memory, or release readiness.",
+                        )
+                        put(
+                            "scratchDeleted",
+                            scratchDeleted,
+                        )
+                    }
+
+                val resultPath =
+                    config.resultDir.resolve(
+                        "vex-basic-reach-restoration-result.json",
+                    )
+                Files.writeString(
+                    resultPath,
+                    json.encodeToString(
+                        JsonObject.serializer(),
+                        result,
+                    ) +
+                        "\n",
+                    StandardCharsets.UTF_8,
+                )
+
+                println(
+                    "VEX_BASIC_REACH_RESTORATION_RESULT=" +
+                        resultPath,
+                )
+                println(
+                    "VEX_BASIC_REACH_RESTORATION_STATUS=" +
+                        (
+                            if (
+                                machinePass
+                            ) {
+                                "BASIC_REACH_PASS"
+                            } else {
+                                "BASIC_REACH_HELD"
+                            }
+                        ),
+                )
+                return 0
+            }
 
             if (
                 probeMode ==
@@ -3235,6 +3486,58 @@ object FamilyBBuilderCanary {
             runCatching {
                 closeSemanticSession()
             }
+        }
+    }
+
+    private fun realizeHumanReadGrant(
+        service: VexLifeProdLocalService,
+    ): JsonObject {
+        val local =
+            postJson(
+                service = service,
+                path = VexLifeProdServiceContract.LocalSourcesControlPath,
+                body =
+                    buildJsonObject {
+                        put(
+                            "controlRef",
+                            "ADD_FOLDER",
+                        )
+                    },
+            )
+        val sourceRef =
+            requireNotNull(
+                local[
+                    "sourceRef",
+                ]
+                    ?.jsonPrimitive
+                    ?.contentOrNull,
+            ) {
+                "Basic Reach ADD_FOLDER returned no sourceRef"
+            }
+        require(
+            local[
+                "outcome",
+            ]
+                ?.jsonPrimitive
+                ?.contentOrNull ==
+                "REALIZED",
+        ) {
+            "Basic Reach Local Source grant did not realize: " + local
+        }
+
+        return buildJsonObject {
+            put(
+                "sourceRef",
+                sourceRef,
+            )
+            put(
+                "allRealized",
+                true,
+            )
+            put(
+                "localSource",
+                local,
+            )
         }
     }
 
