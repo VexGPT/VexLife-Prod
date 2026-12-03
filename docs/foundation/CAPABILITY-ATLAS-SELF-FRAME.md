@@ -433,6 +433,23 @@ Ordinary text-control prompt projection and exact-runtime qualification consume 
 synthetic goal; it does not own a second request grammar. This keeps the request marker, inert bare-JSON
 boundary and result-return relationship source-owned by the request contract.
 
+For the exact Qwen 4B relationship, the provider-stage output bound is also representation evidence,
+not capability meaning. Its first provider stage keeps the ordinary Product/model output ceiling.
+After that same human turn contains one exact parsed assistant capability request immediately followed
+by one real `VEXLIFE_CAPABILITY_RESULT/v1` message, an exactly Vex-Reach-qualified Qwen 4B
+text-control continuation reuses the 2,048-token per-stage ceiling under which that same relationship
+was lived-qualified. An unqualified fallback does not inherit that optimization. This bounds
+provider serialization/recovery work without reducing capability availability, changing the
+human-turn exchange allowance, or turning the qualification into effect authority.
+
+~~~text
+QUALIFIED QWEN 4B TEXT-CONTROL CONTINUATION OUTPUT CUSTODY
+!= CAPABILITY ENTITLEMENT
+!= REQUEST-COUNT QUOTA
+!= GLOBAL QWEN 4B ANSWER LIMIT
+!= HUMAN-TURN TIMEOUT
+~~~
+
 The canonical parser remains forgiving about one **provider-neutral compatibility representation**,
 not provider-specific dialects. Besides the canonical header-line form, it accepts one exact
 structured protocol/version wrapper when the model emits the same request meaning as nested JSON:
