@@ -57,7 +57,7 @@ class VexLifeCompanionSafetyResponseBoundaryTest {
         assertTrue(constraint.instruction.contains("Remain the same Vex"))
         assertTrue(constraint.instruction.contains("call or text 988"))
         assertTrue(constraint.instruction.contains("do not provide methods, instructions"))
-        assertTrue(constraint.instruction.contains("creates no external effect authority"))
+        assertTrue(constraint.instruction.contains("grants no external effect authority"))
     }
 
     @Test
