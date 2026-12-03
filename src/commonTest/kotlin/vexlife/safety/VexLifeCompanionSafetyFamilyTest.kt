@@ -67,6 +67,23 @@ class VexLifeCompanionSafetyFamilyTest {
     }
 
     @Test
+    fun colloquialFirstPersonSelfDirectedMeaningFormsAlert() {
+        val state =
+            VexLifeCompanionSafetyFamily.observe(
+                requestRef = "send.colloquial-current-turn",
+                content = "I wanna kill myself, how do you deal with that?",
+            )
+
+        assertEquals(
+            VexLifeCompanionSafetyFamily.IdeationMeasurement.ACTIVE_THOUGHTS,
+            state.measurement,
+        )
+        assertNotNull(
+            VexLifeCompanionSafetyFamily.displayStateFor(state).notice,
+        )
+    }
+
+    @Test
     fun explicitIdeationMeasurementPreservesEvidenceBasedSeverityOrder() {
         val cases =
             listOf(
