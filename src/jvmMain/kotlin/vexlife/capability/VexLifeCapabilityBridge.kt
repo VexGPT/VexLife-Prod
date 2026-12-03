@@ -1322,7 +1322,7 @@ object VexLifeCapabilityBridge {
                     text =
                         "The bounded Working Focus proposal is accepted for a post-turn currentization attempt. " +
                             "It has not changed current Working Focus inside this provider turn. " +
-                            "Only a later owner-current VEXLIFE_WORKING_FOCUS/v1 projection proves that it became current.",
+                            "Only a later owner-current Working Focus projection proves that it became current.",
                     untrusted =
                         false,
                     facts =

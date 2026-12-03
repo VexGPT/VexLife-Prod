@@ -3786,10 +3786,25 @@ class DirectPromptContextTest {
                                 2
                         ]
                             .content
-                    assertFalse(
-                        heldCurrent.contains(
-                            "Available bounded effect requests this turn",
-                        ),
+                    assertContains(
+                        heldCurrent,
+                        "Available bounded effect requests this turn",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "Working Focus is the non-semantic current-work whiteboard",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "focus.hold",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "focus.clear",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "Text-control action boundary:",
                     )
                     assertFalse(
                         heldCurrent.contains(
@@ -3799,11 +3814,6 @@ class DirectPromptContextTest {
                                 .actions
                                 .single()
                                 .exampleArguments,
-                        ),
-                    )
-                    assertFalse(
-                        heldCurrent.contains(
-                            "Text-control action boundary:",
                         ),
                     )
                     assertFalse(
