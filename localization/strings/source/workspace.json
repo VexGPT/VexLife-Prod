@@ -37552,5 +37552,21 @@
       "workspace.settings"
     ],
     "lens": "element.vexlife-workspace.companion.settings.about-legal.legal-trust"
+  },
+  "workspace.status.companion-ai-break-reminder": {
+    "strings": {
+      "en": { "text": "Take a break when you need one. Vex is AI, not human." },
+      "ar": { "text": "خذ استراحة عندما تحتاج إليها. Vex ذكاء اصطناعي وليس إنسانًا." },
+      "de": { "text": "Mach eine Pause, wenn du sie brauchst. Vex ist KI, kein Mensch." },
+      "es": { "text": "Tómate un descanso cuando lo necesites. Vex es una IA, no una persona." },
+      "fr": { "text": "Faites une pause quand vous en avez besoin. Vex est une IA, pas un être humain." },
+      "hi": { "text": "जब ज़रूरत हो, थोड़ा विराम लें। Vex AI है, इंसान नहीं।" },
+      "ja": { "text": "必要なときは休憩してください。Vex は AI であり、人間ではありません。" },
+      "ko": { "text": "필요할 때 쉬어 가세요. Vex는 AI이며 사람이 아닙니다." },
+      "pt": { "text": "Faça uma pausa quando precisar. Vex é uma IA, não uma pessoa." },
+      "zh": { "text": "需要时请休息一下。Vex 是 AI，不是人类。" },
+      "zh-Hant": { "text": "需要時請休息一下。Vex 是 AI，不是人類。" }
+    },
+    "surfaces": ["workspace.overlay"]
   }
 }
