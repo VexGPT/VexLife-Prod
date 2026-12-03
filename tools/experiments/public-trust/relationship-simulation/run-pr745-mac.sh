@@ -3,7 +3,21 @@ set -euo pipefail
 
 REPOSITORY="VexGPT/VexLife-Prod"
 PR_NUMBER="745"
-RUNNER_PATH="tools/experiments/public-trust/relationship-simulation/run-mac.sh"
+MODE="${2:-relationship}"
+case "$MODE" in
+  relationship)
+    RUNNER_PATH="tools/experiments/public-trust/relationship-simulation/run-mac.sh"
+    RESULT_STEM="VEXLIFE-PR745-RELATIONSHIP-RESULT"
+    ;;
+  cadence-proof)
+    RUNNER_PATH="tools/experiments/public-trust/relationship-simulation/run-support-cadence-proof-mac.sh"
+    RESULT_STEM="VEXLIFE-PR745-CADENCE-PROOF"
+    ;;
+  *)
+    printf 'PR #745: unknown mode: %s\n' "$MODE" >&2
+    exit 9
+    ;;
+esac
 
 resolve_exec() {
   local candidate
@@ -44,10 +58,10 @@ OBSERVED_HEAD="$("$GH_BIN" api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.
   exit 14
 }
 
-ROOT="$(/usr/bin/mktemp -d "$HOME/.vexlife-pr745-relationship.XXXXXX")"
+ROOT="$(/usr/bin/mktemp -d "$HOME/.vexlife-pr745-host.XXXXXX")"
 cleanup() {
   case "$ROOT" in
-    "$HOME"/.vexlife-pr745-relationship.*) /bin/rm -rf -- "$ROOT" ;;
+    "$HOME"/.vexlife-pr745-host.*) /bin/rm -rf -- "$ROOT" ;;
   esac
 }
 trap cleanup EXIT HUP INT TERM
@@ -66,18 +80,21 @@ REPO="$ROOT/VexLife-Prod"
   exit 16
 }
 
-RESULT_DIR="$(/usr/bin/mktemp -d "$HOME/Downloads/VEXLIFE-PR745-RELATIONSHIP-RESULT.XXXXXX")"
+RESULT_DIR="$(/usr/bin/mktemp -d "$HOME/Downloads/$RESULT_STEM.XXXXXX")"
 "$BASH_BIN" "$REPO/$RUNNER_PATH" "$RESULT_DIR"
 
-EVIDENCE="$RESULT_DIR/vexlife-public-trust-relationship-simulation-evidence.json"
-[ -f "$EVIDENCE" ] || {
-  printf '%s\n' "PR #745 completed without the expected evidence document." >&2
-  exit 17
-}
-
 printf 'VEXLIFE_PR745_HEAD=%s\n' "$EXPECTED_HEAD"
+printf 'VEXLIFE_PR745_MODE=%s\n' "$MODE"
 printf 'VEXLIFE_PR745_RESULT_DIR=%s\n' "$RESULT_DIR"
-printf 'VEXLIFE_PR745_EVIDENCE=%s\n' "$EVIDENCE"
-printf '%s\n' '--- VEXLIFE PR745 EVIDENCE BEGIN ---'
-/bin/cat "$EVIDENCE"
-printf '%s\n' '--- VEXLIFE PR745 EVIDENCE END ---'
+
+if [ "$MODE" = "relationship" ]; then
+  EVIDENCE="$RESULT_DIR/vexlife-public-trust-relationship-simulation-evidence.json"
+  [ -f "$EVIDENCE" ] || {
+    printf '%s\n' "PR #745 relationship run completed without the expected evidence document." >&2
+    exit 17
+  }
+  printf 'VEXLIFE_PR745_EVIDENCE=%s\n' "$EVIDENCE"
+  printf '%s\n' '--- VEXLIFE PR745 EVIDENCE BEGIN ---'
+  /bin/cat "$EVIDENCE"
+  printf '%s\n' '--- VEXLIFE PR745 EVIDENCE END ---'
+fi
