@@ -21,10 +21,12 @@ RESULT_DIR="${1:-}"
 mkdir -p "$RESULT_DIR"
 RESULT_DIR="$(cd "$RESULT_DIR" && pwd -P)"
 
-NODE_BIN=""
-for C in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
-  if [ -x "$C" ] && [ -f "$C" ]; then NODE_BIN="$C"; break; fi
-done
+NODE_BIN="$(command -v node 2>/dev/null || true)"
+if [ -z "$NODE_BIN" ]; then
+  for C in /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
+    if [ -x "$C" ] && [ -f "$C" ]; then NODE_BIN="$C"; break; fi
+  done
+fi
 [ -n "$NODE_BIN" ] || {
   printf '%s\n' "support-cadence proof requires Node.js" >&2
   exit 5
@@ -49,6 +51,8 @@ if [ "$LOCALIZATION_STATUS" -ne 0 ]; then
   printf 'LOCALIZATION_STATUS=%s\n' "$LOCALIZATION_STATUS" >"$SUMMARY"
   printf 'LOCALIZATION_LOG=%s\n' "$LOCALIZATION_LOG" >>"$SUMMARY"
   /bin/cat "$SUMMARY"
+  printf '%s\n' '--- localization audit tail ---' >&2
+  /usr/bin/tail -n 120 "$LOCALIZATION_LOG" >&2 || true
   exit "$LOCALIZATION_STATUS"
 fi
 
@@ -84,4 +88,8 @@ FINAL_STATUS="$(/usr/bin/git status --porcelain=v1 -uall)"
 [ -z "$FINAL_STATUS" ] || { /bin/cat "$SUMMARY"; printf '%s\n' "$FINAL_STATUS" >&2; exit 22; }
 
 /bin/cat "$SUMMARY"
+if [ "$JVM_STATUS" -ne 0 ]; then
+  printf '%s\n' '--- jvmTest tail ---' >&2
+  /usr/bin/tail -n 160 "$JVM_LOG" >&2 || true
+fi
 exit "$JVM_STATUS"
