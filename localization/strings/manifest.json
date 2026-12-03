@@ -16800,6 +16800,21 @@
         "zh",
         "zh-Hant"
       ]
+    },
+    "workspace.status.companion-safety-support-notice": {
+      "enHash": "6b2d55841d63",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
     }
   }
 }
