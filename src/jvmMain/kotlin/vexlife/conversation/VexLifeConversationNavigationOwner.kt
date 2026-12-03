@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Instant
+import vexlife.companion.DirectPersonalCompanionTraversal
+import vexlife.companion.DirectPersonalCompanionTraversalRef
 import vexlife.home.VexLifeProdHomeFiles
 
 /**
@@ -16,6 +18,13 @@ import vexlife.home.VexLifeProdHomeFiles
  * It does not append Conversation messages, move Memory/Score/Daily state, transfer Working
  * Continuity, enable historical reach, form titles/projects/topics, or touch presentation.
  */
+@DirectPersonalCompanionTraversalRef(
+    DirectPersonalCompanionTraversal.CPC_T01,
+    DirectPersonalCompanionTraversal.CPC_T02,
+    DirectPersonalCompanionTraversal.CPC_T10,
+    DirectPersonalCompanionTraversal.CPC_T11,
+    DirectPersonalCompanionTraversal.CPC_T13,
+)
 internal object VexLifeConversationNavigationOwner {
     const val HeldSourceAbsent =
         "SELECTED_CONVERSATION_SOURCE_ABSENT"

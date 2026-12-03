@@ -67,6 +67,15 @@ import vexlife.capability.VexLifeWorkingFocusDefinitions
  * This owner composes existing owners; it does not re-own Home, runtime, prompt selection,
  * Conversation persistence, provider invocation or presentation.
  */
+@DirectPersonalCompanionTraversalRef(
+    DirectPersonalCompanionTraversal.CPC_T03,
+    DirectPersonalCompanionTraversal.CPC_T04,
+    DirectPersonalCompanionTraversal.CPC_T05,
+    DirectPersonalCompanionTraversal.CPC_T06,
+    DirectPersonalCompanionTraversal.CPC_T07,
+    DirectPersonalCompanionTraversal.CPC_T09,
+    DirectPersonalCompanionTraversal.CPC_T12,
+)
 object DirectCompanionTurn {
     const val FailureCancelledByPerson =
         "TURN_CANCELLED_BY_PERSON"

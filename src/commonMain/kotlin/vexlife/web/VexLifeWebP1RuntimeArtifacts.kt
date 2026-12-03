@@ -3,6 +3,8 @@ package vexlife.web
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.browser.VexLifeProdBrowserContract
+import vexlife.companion.DirectPersonalCompanionTraversal
+import vexlife.companion.DirectPersonalCompanionTraversalRef
 import vexlife.context.VexLifeContextProfile
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.diagnostics.VexLifeDiagnosticsFamily
@@ -36,6 +38,18 @@ import vexlife.workspace.VexLifeWorkspaceApp
  * - browser Context inclusion is explicit;
  * - current Send idempotency / Memory / working-continuity / runtime owners remain untouched.
  */
+@DirectPersonalCompanionTraversalRef(
+    DirectPersonalCompanionTraversal.CPC_T04,
+    DirectPersonalCompanionTraversal.CPC_T05,
+    DirectPersonalCompanionTraversal.CPC_T06,
+    DirectPersonalCompanionTraversal.CPC_T07,
+    DirectPersonalCompanionTraversal.CPC_T08,
+    DirectPersonalCompanionTraversal.CPC_T09,
+    DirectPersonalCompanionTraversal.CPC_T10,
+    DirectPersonalCompanionTraversal.CPC_T11,
+    DirectPersonalCompanionTraversal.CPC_T12,
+    DirectPersonalCompanionTraversal.CPC_T13,
+)
 object VexLifeWebP1RuntimeArtifacts {
     fun generate(
         presentationSourceSha: String? = null,
