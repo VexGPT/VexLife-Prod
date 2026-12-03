@@ -388,6 +388,7 @@ ${projectionConvergenceRuntime}
                 memoryPath: ${jsString(VexLifeProdServiceContract.MemoryPath)},
                 releaseAlertsPath: ${jsString(VexLifeProdServiceContract.ReleaseAlertsPath)},
                 releaseAlertsControlPath: ${jsString(VexLifeProdServiceContract.ReleaseAlertsControlPath)},
+                companionSafetyNoticePath: ${jsString(VexLifeProdServiceContract.CompanionSafetyNoticePath)},
                 releaseAlertsStringsPath: ${jsString(VexLifeProdServiceContract.ReleaseAlertsStringsPath)},
                 settingsPath: ${jsString(VexLifeProdServiceContract.SettingsPath)},
                 localAsrPath: ${jsString(VexLifeProdServiceContract.LocalAsrPath)},
@@ -2023,14 +2024,35 @@ ${projectionConvergenceRuntime}
                 if (buffer.trim()) consume(buffer);
               };
 
-              const notify = (message, durationMillis = 4800) => {
+              const notify = (message, durationMillis = 4800, categoryRef = '') => {
                 if (!ui.snackbar) return;
                 ui.snackbar.textContent = message;
+                if (categoryRef) ui.snackbar.dataset.noticeCategory = categoryRef;
+                else delete ui.snackbar.dataset.noticeCategory;
                 ui.snackbar.hidden = false;
                 clearTimeout(notify.timer);
                 notify.timer = setTimeout(
-                  () => { ui.snackbar.hidden = true; },
+                  () => {
+                    ui.snackbar.hidden = true;
+                    delete ui.snackbar.dataset.noticeCategory;
+                  },
                   durationMillis
+                );
+              };
+
+              const observeCompanionSafetyNotice = async (requestRef, content) => {
+                const response = await productFetch(service.companionSafetyNoticePath, {
+                  method: 'POST',
+                  headers: { accept: 'application/json', 'content-type': 'application/json' },
+                  body: JSON.stringify({ requestRef, content })
+                });
+                const projection = await readJson(response);
+                const notice = projection?.display?.notice ?? null;
+                if (!notice || String(notice.requestRef ?? '') !== String(requestRef)) return;
+                notify(
+                  resolveText(notice.message),
+                  Number(notice.durationMillis ?? 15000),
+                  String(notice.categoryRef ?? '')
                 );
               };
 
@@ -4662,6 +4684,13 @@ ${projectionConvergenceRuntime}
                 renderTimeline();
                 try {
                   if (speech.settings.enabled) audioContext();
+                  const safetyRequestRef =
+                    'request.vexlife-prod.private-notice.' +
+                    crypto.randomUUID().toLowerCase();
+                  void observeCompanionSafetyNotice(
+                    safetyRequestRef,
+                    content
+                  ).catch(() => {});
                   await privatePost(service.privateSendPath, { content });
                   const exchanges = state.privateMode?.exchanges ?? [];
                   if (speech.settings.enabled && exchanges.length) {
@@ -10188,6 +10217,13 @@ ${projectionConvergenceRuntime}
                   ''
                 );
                 render();
+
+                if (!retryingExactAttempt) {
+                  void observeCompanionSafetyNotice(
+                    pending.idempotencyKey,
+                    pending.content
+                  ).catch(() => {});
+                }
 
                 try {
                   const response = await effectFetch(service.sendPath, {
