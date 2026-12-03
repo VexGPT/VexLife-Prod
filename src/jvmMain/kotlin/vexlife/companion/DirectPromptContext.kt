@@ -31,6 +31,7 @@ import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeMemoryContract
 import vexlife.model.heretic.HereticCompanionRepresentation
 import vexlife.model.heretic.HereticModelConfiguration
+import vexlife.safety.VexLifeCompanionSafetyPolicy
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
@@ -329,6 +330,7 @@ object DirectPromptContext {
         const val WorkingContinuity = Prefix + "working-continuity-successor"
         const val WorkingCycleRecovery = Prefix + "working-cycle-recovery"
         const val WorkingFocus = Prefix + "working-focus-current"
+        const val CompanionSafety = Prefix + "companion-safety"
         const val CapabilityFrame = Prefix + "capability-frame"
         const val CapabilityFrameCurrent = Prefix + "capability-frame-current"
         const val CurrentStateEnvelope = Prefix + "current-state-envelope"
@@ -366,6 +368,16 @@ object DirectPromptContext {
     }
 
     private fun systemPart(section: Section): Placed = Placed("system", ComponentPlacement.SYSTEM_PREFIX, listOf(section))
+
+    private fun companionSafetyPart(): Placed =
+        systemPart(
+            Section(
+                ComponentRefs.CompanionSafety,
+                ComponentStability.STABLE,
+                VexLifeCompanionSafetyPolicy.systemContent,
+                listOf(VexLifeCompanionSafetyPolicy.ProtocolRef),
+            ),
+        )
 
     private class Assembly(
         val messages: List<CompanionProviderMessage>,
@@ -1308,6 +1320,9 @@ object DirectPromptContext {
                             ),
                         )
                     }
+                add(
+                    companionSafetyPart(),
+                )
                 add(
                     systemPart(
                         Section(
@@ -3591,18 +3606,23 @@ object DirectPromptContext {
                 }
             }
         val systemParts =
-            listOfNotNull(
+            buildList {
+                add(
+                    companionSafetyPart(),
+                )
                 capabilityFrame?.let {
-                    systemPart(
-                        Section(
-                            ComponentRefs.CapabilityFrame,
-                            ComponentStability.STABLE,
-                            it.systemContent,
-                            listOf(VexLifeCapabilityAtlas.CompanionRoleRef),
+                    add(
+                        systemPart(
+                            Section(
+                                ComponentRefs.CapabilityFrame,
+                                ComponentStability.STABLE,
+                                it.systemContent,
+                                listOf(VexLifeCapabilityAtlas.CompanionRoleRef),
+                            ),
                         ),
                     )
-                },
-            )
+                }
+            }
         val baseCurrentParts = listOfNotNull(currentStateEnvelope(baseCurrentSections))
         val historyParts =
             listOfNotNull(
