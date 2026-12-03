@@ -2031,6 +2031,50 @@ ${projectionConvergenceRuntime}
                 notify.timer = setTimeout(() => { ui.snackbar.hidden = true; }, 4800);
               };
 
+              const COMPANION_BREAK_REMINDER_MILLIS = 3 * 60 * 60 * 1000;
+              const COMPANION_BREAK_REMINDER_SESSION_KEY =
+                'vexlife-prod.presentation.companion-break-reminder-started-at';
+
+              // The current California known-minor rule asks for an AI + take-a-break reminder at
+              // least every three hours of continuing interaction. VexLife applies this lightweight
+              // reminder to every person instead of creating an age-surveillance owner.
+              const scheduleCompanionBreakAiReminder = () => {
+                let lastReminderAt = Date.now();
+                try {
+                  const stored = Number(sessionStorage.getItem(COMPANION_BREAK_REMINDER_SESSION_KEY));
+                  if (Number.isFinite(stored) && stored > 0) {
+                    lastReminderAt = stored;
+                  } else {
+                    sessionStorage.setItem(
+                      COMPANION_BREAK_REMINDER_SESSION_KEY,
+                      String(lastReminderAt)
+                    );
+                  }
+                } catch {}
+
+                const scheduleNext = () => {
+                  const elapsed = Math.max(0, Date.now() - lastReminderAt);
+                  const remaining = Math.max(0, COMPANION_BREAK_REMINDER_MILLIS - elapsed);
+                  window.setTimeout(() => {
+                    if (document.hidden) {
+                      window.setTimeout(scheduleNext, 60 * 1000);
+                      return;
+                    }
+                    notify(workspaceText('workspace.status.companion-ai-break-reminder'));
+                    lastReminderAt = Date.now();
+                    try {
+                      sessionStorage.setItem(
+                        COMPANION_BREAK_REMINDER_SESSION_KEY,
+                        String(lastReminderAt)
+                      );
+                    } catch {}
+                    scheduleNext();
+                  }, remaining);
+                };
+
+                scheduleNext();
+              };
+
               const THOUGHT_VISIBILITY_KEY = 'vexlife-prod.presentation.thoughts-visible';
 
               const loadThoughtVisibility = () => {
@@ -11197,6 +11241,7 @@ ${projectionConvergenceRuntime}
               });
 
               void loadWorkspaceStrings().catch(() => applyStaticText());
+              scheduleCompanionBreakAiReminder();
               ui.modelImportCheck?.addEventListener('click', () => { void checkModelImport(); });
               ui.modelImportUrl?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); void checkModelImport(); } });
               ui.modelImportAdd?.addEventListener('click', () => { void addModelImport(); });
