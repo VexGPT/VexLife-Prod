@@ -406,6 +406,7 @@ ${projectionConvergenceRuntime}
                 visionControlPath: ${jsString(VexLifeProdServiceContract.VisionControlPath)},
                 diagnosticsPath: ${jsString(VexLifeProdServiceContract.DiagnosticsPath)},
                 diagnosticsControlPath: ${jsString(VexLifeProdServiceContract.DiagnosticsControlPath)},
+                diagnosticsExportPath: ${jsString(VexLifeProdServiceContract.DiagnosticsExportPath)},
                 modelsPath: ${jsString(VexLifeProdServiceContract.ModelsPath)},
                 modelsSourcesPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesPath)},
                 modelsSourcesControlPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesControlPath)},
@@ -770,6 +771,7 @@ ${projectionConvergenceRuntime}
                 diagnosticsRecords: byId('diagnostics-records'),
                 diagnosticsEnhanced: byRef(${jsString(VexLifeWebP1.DiagnosticsEnhancedCapture.identity.ref)}),
                 diagnosticsClear: byRef(${jsString(VexLifeWebP1.DiagnosticsClearHistory.identity.ref)}),
+                diagnosticsExport: byRef(${jsString(VexLifeWebP1.DiagnosticsExport.identity.ref)}),
                 vexMemoryDetail: byId('vex-memory-detail'),
                 resourceNote: byId('resource-note'),
                 homeCurrentState: byId('home-current-state'),
@@ -1986,6 +1988,38 @@ ${projectionConvergenceRuntime}
               };
 
               const effectFetch = productFetch;
+
+              const downloadProductArtifact = async (path, fallbackName) => {
+                const response = await productFetch(path, {
+                  headers: { accept: 'application/octet-stream, application/json' },
+                  cache: 'no-store'
+                });
+                if (!response.ok) {
+                  return readJson(response);
+                }
+
+                const disposition = String(response.headers.get('content-disposition') ?? '');
+                const filenameMatch =
+                  /filename="([^"]+)"/iu.exec(disposition) ??
+                  /filename=([^;]+)/iu.exec(disposition);
+                const filename =
+                  String(filenameMatch?.[1] ?? fallbackName)
+                    .trim()
+                    .replace(/^"|"$/gu, '');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename || fallbackName;
+                link.hidden = true;
+                document.body.append(link);
+                try {
+                  link.click();
+                } finally {
+                  link.remove();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+                }
+              };
 
               const readEventStream = async (response, onEvent) => {
                 if (!response.ok) return readJson(response);
@@ -9928,6 +9962,11 @@ ${projectionConvergenceRuntime}
                 }
                 state.liveReaches = [];
 
+                // A terminal failed/stopped Send is browser-session presentation only. Once a later
+                // canonical Send completes durably, that durable Conversation tail becomes current
+                // and the prior session-only failure card must not be appended after it again.
+                state.failedAttempts = [];
+
                 // Canonical Conversation/Context own completion. Streaming presentation is only a
                 // projection, so refresh from those durable owners before retiring the pending Send.
                 try {
@@ -10408,6 +10447,19 @@ ${projectionConvergenceRuntime}
               });
               ui.contextProfileSave.addEventListener('click', () => void saveContextProfile(false));
               ui.contextProfileSaveAs.addEventListener('click', () => void saveContextProfile(true));
+              ui.contextProfileExport?.addEventListener('click', (event) => {
+                event.preventDefault();
+                void downloadProductArtifact(
+                  service.contextProfileExportPath,
+                  'vex-context.vexcontext.json'
+                ).catch((error) => {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.context-profile-export-failed')
+                  );
+                });
+              });
               ui.contextProfileRestore.addEventListener('click', () => {
                 if (!window.confirm(workspaceText('workspace.description.context-profile-confirm-restore-default'))) return;
                 void contextProfileControl('RESTORE_PRODUCT_DEFAULT')
@@ -11238,6 +11290,19 @@ ${projectionConvergenceRuntime}
               });
               ui.diagnosticsClear?.addEventListener('click', () => {
                 if (window.confirm(workspaceText('workspace.description.diagnostics-clear-confirm'))) void diagnosticsControl('CLEAR_HISTORY');
+              });
+              ui.diagnosticsExport?.addEventListener('click', (event) => {
+                event.preventDefault();
+                void downloadProductArtifact(
+                  service.diagnosticsExportPath,
+                  'vexlife-debug.zip'
+                ).catch((error) => {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.diagnostics-unavailable')
+                  );
+                });
               });
 
               void Promise.all([
