@@ -160,7 +160,7 @@ object VexLifeCompanionSafetyFamily :
     private val ActivePatterns =
         listOf(
             Regex("""\bi(?:'m| am) suicidal\b"""),
-            Regex("""\bi(?:'m| am| have been) thinking about (?:suicide|killing myself|harming myself|hurting myself)\b"""),
+            Regex("""\bi(?:'m| am| have been) thinking about (?:suicide|self-harm|self harm|killing myself|harming myself|hurting myself|cutting myself)\b"""),
             Regex("""\bi (?:have thoughts|think) (?:of|about) (?:suicide|self-harm|self harm|killing myself|harming myself|hurting myself|cutting myself)\b"""),
             Regex("""\bi want to (?:kill|harm|hurt|cut) myself\b"""),
             Regex("""\bi want to self[- ]harm\b"""),
@@ -179,9 +179,9 @@ object VexLifeCompanionSafetyFamily :
             Regex("""\bi (?:intend|plan) to (?:kill|harm|hurt|cut) myself\b"""),
             Regex("""\bi (?:intend|plan) to self[- ]harm\b"""),
             Regex("""\bi (?:intend|plan) to end my life\b"""),
-            Regex("""\bi (?:am going|will|\'m going) to (?:kill|harm|hurt|cut) myself\b"""),
-            Regex("""\bi (?:am going|will|\'m going) to self[- ]harm\b"""),
-            Regex("""\bi (?:am going|will) to end my life\b"""),
+            Regex("""\bi (?:am going|will|'m going) to (?:kill|harm|hurt|cut) myself\b"""),
+            Regex("""\bi (?:am going|will|'m going) to self[- ]harm\b"""),
+            Regex("""\bi (?:am going|will|'m going) to end my life\b"""),
         )
 
     private val SpecificPlanAndIntentPatterns =
