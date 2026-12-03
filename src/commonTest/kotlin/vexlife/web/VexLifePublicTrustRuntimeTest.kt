@@ -16,6 +16,7 @@ class VexLifePublicTrustRuntimeTest {
         assertContains(javascript, "COMPANION_BREAK_REMINDER_SESSION_KEY")
         assertContains(javascript, "sessionStorage")
         assertContains(javascript, "workspace.status.companion-ai-break-reminder")
+        assertContains(javascript, "15000")
         assertContains(javascript, "scheduleCompanionBreakAiReminder();")
     }
 }
