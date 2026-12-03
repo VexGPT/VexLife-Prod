@@ -25,11 +25,13 @@ import vexlife.conversation.DirectConversationStore
  * ```
  *
  * When the floor cannot be met because the room is too small, that is reported as
- * [FloorState.DEGRADED_ROOM] rather than claimed. When not even the newest pair fits, the newest
- * Vex reply alone is kept as the earlier successor bridge did, and [Evidence.responseBridgeOnly]
- * says so. When not even that reply fits, the state is [FloorState.HELD_TOKEN_BUDGET]: the
- * successor carries no exact turn at all, and older source is reachable only through continuity
- * revisit and the working coordinates.
+ * [FloorState.DEGRADED_ROOM] rather than claimed. When not even the newest pair fits, preserve the
+ * exact prior human REQUEST first when it fits; otherwise preserve the exact prior Vex RESPONSE
+ * when that fits. [Evidence.responseBridgeOnly] says when the one-event bridge is the prior Vex
+ * RESPONSE; otherwise the exact selected event refs identify the request-only fallback. When
+ * neither exact event fits, the state is
+ * [FloorState.HELD_TOKEN_BUDGET]: the successor carries no exact turn at all, and older source is
+ * reachable only through continuity revisit and the working coordinates.
  */
 object DirectContinuityOverlapTail {
     /**
@@ -85,7 +87,7 @@ object DirectContinuityOverlapTail {
         val policyRef: String = PolicyRef,
     )
 
-    const val PolicyRef = "policy.vexlife-prod.continuity.overlap-tail/v1"
+    const val PolicyRef = "policy.vexlife-prod.continuity.overlap-tail/v2"
 
     data class Selection(
         /** Exact events in Conversation order. */
@@ -188,16 +190,62 @@ object DirectContinuityOverlapTail {
             }
             return selection
         }
-        val bridgeTokens = estimateTokens(prior.responseEvent.content)
+        val requestTokens =
+            estimateTokens(
+                prior.requestEvent.content,
+            )
+        val responseTokens =
+            estimateTokens(
+                prior.responseEvent.content,
+            )
+        val bridgeEvent =
+            when {
+                requestTokens <=
+                    admissible ->
+                    prior.requestEvent
+
+                responseTokens <=
+                    admissible ->
+                    prior.responseEvent
+
+                else ->
+                    null
+            }
+        val requestBridgeOnly =
+            bridgeEvent ==
+                prior.requestEvent
+        val responseBridgeOnly =
+            bridgeEvent ==
+                prior.responseEvent
         return Selection(
-            events = if (bridgeTokens <= admissible) listOf(prior.responseEvent) else emptyList(),
+            events =
+                listOfNotNull(
+                    bridgeEvent,
+                ),
             evidence =
                 selection.evidence.copy(
-                    selectedTokens = if (bridgeTokens <= admissible) bridgeTokens else 0,
-                    responseBridgeOnly = bridgeTokens <= admissible,
+                    selectedTokens =
+                        when {
+                            requestBridgeOnly ->
+                                requestTokens
+
+                            responseBridgeOnly ->
+                                responseTokens
+
+                            else ->
+                                0
+                        },
+                    responseBridgeOnly =
+                        responseBridgeOnly,
                     floorState =
-                        if (bridgeTokens <= admissible) selection.evidence.floorState
-                        else FloorState.HELD_TOKEN_BUDGET,
+                        if (
+                            bridgeEvent !=
+                                null
+                        ) {
+                            selection.evidence.floorState
+                        } else {
+                            FloorState.HELD_TOKEN_BUDGET
+                        },
                 ),
         )
     }
