@@ -1450,22 +1450,24 @@ object DirectPromptContext {
         val capabilityFrame =
             turnContext.capabilityFrame
         val prefixMessages =
-            buildList {
-                addAll(foundationalFieldMessages(turnContext))
-                memory
-                    ?.systemContent
-                    ?.let {
-                        add(
-                            CompanionProviderMessage(
-                                role = "system",
-                                content = it,
-                            ),
-                        )
-                    }
-                addAll(
-                    turnContext.prefixMessages,
-                )
-            }
+            coalesceProviderSystemPrefix(
+                buildList {
+                    addAll(foundationalFieldMessages(turnContext))
+                    memory
+                        ?.systemContent
+                        ?.let {
+                            add(
+                                CompanionProviderMessage(
+                                    role = "system",
+                                    content = it,
+                                ),
+                            )
+                        }
+                    addAll(
+                        turnContext.prefixMessages,
+                    )
+                },
+            )
         val suffixMessages =
             turnContext.suffixMessages
         val selectionTurnContextEstimate =
@@ -3676,7 +3678,10 @@ object DirectPromptContext {
                     ),
                 )
             }
-        val prefixMessages = systemParts.map { it.message }
+        val prefixMessages =
+            coalesceProviderSystemPrefix(
+                systemParts.map { it.message },
+            )
         val baseSuffixMessages = (historyParts + baseCurrentParts + liveParts).map { it.message }
         val otherTurnContextEstimate =
             (
@@ -3706,7 +3711,16 @@ object DirectPromptContext {
                                 DirectConversationSourceReturn.protocolMessage().content,
                             ),
                     )
-                (systemParts + historyParts + listOfNotNull(measured) + liveParts).sumOf {
+                (
+                    prefixMessages +
+                        (
+                            historyParts +
+                                listOfNotNull(measured) +
+                                liveParts
+                        ).map {
+                            it.message
+                        }
+                ).sumOf {
                     estimatedMessageTokens(it.content)
                 }
             }

@@ -232,11 +232,14 @@ class DirectContinuityOverlapTailTest {
                     materialized.receipt.successorPriorResponseEventRef,
                 )
 
-                // Nothing stable is carried here, so no system block: the exact tail, then the
-                // working coordinates as current state, then the request.
+                // Companion safety is one stable system prefix; then the exact tail, current
+                // working coordinates, and the request remain in their original relative order.
                 val roles = materialized.messages.map { it.role }
                 assertEquals(
-                    List(4) { listOf("user", "assistant") }.flatten() + "user" + "user",
+                    listOf("system") +
+                        List(4) { listOf("user", "assistant") }.flatten() +
+                        "user" +
+                        "user",
                     roles,
                 )
                 val currentState = materialized.messages[materialized.messages.size - 2].content
@@ -244,7 +247,7 @@ class DirectContinuityOverlapTailTest {
                 assertTrue(currentState.contains("loop.memory-depth.overlap-rule"))
                 assertEquals(
                     tail.flatMap { listOf(it.first.content, it.second.content) },
-                    materialized.messages.dropLast(2).map { it.content },
+                    materialized.messages.drop(1).dropLast(2).map { it.content },
                 )
                 assertEquals(current.content, materialized.messages.last().content)
                 assertFalse(
@@ -311,7 +314,7 @@ class DirectContinuityOverlapTailTest {
                     materialized.receipt.selectedConversationEventRefs,
                 )
                 assertEquals(
-                    listOf("assistant", "user", "user"),
+                    listOf("system", "assistant", "user", "user"),
                     materialized.messages.map { it.role },
                 )
                 assertFalse(materialized.messages.any { it.content.startsWith("Paste: ") })

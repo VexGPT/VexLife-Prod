@@ -438,9 +438,11 @@ class VexLifeWebP1Test {
                 "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.LegalTrustHref}\"",
             ),
         )
-        assertTrue(artifacts.html.contains("workspace.label.ai-companion-not-human"))
-        assertTrue(artifacts.html.contains("workspace.heading.about-legal"))
-        assertTrue(artifacts.html.contains(VexLifeWebP1.Refs.LegalTrustHref))
+        val experienceHtml =
+            VexLifeWebP1ExperienceMarkup.render()
+        assertTrue(experienceHtml.contains("workspace.label.ai-companion-not-human"))
+        assertTrue(experienceHtml.contains("workspace.heading.about-legal"))
+        assertTrue(experienceHtml.contains(VexLifeWebP1.Refs.LegalTrustHref))
 
         val runtimeArtifacts =
             VexLifeWebP1RuntimeArtifacts.generate()
