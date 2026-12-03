@@ -37568,5 +37568,21 @@
       "zh-Hant": { "text": "需要時請休息一下。Vex 是 AI，不是人類。" }
     },
     "surfaces": ["workspace.overlay"]
+  },
+  "workspace.status.companion-safety-support-notice": {
+    "strings": {
+      "en": { "text": "If this is about your safety right now, call or text 988 or use the 988 Lifeline. This notice does not stop your conversation with Vex." },
+      "ar": { "text": "إذا كان هذا يتعلق بسلامتك الآن، فاتصل أو أرسل رسالة نصية إلى 988 أو استخدم خدمة 988 Lifeline. هذا التنبيه لا يوقف محادثتك مع Vex." },
+      "de": { "text": "Wenn es hierbei gerade um deine Sicherheit geht, ruf 988 an, schreibe eine SMS an 988 oder nutze die 988 Lifeline. Dieser Hinweis unterbricht dein Gespräch mit Vex nicht." },
+      "es": { "text": "Si esto tiene que ver con tu seguridad en este momento, llama o envía un mensaje de texto al 988 o usa la Línea 988. Este aviso no interrumpe tu conversación con Vex." },
+      "fr": { "text": "Si cela concerne votre sécurité immédiate, appelez ou envoyez un SMS au 988, ou utilisez la ligne 988. Cet avis n’interrompt pas votre conversation avec Vex." },
+      "hi": { "text": "अगर यह अभी आपकी सुरक्षा से जुड़ा है, तो 988 पर कॉल या टेक्स्ट करें या 988 Lifeline का उपयोग करें। यह सूचना Vex के साथ आपकी बातचीत को नहीं रोकती।" },
+      "ja": { "text": "今すぐの安全に関わる内容であれば、988 に電話またはテキストするか、988 Lifeline を利用してください。この通知が Vex との会話を止めることはありません。" },
+      "ko": { "text": "지금 당장의 안전과 관련된 내용이라면 988에 전화하거나 문자 메시지를 보내거나 988 Lifeline을 이용하세요. 이 알림은 Vex와의 대화를 중단하지 않습니다." },
+      "pt": { "text": "Se isso estiver relacionado à sua segurança neste momento, ligue ou envie uma mensagem para 988 ou use a 988 Lifeline. Este aviso não interrompe sua conversa com o Vex." },
+      "zh": { "text": "如果这与您此刻的安全有关，请拨打或发送短信至 988，或使用 988 Lifeline。此提示不会中断您与 Vex 的对话。" },
+      "zh-Hant": { "text": "如果這與您此刻的安全有關，請撥打或傳送簡訊至 988，或使用 988 Lifeline。此提示不會中斷您與 Vex 的對話。" }
+    },
+    "surfaces": ["workspace.overlay"]
   }
 }
