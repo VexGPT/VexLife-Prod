@@ -1667,15 +1667,28 @@
           "layer": "MODAL"
         },
         {
-          "ref": "element.vexlife-workspace.companion.conversation.companion-safety-alert.close",
+          "ref": "element.vexlife-workspace.companion.conversation.companion-safety-alert.need-time",
           "kind": "BUTTON",
-          "label": "Close",
+          "label": "Need time",
           "parentRef": "element.vexlife-workspace.companion.conversation.companion-safety-alert",
-          "symbol": "VexLifeWorkspaceBlueprint.CompanionSafetyAlertClose",
-          "declared": "CompanionSafetyAlert.control(\"close\")",
+          "symbol": "VexLifeWorkspaceBlueprint.CompanionSafetyAlertNeedTime",
+          "declared": "CompanionSafetyAlert.control(\"need-time\")",
           "intent": null,
           "pathwayRef": null,
           "style": "Surface",
+          "slot": "InFlow",
+          "layer": "CONTENT"
+        },
+        {
+          "ref": "element.vexlife-workspace.companion.conversation.companion-safety-alert.good-now",
+          "kind": "BUTTON",
+          "label": "I'm good now",
+          "parentRef": "element.vexlife-workspace.companion.conversation.companion-safety-alert",
+          "symbol": "VexLifeWorkspaceBlueprint.CompanionSafetyAlertGoodNow",
+          "declared": "CompanionSafetyAlert.control(\"good-now\")",
+          "intent": null,
+          "pathwayRef": null,
+          "style": "PrimaryAction",
           "slot": "InFlow",
           "layer": "CONTENT"
         },
