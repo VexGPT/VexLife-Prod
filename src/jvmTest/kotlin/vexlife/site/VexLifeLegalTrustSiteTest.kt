@@ -23,6 +23,8 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "When a person expresses suicidal ideation, suicide, or self-harm")
         assertContains(legal, "<strong>988</strong>")
         assertContains(legal, "Companion chatbots may not be suitable for some minors.")
+        assertContains(legal, "at least every three hours")
+        assertContains(legal, "explicitly establishes that a person is under 18")
         assertContains(legal, "VexLife keeps working without a support subscription.")
         assertContains(legal, "THIRD-PARTY-NOTICES.txt")
         assertContains(legal, "downstream fork")
