@@ -117,7 +117,6 @@ object DirectCompanionConnection {
                 HereticCompanionRepresentation.CapabilityRepresentation.VEXLIFE_CONTROL_TEXT &&
                 runtime.qualification.vexReachQualificationRef ==
                     HereticRuntimeQualification.VexReachQualificationRef &&
-                capabilityOffer.isNotEmpty() &&
                 messages.size >=
                 2 &&
                 messages[
