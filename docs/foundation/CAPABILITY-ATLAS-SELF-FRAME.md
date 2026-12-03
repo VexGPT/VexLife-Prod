@@ -324,6 +324,15 @@ normalizes them to the same canonical header-line control before `VexLifeCapabil
 Bridge. Unknown versions, extra keys, other model profiles, partial/prose-surrounded JSON and unrelated
 bare JSON are not normalized.
 
+The result direction keeps the same separation. The Bridge retains one canonical
+`VEXLIFE_CAPABILITY_RESULT/v1` internally. Provider-native models already receive a structured tool
+result with separate metadata/content/guidance. For the exact Qwen 4B text-control continuation,
+`DirectCompanionConnection` now projects that canonical result into
+`QWEN4B_TEXT_CONTROL_RESULT/v1`, where `content` is the returned source/evidence content and is
+placed before separately named `metadata` and `hostGuidance`. This projection is admitted only for
+an actual assistant capability-request -> host-result pair; human text that resembles a result header
+is not reclassified.
+
 ~~~text
 PROVIDER / MODEL WIRE DIALECT
 -> REPRESENTATION ADAPTER
