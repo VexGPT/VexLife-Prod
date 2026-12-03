@@ -32,6 +32,16 @@ class VexLifeLegalTrustSiteTest {
     }
 
     @Test
+    fun naturalVoiceRuntimeProvenanceIsSeparateFromPackagedNotices() {
+        assertContains(legal, "@huggingface/transformers@3.5.1")
+        assertContains(legal, "phonemize@2.0.1")
+        assertContains(legal, "onnx-community/Kokoro-82M-v1.0-ONNX")
+        assertContains(legal, "1939ad2a8e416c0acfeecc08a694d14ef25f2231")
+        assertContains(legal, "kokoro-js → phonemizer → eSpeak-NG")
+        assertContains(legal, "Runtime-downloaded natural-voice components")
+    }
+
+    @Test
     fun legalTrustPageDoesNotAutoLoadThirdPartyResources() {
         assertFalse(legal.contains("fonts.googleapis.com"))
         assertFalse(legal.contains("fonts.gstatic.com"))
