@@ -9,15 +9,18 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import vexlife.companion.DirectPersonalCompanionTraversal
-import vexlife.companion.DirectPersonalCompanionTraversalRef
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.home.CanonicalVexLifeHomeFixture
 
-@DirectPersonalCompanionTraversalRef(
-    DirectPersonalCompanionTraversal.CPC_T01,
-    DirectPersonalCompanionTraversal.CPC_T02,
-    DirectPersonalCompanionTraversal.CPC_T10,
-    DirectPersonalCompanionTraversal.CPC_T11,
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
 )
 class VexLifeConversationNavigationOwnerTest {
     @Test
