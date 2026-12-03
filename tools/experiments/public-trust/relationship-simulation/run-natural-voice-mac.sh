@@ -117,50 +117,86 @@ printf 'A034_HOME=%s\n' "$HOME_PATH"
 TRACE="$RUN_ROOT/front-door-trace.tsv"
 : > "$TRACE"
 PRODUCT_ORIGIN=""
-echo "[4/6] follow only already-lawful Product entry controls"
-for ordinal in 1 2 3 4 5 6; do
-  INSPECT="$RUN_ROOT/inspect-$ordinal.json"
-  "$SETUP" --inspect-front-door --home "$HOME_PATH" --expected-source-sha "$PRODUCT_HEAD" > "$INSPECT"
-  STATE="$(json_get "$INSPECT" "semanticStateRef")"
-  CONTROL="$(json_get "$INSPECT" "displayState.primaryControlRef" 2>/dev/null || true)"
-  DISPLAY_CONTROL="$CONTROL"; [ -n "$DISPLAY_CONTROL" ] || DISPLAY_CONTROL="NONE"
-  printf '%s\tINSPECT\t%s\t%s\n' "$ordinal" "$STATE" "$DISPLAY_CONTROL" >> "$TRACE"
+LAST_STATE=""
+LAST_CONTROL=""
 
-  case "$CONTROL" in
-    OPEN_CURRENT|CONVERGE_DESIRED|RECOVER_STALE_SERVICE|START)
-      ACT="$RUN_ROOT/activate-$ordinal.json"
-      "$SETUP" --activate-front-door-control "$CONTROL" --home "$HOME_PATH" --expected-source-sha "$PRODUCT_HEAD" > "$ACT"
-      MANIFESTATION="$(json_get "$ACT" "manifestationRef" 2>/dev/null || true)"
-      NEXT_STATE="$(json_get "$ACT" "semanticStateRef" 2>/dev/null || true)"
-      [ -n "$NEXT_STATE" ] || NEXT_STATE="UNKNOWN"
-      [ -n "$MANIFESTATION" ] || MANIFESTATION="UNKNOWN"
-      printf '%s\tACTIVATE:%s\t%s\t%s\n' "$ordinal" "$CONTROL" "$NEXT_STATE" "$MANIFESTATION" >> "$TRACE"
-      if [ "$MANIFESTATION" = "OPEN_PRODUCT" ]; then
-        PRODUCT_ORIGIN="$(json_get "$ACT" "productOrigin" 2>/dev/null || true)"
-        [ -n "$PRODUCT_ORIGIN" ] || PRODUCT_ORIGIN="$ORIGIN"
-        break
-      fi
-      [ "$MANIFESTATION" = "REFRESH_ENTRY" ] || {
-        echo "A034: Product entry did not return OPEN_PRODUCT/REFRESH_ENTRY." >&2
-        cat "$ACT" >&2
-        exit 31
+inspect_front_door() {
+  local ordinal="$1"
+  local inspect_file="$RUN_ROOT/inspect-$ordinal.json"
+  "$SETUP" --inspect-front-door --home "$HOME_PATH" --expected-source-sha "$PRODUCT_HEAD" > "$inspect_file"
+  LAST_STATE="$(json_get "$inspect_file" "semanticStateRef")"
+  LAST_CONTROL="$(json_get "$inspect_file" "displayState.primaryControlRef" 2>/dev/null || true)"
+  local shown_control="$LAST_CONTROL"
+  [ -n "$shown_control" ] || shown_control="NONE"
+  printf '%s\tINSPECT\t%s\t%s\n' "$ordinal" "$LAST_STATE" "$shown_control" >> "$TRACE"
+  printf 'A034_ENTRY_STATE=%s control=%s\n' "$LAST_STATE" "$shown_control"
+}
+
+echo "[4/6] perform at most one lawful Product entry effect, then observe"
+inspect_front_door "initial"
+
+case "$LAST_CONTROL" in
+  OPEN_CURRENT)
+    PRODUCT_ORIGIN="$ORIGIN"
+    ;;
+  CONVERGE_DESIRED|RECOVER_STALE_SERVICE|START)
+    EFFECT_CONTROL="$LAST_CONTROL"
+    ACT="$RUN_ROOT/activate-once.json"
+    "$SETUP" --activate-front-door-control "$EFFECT_CONTROL" --home "$HOME_PATH" --expected-source-sha "$PRODUCT_HEAD" > "$ACT"
+    MANIFESTATION="$(json_get "$ACT" "manifestationRef" 2>/dev/null || true)"
+    NEXT_STATE="$(json_get "$ACT" "semanticStateRef" 2>/dev/null || true)"
+    [ -n "$NEXT_STATE" ] || NEXT_STATE="UNKNOWN"
+    [ -n "$MANIFESTATION" ] || MANIFESTATION="UNKNOWN"
+    printf 'effect\tACTIVATE:%s\t%s\t%s\n' "$EFFECT_CONTROL" "$NEXT_STATE" "$MANIFESTATION" >> "$TRACE"
+    printf 'A034_ENTRY_EFFECT=%s resultState=%s manifestation=%s\n' "$EFFECT_CONTROL" "$NEXT_STATE" "$MANIFESTATION"
+
+    if [ "$MANIFESTATION" = "OPEN_PRODUCT" ]; then
+      PRODUCT_ORIGIN="$(json_get "$ACT" "productOrigin" 2>/dev/null || true)"
+      [ -n "$PRODUCT_ORIGIN" ] || PRODUCT_ORIGIN="$ORIGIN"
+    elif [ "$MANIFESTATION" = "REFRESH_ENTRY" ]; then
+      # The Product service-lifetime owner already performs its own bounded source/PID readiness wait.
+      # REFRESH_ENTRY therefore earns only read-only re-observation here. Never replay the effect.
+      for poll in $(/usr/bin/seq 1 30); do
+        /bin/sleep 1
+        inspect_front_door "poll-$poll"
+        if [ "$LAST_STATE" = "CURRENT" ] && [ "$LAST_CONTROL" = "OPEN_CURRENT" ]; then
+          PRODUCT_ORIGIN="$ORIGIN"
+          break
+        fi
+        case "$LAST_CONTROL" in
+          SET_UP|FORM_HOME)
+            echo "A034: post-effect state now requires broader acquisition/formation ($LAST_CONTROL); refusing." >&2
+            cat "$TRACE" >&2
+            exit 32
+            ;;
+        esac
+      done
+      [ -n "$PRODUCT_ORIGIN" ] || {
+        echo "A034: one Product entry effect completed but the front door did not settle to CURRENT." >&2
+        echo "A034_LAST_STATE=$LAST_STATE control=$LAST_CONTROL" >&2
+        echo "A034 intentionally will not replay $EFFECT_CONTROL." >&2
+        cat "$TRACE" >&2
+        exit 35
       }
-      ;;
-    SET_UP|FORM_HOME)
-      echo "A034: existing Home requires acquisition/formation ($CONTROL). This voice witness refuses that broader effect." >&2
-      exit 32
-      ;;
-    "")
-      echo "A034: Product front door is held in state $STATE with no lawful primary effect." >&2
-      exit 33
-      ;;
-    *)
-      echo "A034: unexpected Product control $CONTROL in state $STATE." >&2
-      exit 34
-      ;;
-  esac
-done
-[ -n "$PRODUCT_ORIGIN" ] || { echo "A034: exact Product did not reach OPEN_PRODUCT." >&2; exit 35; }
+    else
+      echo "A034: Product entry returned unexpected manifestation $MANIFESTATION." >&2
+      cat "$ACT" >&2
+      exit 31
+    fi
+    ;;
+  SET_UP|FORM_HOME)
+    echo "A034: existing Home requires acquisition/formation ($LAST_CONTROL). This voice witness refuses that broader effect." >&2
+    exit 32
+    ;;
+  "")
+    echo "A034: Product front door is held in state $LAST_STATE with no lawful primary effect." >&2
+    exit 33
+    ;;
+  *)
+    echo "A034: unexpected Product control $LAST_CONTROL in state $LAST_STATE." >&2
+    exit 34
+    ;;
+esac
 
 SOURCE_JSON="$RUN_ROOT/source-currentness.json"
 CURRENT_OK=0
