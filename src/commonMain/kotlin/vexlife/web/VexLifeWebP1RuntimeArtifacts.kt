@@ -902,8 +902,21 @@ ${projectionConvergenceRuntime}
                 // Presentation transport is not ConversationTurn truth. This controller exists only
                 // so owner-current READY can abandon one stale SSE observation and fall back to the
                 // exact-idempotency reconciliation contract already owned by Send.
+                // Conversation Send presentation invariants:
+                // - ConversationTurn owns whether Send/Stop is semantically lawful.
+                // - pending + sendInFlight keep one exact browser Send in custody until canonical
+                //   Conversation/Context refresh has completed and that pending identity is retired.
+                // - the SSE carries ephemeral human-visible reasoning/process chronology; owner READY
+                //   must not cut an admitted stream while that presentation is still advancing.
+                // - owner READY may abandon only a stream that has started and then made no progress
+                //   across consecutive owner observations.
+                // - every recovery reuses the same pending idempotency key; presentation transport
+                //   never creates a second model turn.
                 sendTransportAbortController: null,
                 sendTransportAdmitted: false,
+                sendStreamObservationStarted: false,
+                sendStreamProgressSequence: 0,
+                sendOwnerReadyProgressSequence: null,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -8739,19 +8752,32 @@ ${projectionConvergenceRuntime}
                   ownerReady &&
                   state.sendInFlight &&
                   state.pending &&
-                  state.sendTransportAdmitted
+                  state.sendTransportAdmitted &&
+                  state.sendStreamObservationStarted
                 ) {
+                  const progressSequence = state.sendStreamProgressSequence;
                   const transport = state.sendTransportAbortController;
                   if (
+                    state.sendOwnerReadyProgressSequence === progressSequence &&
                     transport &&
                     !transport.signal.aborted
                   ) {
-                    // Canonical turn custody has already reached READY. The browser transport is now
-                    // only a stale observation leg; aborting it routes the exact pending identity
-                    // through the existing reconciliation path instead of letting presentation
-                    // bookkeeping veto the Family's lawful Send Control.
+                    // The semantic owner is terminal and the admitted presentation stream made no
+                    // progress across consecutive owner observations. Only now is this an evidenced
+                    // stale observation leg. Abort it and reconcile the exact same pending Send.
                     transport.abort();
+                  } else {
+                    // READY alone is not proof that presentation transport is stale. Give the
+                    // already-admitted stream another observation interval to deliver queued
+                    // reasoning/process/content before considering recovery.
+                    state.sendOwnerReadyProgressSequence = progressSequence;
                   }
+                } else if (
+                  !ownerReady ||
+                  !state.sendInFlight ||
+                  !state.pending
+                ) {
+                  state.sendOwnerReadyProgressSequence = null;
                 }
 
                 renderComposer();
@@ -9946,11 +9972,14 @@ ${projectionConvergenceRuntime}
                 conversationKey = selectedConversationAddressKey()
               ) => {
                 if (streamed) followStreamSpeech(true);
-                state.sendInFlight = false;
+                // A terminal result is known, but browser Send custody is not released yet. Keep
+                // sendInFlight true until canonical projections are refreshed and the exact pending
+                // identity is retired; otherwise the composer can expose a second/retry Send during
+                // reconciliation.
                 state.sendTransportAbortController = null;
                 state.sendTransportAdmitted = false;
-                state.sendCancelInFlight = false;
-                state.sendCancelRequested = false;
+                state.sendStreamObservationStarted = false;
+                state.sendOwnerReadyProgressSequence = null;
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
@@ -10035,6 +10064,10 @@ ${projectionConvergenceRuntime}
 
                 state.pending = null;
                 clearLiveProcessState();
+                state.sendInFlight = false;
+                state.sendStreamProgressSequence = 0;
+                state.sendCancelInFlight = false;
+                state.sendCancelRequested = false;
                 recycleConversationDom(captureTimelineAnchor());
                 setCompanionStatus(
                   'Ready',
@@ -10138,6 +10171,9 @@ ${projectionConvergenceRuntime}
                 const transportAbortController = new AbortController();
                 state.sendTransportAbortController = transportAbortController;
                 state.sendTransportAdmitted = false;
+                state.sendStreamObservationStarted = false;
+                state.sendStreamProgressSequence = 0;
+                state.sendOwnerReadyProgressSequence = null;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10190,8 +10226,13 @@ ${projectionConvergenceRuntime}
                   // already became terminal before this observation, owner READY will abort only the
                   // stale browser SSE leg and the catch path will reconcile this exact pending Send.
                   await loadConversationTurn();
+                  // The initial owner observation exists to learn whether Stop is lawful. It must
+                  // never classify this just-admitted stream as stale before its first read.
+                  state.sendStreamObservationStarted = true;
                   let result = null;
                   await readEventStream(response, (event) => {
+                    state.sendStreamProgressSequence += 1;
+                    state.sendOwnerReadyProgressSequence = null;
                     if (event?.type === 'PHASE') {
                       state.streamPhase = String(event.phase ?? '');
                       if (state.streamPhase === 'CheckingRuntime') {
@@ -10291,6 +10332,8 @@ ${projectionConvergenceRuntime}
                   state.sendInFlight = false;
                   state.sendTransportAbortController = null;
                   state.sendTransportAdmitted = false;
+                  state.sendStreamObservationStarted = false;
+                  state.sendOwnerReadyProgressSequence = null;
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),

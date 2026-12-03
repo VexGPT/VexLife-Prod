@@ -2051,6 +2051,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
             ) &&
                 javascript.contains(
                     "sendTransportAdmitted: false",
+                ) &&
+                javascript.contains(
+                    "sendStreamObservationStarted: false",
+                ) &&
+                javascript.contains(
+                    "sendStreamProgressSequence: 0",
                 ),
             "browser transport recovery must remain explicit session-only presentation state",
         )
@@ -2069,6 +2075,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ) &&
                 loadTurn.contains(
                     "state.sendTransportAdmitted",
+                ) &&
+                loadTurn.contains(
+                    "state.sendStreamObservationStarted",
+                ) &&
+                loadTurn.contains(
+                    "state.sendOwnerReadyProgressSequence === progressSequence",
                 ) &&
                 loadTurn.contains(
                     "transport.abort();",
@@ -2101,6 +2113,113 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "sendConversationKey",
                 ),
             "stale presentation transport must converge through the existing exact-idempotency Send owner with the admitting Conversation identity",
+        )
+    }
+
+    @Test
+    fun canonicalSendKeepsBrowserCustodyUntilPendingIdentityRetires() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val completion =
+            javascript
+                .substringAfter(
+                    "const completeCanonicalSend = async",
+                )
+                .substringBefore(
+                    "const reconcileSendOutcome = async",
+                )
+
+        val pendingRetired =
+            completion.indexOf(
+                "state.pending = null;",
+            )
+        val sendReleased =
+            completion.indexOf(
+                "state.sendInFlight = false;",
+            )
+
+        assertTrue(
+            pendingRetired >= 0 &&
+                sendReleased > pendingRetired,
+            "canonical completion must retire the exact pending Send before browser Send custody is released",
+        )
+        assertFalse(
+            completion
+                .substring(
+                    0,
+                    pendingRetired,
+                )
+                .contains(
+                    "state.sendInFlight = false;",
+                ),
+            "projection refresh must not expose Send while the completed exact pending identity is still mounted",
+        )
+    }
+
+    @Test
+    fun ownerReadyPreservesAdvancingReasoningStreamBeforeStaleTransportRecovery() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadTurn =
+            javascript
+                .substringAfter(
+                    "const loadConversationTurn = async () => {",
+                )
+                .substringBefore(
+                    "const loadAttachmentDraft = async",
+                )
+        val sendBlock =
+            javascript
+                .substringAfter(
+                    "const send = async",
+                )
+                .substringBefore(
+                    "const sizeDraft =",
+                )
+
+        assertTrue(
+            loadTurn.contains(
+                "state.sendStreamObservationStarted",
+            ) &&
+                loadTurn.contains(
+                    "state.sendOwnerReadyProgressSequence === progressSequence",
+                ) &&
+                loadTurn.contains(
+                    "state.sendOwnerReadyProgressSequence = progressSequence;",
+                ),
+            "owner READY may recover only a started stream that made no progress across owner observations",
+        )
+
+        val initialOwnerObservation =
+            sendBlock.indexOf(
+                "await loadConversationTurn();",
+            )
+        val streamObservationStarted =
+            sendBlock.indexOf(
+                "state.sendStreamObservationStarted = true;",
+            )
+        val streamRead =
+            sendBlock.indexOf(
+                "await readEventStream(response",
+            )
+        assertTrue(
+            initialOwnerObservation >= 0 &&
+                streamObservationStarted > initialOwnerObservation &&
+                streamRead > streamObservationStarted,
+            "the pre-stream owner observation must never abort reasoning/process carriage before the browser begins reading it",
+        )
+        assertTrue(
+            sendBlock.contains(
+                "state.sendStreamProgressSequence += 1;",
+            ) &&
+                sendBlock.contains(
+                    "state.sendOwnerReadyProgressSequence = null;",
+                ),
+            "every observed stream event must reset stale-transport suspicion so live reasoning/process can continue",
         )
     }
 
