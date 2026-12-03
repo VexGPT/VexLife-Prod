@@ -472,6 +472,7 @@ object VexLifeCapabilityAtlas {
             ),
         ) +
             VexLifeReachDefinitions.Definitions +
+            VexLifeWorkingFocusDefinitions.Definitions +
             VexLifeWorkspaceEffectDefinitions.Definitions +
             VexLifeWorkspaceCheckDefinitions.Definitions +
             VexLifeWorkspaceJavaTestDefinitions.Definitions

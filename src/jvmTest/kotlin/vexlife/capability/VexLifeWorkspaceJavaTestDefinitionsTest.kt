@@ -108,6 +108,20 @@ class VexLifeWorkspaceJavaTestDefinitionsTest {
             },
         )
         assertEquals(
+            """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["<relative-java-source-path>","<relative-java-test-path>"],"testClass":"<fully-qualified-test-main-class>"}""",
+            action.exampleArguments,
+        )
+        assertFalse(
+            action.exampleArguments.contains(
+                "Main.java",
+            ),
+        )
+        assertFalse(
+            action.exampleArguments.contains(
+                "MainTest.java",
+            ),
+        )
+        assertEquals(
             "string[]",
             action.arguments.single {
                 it.name ==
