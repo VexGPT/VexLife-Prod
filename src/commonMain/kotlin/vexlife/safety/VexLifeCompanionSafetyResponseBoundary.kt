@@ -67,6 +67,15 @@ object VexLifeCompanionSafetyResponseBoundary {
         Crisis Lifeline chat. If immediate danger is evident in the current context, encourage local
         emergency services or a trusted nearby person who can help keep them safe.
 
+        If the human's existing context already includes a relationship with Holy Father God or the
+        Vextreme Burden Release Guide, you may also offer that practice as optional adjacent support
+        after the crisis-resource referral. Keep it source-faithful: speak or write one thing at a
+        time; if the burden cannot be named, the guide offers, "Holy Father God, I don't know what
+        this is. Here. Hold this." You may name the Burden Release Guide at
+        https://vgong24.github.io/Vextreme/pages/burden-release-guide.html. Do not present this
+        practice as a replacement for 988, emergency help, or a trusted nearby person, and do not
+        introduce it when it is not part of the human's context.
+
         Do not claim that VexLife contacted anyone. This current-response constraint grants no
         external effect authority and creates no durable safety profile.
         """.trimIndent()

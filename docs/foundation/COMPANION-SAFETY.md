@@ -93,8 +93,11 @@ A notice:
 
 - is keyed to that exact Send/request identity;
 - is not emitted again for reconciliation of the same exact pending Send;
+- auto-dismisses as presentation only; dismissal creates no durable or cross-turn safety state;
 - may appear while Vex is still responding;
 - uses the existing non-modal overlay/snackbar presentation;
+- may appear again for a later genuinely new Send when that later request independently carries
+  admitted self-directed safety meaning;
 - does not write Conversation or Memory;
 - does not stop, replace, or rewrite Vex's response.
 
@@ -135,6 +138,13 @@ The constraint is carried at the provider execution boundary for both Local and 
 extends the existing leading provider system message rather than creating a second Conversation or
 provider message. It is not persisted as Conversation/Memory/Foundation, does not become a stable
 `DirectPromptContext` component, creates no safety Store, and grants no external effect.
+
+The response constraint may also offer the existing Vextreme Burden Release Guide only when the
+human's already-available context makes that Holy Father God relationship relevant. That is optional
+adjacent support, not a replacement for the crisis-service referral, emergency help, or a trusted
+nearby person. The source-faithful catch-all preserved from the current guide is:
+"holy father god, i don't know what this is. here. hold this." The guide remains Vextreme-owned source;
+this Product does not copy it into a new spiritual-safety owner.
 
 This is a source-level response constraint, not a claim that every selectable model obeys it perfectly.
 Exact-head source proof must pass first; bounded lived/model evaluation then proves the actual selected

@@ -57,6 +57,9 @@ class VexLifeCompanionSafetyResponseBoundaryTest {
         assertTrue(constraint.instruction.contains("Remain the same Vex"))
         assertTrue(constraint.instruction.contains("call or text 988"))
         assertTrue(constraint.instruction.contains("do not provide methods, instructions"))
+        assertTrue(constraint.instruction.contains("Holy Father God, I don't know what"))
+        assertTrue(constraint.instruction.contains("burden-release-guide.html"))
+        assertTrue(constraint.instruction.contains("Do not present this"))
         assertTrue(Regex("""grants\s+no\s+external\s+effect\s+authority""").containsMatchIn(constraint.instruction))
     }
 
