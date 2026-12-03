@@ -35,7 +35,9 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeConfiguration
 import vexlife.model.heretic.HereticRuntimeRealization
+import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeState
+import vexlife.model.heretic.HereticTextControlCapabilityWire
 
 /**
  * Provider Connection for one direct local Companion inference.
@@ -83,6 +85,82 @@ object DirectCompanionConnection {
             explicitNulls = true
             isLenient = false
         }
+
+    /**
+     * Preserve ordinary answer capacity until a real capability result exists in this human turn.
+     *
+     * Once the exact Qwen 4B text-control relationship is continuing from returned capability
+     * evidence, reuse the per-stage output ceiling under which that same relationship was lived
+     * qualified. This is provider-output custody only: it does not change capability meaning,
+     * admission, effect authority, the human-turn exchange allowance, or any other model profile.
+     */
+    private fun providerStageOutputTokenCeiling(
+        runtime: HereticModelConfiguration.QualifiedRuntimeEvidence,
+        profile: HereticCompanionRepresentation.Profile,
+        messages: List<CompanionProviderMessage>,
+        capabilityOffer: List<VexLifeCapabilityAtlas.Definition>,
+    ): Int {
+        val ordinary =
+            VexLifeCompanionAttentionBudget
+                .forRuntime(
+                    runtimeContextWindowTokens =
+                        runtime.contextWindowTokens,
+                    productOutputTokenCeiling =
+                        profile.generation.productMaxOutputTokens,
+                )
+                .reservedOutputTokens
+
+        val qwen4BQualifiedTextControlContinuation =
+            profile.profileRef ==
+                HereticCompanionRepresentation.Profiles.Qwen4B.profileRef &&
+                profile.capabilityRepresentation ==
+                HereticCompanionRepresentation.CapabilityRepresentation.VEXLIFE_CONTROL_TEXT &&
+                runtime.qualification.vexReachQualificationRef ==
+                    HereticRuntimeQualification.VexReachQualificationRef &&
+                capabilityOffer.isNotEmpty() &&
+                messages.size >=
+                2 &&
+                messages[
+                    messages.lastIndex -
+                        1
+                ]
+                    .let {
+                        requestMessage ->
+                        requestMessage.role ==
+                            "assistant" &&
+                            VexLifeCapabilityRequest.parseOrNull(
+                                HereticTextControlCapabilityWire
+                                    .normalize(
+                                        profile = profile,
+                                        content = requestMessage.content,
+                                    )
+                                    .canonicalControl,
+                            ) !=
+                            null
+                    } &&
+                messages.last()
+                    .let {
+                        resultMessage ->
+                        resultMessage.role ==
+                            "user" &&
+                            resultMessage.content
+                                .lineSequence()
+                                .firstOrNull()
+                                ?.trim() ==
+                            VexLifeCapabilityRequest.ResultHeader
+                    }
+
+        return if (
+            qwen4BQualifiedTextControlContinuation
+        ) {
+            minOf(
+                ordinary,
+                HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
+            )
+        } else {
+            ordinary
+        }
+    }
 
     enum class FailureCode {
         RuntimeNotQualified,
@@ -986,14 +1064,12 @@ object DirectCompanionConnection {
                 messages =
                     providerMessages,
                 max_tokens =
-                    VexLifeCompanionAttentionBudget
-                        .forRuntime(
-                            runtimeContextWindowTokens =
-                                runtime.contextWindowTokens,
-                            productOutputTokenCeiling =
-                                generation.productMaxOutputTokens,
-                        )
-                        .reservedOutputTokens,
+                    providerStageOutputTokenCeiling(
+                        runtime = runtime,
+                        profile = profile,
+                        messages = providerMessages,
+                        capabilityOffer = capabilityOffer,
+                    ),
                 stream = true,
                 temperature = generation.sampling.temperature,
                 top_p = generation.sampling.topP,

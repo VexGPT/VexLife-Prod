@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import vexlife.capability.VexLifeCapabilityAtlas
+import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.model.heretic.HereticCompanionRepresentation
 import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticModelCatalog
@@ -26,6 +27,7 @@ import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.HereticRuntimeState
+import vexlife.model.heretic.HereticTextControlCapabilityWire
 
 class DirectCompanionConnectionTest {
     private fun qualifiedRuntime(): HereticModelConfiguration.QualifiedRuntimeEvidence =
@@ -526,6 +528,16 @@ class DirectCompanionConnectionTest {
                 )
                 .jsonObject
         assertEquals(
+            16_000,
+            body[
+                "max_tokens"
+            ]
+                ?.jsonPrimitive
+                ?.content
+                ?.toInt(),
+            "ordinary first-stage Qwen 4B answer capacity must remain unchanged",
+        )
+        assertEquals(
             3,
             body[
                 "vexlife_prompt_cache_boundary_message_count"
@@ -574,6 +586,146 @@ class DirectCompanionConnectionTest {
             )
                 .jsonObject
                 .keys,
+        )
+    }
+
+    private fun macQwen4BContinuationMaxTokens(
+        vexReachQualified: Boolean,
+        assistantControl: String,
+        resultState: String,
+    ): Int {
+        var call: DirectCompanionConnection.HttpCall? =
+            null
+        DirectCompanionConnection.invoke(
+            runtime =
+                qualifiedMac4BRuntime()
+                    .copy(
+                        qualification =
+                            HereticRuntimeQualification.qualified(
+                                vexReachQualified =
+                                    vexReachQualified,
+                            ),
+                    ),
+            model =
+                HereticModelCatalog.Models.Qwen4B,
+            messages =
+                listOf(
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = "Build the project.",
+                    ),
+                    CompanionProviderMessage(
+                        role = "assistant",
+                        content = assistantControl,
+                    ),
+                    CompanionProviderMessage(
+                        role = "user",
+                        content =
+                            VexLifeCapabilityRequest.ResultHeader +
+                                "\n" +
+                                """{"callRef":"call.test","state":"$resultState"}""",
+                    ),
+                ),
+            capabilityOffer =
+                VexLifeCapabilityAtlas
+                    .definitions()
+                    .filter {
+                        it.actions.isNotEmpty()
+                    },
+            transport =
+                DirectCompanionConnection.Transport {
+                    observed ->
+                    call =
+                        observed
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "finish_reason": "stop",
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": "Continuation."
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                },
+        )
+
+        return Json
+            .parseToJsonElement(
+                requireNotNull(
+                    call,
+                )
+                    .body,
+            )
+            .jsonObject[
+                "max_tokens"
+            ]
+            ?.jsonPrimitive
+            ?.content
+            ?.toInt()
+            ?: error(
+                "provider request omitted max_tokens",
+            )
+    }
+
+    @Test
+    fun unqualifiedMacQwen4BTextControlContinuationKeepsOrdinaryOutputCeiling() {
+        val request =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"atlas","action":"list","arguments":{}}"""
+
+        assertEquals(
+            16_000,
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = false,
+                assistantControl = request,
+                resultState = "RETURNED",
+            ),
+            "absent exact Vex Reach qualification must retain ordinary fallback output capacity",
+        )
+    }
+
+    @Test
+    fun qualifiedMacQwen4BMalformedTextControlCorrectionUsesLivedStageCeiling() {
+        val malformedRequest =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                "I need to reach the workspace but I have not emitted the JSON object yet."
+
+        assertEquals(
+            HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = true,
+                assistantControl = malformedRequest,
+                resultState = "INVALID_REQUEST",
+            ),
+            "a real INVALID_REQUEST correction stage must remain inside qualified text-control output custody",
+        )
+    }
+
+    @Test
+    fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
+        val request =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"atlas","action":"list","arguments":{}}"""
+
+        assertEquals(
+            HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = true,
+                assistantControl = request,
+                resultState = "RETURNED",
+            ),
         )
     }
 
