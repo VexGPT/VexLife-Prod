@@ -1426,11 +1426,21 @@ object VexLifeCapabilityBridge {
                     untrusted = false,
                 )
         val request =
-            VexLifeWorkspaceTextCheck.Request(
-                relativePath = relativePath,
-                requiredLiterals = args.stringArray("required"),
-                forbiddenLiterals = args.stringArray("forbidden"),
-            )
+            runCatching {
+                    VexLifeWorkspaceTextCheck.Request(
+                        relativePath = relativePath,
+                        requiredLiterals = args.stringArray("required"),
+                        forbiddenLiterals = args.stringArray("forbidden"),
+                    )
+                }
+                .getOrElse {
+                    return Body(
+                        ResultState.INVALID_REQUEST,
+                        "$sourceRef:$relativePath",
+                        "workspace check path/assertions are outside the admitted typed text-check request.",
+                        untrusted = false,
+                    )
+                }
         val operationRef =
             "operation.vexlife-prod.workspace-check." +
                 VexLifeCapabilityRequest.sha256(
