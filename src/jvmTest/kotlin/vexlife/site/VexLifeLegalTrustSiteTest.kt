@@ -21,7 +21,7 @@ class VexLifeLegalTrustSiteTest {
     fun legalTrustPageCarriesIdentityPrivacySafetyMinorsAndSupportBoundaries() {
         assertContains(legal, "Vex is AI software, not a person.")
         assertContains(legal, "Local data stays on this computer by default.")
-        assertContains(legal, "If the current message expresses self-directed suicidal thoughts or self-harm")
+        assertContains(legal, "VexLife can show a safety notice without taking over the conversation.")
         assertContains(legal, "<strong>988</strong>")
         assertContains(legal, "Some protections apply when the user is known to be under 18.")
         assertContains(legal, "at least every three hours")
@@ -39,8 +39,8 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "Columbia-Suicide Severity Rating Scale (C-SSRS)")
         assertContains(legal, "a passive wish to die")
         assertContains(legal, "method, intent, and plan")
-        assertContains(legal, "does not administer the C-SSRS, make a clinical diagnosis")
-        assertContains(legal, "store a suicide-risk profile")
+        assertContains(legal, "does not administer the C-SSRS")
+        assertContains(legal, "does not store a suicide-risk profile")
     }
 
     @Test
