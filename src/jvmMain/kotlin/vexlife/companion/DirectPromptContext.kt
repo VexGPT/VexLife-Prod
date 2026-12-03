@@ -4622,6 +4622,20 @@ object DirectPromptContext {
                         appendLine(
                             "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
                         )
+                        if (
+                            availableEffectDefinitions.any {
+                                it.capabilityRef ==
+                                    VexLifeWorkspaceEffectDefinitions.WriteRef
+                            } &&
+                            availableEffectDefinitions.any {
+                                it.capabilityRef ==
+                                    VexLifeWorkspaceCheckDefinitions.CapabilityRef
+                            }
+                        ) {
+                            appendLine(
+                                "To replace an existing text file, use workspace-check.check on that exact path to obtain its current observedSha256, then pass that exact observedSha256 unchanged as workspace.write.expectedSha256. Omit expectedSha256 only when creating a path that is absent.",
+                            )
+                        }
                         appendLine(
                             "A Local Source grant admits an already-existing folder the person selected; the grant does not create directories or projects. If desired structure is absent and no current directory-creation relationship is available, the formation need stays held or work must use an already-existing lawful shape.",
                         )

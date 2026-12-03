@@ -3811,6 +3811,37 @@ class DirectPromptContextTest {
                         ),
                     )
 
+                    val writeOnly =
+                        materialize(
+                            listOf(
+                                writeGrant,
+                            ),
+                            emptyList(),
+                            emptyList(),
+                            null,
+                            null,
+                        )
+                    val writeOnlyCurrent =
+                        writeOnly.messages[
+                            writeOnly.messages.size -
+                                2
+                        ]
+                            .content
+                    assertContains(
+                        writeOnlyCurrent,
+                        "change text: workspace.write",
+                    )
+                    assertFalse(
+                        writeOnlyCurrent.contains(
+                            "workspace-check.check on that exact path",
+                        ),
+                    )
+                    assertFalse(
+                        writeOnlyCurrent.contains(
+                            "workspace.write.expectedSha256",
+                        ),
+                    )
+
                     val available =
                         materialize(
                             listOf(
@@ -3904,6 +3935,22 @@ class DirectPromptContextTest {
                     assertContains(
                         current,
                         "workspace.write can use only an already-existing parent",
+                    )
+                    assertContains(
+                        current,
+                        "workspace-check.check on that exact path",
+                    )
+                    assertContains(
+                        current,
+                        "observedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "workspace.write.expectedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "Omit expectedSha256 only when creating a path that is absent",
                     )
                     assertContains(
                         current,
