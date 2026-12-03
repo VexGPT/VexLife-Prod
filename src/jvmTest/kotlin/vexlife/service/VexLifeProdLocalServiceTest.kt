@@ -7790,6 +7790,151 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun retiredLegacyConversationDoesNotBlockServiceRestart() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-retired-legacy-restart-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val legacy =
+            vexlife.conversation.VexLifeConversationSelection.LegacyDirect
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val survivor =
+                (
+                    VexLifeConversationNavigationOwner.realize(
+                        productHome = root,
+                        control =
+                            VexLifeConversationNavigationFamily.StartNewFresh(
+                                VexLifeConversationNavigationFamily.StartRequestRef(
+                                    "request.retired-legacy-restart.survivor.001",
+                                ),
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-03T19:00:00Z",
+                            ),
+                    )
+                        .currentState as
+                        VexLifeConversationNavigationFamily.Current
+                    )
+                    .address
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "retired legacy restart test must not run a model turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val response =
+                        postJson(
+                            origin = service.origin,
+                            path =
+                                VexLifeProdServiceContract.ConversationRetirementControlPath,
+                            body =
+                                json.encodeToString(
+                                    VexLifeProdServiceContract.ConversationRetirementControlRequest(
+                                        controlRef =
+                                            VexLifeConversationRetirementFamily.ControlDelete,
+                                        threadRef =
+                                            legacy.threadRef,
+                                        channelRef =
+                                            legacy.channelRef,
+                                        retirementRef =
+                                            "retirement.service.legacy-restart.001",
+                                    ),
+                                ),
+                        )
+                    assertEquals(
+                        200,
+                        response.statusCode(),
+                        response.body(),
+                    )
+                    assertNotNull(
+                        VexLifeConversationRetirementFrontier.readCurrent(
+                            productHome = root,
+                            threadRef = legacy.threadRef,
+                        ),
+                    )
+                }
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "b".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "retired legacy restart test must not run a model turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    assertTrue(
+                        service.origin.isNotBlank(),
+                    )
+                    val navigation =
+                        VexLifeConversationNavigationOwner.observe(
+                            root,
+                        ) as
+                            VexLifeConversationNavigationFamily.Current
+                    assertEquals(
+                        survivor.threadRef,
+                        navigation.address.threadRef,
+                    )
+                    assertEquals(
+                        survivor.channelRef,
+                        navigation.address.channelRef,
+                    )
+                    assertNotNull(
+                        VexLifeConversationRetirementFrontier.readCurrent(
+                            productHome = root,
+                            threadRef = legacy.threadRef,
+                        ),
+                        "service restart must not resurrect or remove the retired legacy Conversation",
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun nonSelectedConversationRetirementServiceConvergesAndProjectsWorkloadTiming() {
         val parent =
             Files.createTempDirectory(
