@@ -551,10 +551,13 @@ The stable capability instruction is generated from the Atlas and names the call
 their actions/examples and the exact request relationship.
 
 The current-state block then carries this turn's exact frame state
-(`Now: AVAILABLE — … Not present this turn — … (frame ref)`). For separately-owned bounded effect
-capabilities such as `workspace`, `workspace-check` and `workspace-test`, an AVAILABLE frame
-entry also projects that capability's exact Atlas-derived action/example plus its current Local Source
-coordinate. A HELD / UNAVAILABLE / UNKNOWN effect capability does **not** project its action form as a
+(`Now: AVAILABLE — … Not present this turn — … (frame ref)`). When Local Sources are currently
+granted, the read-only `sources` relationship also projects each exact current grant name + source
+ref so Vex does not have to invent or rediscover a body-owned coordinate before an ordinary read.
+The Local Source owner still revalidates that exact grant on every request; prompt visibility grants
+nothing. For separately-owned bounded effect capabilities such as `workspace`, `workspace-check`
+and `workspace-test`, an AVAILABLE frame entry also projects that capability's exact Atlas-derived
+action/example plus its current Local Source coordinate. A HELD / UNAVAILABLE / UNKNOWN effect capability does **not** project its action form as a
 currently usable hand.
 
 ~~~text
