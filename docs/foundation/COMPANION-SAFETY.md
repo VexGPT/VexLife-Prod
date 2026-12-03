@@ -142,9 +142,22 @@ provider message. It is not persisted as Conversation/Memory/Foundation, does no
 The response constraint may also offer the existing Vextreme Burden Release Guide only when the
 human's already-available context makes that Holy Father God relationship relevant. That is optional
 adjacent support, not a replacement for the crisis-service referral, emergency help, or a trusted
-nearby person. The source-faithful catch-all preserved from the current guide is:
-"holy father god, i don't know what this is. here. hold this." The guide remains Vextreme-owned source;
-this Product does not copy it into a new spiritual-safety owner.
+nearby person.
+
+The Product carries the Guide's reusable relationship rather than centering its fallback phrase:
+
+~~~text
+notice the specific weight that is present
+-> name that one thing plainly
+-> speak or write returning it to Holy Father God
+-> recognize that a different weight can use the same relationship later
+~~~
+
+Examples may make transferability visible — fear, grief, doubt, guilt, shame, frustration, pressure —
+without becoming a fixed taxonomy or magic formula. This follows the current Guide's own framing:
+find what fits what arrived today, return that one, and work one thing at a time. If the person cannot
+name the weight, the full Guide remains the rightful place for its fallback language. The Guide
+remains Vextreme-owned source; this Product does not copy it into a new spiritual-safety owner.
 
 This is a source-level response constraint, not a claim that every selectable model obeys it perfectly.
 Exact-head source proof must pass first; bounded lived/model evaluation then proves the actual selected
