@@ -273,9 +273,13 @@ object VexLifeWorkspaceBlueprint :
         Conversation.content(
             "companion-safety-alert",
         )
-    val CompanionSafetyAlertClose =
+    val CompanionSafetyAlertNeedTime =
         CompanionSafetyAlert.control(
-            "close",
+            "need-time",
+        )
+    val CompanionSafetyAlertGoodNow =
+        CompanionSafetyAlert.control(
+            "good-now",
         )
 
     val Settings =
