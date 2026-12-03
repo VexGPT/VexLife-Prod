@@ -22,6 +22,7 @@ class VexLifeCapabilityAtlasTest {
 
     private val effectCapabilityRefs =
         listOf(
+            VexLifeWorkingFocusDefinitions.CapabilityRef,
             VexLifeWorkspaceEffectDefinitions.WriteRef,
             VexLifeWorkspaceCheckDefinitions.CapabilityRef,
             VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
