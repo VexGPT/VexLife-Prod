@@ -15,6 +15,9 @@ class VexLifeThirdPartyNoticesReleaseTest {
     @Test
     fun generatorReadsTheActualPackagedLicenseSurfaces() {
         assertContains(generator, "runtime/release")
+        assertContains(generator, "runtime/legal")
+        assertContains(generator, "ASSEMBLY_EXCEPTION")
+        assertContains(generator, "ADDITIONAL_LICENSE_INFO")
         assertContains(generator, "-iname 'LICENSE*'")
         assertContains(generator, "-type f -name '*.jar'")
         assertContains(generator, "META-INF/")
