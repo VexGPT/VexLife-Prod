@@ -38,6 +38,8 @@ class VexLifeLocalSourceCapabilityTest {
     private fun perform(
         home: Path,
         json: String,
+        readSession: VexLifeCapabilityBridge.TurnReadSession =
+            VexLifeCapabilityBridge.TurnReadSession(),
     ): VexLifeCapabilityBridge.Exchange =
         VexLifeCapabilityBridge.perform(
             parsed =
@@ -55,6 +57,8 @@ class VexLifeLocalSourceCapabilityTest {
                             .toSet(),
                     requestNumber = 1,
                     tokensAvailable = 20_000,
+                    readSession =
+                        readSession,
                 ),
             estimateTokens = tokens,
         )
@@ -159,10 +163,14 @@ class VexLifeLocalSourceCapabilityTest {
                 ),
             )
 
+            val readSession =
+                VexLifeCapabilityBridge.TurnReadSession()
             val read =
                 perform(
                     home,
                     """{"capability":"sources","action":"read","arguments":{"source":"$sourceRef","path":"notes/invoice-2026.md","startLine":2,"maxLines":1}}""",
+                    readSession =
+                        readSession,
                 )
             assertEquals(
                 VexLifeCapabilityBridge.ResultState.RETURNED,
@@ -180,6 +188,20 @@ class VexLifeLocalSourceCapabilityTest {
                 read.entry.sourceRefs.contains(
                     sourceRef,
                 ),
+            )
+            assertNotNull(
+                readSession.workspaceObservation(
+                    sourceRef =
+                        sourceRef,
+                    relativePath =
+                        "notes/invoice-2026.md",
+                ),
+            )
+            assertFalse(
+                read.resultMessage.content.contains(
+                    "observedSha256",
+                ),
+                "turn-local version custody is host evidence, not a model-facing checksum token",
             )
 
             val recoveredWorkspaceRead =

@@ -35,7 +35,7 @@ object VexLifeWorkspaceEffectDefinitions {
                         VexLifeCapabilityAtlas.Action(
                             action = "write",
                             purpose =
-                                "Create a text file only when its parent directory already exists; this relationship does not create directories. Replace one exact current version by supplying its SHA-256.",
+                                "Create a text file only when its parent directory already exists; this relationship does not create directories. Replace an existing file only when this human turn has already observed that exact path version through current owner evidence.",
                             arguments =
                                 listOf(
                                     VexLifeCapabilityAtlas.Argument(
@@ -58,13 +58,6 @@ object VexLifeWorkspaceEffectDefinitions {
                                         required = true,
                                         meaning =
                                             "Complete desired UTF-8 file content, bounded by the workspace write owner.",
-                                    ),
-                                    VexLifeCapabilityAtlas.Argument(
-                                        name = "expectedSha256",
-                                        schema = VexLifeCapabilityAtlas.ValueSchema("string"),
-                                        required = false,
-                                        meaning =
-                                            "Optional exact lowercase SHA-256 of the current file for replacement. Use only a SHA observed from current workspace owner/check evidence; never invent or copy a placeholder. Omit for create-if-absent.",
                                     ),
                                 ),
                             exampleArguments =

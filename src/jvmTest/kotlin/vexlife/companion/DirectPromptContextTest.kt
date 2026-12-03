@@ -3949,27 +3949,29 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
-                        "workspace-check.check on that exact path",
+                        "sources.read or workspace-check.check",
                     )
                     assertContains(
                         current,
-                        "observedSha256",
+                        "turn-local body custody",
                     )
                     assertContains(
                         current,
-                        "workspace.write.expectedSha256",
+                        "workspace.write has no hash/version argument",
                     )
                     assertContains(
                         current,
-                        "create-shape example intentionally omits expectedSha256",
+                        "re-observe the path before retrying",
                     )
-                    assertContains(
-                        current,
-                        "never invent or copy a placeholder concurrency token",
+                    assertFalse(
+                        current.contains(
+                            "workspace.write.expectedSha256",
+                        ),
                     )
-                    assertContains(
-                        current,
-                        "Omit expectedSha256 when creating a path that is absent",
+                    assertFalse(
+                        current.contains(
+                            "\"expectedSha256\"",
+                        ),
                     )
                     assertFalse(
                         current.contains(
