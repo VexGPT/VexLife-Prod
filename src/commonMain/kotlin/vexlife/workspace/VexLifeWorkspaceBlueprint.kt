@@ -268,6 +268,16 @@ object VexLifeWorkspaceBlueprint :
             "close",
         )
 
+    /** VexLife-owned current-request support dialog. It owns no Vex/Conversation response. */
+    val CompanionSafetyAlert =
+        Conversation.content(
+            "companion-safety-alert",
+        )
+    val CompanionSafetyAlertClose =
+        CompanionSafetyAlert.control(
+            "close",
+        )
+
     val Settings =
         Companion.region(
             "settings",

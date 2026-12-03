@@ -1393,6 +1393,24 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .confirm .danger-button { width: auto; padding: 0 var(--space-4); height: 36px; }
 
+.companion-safety-alert {
+  width: min(560px, calc(100vw - 32px));
+}
+.companion-safety-alert-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.companion-safety-alert-body p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.companion-safety-alert-action {
+  width: fit-content;
+  padding-inline: var(--space-3);
+}
+
 .overlay { position: fixed; inset: auto 0 22px 0; display: flex; justify-content: center; pointer-events: none; z-index: 20; }
 .snackbar {
   margin: 0; padding: 10px var(--space-4); max-width: min(520px, calc(100vw - 32px));

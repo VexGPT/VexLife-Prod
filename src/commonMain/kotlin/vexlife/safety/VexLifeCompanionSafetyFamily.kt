@@ -9,7 +9,7 @@ import vexlife.text.VexLifeText
  * Product semantic owner for one current human request's companion-safety meaning.
  *
  * The body observes the request independently from Vex's Conversation turn. It may project one
- * passive current-turn notice; it does not rewrite the request, add model prompt bytes, persist a
+ * request-bound support notice; it does not rewrite the request, add model prompt bytes, persist a
  * risk profile, mutate Conversation/Memory, or claim a clinical diagnosis.
  *
  * Lexical cues only nominate explicit first-person meaning for this bounded measurement. The Family
@@ -73,8 +73,29 @@ object VexLifeCompanionSafetyFamily :
                         noticeRef = NoticeCrisisSupport,
                         categoryRef = NoticeCategorySafety,
                         requestRef = state.requestRef,
-                        message = VexLifeText(KeyCrisisSupportNotice),
-                        durationMillis = NoticeDurationMillis,
+                        presentation =
+                            VexLifeTurnNotice.Presentation.ALERT_DIALOG,
+                        title =
+                            VexLifeText(
+                                KeyCrisisSupportTitle,
+                            ),
+                        message =
+                            VexLifeText(
+                                KeyCrisisSupportNotice,
+                            ),
+                        secondaryMessage =
+                            VexLifeText(
+                                KeyBurdenReleaseSupport,
+                            ),
+                        action =
+                            VexLifeTurnNotice.Action(
+                                label =
+                                    VexLifeText(
+                                        KeyBurdenReleaseGuideAction,
+                                    ),
+                                href = BurdenReleaseGuideHref,
+                            ),
+                        durationMillis = null,
                     )
                 },
         )
@@ -142,9 +163,16 @@ object VexLifeCompanionSafetyFamily :
         "notice-category.vexlife-prod.safety"
     const val NoticeCrisisSupport =
         "notice.vexlife-prod.safety.crisis-support"
+    const val KeyCrisisSupportTitle =
+        "workspace.heading.companion-safety-support"
     const val KeyCrisisSupportNotice =
         "workspace.status.companion-safety-support-notice"
-    const val NoticeDurationMillis = 15_000
+    const val KeyBurdenReleaseSupport =
+        "workspace.description.companion-safety-burden-release"
+    const val KeyBurdenReleaseGuideAction =
+        "workspace.button.companion-safety-burden-release-guide"
+    const val BurdenReleaseGuideHref =
+        "https://vgong24.github.io/Vextreme/pages/burden-release-guide.html"
 
     private val Whitespace = Regex("""\s+""")
 

@@ -792,6 +792,11 @@ ${projectionConvergenceRuntime}
                 inspectorFacts: byId('inspector-facts'),
                 inspectorText: byId('inspector-text'),
                 inspectorClose: byId('inspector-close'),
+                companionSafetyAlert: byRef(${jsString(VexLifeWebP1.CompanionSafetyAlert.identity.ref)}),
+                companionSafetyAlertTitle: byId('companion-safety-alert-title'),
+                companionSafetyAlertPrimary: byId('companion-safety-alert-primary'),
+                companionSafetyAlertSecondary: byId('companion-safety-alert-secondary'),
+                companionSafetyAlertAction: byId('companion-safety-alert-action'),
                 snackbar: byId('snackbar')
               });
 
@@ -2040,6 +2045,42 @@ ${projectionConvergenceRuntime}
                 );
               };
 
+              const showCompanionSafetyAlert = (notice) => {
+                if (!ui.companionSafetyAlert) return;
+                ui.companionSafetyAlertTitle.textContent =
+                  notice.title ? resolveText(notice.title) : '';
+                ui.companionSafetyAlertPrimary.textContent = resolveText(notice.message);
+                const secondary = notice.secondaryMessage ?? null;
+                ui.companionSafetyAlertSecondary.textContent =
+                  secondary ? resolveText(secondary) : '';
+                ui.companionSafetyAlertSecondary.hidden = !secondary;
+
+                const action = notice.action ?? null;
+                if (action?.href && action?.label) {
+                  ui.companionSafetyAlertAction.href = String(action.href);
+                  ui.companionSafetyAlertAction.textContent = resolveText(action.label);
+                  ui.companionSafetyAlertAction.hidden = false;
+                } else {
+                  ui.companionSafetyAlertAction.removeAttribute('href');
+                  ui.companionSafetyAlertAction.textContent = '';
+                  ui.companionSafetyAlertAction.hidden = true;
+                }
+
+                ui.companionSafetyAlert.dataset.noticeCategory =
+                  String(notice.categoryRef ?? '');
+                ui.companionSafetyAlert.dataset.noticeRequestRef =
+                  String(notice.requestRef ?? '');
+
+                if (!ui.companionSafetyAlert.open) {
+                  ui.companionSafetyAlert.showModal();
+                }
+              };
+
+              ui.companionSafetyAlert?.addEventListener('close', () => {
+                delete ui.companionSafetyAlert.dataset.noticeCategory;
+                delete ui.companionSafetyAlert.dataset.noticeRequestRef;
+              });
+
               const observeCompanionSafetyNotice = async (requestRef, content) => {
                 const response = await productFetch(service.companionSafetyNoticePath, {
                   method: 'POST',
@@ -2049,9 +2090,13 @@ ${projectionConvergenceRuntime}
                 const projection = await readJson(response);
                 const notice = projection?.display?.notice ?? null;
                 if (!notice || String(notice.requestRef ?? '') !== String(requestRef)) return;
+                if (String(notice.presentation ?? '') === 'ALERT_DIALOG') {
+                  showCompanionSafetyAlert(notice);
+                  return;
+                }
                 notify(
                   resolveText(notice.message),
-                  Number(notice.durationMillis ?? 15000),
+                  Number(notice.durationMillis ?? 4800),
                   String(notice.categoryRef ?? '')
                 );
               };

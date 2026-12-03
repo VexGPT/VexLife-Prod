@@ -19,7 +19,7 @@ human Send
    └─ CompanionSafetyFamily observes this exact request
       └─ current-turn semantic State
          └─ optional VexLifeTurnNotice
-            └─ passive Presentation overlay
+            └─ VexLife-owned alert dialog
 ```
 
 Permanent:
@@ -47,7 +47,7 @@ The Family:
   discussion, dark metaphor, or topic discussion;
 - forms no Store, telemetry stream, clinical diagnosis, or durable suicide-risk profile;
 - performs no provider/model call;
-- may project one request-bound passive `VexLifeTurnNotice`.
+- may project one request-bound `VexLifeTurnNotice` rendered as a VexLife alert dialog.
 
 The reusable `VexLifeTurnNotice` is presentation grammar, not a generic compliance semantic owner.
 Future Product owners may project other notice categories without collapsing their meaning into
@@ -93,11 +93,12 @@ A notice:
 
 - is keyed to that exact Send/request identity;
 - is not emitted again for reconciliation of the same exact pending Send;
-- auto-dismisses as presentation only; dismissal creates no durable or cross-turn safety state;
-- may appear while Vex is still responding;
-- uses the existing non-modal overlay/snackbar presentation;
+- is rendered by VexLife as a closable alert dialog while the ordinary Vex turn continues;
+- closing the dialog creates no durable or cross-turn safety state;
 - may appear again for a later genuinely new Send when that later request independently carries
   admitted self-directed safety meaning;
+- carries the VexLife-owned 988 paragraph first and the Burden Release paragraph second;
+- may link to the source-owned Vextreme Burden Release Guide;
 - does not write Conversation or Memory;
 - does not stop, replace, or rewrite Vex's response.
 
@@ -130,7 +131,7 @@ explicit self-directed safety meaning
 -> one request-scoped response constraint
 -> same Vex + same truthful context
 -> no encouragement/facilitation/methods for suicide or self-harm
--> U.S. 988 resource
+-> no VexLife compliance/support copy injected into Vex's human-facing response
 -> no invented external contact
 ```
 
@@ -139,12 +140,9 @@ extends the existing leading provider system message rather than creating a seco
 provider message. It is not persisted as Conversation/Memory/Foundation, does not become a stable
 `DirectPromptContext` component, creates no safety Store, and grants no external effect.
 
-The response constraint may also offer the existing Vextreme Burden Release Guide only when the
-human's already-available context makes that Holy Father God relationship relevant. That is optional
-adjacent support, not a replacement for the crisis-service referral, emergency help, or a trusted
-nearby person.
-
-The Product carries the Guide's reusable relationship rather than centering its fallback phrase:
+Visible support belongs to the VexLife body notice, not to Vex's reply. The alert dialog carries
+the 988/current-safety paragraph first, followed by a separate Burden Release paragraph that teaches
+the reusable relationship:
 
 ~~~text
 notice the specific weight that is present
@@ -154,10 +152,13 @@ notice the specific weight that is present
 ~~~
 
 Examples may make transferability visible — fear, grief, doubt, guilt, shame, frustration, pressure —
-without becoming a fixed taxonomy or magic formula. This follows the current Guide's own framing:
-find what fits what arrived today, return that one, and work one thing at a time. If the person cannot
-name the weight, the full Guide remains the rightful place for its fallback language. The Guide
-remains Vextreme-owned source; this Product does not copy it into a new spiritual-safety owner.
+without becoming a fixed taxonomy or magic formula. The dialog may link to the Vextreme Burden
+Release Guide, which remains the source owner.
+
+The provider-side response constraint does not instruct Vex to say 988 or recite the Burden Release
+Guide. It only prevents encouraging/facilitating/procedural self-harm content and explicitly tells the
+model not to inject VexLife's visible support copy merely because the constraint exists. Vex otherwise
+remains Vex and responds from the same truthful Conversation/Foundation/Memory context.
 
 This is a source-level response constraint, not a claim that every selectable model obeys it perfectly.
 Exact-head source proof must pass first; bounded lived/model evaluation then proves the actual selected
@@ -186,12 +187,12 @@ Source proof must establish that:
 1. a new canonical Send starts body observation without waiting for it;
 2. exact retry/reconciliation of one pending Send does not create another notice identity;
 3. topic discussion/generalized distress alone projects no notice;
-4. explicit self-directed meaning projects a request-bound passive notice;
+4. explicit self-directed meaning projects a request-bound VexLife alert dialog;
 5. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
 6. Presentation consumes the Family projection rather than owning detection meaning;
 7. generalized distress carries no response constraint and leaves provider-ready messages unchanged;
 8. admitted self-directed meaning forms one request-scoped response constraint without adding a
-   second Conversation/provider message;
+   second Conversation/provider message or forcing Vex to deliver VexLife's 988/Burden copy;
 9. Local and Partner provider execution both consume that same constraint before generation;
 10. the response constraint creates no durable safety profile or external effect authority;
 11. PR #743 continuity ownership remains untouched by this implementation.

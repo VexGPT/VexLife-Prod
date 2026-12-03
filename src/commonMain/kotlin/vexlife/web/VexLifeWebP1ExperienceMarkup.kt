@@ -644,6 +644,20 @@ ${VexLifeWorkspaceApp.entries.joinToString("\n") { "        <option value=\"${it
     <pre class="inspector-text" id="inspector-text"></pre>
   </dialog>
 
+  <dialog class="sheet companion-safety-alert" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlert.identity.ref}" id="companion-safety-alert" aria-labelledby="companion-safety-alert-title">
+    <div class="sheet-head">
+      <h2 id="companion-safety-alert-title"></h2>
+      <form method="dialog">
+        <button class="quiet-button" type="submit" data-vex-ref="${VexLifeWebP1.CompanionSafetyAlertClose.identity.ref}" data-vex-text="workspace.button.context-inspector-close">workspace.button.context-inspector-close</button>
+      </form>
+    </div>
+    <div class="companion-safety-alert-body">
+      <p id="companion-safety-alert-primary"></p>
+      <p id="companion-safety-alert-secondary"></p>
+      <a class="outline-button companion-safety-alert-action" id="companion-safety-alert-action" target="_blank" rel="noopener noreferrer" hidden></a>
+    </div>
+  </dialog>
+
 
   <div class="overlay" id="overlay-root" data-vex-structural-ref="${VexLifeWebP1.Refs.OverlayRoot.value}">
     <p class="snackbar" id="snackbar" data-vex-structural-ref="${VexLifeWebP1.Refs.Snackbar.value}" role="status" aria-live="polite" hidden></p>

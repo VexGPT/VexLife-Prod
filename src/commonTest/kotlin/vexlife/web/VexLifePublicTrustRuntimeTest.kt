@@ -23,7 +23,7 @@ class VexLifePublicTrustRuntimeTest {
     }
 
     @Test
-    fun companionSafetyNoticeRunsBesideTheConversationSend() {
+    fun companionSafetyAlertRunsBesideTheConversationSend() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -31,9 +31,12 @@ class VexLifePublicTrustRuntimeTest {
 
         assertContains(javascript, "companionSafetyNoticePath")
         assertContains(javascript, "observeCompanionSafetyNotice")
+        assertContains(javascript, "showCompanionSafetyAlert")
+        assertContains(javascript, "companionSafetyAlert.showModal()")
+        assertContains(javascript, "notice.secondaryMessage")
+        assertContains(javascript, "notice.action")
         assertContains(javascript, "if (!retryingExactAttempt)")
         assertContains(javascript, "notice.requestRef")
-        assertContains(javascript, "noticeCategory")
         assertContains(javascript, "request.vexlife-prod.private-notice.")
     }
 

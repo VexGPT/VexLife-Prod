@@ -2,6 +2,7 @@ package vexlife.companion
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -83,7 +84,16 @@ class DirectCompanionSafetyResponseConstraintTest {
                 VexLifeCompanionSafetyResponseBoundary.ResponseConstraintHeader,
             ),
         )
-        assertTrue(constrained.first().content.contains("call or text 988"))
+        assertTrue(
+            constrained.first().content.contains(
+                "Do not add 988 or crisis-service compliance language",
+            ),
+        )
+        assertFalse(
+            constrained.first().content.contains(
+                "Tell a person in the United States",
+            ),
+        )
     }
 
     @Test

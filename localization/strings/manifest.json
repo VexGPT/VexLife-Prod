@@ -16815,6 +16815,18 @@
         "zh",
         "zh-Hant"
       ]
+    },
+    "workspace.heading.companion-safety-support": {
+      "enHash": "fb0dd6ca7364",
+      "langs": []
+    },
+    "workspace.description.companion-safety-burden-release": {
+      "enHash": "b96699435877",
+      "langs": []
+    },
+    "workspace.button.companion-safety-burden-release-guide": {
+      "enHash": "832c5f18a9f2",
+      "langs": []
     }
   }
 }

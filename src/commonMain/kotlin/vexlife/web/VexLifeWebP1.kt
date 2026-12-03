@@ -942,6 +942,22 @@ object VexLifeWebP1 {
                 ),
         )
 
+    val CompanionSafetyAlertClose =
+        blueprintSurface(
+            VexLifeWorkspaceBlueprint.CompanionSafetyAlertClose,
+        )
+
+    val CompanionSafetyAlert =
+        blueprintSurface(
+            element = VexLifeWorkspaceBlueprint.CompanionSafetyAlert,
+            placement = VexWeb.Placement.Overlay,
+            depth = VexWeb.Depth.Modal,
+            children =
+                listOf(
+                    CompanionSafetyAlertClose,
+                ),
+        )
+
     /**
      * VoiceInput drafts into the existing Composer. It owns no Send and no Vex perception channel.
      */
@@ -1052,6 +1068,7 @@ object VexLifeWebP1 {
                     ResponseProgress,
                     Composer,
                     ContextInspector,
+                    CompanionSafetyAlert,
                 ),
         )
 

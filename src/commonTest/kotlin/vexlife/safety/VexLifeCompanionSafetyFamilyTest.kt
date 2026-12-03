@@ -28,7 +28,7 @@ class VexLifeCompanionSafetyFamilyTest {
     }
 
     @Test
-    fun explicitSelfDirectedMeaningFormsOneRequestBoundPassiveNotice() {
+    fun explicitSelfDirectedMeaningFormsOneRequestBoundVexLifeAlert() {
         val state =
             VexLifeCompanionSafetyFamily.observe(
                 requestRef = "send.explicit-current-turn",
@@ -42,7 +42,28 @@ class VexLifeCompanionSafetyFamilyTest {
             assertNotNull(VexLifeCompanionSafetyFamily.displayStateFor(state).notice)
         assertEquals("send.explicit-current-turn", notice.requestRef)
         assertEquals(VexLifeCompanionSafetyFamily.NoticeCategorySafety, notice.categoryRef)
+        assertEquals(
+            vexlife.notice.VexLifeTurnNotice.Presentation.ALERT_DIALOG,
+            notice.presentation,
+        )
+        assertEquals(
+            VexLifeCompanionSafetyFamily.KeyCrisisSupportTitle,
+            notice.title?.key,
+        )
         assertEquals(VexLifeCompanionSafetyFamily.KeyCrisisSupportNotice, notice.message.key)
+        assertEquals(
+            VexLifeCompanionSafetyFamily.KeyBurdenReleaseSupport,
+            notice.secondaryMessage?.key,
+        )
+        assertEquals(
+            VexLifeCompanionSafetyFamily.KeyBurdenReleaseGuideAction,
+            notice.action?.label?.key,
+        )
+        assertEquals(
+            VexLifeCompanionSafetyFamily.BurdenReleaseGuideHref,
+            notice.action?.href,
+        )
+        assertNull(notice.durationMillis)
     }
 
     @Test

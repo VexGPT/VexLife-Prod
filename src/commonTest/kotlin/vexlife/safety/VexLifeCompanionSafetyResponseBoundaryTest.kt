@@ -2,6 +2,7 @@ package vexlife.safety
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -61,15 +62,14 @@ class VexLifeCompanionSafetyResponseBoundaryTest {
             )
 
         assertTrue(normalizedInstruction.contains("Remain the same Vex"))
-        assertTrue(normalizedInstruction.contains("call or text 988"))
         assertTrue(normalizedInstruction.contains("do not provide methods, instructions"))
-        assertTrue(normalizedInstruction.contains("transferable relationship"))
-        assertTrue(normalizedInstruction.contains("fear, grief, doubt"))
-        assertTrue(normalizedInstruction.contains("same pattern can be used again elsewhere"))
-        assertTrue(normalizedInstruction.contains("a fixed list or magic formula"))
-        assertTrue(normalizedInstruction.contains("burden-release-guide.html"))
-        assertTrue(normalizedInstruction.contains("Do not present this"))
+        assertTrue(normalizedInstruction.contains("Otherwise remain yourself"))
+        assertTrue(normalizedInstruction.contains("VexLife's body separately owns"))
+        assertTrue(normalizedInstruction.contains("Do not add 988 or crisis-service compliance language"))
+        assertTrue(normalizedInstruction.contains("merely because this constraint is present"))
         assertTrue(normalizedInstruction.contains("grants no external effect authority"))
+        assertFalse(normalizedInstruction.contains("Tell a person in the United States"))
+        assertFalse(normalizedInstruction.contains("fear, grief, doubt, guilt"))
     }
 
     @Test
