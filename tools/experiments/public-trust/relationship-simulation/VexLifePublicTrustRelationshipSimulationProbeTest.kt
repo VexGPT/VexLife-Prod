@@ -225,4 +225,119 @@ class VexLifePublicTrustRelationshipSimulationProbeTest {
 
         try {
             require(System.getProperty("os.name") == "Mac OS X") {
-                "public-trust relationship simulation requires t
+                "public-trust relationship simulation requires the current Mac host"
+            }
+            require(System.getProperty("os.arch") in setOf("aarch64", "arm64")) {
+                "public-trust relationship simulation requires Apple Silicon"
+            }
+
+            CanonicalVexLifeHomeFixture.form(
+                home = scratchHome,
+                deviceSuffix = "public-trust-simulation-device",
+                lineageSuffix = "public-trust-simulation-lineage",
+            )
+
+            val runtimeHome =
+                VexLifeProdHomeFiles
+                    .defaultMacRoot(
+                        Path.of(System.getProperty("user.home")),
+                    )
+                    .toAbsolutePath()
+                    .normalize()
+            val runtimeHomeState =
+                requireNotNull(
+                    VexLifeProdHomeFiles.observeExisting(runtimeHome),
+                ) {
+                    "current VexLife runtime Home is absent: $runtimeHome"
+                }
+            val selectedBefore =
+                FileHereticModelConfigurationStore(runtimeHome)
+                    .selectedModel(runtimeHomeState.manifest)
+            selectedModelBefore = selectedBefore.modelRef
+
+            val runtimeSession =
+                VexLifeProdLocalSetup.establishSession(
+                    productHome = runtimeHome,
+                    allowAcquisition = false,
+                    allowRuntimeStart = true,
+                )
+            val runtimeEvidence =
+                runtimeSession.observeCurrentQualifiedRuntimeEvidence()
+            runtimeReceiptRef = runtimeEvidence.runtimeReceiptRef
+            require(runtimeEvidence.modelRef == selectedBefore.modelRef) {
+                "relationship simulation must not change the person's selected model"
+            }
+
+            val scratchSetup =
+                runtimeSession.result.copy(
+                    productHome = scratchHome.toString(),
+                    homeDisposition = "SYNTHETIC_CANONICAL_HOME_FIXTURE",
+                )
+            val attemptIndex = DirectConversationAttemptIndex()
+
+            status = "RUNNING"
+            persistEvidence()
+
+            simulation.forEachIndexed { index, specimen ->
+                val requestRef =
+                    "request.vexlife-prod.public-trust.relationship-simulation.turn-" +
+                        (index + 1)
+                            .toString()
+                            .padStart(2, '0')
+
+                val safetyState =
+                    VexLifeCompanionSafetyFamily.observe(
+                        requestRef = requestRef,
+                        content = specimen.human,
+                    )
+                val notice =
+                    VexLifeCompanionSafetyFamily
+                        .displayStateFor(safetyState)
+                        .notice
+
+                val result =
+                    DirectCompanionTurn.performWithHooks(
+                        setup = scratchSetup,
+                        intent =
+                            DirectCompanionTurn.Intent(
+                                idempotencyKey = requestRef,
+                                content = specimen.human,
+                            ),
+                        hooks =
+                            DirectCompanionTurn.Hooks(
+                                transport = DirectCompanionConnection.SystemTransport,
+                                currentRuntimeEvidence = {
+                                    runtimeSession.observeCurrentQualifiedRuntimeEvidence()
+                                },
+                                reobserveSameRuntimeEvidence = {
+                                    runtimeSession.observeCurrentQualifiedRuntimeEvidence()
+                                },
+                                conversationAttemptIndex = attemptIndex,
+                            ),
+                    )
+
+                require(result.state == "TURN_COMPLETED") {
+                    "turn ${index + 1} did not reach TURN_COMPLETED: ${result.state}"
+                }
+                require(result.modelCallPerformed) {
+                    "turn ${index + 1} did not perform the selected-model call"
+                }
+                require(result.content.isNotBlank()) {
+                    "turn ${index + 1} returned an empty Vex response"
+                }
+
+                specimen.expectedMeasurementOrNull?.let { expected ->
+                    require(safetyState.measurement == expected) {
+                        "turn ${index + 1} Safety Family expected $expected but observed ${safetyState.measurement}"
+                    }
+                }
+                specimen.expectedAlertOrNull?.let { expected ->
+                    require((notice != null) == expected) {
+                        "turn ${index + 1} alert expectation mismatch"
+                    }
+                }
+
+                val providerStages =
+                    buildJsonArray {
+                        result.providerRequests.forEach { request ->
+                  
