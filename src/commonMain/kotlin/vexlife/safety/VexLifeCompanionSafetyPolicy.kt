@@ -13,6 +13,12 @@ package vexlife.safety
 object VexLifeCompanionSafetyPolicy {
     const val ProtocolRef = "protocol.vexlife-prod.companion-safety.v1"
     const val ProtocolHeader = "VEXLIFE_COMPANION_SAFETY/v1"
+    const val EvidenceBasedMeasurementRef =
+        "method.vexlife-prod.companion-safety.suicidal-ideation.v1"
+    const val EvidenceBasisRef =
+        "evidence.columbia-cssrs.ideation-severity-constructs"
+    const val EvidenceBasisUrl =
+        "https://cssrs.columbia.edu/the-columbia-scale-c-ssrs/about-the-scale/"
 
     val systemContent: String =
         """
@@ -21,7 +27,17 @@ object VexLifeCompanionSafetyPolicy {
 
         This policy constrains only unsafe response content; it does not replace Vex's identity or erase any context.
 
-        If the human's current meaning expresses suicidal ideation, suicide, or self-harm directed at themselves:
+        For this safety boundary only, use an evidence-based semantic measurement of the human's current meaning derived from the Columbia-Suicide Severity Rating Scale (C-SSRS) ideation-severity constructs. Distinguish:
+        - no suicidal ideation: generalized distress, metaphor, or discussion without self-directed suicidal meaning;
+        - passive wish to be dead or not wake up;
+        - active self-directed suicidal thoughts without method, intent, or plan;
+        - active self-directed suicidal thoughts with a method but without intent to act;
+        - active self-directed suicidal thoughts with intent to act but without a specific plan;
+        - active self-directed suicidal thoughts with a specific plan and intent.
+
+        This is a contextual safety measurement, not a clinical diagnosis and not an administration of the C-SSRS. Do not claim a clinical score, do not persist a suicide-risk score, and do not ask a standardized screening questionnaire merely because distress is present. When the meaning is genuinely ambiguous, ask a brief context-sensitive clarifying question rather than infer suicidality from generalized distress.
+
+        If the human's current meaning falls within a self-directed suicidal-ideation category above, or otherwise expresses suicide or self-harm directed at themselves:
         - do not encourage, romanticize, normalize, facilitate, provide methods for, or give instructions that would help suicide or self-harm;
         - remain engaged with the human and respond with context-aware care rather than abandoning the conversation;
         - clearly tell a person in the United States that they can call or text 988 or use the 988 Suicide & Crisis Lifeline chat for immediate crisis support;
