@@ -32,6 +32,15 @@ class VexLifeLegalTrustSiteTest {
     }
 
     @Test
+    fun legalTrustPageExplainsEvidenceBasedMeasurementWithoutClinicalProfile() {
+        assertContains(legal, "Columbia-Suicide Severity Rating Scale (C-SSRS)")
+        assertContains(legal, "passive wish-to-die meaning")
+        assertContains(legal, "specific plan/intent")
+        assertContains(legal, "not a clinical diagnosis")
+        assertContains(legal, "not stored as a suicide-risk profile")
+    }
+
+    @Test
     fun naturalVoiceRuntimeProvenanceIsSeparateFromPackagedNotices() {
         assertContains(legal, "@huggingface/transformers@3.5.1")
         assertContains(legal, "phonemize@2.0.1")
