@@ -156,6 +156,25 @@ object VexLifeCapabilityBridge {
         val now: () -> Instant = { Instant.now() },
     )
 
+    enum class WorkingFocusStanding {
+        ABSENT,
+        ACTIVE,
+        DISPLACED,
+        CLEARED,
+    }
+
+    /**
+     * Public-safe prompt-bound Working Focus identity used only for capability admission.
+     *
+     * The richer Companion observation stays inside Companion composition. The Bridge needs only
+     * current standing and the optional focus ref to refuse displaced/invalid proposals; it never
+     * becomes a Working Focus currentness owner.
+     */
+    data class WorkingFocusAdmission(
+        val standing: WorkingFocusStanding,
+        val workingFocusRefOrNull: String?,
+    )
+
     data class Admission(
         val productHome: Path,
         val availableCapabilityRefs: Set<String>,
@@ -169,6 +188,13 @@ object VexLifeCapabilityBridge {
          * This stays host-bound: the model never supplies or chooses another request hash.
          */
         val requestEventHash: String? = null,
+        /**
+         * Exact Working Focus observation used by this turn's prompt.
+         *
+         * The model cannot supply this value. Focus proposal admission uses it only to preserve
+         * ACTIVE/DISPLACED/CLEARED currentness; the proposal itself performs no focus effect.
+         */
+        val workingFocus: WorkingFocusAdmission? = null,
         /** Reused owner observations for this human turn only. */
         val readSession: TurnReadSession = TurnReadSession(),
         /**
@@ -303,6 +329,8 @@ object VexLifeCapabilityBridge {
         val resultMessage: CompanionProviderMessage,
         val entry: TraceEntry,
         val use: Use,
+        /** Accepted Working Focus proposal, kept in-memory only until this human turn completes. */
+        val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal? = null,
     )
 
     fun trace(entries: List<TraceEntry>): Trace =
@@ -668,6 +696,14 @@ object VexLifeCapabilityBridge {
                     target = body.target,
                     state = state,
                 ),
+            workingFocusProposalOrNull =
+                body.workingFocusProposalOrNull
+                    ?.takeIf {
+                        state ==
+                            ResultState.RETURNED &&
+                            state ==
+                            body.state
+                    },
         )
     }
 
@@ -979,12 +1015,14 @@ object VexLifeCapabilityBridge {
         val effectAuthorityGranted: Boolean = false,
         val externalEffectMayHaveExecuted: Boolean = false,
         val diagnosticReason: String? = null,
+        val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal? = null,
     )
 
     private val RequestEnvelopeCapabilityRefs: Set<String> =
         VexLifeReachDefinitions.EnvelopeCapabilityRefs
             .toSet() +
             setOf(
+                VexLifeWorkingFocusDefinitions.CapabilityRef,
                 VexLifeWorkspaceEffectDefinitions.WriteRef,
                 VexLifeWorkspaceCheckDefinitions.CapabilityRef,
                 VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
@@ -992,6 +1030,7 @@ object VexLifeCapabilityBridge {
 
     private val EffectCapabilityRefs: Set<String> =
         setOf(
+            VexLifeWorkingFocusDefinitions.CapabilityRef,
             VexLifeWorkspaceEffectDefinitions.WriteRef,
             VexLifeWorkspaceCheckDefinitions.CapabilityRef,
             VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
@@ -1076,6 +1115,12 @@ object VexLifeCapabilityBridge {
                 VexLifeReachDefinitions.LocalSourceRef -> localSources(action.action, args, admission)
                 VexLifeReachDefinitions.MemoryRef -> memory(args, admission, ownerBindings)
                 VexLifeReachDefinitions.RevisitRef -> revisit(args, admission, estimateTokens)
+                VexLifeWorkingFocusDefinitions.CapabilityRef ->
+                    workingFocus(
+                        action = action.action,
+                        args = args,
+                        admission = admission,
+                    )
                 VexLifeWorkspaceEffectDefinitions.WriteRef ->
                     workspaceWrite(
                         action = action.action,
@@ -1121,6 +1166,254 @@ object VexLifeCapabilityBridge {
             )
         }
     }
+
+    private fun workingFocus(
+        action: String,
+        args: JsonObject,
+        admission: Admission,
+    ): Body {
+        val observation =
+            admission.workingFocus
+                ?: return Body(
+                    ResultState.NOT_AVAILABLE,
+                    VexLifeWorkingFocusDefinitions.Handle,
+                    "Working Focus proposal admission is not bound to this provider turn.",
+                    untrusted = false,
+                    diagnosticReason =
+                        "WORKING_FOCUS_OBSERVATION_NOT_BOUND",
+                )
+        val requestEventHash =
+            admission.requestEventHash
+                ?: return Body(
+                    ResultState.NOT_AVAILABLE,
+                    VexLifeWorkingFocusDefinitions.Handle,
+                    "Working Focus proposal admission requires one exact durable Conversation request.",
+                    untrusted = false,
+                    diagnosticReason =
+                        "WORKING_FOCUS_REQUEST_NOT_BOUND",
+                )
+        if (
+            observation.standing ==
+                WorkingFocusStanding.DISPLACED
+        ) {
+            return Body(
+                ResultState.REFUSED,
+                observation.workingFocusRefOrNull,
+                "Working Focus is currently displaced by another rightful owner; this turn cannot replace, update, or clear it.",
+                untrusted = false,
+                diagnosticReason =
+                    "WORKING_FOCUS_DISPLACED",
+            )
+        }
+
+        val proposalRef =
+            "proposal.vexlife-prod.working-focus." +
+                VexLifeCapabilityRequest.sha256(
+                    listOf(
+                        requestEventHash,
+                        VexLifeWorkingFocusDefinitions.CapabilityRef,
+                        action,
+                        VexContractJson.canonicalEncodeElement(
+                            args,
+                        ),
+                    )
+                        .joinToString(
+                            "\u0000",
+                        ),
+                )
+
+        return when (
+            action
+        ) {
+            "hold" -> {
+                val objective =
+                    args.rawString(
+                        "objective",
+                    )
+                        ?.trim()
+                        ?.takeIf {
+                            it.isNotEmpty()
+                        }
+                        ?: return Body(
+                            ResultState.INVALID_REQUEST,
+                            proposalRef,
+                            "focus.hold requires one non-empty objective.",
+                            untrusted = false,
+                            diagnosticReason =
+                                "WORKING_FOCUS_OBJECTIVE_INVALID",
+                        )
+                val currentQuestion =
+                    optionalWorkingFocusText(
+                        args = args,
+                        name = "currentQuestion",
+                    )
+                        ?: if (
+                            "currentQuestion" in
+                            args
+                        ) {
+                            return Body(
+                                ResultState.INVALID_REQUEST,
+                                proposalRef,
+                                "focus.hold currentQuestion must be non-empty bounded text when supplied.",
+                                untrusted = false,
+                                diagnosticReason =
+                                    "WORKING_FOCUS_CURRENT_QUESTION_INVALID",
+                            )
+                        } else {
+                            null
+                        }
+                val nextProbe =
+                    optionalWorkingFocusText(
+                        args = args,
+                        name = "nextProbe",
+                    )
+                        ?: if (
+                            "nextProbe" in
+                            args
+                        ) {
+                            return Body(
+                                ResultState.INVALID_REQUEST,
+                                proposalRef,
+                                "focus.hold nextProbe must be non-empty bounded text when supplied.",
+                                untrusted = false,
+                                diagnosticReason =
+                                    "WORKING_FOCUS_NEXT_PROBE_INVALID",
+                            )
+                        } else {
+                            null
+                        }
+                if (
+                    !validWorkingFocusText(
+                        objective,
+                    )
+                ) {
+                    return Body(
+                        ResultState.INVALID_REQUEST,
+                        proposalRef,
+                        "focus.hold objective exceeds the bounded Working Focus text contract.",
+                        untrusted = false,
+                        diagnosticReason =
+                            "WORKING_FOCUS_OBJECTIVE_INVALID",
+                    )
+                }
+                val replaceCurrent =
+                    args.boolean(
+                        "replaceCurrent",
+                    )
+                        ?: false
+                val proposal =
+                    VexLifeWorkingFocusDefinitions.Proposal.Hold(
+                        proposalRef =
+                            proposalRef,
+                        objective =
+                            objective,
+                        currentQuestionOrNull =
+                            currentQuestion,
+                        nextProbeOrNull =
+                            nextProbe,
+                        replaceCurrent =
+                            replaceCurrent,
+                    )
+                Body(
+                    state =
+                        ResultState.RETURNED,
+                    target =
+                        proposalRef,
+                    text =
+                        "The bounded Working Focus proposal is accepted for a post-turn currentization attempt. " +
+                            "It has not changed current Working Focus inside this provider turn. " +
+                            "Only a later owner-current Working Focus projection proves that it became current.",
+                    untrusted =
+                        false,
+                    facts =
+                        mapOf(
+                            "proposalRef" to
+                                proposalRef,
+                            "proposalStanding" to
+                                "PENDING_COMPLETED_TURN",
+                            "replaceCurrent" to
+                                replaceCurrent.toString(),
+                        ),
+                    workingFocusProposalOrNull =
+                        proposal,
+                )
+            }
+
+            "clear" -> {
+                if (
+                    observation.standing !=
+                        WorkingFocusStanding.ACTIVE
+                ) {
+                    return Body(
+                        ResultState.REFUSED,
+                        observation.workingFocusRefOrNull,
+                        "focus.clear requires one current ACTIVE Working Focus.",
+                        untrusted = false,
+                        diagnosticReason =
+                            "WORKING_FOCUS_NOT_ACTIVE",
+                    )
+                }
+                val proposal =
+                    VexLifeWorkingFocusDefinitions.Proposal.Clear(
+                        proposalRef =
+                            proposalRef,
+                    )
+                Body(
+                    state =
+                        ResultState.RETURNED,
+                    target =
+                        proposalRef,
+                    text =
+                        "The Working Focus clear proposal is accepted for a post-turn currentization attempt. " +
+                            "Current Working Focus remains unchanged inside this provider turn.",
+                    untrusted =
+                        false,
+                    facts =
+                        mapOf(
+                            "proposalRef" to
+                                proposalRef,
+                            "proposalStanding" to
+                                "PENDING_COMPLETED_TURN",
+                        ),
+                    workingFocusProposalOrNull =
+                        proposal,
+                )
+            }
+
+            else ->
+                Body(
+                    ResultState.INVALID_REQUEST,
+                    proposalRef,
+                    "focus has no proposal owner for action \"$action\".",
+                    untrusted = false,
+                    diagnosticReason =
+                        "WORKING_FOCUS_ACTION_INVALID",
+                )
+        }
+    }
+
+    private fun optionalWorkingFocusText(
+        args: JsonObject,
+        name: String,
+    ): String? =
+        args.rawString(
+            name,
+        )
+            ?.trim()
+            ?.takeIf(
+                ::validWorkingFocusText,
+            )
+
+    private fun validWorkingFocusText(
+        value: String,
+    ): Boolean =
+        value.isNotBlank() &&
+            value.length <=
+            vexlife.continuity.VexLifeWorkingFocus.MaximumTextCharacters &&
+            value.none {
+                it ==
+                    '\u0000'
+            }
 
     private fun bodyState(
         admission: Admission,
@@ -3635,6 +3928,14 @@ object VexLifeCapabilityBridge {
         (this[name] as? JsonPrimitive)
             ?.contentOrNull
             ?.toIntOrNull()
+
+    private fun JsonObject.boolean(name: String): Boolean? =
+        (this[name] as? JsonPrimitive)
+            ?.takeIf {
+                !it.isString
+            }
+            ?.contentOrNull
+            ?.toBooleanStrictOrNull()
 }
 
 // [VXG RealForever]
