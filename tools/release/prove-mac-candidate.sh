@@ -113,8 +113,14 @@ esac
 DMG="$APP_DIR/$DMG_NAME"
 DMG_SUM="$DMG.sha256"
 RECEIPT="$APP_DIR/VexLife-macOS-AppleSilicon.receipt.json"
+THIRD_PARTY_NOTICES="$APP_DIR/THIRD-PARTY-NOTICES.txt"
 
-for path in "$APP/Contents/Info.plist" "$DMG" "$DMG_SUM" "$RECEIPT"; do
+bash "$ROOT/tools/legal/generate-third-party-notices.sh" \
+  "$APP/Contents/Resources/private-service-image" \
+  "$SOURCE_SHA" \
+  "$THIRD_PARTY_NOTICES"
+
+for path in "$APP/Contents/Info.plist" "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"; do
   [ -f "$path" ] && [ ! -L "$path" ] || {
     echo "required candidate artifact is absent or symlinked: $path" >&2
     exit 1
@@ -227,3 +233,4 @@ printf 'VEXLIFE_MAC_DISTRIBUTION_IDENTITY\t%s\t%s\t%s\n' \
   "$DISTRIBUTION_CHANNEL" "$DMG_NAME" "$EXPECTED_VOLUME_NAME"
 printf 'VEXLIFE_MAC_CANDIDATE_PROVED\t%s\t%s\t%s\t%s\n'   "$SOURCE_SHA"   "$APP_VERSION"   "$DMG"   "$DMG_SHA"
 printf 'VEXLIFE_MAC_CANDIDATE_RECEIPT\t%s\n' "$RECEIPT"
+printf 'VEXLIFE_THIRD_PARTY_NOTICES\t%s\n' "$THIRD_PARTY_NOTICES"
