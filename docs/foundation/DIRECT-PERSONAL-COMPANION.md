@@ -348,12 +348,43 @@ select B
 Cross-thread accepted semantic Memory may be admitted only with its source attribution preserved. It
 does not become receiving-thread currentness merely because it is selected into the prompt.
 
+### Source-addressable traversal identities
+
+The canonical meaning stays in this document. Kotlin source projects only the stable identities through
+`DirectPersonalCompanionTraversal` and may link participating implementation/tests with
+`@DirectPersonalCompanionTraversalRef(...)`.
+
+~~~text
+canonical behavior meaning
+  docs/foundation/DIRECT-PERSONAL-COMPANION.md#cpc-t08
+        ↑
+typed source identity
+  DirectPersonalCompanionTraversal.CPC_T08
+        ↑
+Find Usages
+  implementation + tests that participate in CPC-T08
+~~~
+
+This is the same revisitation principle used by element identity: stable identity travels across
+layers; human words/implementation details do not become the identity.
+
+~~~text
+TRAVERSAL REF != SECOND BEHAVIOR OWNER
+ANNOTATED PARTICIPATION != COMPLETE PROOF
+FIND USAGES != AUTHORITY
+~~~
+
+Every traversal heading below is deliberately just its stable ID so the source locator remains
+`#cpc-txx` even when explanatory wording evolves.
+
 ### Canonical behavior traversals
 
 These IDs are stable architecture references. Implementation comments, tests and lived proof may
 refer to them.
 
-#### `CPC-T01` — select an existing archived Conversation
+#### CPC-T01
+
+**select an existing archived Conversation**
 
 ~~~text
 Archive/address projection
@@ -364,7 +395,9 @@ Archive/address projection
 -> no Conversation content is moved or rewritten
 ~~~
 
-#### `CPC-T02` — start a fresh Conversation
+#### CPC-T02
+
+**start a fresh Conversation**
 
 ~~~text
 human Start fresh
@@ -374,7 +407,9 @@ human Start fresh
 -> existing Conversations/Archives remain unchanged
 ~~~
 
-#### `CPC-T03` — admit a new Send
+#### CPC-T03
+
+**admit a new Send**
 
 ~~~text
 selected Conversation READY
@@ -390,7 +425,9 @@ selected Conversation READY
 A new Send may not silently inherit a pending identity from another Conversation or another human
 request.
 
-#### `CPC-T04` — active reasoning / response stream
+#### CPC-T04
+
+**active reasoning / response stream**
 
 ~~~text
 ACTIVE exact attempt
@@ -402,7 +439,9 @@ ACTIVE exact attempt
 
 Raw reasoning remains browser/session-scoped and non-durable.
 
-#### `CPC-T05` — normal completion
+#### CPC-T05
+
+**normal completion**
 
 ~~~text
 provider/model terminal
@@ -419,7 +458,9 @@ provider/model terminal
 A completed response must not be followed by an older stopped/failure presentation as if that older
 attempt became the new tail.
 
-#### `CPC-T06` — Stop wins while the attempt is active
+#### CPC-T06
+
+**Stop wins while the attempt is active**
 
 ~~~text
 ACTIVE exact attempt X
@@ -435,7 +476,9 @@ ACTIVE exact attempt X
 
 Stopped presentation is not a canonical Vex RESPONSE.
 
-#### `CPC-T07` — Stop loses the terminal race
+#### CPC-T07
+
+**Stop loses the terminal race**
 
 ~~~text
 browser last observed ACTIVE(X)
@@ -449,7 +492,9 @@ browser last observed ACTIVE(X)
 
 This is ordinary distributed-state convergence, not a new Conversation failure.
 
-#### `CPC-T08` — execution terminal while presentation is still converging
+#### CPC-T08
+
+**execution terminal while presentation is still converging**
 
 ~~~text
 canonical turn already terminal
@@ -464,7 +509,9 @@ canonical turn already terminal
 A slow/lost browser transport must never backpressure provider execution or durable Conversation
 truth.
 
-#### `CPC-T09` — ambiguous/lost presentation transport recovery
+#### CPC-T09
+
+**ambiguous/lost presentation transport recovery**
 
 ~~~text
 exact Send X admitted
@@ -476,7 +523,9 @@ exact Send X admitted
 -> retire browser custody only after terminal truth is reconciled
 ~~~
 
-#### `CPC-T10` — switch A -> B after A is terminal/stopped
+#### CPC-T10
+
+**switch A -> B after A is terminal/stopped**
 
 ~~~text
 A terminal
@@ -488,7 +537,9 @@ A terminal
 
 Changing selection does not mutate or transfer A's canonical history.
 
-#### `CPC-T11` — return B -> A
+#### CPC-T11
+
+**return B -> A**
 
 ~~~text
 select A
@@ -498,7 +549,9 @@ select A
 -> B presentation/state does not leak into A
 ~~~
 
-#### `CPC-T12` — fresh Send in A after a stopped attempt
+#### CPC-T12
+
+**fresh Send in A after a stopped attempt**
 
 ~~~text
 A last valid completed head H
@@ -514,7 +567,9 @@ A last valid completed head H
 
 Typing Y must never silently cause exact X to be retried under an ordinary Send label.
 
-#### `CPC-T13` — Conversation retirement
+#### CPC-T13
+
+**Conversation retirement**
 
 ~~~text
 human retires one Conversation
