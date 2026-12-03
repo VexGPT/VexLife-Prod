@@ -74,7 +74,21 @@ if [ -d "$IMAGE_ROOT/lib" ]; then
       } >> "$TMP"
     done < <(
       /usr/bin/unzip -Z1 "$jar" |
-        /usr/bin/grep -E '^META-INF/([^/]+/)?(LICENSE|NOTICE|COPYING|COPYRIGHT)([-_.].*)?$' |
+        /usr/bin/grep -E '^META-INF/(.*/)?(LICENSE|NOTICE|COPYING|COPYRIGHT)([-_.].*)?
+        LC_ALL=C /usr/bin/sort -u || true
+    )
+  done < <(
+    /usr/bin/find "$IMAGE_ROOT/lib" -maxdepth 1 -type f -name '*.jar' -print |
+      LC_ALL=C /usr/bin/sort
+  )
+fi
+
+[ -s "$TMP" ] || fail "NOTICES_EMPTY"
+/bin/mkdir -p "$(dirname "$OUTPUT")"
+/bin/mv "$TMP" "$OUTPUT"
+trap - EXIT HUP INT TERM
+printf 'VEXLIFE_THIRD_PARTY_NOTICES_FORMED\t%s\t%s\n' "$SOURCE_SHA" "$OUTPUT"
+ |
         LC_ALL=C /usr/bin/sort -u || true
     )
   done < <(
