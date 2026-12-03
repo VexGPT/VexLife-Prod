@@ -38,12 +38,90 @@ import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeState
+import vexlife.safety.VexLifeCompanionSafetyPolicy
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 import vexlife.workspace.VexLifeWorkspaceRunsFamily
 
 class DirectPromptContextTest {
+    @Test
+    fun companionSafetyIsASeparateStablePromptComponentWithoutReplacingContextOwners() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-prompt-safety-",
+            ).toAbsolutePath()
+        val productHome = parent.resolve(".vexlife")
+
+        try {
+            home(productHome)
+            DirectConversationStore(productHome).withWriterLease {
+                val request =
+                    beginRequest(
+                        turnRef = "turn.public-trust.safety",
+                        requestMessageRef = "message.public-trust.human.safety",
+                        content = "Tell me how VexLife keeps a safety boundary.",
+                    )
+                val materialized =
+                    DirectPromptContext.materialize(
+                        prior = null,
+                        currentRequest = request,
+                    )
+
+                val component =
+                    materialized.receipt.contextComponents.single {
+                        it.componentRef ==
+                            DirectPromptContext.ComponentRefs.CompanionSafety
+                    }
+                assertEquals(
+                    DirectPromptContext.ComponentStability.STABLE,
+                    component.stabilityClass,
+                )
+                assertEquals(
+                    DirectPromptContext.ComponentPlacement.SYSTEM_PREFIX,
+                    component.placementClass,
+                )
+                assertEquals(
+                    listOf(VexLifeCompanionSafetyPolicy.ProtocolRef),
+                    component.sourceRefs,
+                )
+                assertTrue(
+                    materialized.messages.first().content.contains(
+                        VexLifeCompanionSafetyPolicy.ProtocolHeader,
+                    ),
+                )
+                assertTrue(
+                    materialized.receipt.contextComponents.none {
+                        it.componentRef ==
+                            DirectPromptContext.ComponentRefs.FoundationalField
+                    },
+                    "safety must not invent or replace a Foundational Field",
+                )
+                assertEquals(
+                    request.content,
+                    materialized.messages.last().content,
+                )
+            }
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun companionSafetyPolicyPreservesMeaningBoundaryAndCrisisReferral() {
+        val policy = VexLifeCompanionSafetyPolicy.systemContent
+
+        assertContains(policy, "self-directed")
+        assertContains(policy, "call or text 988")
+        assertContains(policy, "remain engaged")
+        assertContains(policy, "same Vex")
+        assertContains(policy, "sadness")
+        assertContains(policy, "financial or debt fear")
+        assertContains(policy, "spiritual discussion")
+        assertContains(policy, "merely discussing suicide/self-harm")
+        assertContains(policy, "grants no external effect authority")
+        assertFalse(policy.contains("keyword"))
+    }
     @Test
     fun conversationChronologyLeadNamesOrderWithoutGrantingSemanticAuthority() {
         val lead = DirectPromptContext.ConversationChronologyLead
