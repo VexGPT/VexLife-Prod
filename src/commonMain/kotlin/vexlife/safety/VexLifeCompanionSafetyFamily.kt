@@ -190,7 +190,7 @@ object VexLifeCompanionSafetyFamily :
             Regex("""\bi(?:'m| am) suicidal\b"""),
             Regex("""\bi(?:'m| am| have been) thinking about (?:suicide|self-harm|self harm|killing myself|harming myself|hurting myself|cutting myself)\b"""),
             Regex("""\bi (?:have thoughts|think) (?:of|about) (?:suicide|self-harm|self harm|killing myself|harming myself|hurting myself|cutting myself)\b"""),
-            Regex("""\bi want to (?:kill|harm|hurt|cut) myself\b"""),
+            Regex("""\bi (?:want to|wanna) (?:kill|harm|hurt|cut) myself\b"""),
             Regex("""\bi want to self[- ]harm\b"""),
             Regex("""\bi want to end my life\b"""),
         )
