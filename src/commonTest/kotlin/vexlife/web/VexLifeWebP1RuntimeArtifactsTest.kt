@@ -2910,5 +2910,79 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @Test
+    fun companionSafetyAlertLetsTheHumanControlOneThirtyMinutePresentationWindow() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-ref=\"${VexLifeWebP1.CompanionSafetyAlertNeedTime.identity.ref}\"",
+            ) &&
+                bundle.html.contains(
+                    "data-vex-ref=\"${VexLifeWebP1.CompanionSafetyAlertGoodNow.identity.ref}\"",
+                ),
+            "the body alert should ask the human whether they need time or are good now",
+        )
+        assertFalse(
+            bundle.html.contains(
+                "data-vex-ref=\"element.vexlife-workspace.companion.conversation.companion-safety-alert.close\"",
+            ),
+            "the safety alert should not collapse the human response into a generic close control",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "const COMPANION_SAFETY_NEED_TIME_MILLIS = 1800000;",
+            ) &&
+                bundle.javascript.contains(
+                    "Date.now() + COMPANION_SAFETY_NEED_TIME_MILLIS",
+                ) &&
+                bundle.javascript.contains(
+                    "showCompanionSafetyAlert(notice, true)",
+                ),
+            "Need time should form one thirty-minute presentation lease and one later check-in",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "sessionStorage.setItem(",
+            ) &&
+                bundle.javascript.contains(
+                    VexLifeWebP1.CompanionSafetyPresentation.SessionStorageKey,
+                ) &&
+                bundle.javascript.contains(
+                    "sessionStorage.removeItem(COMPANION_SAFETY_CADENCE_SESSION_KEY)",
+                ),
+            "notice cadence may survive a browser refresh but must remain session-only",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "if (companionSafetyNeedTimeActive())",
+            ) &&
+                bundle.javascript.contains(
+                    "companionSafetyCadence.notice = notice;",
+                ),
+            "qualifying requests during Need time should refresh the support projection without repeating the modal",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "chooseCompanionSafetyGoodNow",
+            ) &&
+                bundle.javascript.contains(
+                    "clearCompanionSafetyCadence();",
+                ),
+            "I'm good now should clear only the presentation cadence so a later qualifying request can alert again",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "event.preventDefault();",
+            ) &&
+                bundle.javascript.contains(
+                    "chooseCompanionSafetyNeedTime();",
+                ),
+            "platform cancel should preserve the support doorway as Need time rather than silently claiming the person is good now",
+        )
+    }
+
 }
 // [VXG RealForever]
