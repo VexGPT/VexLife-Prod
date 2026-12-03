@@ -589,22 +589,23 @@ class DirectCompanionConnectionTest {
         )
     }
 
-    @Test
-    fun unqualifiedMacQwen4BTextControlContinuationKeepsOrdinaryOutputCeiling() {
+    private fun macQwen4BContinuationMaxTokens(
+        vexReachQualified: Boolean,
+        assistantControl: String,
+        resultState: String,
+    ): Int {
         var call: DirectCompanionConnection.HttpCall? =
             null
-        val request =
-            VexLifeCapabilityRequest.RequestHeader +
-                "\n" +
-                """{"capability":"atlas","action":"list","arguments":{}}"""
-        val result =
-            VexLifeCapabilityRequest.ResultHeader +
-                "\n" +
-                """{"callRef":"call.test","state":"RETURNED"}"""
-
         DirectCompanionConnection.invoke(
             runtime =
-                qualifiedMac4BRuntime(),
+                qualifiedMac4BRuntime()
+                    .copy(
+                        qualification =
+                            HereticRuntimeQualification.qualified(
+                                vexReachQualified =
+                                    vexReachQualified,
+                            ),
+                    ),
             model =
                 HereticModelCatalog.Models.Qwen4B,
             messages =
@@ -615,11 +616,14 @@ class DirectCompanionConnectionTest {
                     ),
                     CompanionProviderMessage(
                         role = "assistant",
-                        content = request,
+                        content = assistantControl,
                     ),
                     CompanionProviderMessage(
                         role = "user",
-                        content = result,
+                        content =
+                            VexLifeCapabilityRequest.ResultHeader +
+                                "\n" +
+                                """{"callRef":"call.test","state":"$resultState"}""",
                     ),
                 ),
             capabilityOffer =
@@ -644,7 +648,7 @@ class DirectCompanionConnectionTest {
                                   "finish_reason": "stop",
                                   "message": {
                                     "role": "assistant",
-                                    "content": "Fallback response."
+                                    "content": "Continuation."
                                   }
                                 }
                               ]
@@ -654,216 +658,74 @@ class DirectCompanionConnectionTest {
                 },
         )
 
-        val body =
-            Json
-                .parseToJsonElement(
-                    requireNotNull(
-                        call,
-                    )
-                        .body,
+        return Json
+            .parseToJsonElement(
+                requireNotNull(
+                    call,
                 )
-                .jsonObject
+                    .body,
+            )
+            .jsonObject[
+                "max_tokens"
+            ]
+            ?.jsonPrimitive
+            ?.content
+            ?.toInt()
+            ?: error(
+                "provider request omitted max_tokens",
+            )
+    }
+
+    @Test
+    fun unqualifiedMacQwen4BTextControlContinuationKeepsOrdinaryOutputCeiling() {
+        val request =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"atlas","action":"list","arguments":{}}"""
 
         assertEquals(
             16_000,
-            body[
-                "max_tokens"
-            ]
-                ?.jsonPrimitive
-                ?.content
-                ?.toInt(),
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = false,
+                assistantControl = request,
+                resultState = "RETURNED",
+            ),
             "absent exact Vex Reach qualification must retain ordinary fallback output capacity",
         )
     }
 
     @Test
     fun qualifiedMacQwen4BMalformedTextControlCorrectionUsesLivedStageCeiling() {
-        var call: DirectCompanionConnection.HttpCall? =
-            null
         val malformedRequest =
             VexLifeCapabilityRequest.RequestHeader +
                 "\n" +
                 "I need to reach the workspace but I have not emitted the JSON object yet."
-        val invalidResult =
-            VexLifeCapabilityRequest.ResultHeader +
-                "\n" +
-                """{"callRef":"call.malformed","state":"INVALID_REQUEST"}"""
-
-        DirectCompanionConnection.invoke(
-            runtime =
-                qualifiedMac4BRuntime()
-                    .copy(
-                        qualification =
-                            HereticRuntimeQualification.qualified(
-                                vexReachQualified = true,
-                            ),
-                    ),
-            model =
-                HereticModelCatalog.Models.Qwen4B,
-            messages =
-                listOf(
-                    CompanionProviderMessage(
-                        role = "user",
-                        content = "Build the project.",
-                    ),
-                    CompanionProviderMessage(
-                        role = "assistant",
-                        content = malformedRequest,
-                    ),
-                    CompanionProviderMessage(
-                        role = "user",
-                        content = invalidResult,
-                    ),
-                ),
-            capabilityOffer =
-                VexLifeCapabilityAtlas
-                    .definitions()
-                    .filter {
-                        it.actions.isNotEmpty()
-                    },
-            transport =
-                DirectCompanionConnection.Transport {
-                    observed ->
-                    call =
-                        observed
-                    DirectCompanionConnection.HttpResult(
-                        status = 200,
-                        body =
-                            """
-                            {
-                              "model": "default_model",
-                              "choices": [
-                                {
-                                  "finish_reason": "stop",
-                                  "message": {
-                                    "role": "assistant",
-                                    "content": "Corrected continuation."
-                                  }
-                                }
-                              ]
-                            }
-                            """.trimIndent(),
-                    )
-                },
-        )
-
-        val body =
-            Json
-                .parseToJsonElement(
-                    requireNotNull(
-                        call,
-                    )
-                        .body,
-                )
-                .jsonObject
 
         assertEquals(
             HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
-            body[
-                "max_tokens"
-            ]
-                ?.jsonPrimitive
-                ?.content
-                ?.toInt(),
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = true,
+                assistantControl = malformedRequest,
+                resultState = "INVALID_REQUEST",
+            ),
             "a real INVALID_REQUEST correction stage must remain inside qualified text-control output custody",
         )
     }
 
     @Test
     fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
-        var call: DirectCompanionConnection.HttpCall? =
-            null
         val request =
             VexLifeCapabilityRequest.RequestHeader +
                 "\n" +
                 """{"capability":"atlas","action":"list","arguments":{}}"""
-        val result =
-            VexLifeCapabilityRequest.ResultHeader +
-                "\n" +
-                """{"callRef":"call.test","state":"RETURNED"}"""
-        val offer =
-            VexLifeCapabilityAtlas
-                .definitions()
-                .filter {
-                    it.actions.isNotEmpty()
-                }
-
-        DirectCompanionConnection.invoke(
-            runtime =
-                qualifiedMac4BRuntime()
-                    .copy(
-                        qualification =
-                            HereticRuntimeQualification.qualified(
-                                vexReachQualified = true,
-                            ),
-                    ),
-            model =
-                HereticModelCatalog.Models.Qwen4B,
-            messages =
-                listOf(
-                    CompanionProviderMessage(
-                        role = "system",
-                        content = "Stable system",
-                    ),
-                    CompanionProviderMessage(
-                        role = "user",
-                        content = "Build the project.",
-                    ),
-                    CompanionProviderMessage(
-                        role = "assistant",
-                        content = request,
-                    ),
-                    CompanionProviderMessage(
-                        role = "user",
-                        content = result,
-                    ),
-                ),
-            capabilityOffer =
-                offer,
-            transport =
-                DirectCompanionConnection.Transport {
-                    observed ->
-                    call =
-                        observed
-                    DirectCompanionConnection.HttpResult(
-                        status = 200,
-                        body =
-                            """
-                            {
-                              "model": "default_model",
-                              "choices": [
-                                {
-                                  "finish_reason": "stop",
-                                  "message": {
-                                    "role": "assistant",
-                                    "content": "Continue from the returned tool evidence."
-                                  }
-                                }
-                              ]
-                            }
-                            """.trimIndent(),
-                    )
-                },
-        )
-
-        val body =
-            Json
-                .parseToJsonElement(
-                    requireNotNull(
-                        call,
-                    )
-                        .body,
-                )
-                .jsonObject
 
         assertEquals(
             HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
-            body[
-                "max_tokens"
-            ]
-                ?.jsonPrimitive
-                ?.content
-                ?.toInt(),
+            macQwen4BContinuationMaxTokens(
+                vexReachQualified = true,
+                assistantControl = request,
+                resultState = "RETURNED",
+            ),
         )
     }
 
