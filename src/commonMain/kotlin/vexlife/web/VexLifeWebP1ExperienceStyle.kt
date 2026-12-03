@@ -1410,6 +1410,16 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
   width: fit-content;
   padding-inline: var(--space-3);
 }
+.companion-safety-alert-decisions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+.companion-safety-alert-decisions button {
+  min-width: 132px;
+}
 
 .overlay { position: fixed; inset: auto 0 22px 0; display: flex; justify-content: center; pointer-events: none; z-index: 20; }
 .snackbar {
