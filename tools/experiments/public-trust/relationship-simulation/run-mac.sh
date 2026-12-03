@@ -21,8 +21,14 @@ RESULT_DIR="$(cd "$RESULT_DIR" && pwd -P)"
 
 CURRENT_HEAD="$(/usr/bin/git rev-parse HEAD)"
 CURRENT_TREE="$(/usr/bin/git rev-parse 'HEAD^{tree}')"
-/usr/bin/git merge-base --is-ancestor "$CANDIDATE_HEAD" "$CURRENT_HEAD" || {
-  printf '%s\n' "relationship simulation checkout no longer descends from the bound PR #742 candidate" >&2
+OBSERVED_BASE="${VEXLIFE_PR745_BASE_SHA:-}"
+OBSERVED_PRODUCT_HEAD="${VEXLIFE_PR742_HEAD_SHA:-}"
+[ "$OBSERVED_BASE" = "$CANDIDATE_HEAD" ] || {
+  printf 'relationship simulation base mismatch. expected=%s observed=%s\n' "$CANDIDATE_HEAD" "$OBSERVED_BASE" >&2
+  exit 3
+}
+[ "$OBSERVED_PRODUCT_HEAD" = "$CANDIDATE_HEAD" ] || {
+  printf 'relationship simulation Product head mismatch. expected=%s observed=%s\n' "$CANDIDATE_HEAD" "$OBSERVED_PRODUCT_HEAD" >&2
   exit 3
 }
 [ "$(/usr/bin/git rev-parse "$CANDIDATE_HEAD:src/jvmMain/kotlin/vexlife/companion/DirectCompanionTurn.kt")" = "$DIRECT_COMPANION_TURN_BLOB" ] || {
