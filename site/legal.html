@@ -100,7 +100,7 @@
     <p class="eyebrow">Open source &amp; third parties</p>
     <h2 class="h2" id="open-source-title">The source is open; the official release is still an official release.</h2>
     <p class="prose">VexLife-Prod is released under the MIT License. People may use, modify, distribute, and fork the software subject to that license. A downstream fork is not automatically an official, reviewed, operated, or supported VexGPT release.</p>
-    <p class="prose">The official distribution also uses third-party software and models. VexGPT is converging those exact license and notice obligations into the release itself. The source license and current third-party provenance remain inspectable on GitHub.</p>
+    <p class="prose">The official distribution also uses third-party software and models. Each proved Mac release generates <span class="mono">THIRD-PARTY-NOTICES.txt</span> from the exact packaged candidate and publishes it beside the release artifacts. The source license and current third-party provenance remain inspectable on GitHub.</p>
     <div class="actions">
       <a class="btn btn-outline" href="https://github.com/VexGPT/VexLife-Prod/blob/main/LICENSE">VexLife MIT License</a>
       <a class="btn btn-outline" href="https://github.com/VexGPT/VexLife-Prod">Source on GitHub</a>
@@ -138,8 +138,27 @@
   </div>
 </footer>
 
-<script src="assets/site.js"></script>
 <script>
+  (function () {
+    var toggle = document.getElementById('theme-toggle');
+    var sync = function () {
+      var light = document.documentElement.getAttribute('data-theme') === 'foundation-light';
+      toggle.textContent = light ? '☀️' : '🌙';
+      toggle.setAttribute('aria-label', 'Toggle dark / light theme');
+      toggle.title = 'Toggle theme';
+    };
+    toggle.addEventListener('click', function (event) {
+      event.stopPropagation();
+      var next = document.documentElement.getAttribute('data-theme') === 'foundation-light'
+        ? 'foundation'
+        : 'foundation-light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('vexlife-theme', next); } catch (error) {}
+      sync();
+    });
+    sync();
+  })();
+
   window.VEX_SPIRAL_FEATURES = [
     { id: 'theme', label: 'Light or dark', title: 'Toggle theme', target: '#theme-toggle' },
     { id: 'support', label: 'Support Vextreme and VexLife', title: 'Support the creator', icon: '🫴', href: 'https://vgong24.github.io/Vextreme/pages/vex-support.html' },
