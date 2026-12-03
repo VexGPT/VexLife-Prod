@@ -163,465 +163,145 @@ immutable completed-head receipt
 atomic current Conversation head
 ~~~
 
-## Human/Vex behavior traversal contract
+## Canonical Conversation experience graph
 
-This section is the current cross-owner behavioral reference for the canonical human ↔ Vex
-Conversation journey.
+This is the feature tissue for the canonical human ↔ Vex Conversation experience.
 
-It exists because the same human relationship crosses several rightful owners. A future worker must
-not have to reconstruct the whole circuit from isolated implementation details before changing one of
-them.
+The compiler-visible source is
+`src/commonMain/kotlin/vexlife/companion/DirectPersonalCompanionExperienceGraph.kt`.
+It owns only expected experience topology: stable human/Vex coordinates, lawful cause/effect edges and
+their branch/rejoin structure. Runtime State remains with its rightful owners.
 
-This is **expected product behavior**, not an implementation prescription. Concrete service,
-renderer, transport, caching and scheduling machinery may evolve while preserving these
-relationships.
+The projection below is generated from that one graph. Do not hand-author a second requirements list.
+Implementation and tests point to graph edges through `@DirectPersonalCompanionExperienceRef`, so a
+future worker can use Find Usages to revisit every source surface participating in the same feature
+edge.
 
 Permanent:
 
 ~~~text
-HUMAN JOURNEY != ONE IMPLEMENTATION CLASS
-
-ARCHIVE PRESENTATION != CONVERSATION OWNER
-
-SELECTED CONVERSATION != GLOBAL CHAT STATE
-
-EXECUTION TERMINAL != PRESENTATION CONVERGED
-
-PROVIDER READY != HUMAN COMPOSER READY
-
-EPHEMERAL REASONING != DURABLE CONVERSATION
-
-STOPPED PRESENTATION != CANONICAL RESPONSE
-
-CROSS-THREAD MEMORY SOURCE != RECEIVING-THREAD CURRENTNESS
+EXPERIENCE GRAPH != RUNTIME STATE HOLDER
+GRAPH EDGE REF != SECOND SEMANTIC OWNER
+GENERATED CRITERIA != INDEPENDENT REQUIREMENTS SOURCE
+IMPLEMENTATION CHANGE != PERMISSION TO CHANGE THE HUMAN JOURNEY
 ~~~
 
-### Re-entry rule for future implementation work
-
-Before changing canonical Conversation navigation, Send/Stop, prompt selection, Memory selection,
-Working Continuity/Focus, provider streaming, reconciliation or Conversation presentation:
-
-1. identify the traversal IDs below that the change touches;
-2. identify the rightful owner of every truth being read or mutated;
-3. identify the neighboring traversals that must remain unchanged;
-4. change the narrowest rightful implementation surface;
-5. prove the affected traversals through the proof surface that owns the claim.
-
-A green compiler/JVM result does not by itself clear a human-visible traversal. A screenshot does not
-by itself prove hidden owner state.
-
-### Relationship topology
-
-~~~text
-canonical VexLife Home
-        ↓
-DirectConversationAddressDirectory
-  read-only verified address discovery
-  used by Archives / Memory source descent / restart recovery
-        ↓
-Archives / Conversation navigation presentation
-        ↓ human selects exact address
-VexLifeConversationSelectionStore
-  (threadRef, channelRef)
-        ↓
-VexLifeSelectedConversationCurrentProjection
-  verified selected address
-  + selected Conversation head coordinate
-  + receiving-thread Memory selection
-        ↓
-DirectConversationStore(selected thread/channel)
-  append-only REQUEST / RESPONSE
-  immutable completed heads
-        ↓
-current-turn context composition
-  selected-thread recent Conversation
-  + exact immediate prior completed turn
-  + selected-thread Memory
-  + source-attributed cross-thread accepted Memory
-  + Working Continuity / Working Focus for the selected thread
-  + Context Profile / person settings / capability frame
-  + optional admitted browser context
-  + current human REQUEST
-        ↓
-DirectCompanionTurn
-        ↓
-DirectCompanionConnection / qualified runtime
-        ↓
-ephemeral progress
-  reasoning / reach / response content
-        ↓
-terminal branch
-  completion -> RESPONSE + Context + completed head
-  stop/failure -> failure/recovery evidence; prior valid completed head remains authoritative
-        ↓
-human presentation
-  canonical Conversation
-  + browser-session ephemeral reasoning/process
-  + Conversation-scoped stopped/failure presentation
-        ↓
-next lawful human action
-  continue selected Conversation
-  switch Conversation
-  start fresh Conversation
-  retry/recover only when explicitly presented as that meaning
-~~~
-
-### Three currentness planes
-
-One human turn crosses three distinct currentness planes.
-
-| Plane | Owns | Must not become |
-| --- | --- | --- |
-| Canonical Conversation | REQUEST / RESPONSE bytes, Context evidence, completed head, failure/recovery evidence | browser presentation state |
-| Turn execution | whether the exact attempt is `READY`, `ACTIVE`, or `CANCELLING`; whether `SEND` or `STOP` is semantically lawful | browser socket lifetime or durable Conversation history |
-| Human presentation | selected Conversation surface, live reasoning/process, response streaming, exact pending-Send presentation, Conversation-scoped stopped card | Conversation or execution authority |
-
-A projection may lag its owner. Lag must converge without manufacturing a new semantic effect.
-
-### Human control continuity
-
-The primary Conversation control must remain truthful and understandable through the whole turn.
-
-~~~text
-execution READY
-+ no unresolved/presenting exact Send
--> Send
-
-execution ACTIVE
--> Stop bound to that exact attempt
-
-execution CANCELLING
--> no second Send or second Stop effect
--> human sees cancellation/finishing state
-
-execution terminal
-+ exact browser presentation still converging
--> no false Stop
--> no new Send yet
--> the control area remains explicitly understandable as finishing/reconciling
-   rather than silently disappearing
-
-canonical + presentation convergence complete
--> Send
-
-stale Stop arrives after execution already became terminal
--> do not cancel another turn
--> converge to the already-terminal truth
-
-exact prior Send outcome unresolved
--> recovery meaning must be explicit
--> ordinary "Send" must not silently mean "retry the old exact idempotency identity"
--> newly typed draft content must never be silently ignored
-~~~
-
-The renderer may choose a disabled control, status-bearing control, or another VexArchitecture-valid
-manifestation for a non-interactive convergence phase. It may not make an unavailable action appear
-lawful or leave the person unable to understand what Vex is doing.
-
-### Conversation-scoped context shift
-
-Selecting another Conversation changes more than which transcript is visible.
-
-For a new Send, the selected `(threadRef, channelRef)` freezes the receiving Conversation address for
-that attempt. Prompt/context owners then re-form current context for that receiving thread.
-
-~~~text
-select A
--> A head
--> A immediate prior
--> A bounded recent history
--> A receiving-thread Memory
--> A Working Continuity / Working Focus
--> A current request
--> model
-
-select B
--> B head
--> B immediate prior
--> B bounded recent history
--> B receiving-thread Memory
--> B Working Continuity / Working Focus
--> B current request
--> model
-~~~
-
-Cross-thread accepted semantic Memory may be admitted only with its source attribution preserved. It
-does not become receiving-thread currentness merely because it is selected into the prompt.
-
-### Source-addressable traversal identities
-
-The canonical meaning stays in this document. Kotlin source projects only the stable identities through
-`DirectPersonalCompanionTraversal` and may link participating implementation/tests with
-`@DirectPersonalCompanionTraversalRef(...)`.
-
-~~~text
-canonical behavior meaning
-  docs/foundation/DIRECT-PERSONAL-COMPANION.md#cpc-t08
-        ↑
-typed source identity
-  DirectPersonalCompanionTraversal.CPC_T08
-        ↑
-Find Usages
-  implementation + tests that participate in CPC-T08
-~~~
-
-This is the same revisitation principle used by element identity: stable identity travels across
-layers; human words/implementation details do not become the identity.
-
-~~~text
-TRAVERSAL REF != SECOND BEHAVIOR OWNER
-ANNOTATED PARTICIPATION != COMPLETE PROOF
-FIND USAGES != AUTHORITY
-~~~
-
-Every traversal heading below is deliberately just its stable ID so the source locator remains
-`#cpc-txx` even when explanatory wording evolves.
-
-### Canonical behavior traversals
-
-These IDs are stable architecture references. Implementation comments, tests and lived proof may
-refer to them.
-
-#### CPC-T01
-
-**select an existing archived Conversation**
-
-~~~text
-Archive/address projection
--> exact verified thread/channel
--> Navigation SelectExisting
--> SelectionStore converges to that exact address
--> selected Conversation / Context / Memory projections refresh
--> no Conversation content is moved or rewritten
-~~~
-
-#### CPC-T02
-
-**start a fresh Conversation**
-
-~~~text
-human Start fresh
--> deterministic fresh address materialized
--> selected
--> empty canonical Conversation surface
--> existing Conversations/Archives remain unchanged
-~~~
-
-#### CPC-T03
-
-**admit a new Send**
-
-~~~text
-selected Conversation READY
--> new exact idempotency identity
--> selected address frozen into the turn
--> REQUEST durable in that Conversation
--> current context re-read/reverified
--> model/provider invocation
--> Turn execution ACTIVE
--> Stop is the lawful primary Control
-~~~
-
-A new Send may not silently inherit a pending identity from another Conversation or another human
-request.
-
-#### CPC-T04
-
-**active reasoning / response stream**
-
-~~~text
-ACTIVE exact attempt
--> Checking / Reconnecting / Generating / Reasoning / Responding / Reach progress
--> ephemeral reasoning/process becomes human-visible as it arrives
--> response content may progressively render
--> Stop remains bound to the exact active attempt while cancellation is still lawful
-~~~
-
-Raw reasoning remains browser/session-scoped and non-durable.
-
-#### CPC-T05
-
-**normal completion**
-
-~~~text
-provider/model terminal
--> RESPONSE durable
--> turn Context durable
--> completed head committed
--> execution becomes terminal
--> queued presentation finishes/converges
--> exact pending presentation retires
--> canonical response owns the Conversation tail
--> Send becomes lawful/visible once for the next new human request
-~~~
-
-A completed response must not be followed by an older stopped/failure presentation as if that older
-attempt became the new tail.
-
-#### CPC-T06
-
-**Stop wins while the attempt is active**
-
-~~~text
-ACTIVE exact attempt X
--> Stop(X)
--> cancellation requested for X
--> provider/turn cancellation reaches a checkpoint
--> no successful completed RESPONSE/head is invented
--> failure/recovery evidence binds X and the last valid completed head
--> execution returns terminal
--> browser may preserve an X stopped card only in X's Conversation
--> next ordinary Send is a new attempt
-~~~
-
-Stopped presentation is not a canonical Vex RESPONSE.
-
-#### CPC-T07
-
-**Stop loses the terminal race**
-
-~~~text
-browser last observed ACTIVE(X)
--> provider already completed X
--> canonical RESPONSE/head already terminal
--> Stop(X) arrives
--> current owner refuses it as not lawful now
--> no different/new turn is cancelled
--> presentation converges to the completed truth
-~~~
-
-This is ordinary distributed-state convergence, not a new Conversation failure.
-
-#### CPC-T08
-
-**execution terminal while presentation is still converging**
-
-~~~text
-canonical turn already terminal
-+ browser still draining exact X reasoning/content/terminal presentation
--> execution may truthfully be READY
--> Stop is no longer lawful
--> a new Send must not yet overlap X's unfinished human presentation
--> human surface must explicitly communicate finishing/reconciling
--> live reasoning/process already observed must not be erased merely to recover Send
-~~~
-
-A slow/lost browser transport must never backpressure provider execution or durable Conversation
-truth.
-
-#### CPC-T09
-
-**ambiguous/lost presentation transport recovery**
-
-~~~text
-exact Send X admitted
--> canonical owner later proves X terminal
--> presentation transport stalls or is lost
--> recover/reconcile X through the same exact idempotency identity
--> never perform a second model turn for X
--> preserve already-observed ephemeral process/reasoning
--> retire browser custody only after terminal truth is reconciled
-~~~
-
-#### CPC-T10
-
-**switch A -> B after A is terminal/stopped**
-
-~~~text
-A terminal
--> select B
--> refresh B Conversation / Context / Memory / navigation projection
--> B shows no A browser-session stopped/failure presentation
--> next Send uses B's exact address and B-scoped prompt context
-~~~
-
-Changing selection does not mutate or transfer A's canonical history.
-
-#### CPC-T11
-
-**return B -> A**
-
-~~~text
-select A
--> canonical A head/history reload
--> A-scoped current context reload
--> browser may additionally restore A's own session-only stopped presentation
--> B presentation/state does not leak into A
-~~~
-
-#### CPC-T12
-
-**fresh Send in A after a stopped attempt**
-
-~~~text
-A last valid completed head H
-+ stopped/failed attempt X evidence
-+ new human request Y
--> form new attempt Y
--> recover continuity from H/X only through rightful recovery owners
--> prompt/model receives Y as the current request
--> successful Y RESPONSE commits new head H2
--> canonical Y response becomes A's tail
--> old browser-only stopped X presentation is consumed
-~~~
-
-Typing Y must never silently cause exact X to be retried under an ordinary Send label.
-
-#### CPC-T13
-
-**Conversation retirement**
-
-~~~text
-human retires one Conversation
--> exact retirement owner acts on that thread
--> active address discovery no longer resolves it as a selectable current Conversation
--> remaining Conversations keep their own history/selection/currentness
--> startup/navigation must converge to one lawful surviving/fresh selected Conversation
--> optional subsystems may not continue assuming the retired legacy thread is current
-~~~
-
-Retirement is not deletion of unrelated Conversations, Memory, Home identity or model/runtime state.
-
-### Owner map for traversal changes
-
-| Relationship | Rightful source owner |
-| --- | --- |
-| exact Conversation address discovery | `DirectConversationAddressDirectory` |
-| selected Conversation | `VexLifeConversationSelectionStore` / `VexLifeConversationNavigationOwner` |
-| canonical REQUEST / RESPONSE / completed head | `DirectConversationStore` |
-| receiving-thread Memory selection | `VexLifeConversationMemoryProviderSelection` + Memory owners |
-| Working Continuity / Working Focus | their continuity owners |
-| prompt materialization / selected history | `DirectPromptContext` |
-| exact turn composition / recovery | `DirectCompanionTurn` |
-| model/runtime invocation | `DirectCompanionConnection` + qualified runtime owners |
-| `READY` / `ACTIVE` / `CANCELLING`, `SEND` / `STOP` meaning | `VexLifeConversationTurnFamily` |
-| service-side active attempt / cancellation custody | `VexLifeConversationTurnServiceHost` |
-| streaming carriage | Conversation Turn service route / stream projection |
-| browser-session reasoning/process/stopped presentation | VexWeb runtime presentation |
-| archive / Conversation list manifestation | VexWeb projection over verified address/navigation sources |
-
-### Proof obligations
-
-Changes touching any `CPC-Txx` traversal must name the affected traversal IDs and prove the claims at
-the appropriate depth.
-
-At minimum, Conversation lifecycle work must cover the relevant combination of:
-
-~~~text
-semantic Family transition proof
-+ exact selected Conversation/address proof
-+ exact prompt/context/thread-scope proof
-+ model invocation-count/idempotency proof
-+ durable Conversation head/failure evidence
-+ browser-native traversal proof for human-visible asynchronous behavior
-+ lived exact-candidate witness when the claim is human usability
-~~~
-
-Source-string assertions may protect generated syntax where no stronger surface exists; they do not
-replace execution of asynchronous browser behavior.
-
-The expected human/Vex relationship is the durable reference. Current implementation mechanics are
-replaceable realizations of that relationship.
+### Canonical Conversation experience graph
+
+<!-- BEGIN GENERATED DIRECT PERSONAL COMPANION EXPERIENCE -->
+```mermaid
+flowchart TD
+  WORKSPACE_OPENED["Open Vex"]
+  CONVERSATION_READY["Conversation ready"]
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT["Conversation ready · stopped attempt"]
+  ARCHIVES_VIEWING["Archives"]
+  CONVERSATION_SWITCHING["Switching Conversation"]
+  FRESH_CONVERSATION_STARTING["Starting fresh Conversation"]
+  TURN_ACTIVE["Vex working · Stop"]
+  TURN_CANCELLING["Stopping"]
+  TURN_PRESENTATION_DRAINING["Finishing response"]
+  TURN_RECONCILING["Reconciling turn"]
+  CONVERSATION_RETIRING["Retiring Conversation"]
+  WORKSPACE_OPENED -->|"restore current · open-restores-selected-conversation"| CONVERSATION_READY
+  CONVERSATION_READY -->|"open Archives · ready-open-archives"| ARCHIVES_VIEWING
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT -->|"open Archives · stopped-open-archives"| ARCHIVES_VIEWING
+  ARCHIVES_VIEWING -->|"return · archives-return-ready"| CONVERSATION_READY
+  ARCHIVES_VIEWING -->|"return to stopped Conversation · archives-return-stopped"| CONVERSATION_READY_WITH_STOPPED_ATTEMPT
+  ARCHIVES_VIEWING -->|"select Conversation · archives-select-conversation"| CONVERSATION_SWITCHING
+  CONVERSATION_READY -->|"select Conversation · ready-select-conversation"| CONVERSATION_SWITCHING
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT -->|"select Conversation · stopped-select-conversation"| CONVERSATION_SWITCHING
+  CONVERSATION_READY -->|"start fresh · ready-start-fresh-conversation"| FRESH_CONVERSATION_STARTING
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT -->|"start fresh · stopped-start-fresh-conversation"| FRESH_CONVERSATION_STARTING
+  CONVERSATION_SWITCHING -->|"destination current · switch-loads-ready-conversation"| CONVERSATION_READY
+  CONVERSATION_SWITCHING -->|"destination current with stopped attempt · switch-loads-stopped-conversation"| CONVERSATION_READY_WITH_STOPPED_ATTEMPT
+  FRESH_CONVERSATION_STARTING -->|"fresh address current · fresh-conversation-ready"| CONVERSATION_READY
+  CONVERSATION_READY -->|"Send · ready-send-new-message"| TURN_ACTIVE
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT -->|"Send new message · stopped-send-new-message"| TURN_ACTIVE
+  TURN_ACTIVE -->|"Stop · active-stop-requested"| TURN_CANCELLING
+  TURN_ACTIVE -->|"complete · active-completes"| TURN_PRESENTATION_DRAINING
+  TURN_ACTIVE -->|"late Stop · active-stop-arrives-after-completion"| TURN_PRESENTATION_DRAINING
+  TURN_CANCELLING -->|"cancel wins · cancellation-wins"| CONVERSATION_READY_WITH_STOPPED_ATTEMPT
+  TURN_CANCELLING -->|"completion wins · completion-wins-after-stop"| TURN_PRESENTATION_DRAINING
+  TURN_PRESENTATION_DRAINING -->|"reply settles · draining-settles"| CONVERSATION_READY
+  TURN_PRESENTATION_DRAINING -->|"presentation stalls · draining-stalls"| TURN_RECONCILING
+  TURN_RECONCILING -->|"reconcile exact turn · reconcile-exact-turn"| CONVERSATION_READY
+  CONVERSATION_READY -->|"retire Conversation · ready-retire-conversation"| CONVERSATION_RETIRING
+  CONVERSATION_READY_WITH_STOPPED_ATTEMPT -->|"retire Conversation · stopped-retire-conversation"| CONVERSATION_RETIRING
+  ARCHIVES_VIEWING -->|"retire from Archives · archives-retire-conversation"| CONVERSATION_RETIRING
+  CONVERSATION_RETIRING -->|"retirement converges · retirement-converges"| CONVERSATION_READY
+```
+
+### Generated edge criteria
+
+- `open-restores-selected-conversation`: When the person has opened Vex and the current Conversation is being restored, if Vex finishes restoring the current selected Conversation, the same selected Conversation becomes the visible/current place to continue. The experience becomes the selected Conversation is visible and ready for a new message.
+- `ready-open-archives`: When the selected Conversation is visible and ready for a new message, if the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation. The experience becomes the person is viewing preserved Conversation terrain in Archives.
+- `stopped-open-archives`: When the selected Conversation is ready for a new message and still shows its own session-only stopped attempt, if the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history. The experience becomes the person is viewing preserved Conversation terrain in Archives.
+- `archives-return-ready`: When the person is viewing preserved Conversation terrain in Archives, if the person leaves Archives without selecting a Conversation that has session-only stopped presentation, the current selected Conversation returns unchanged. The experience becomes the selected Conversation is visible and ready for a new message.
+- `archives-return-stopped`: When the person is viewing preserved Conversation terrain in Archives, if the person returns to a Conversation that still has its own session-only stopped presentation, that stopped presentation reappears only with that Conversation. The experience becomes the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- `archives-select-conversation`: When the person is viewing preserved Conversation terrain in Archives, if the person selects another Conversation in Archives, that exact Conversation becomes the destination; no history is moved between Conversations. The experience becomes the person chose a different existing Conversation and Vex is loading it.
+- `ready-select-conversation`: When the selected Conversation is visible and ready for a new message, if the person selects another Conversation, that exact Conversation becomes the destination; no history is moved between Conversations. The experience becomes the person chose a different existing Conversation and Vex is loading it.
+- `stopped-select-conversation`: When the selected Conversation is ready for a new message and still shows its own session-only stopped attempt, if the person selects another Conversation, the stopped presentation stays scoped to the Conversation it belongs to while the destination is loaded. The experience becomes the person chose a different existing Conversation and Vex is loading it.
+- `ready-start-fresh-conversation`: When the selected Conversation is visible and ready for a new message, if the person starts a fresh Conversation, Vex forms a new empty Conversation while preserving all existing Conversations. The experience becomes the person asked to start a fresh Conversation and Vex is forming its empty address.
+- `stopped-start-fresh-conversation`: When the selected Conversation is ready for a new message and still shows its own session-only stopped attempt, if the person starts a fresh Conversation, Vex forms a new empty Conversation while the prior Conversation keeps its own canonical and session presentation state. The experience becomes the person asked to start a fresh Conversation and Vex is forming its empty address.
+- `switch-loads-ready-conversation`: When the person chose a different existing Conversation and Vex is loading it, if the destination Conversation has no session-only stopped presentation, its history, context, Memory and continuation become the basis for the next Send. The experience becomes the selected Conversation is visible and ready for a new message.
+- `switch-loads-stopped-conversation`: When the person chose a different existing Conversation and Vex is loading it, if the destination Conversation has its own session-only stopped presentation, its canonical history becomes current and only its own stopped presentation is restored. The experience becomes the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- `fresh-conversation-ready`: When the person asked to start a fresh Conversation and Vex is forming its empty address, if the fresh Conversation address is current, the person sees an empty Conversation ready for its first Send. The experience becomes the selected Conversation is visible and ready for a new message.
+- `ready-send-new-message`: When the selected Conversation is visible and ready for a new message, if the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send. The experience becomes Vex is working on the person's exact Send and Stop is available.
+- `stopped-send-new-message`: When the selected Conversation is ready for a new message and still shows its own session-only stopped attempt, if the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send. The experience becomes Vex is working on the person's exact Send and Stop is available.
+- `active-stop-requested`: When Vex is working on the person's exact Send and Stop is available, if the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created. The experience becomes the person asked Vex to stop the exact active turn.
+- `active-completes`: When Vex is working on the person's exact Send and Stop is available, if Vex completes before Stop, the response and turn context become canonical, execution ends, and the visible reply is allowed to finish without exposing a second Send. The experience becomes Vex has finished the canonical turn and the visible reply is still finishing.
+- `active-stop-arrives-after-completion`: When Vex is working on the person's exact Send and Stop is available, if the person presses a stale Stop after the owner has already completed the turn, nothing else is cancelled; the UI converges to the already-completed response. The experience becomes Vex has finished the canonical turn and the visible reply is still finishing.
+- `cancellation-wins`: When the person asked Vex to stop the exact active turn, if cancellation reaches the active turn before completion, no successful response head is invented; the prior valid head remains canonical and this Conversation may show its own stopped presentation. The experience becomes the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- `completion-wins-after-stop`: When the person asked Vex to stop the exact active turn, if the turn becomes complete before cancellation takes effect, the completed response wins; cancellation does not overwrite it and presentation finishes that completed turn. The experience becomes Vex has finished the canonical turn and the visible reply is still finishing.
+- `draining-settles`: When Vex has finished the canonical turn and the visible reply is still finishing, if the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The experience becomes the selected Conversation is visible and ready for a new message.
+- `draining-stalls`: When Vex has finished the canonical turn and the visible reply is still finishing, if the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn. The experience becomes Vex has terminal truth for the turn but the browser presentation needs exact reconciliation.
+- `reconcile-exact-turn`: When Vex has terminal truth for the turn but the browser presentation needs exact reconciliation, if the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The experience becomes the selected Conversation is visible and ready for a new message.
+- `ready-retire-conversation`: When the selected Conversation is visible and ready for a new message, if the person retires the current Conversation, only that Conversation enters retirement; unrelated Conversations, Home, Memory and runtime remain independent. The experience becomes the person asked to retire a Conversation.
+- `stopped-retire-conversation`: When the selected Conversation is ready for a new message and still shows its own session-only stopped attempt, if the person retires the current Conversation, only that Conversation enters retirement; its session-only stopped presentation does not become durable history. The experience becomes the person asked to retire a Conversation.
+- `archives-retire-conversation`: When the person is viewing preserved Conversation terrain in Archives, if the person retires a Conversation from Archives, retirement applies to that exact Conversation rather than to the archive or other Conversations. The experience becomes the person asked to retire a Conversation.
+- `retirement-converges`: When the person asked to retire a Conversation, if retirement completes and the Product selects a surviving or fresh Conversation, the retired Conversation no longer appears as current/selectable and the resulting selected Conversation becomes ready. The experience becomes the selected Conversation is visible and ready for a new message.
+
+### Generated route sentences
+
+From **Open Vex**:
+- when Vex finishes restoring the current selected Conversation, the same selected Conversation becomes the visible/current place to continue. The route settles at the selected Conversation is visible and ready for a new message.
+
+From **Conversation ready**:
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation; then when the person leaves Archives without selecting a Conversation that has session-only stopped presentation, the current selected Conversation returns unchanged. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation; then when the person returns to a Conversation that still has its own session-only stopped presentation, that stopped presentation reappears only with that Conversation. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation; then when the person selects another Conversation in Archives, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has no session-only stopped presentation, its history, context, Memory and continuation become the basis for the next Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation; then when the person selects another Conversation in Archives, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has its own session-only stopped presentation, its canonical history becomes current and only its own stopped presentation is restored. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation; then when the person retires a Conversation from Archives, retirement applies to that exact Conversation rather than to the archive or other Conversations; then when retirement completes and the Product selects a surviving or fresh Conversation, the retired Conversation no longer appears as current/selectable and the resulting selected Conversation becomes ready. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person selects another Conversation, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has no session-only stopped presentation, its history, context, Memory and continuation become the basis for the next Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person selects another Conversation, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has its own session-only stopped presentation, its canonical history becomes current and only its own stopped presentation is restored. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person starts a fresh Conversation, Vex forms a new empty Conversation while preserving all existing Conversations; then when the fresh Conversation address is current, the person sees an empty Conversation ready for its first Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when cancellation reaches the active turn before completion, no successful response head is invented; the prior valid head remains canonical and this Conversation may show its own stopped presentation. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when the turn becomes complete before cancellation takes effect, the completed response wins; cancellation does not overwrite it and presentation finishes that completed turn; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when the turn becomes complete before cancellation takes effect, the completed response wins; cancellation does not overwrite it and presentation finishes that completed turn; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when Vex completes before Stop, the response and turn context become canonical, execution ends, and the visible reply is allowed to finish without exposing a second Send; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when Vex completes before Stop, the response and turn context become canonical, execution ends, and the visible reply is allowed to finish without exposing a second Send; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when the person presses a stale Stop after the owner has already completed the turn, nothing else is cancelled; the UI converges to the already-completed response; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message, Vex binds a new Send identity to this Conversation, makes the request durable, forms current context for this thread and begins model work; Stop replaces Send; then when the person presses a stale Stop after the owner has already completed the turn, nothing else is cancelled; the UI converges to the already-completed response; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person retires the current Conversation, only that Conversation enters retirement; unrelated Conversations, Home, Memory and runtime remain independent; then when retirement completes and the Product selects a surviving or fresh Conversation, the retired Conversation no longer appears as current/selectable and the resulting selected Conversation becomes ready. The route settles at the selected Conversation is visible and ready for a new message.
+
+From **Conversation ready · stopped attempt**:
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history; then when the person leaves Archives without selecting a Conversation that has session-only stopped presentation, the current selected Conversation returns unchanged. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history; then when the person returns to a Conversation that still has its own session-only stopped presentation, that stopped presentation reappears only with that Conversation. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history; then when the person selects another Conversation in Archives, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has no session-only stopped presentation, its history, context, Memory and continuation become the basis for the next Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history; then when the person selects another Conversation in Archives, that exact Conversation becomes the destination; no history is moved between Conversations; then when the destination Conversation has its own session-only stopped presentation, its canonical history becomes current and only its own stopped presentation is restored. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person opens Archives, Vex shows preserved Conversation terrain without changing the selected Conversation or promoting the stopped card into canonical history; then when the person retires a Conversation from Archives, retirement applies to that exact Conversation rather than to the archive or other Conversations; then when retirement completes and the Product selects a surviving or fresh Conversation, the retired Conversation no longer appears as current/selectable and the resulting selected Conversation becomes ready. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person selects another Conversation, the stopped presentation stays scoped to the Conversation it belongs to while the destination is loaded; then when the destination Conversation has no session-only stopped presentation, its history, context, Memory and continuation become the basis for the next Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person selects another Conversation, the stopped presentation stays scoped to the Conversation it belongs to while the destination is loaded; then when the destination Conversation has its own session-only stopped presentation, its canonical history becomes current and only its own stopped presentation is restored. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person starts a fresh Conversation, Vex forms a new empty Conversation while the prior Conversation keeps its own canonical and session presentation state; then when the fresh Conversation address is current, the person sees an empty Conversation ready for its first Send. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when cancellation reaches the active turn before completion, no successful response head is invented; the prior valid head remains canonical and this Conversation may show its own stopped presentation. The route settles at the selected Conversation is ready for a new message and still shows its own session-only stopped attempt.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when the turn becomes complete before cancellation takes effect, the completed response wins; cancellation does not overwrite it and presentation finishes that completed turn; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when the person presses Stop while the exact attempt is still active, only that attempt is asked to cancel and no new turn is created; then when the turn becomes complete before cancellation takes effect, the completed response wins; cancellation does not overwrite it and presentation finishes that completed turn; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when Vex completes before Stop, the response and turn context become canonical, execution ends, and the visible reply is allowed to finish without exposing a second Send; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when Vex completes before Stop, the response and turn context become canonical, execution ends, and the visible reply is allowed to finish without exposing a second Send; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when the person presses a stale Stop after the owner has already completed the turn, nothing else is cancelled; the UI converges to the already-completed response; then when the terminal presentation finishes normally, the canonical response owns the tail, pending browser custody retires, and Send becomes available for one new message. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person sends a new message after a stopped attempt, Vex creates a new Send identity from the last valid completed head plus rightful recovery context; the stopped attempt is not silently retried; Stop replaces Send; then when the person presses a stale Stop after the owner has already completed the turn, nothing else is cancelled; the UI converges to the already-completed response; then when the terminal presentation stops making progress or is lost, Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn; then when the exact terminal Send is reconciled from canonical truth, the same turn settles once, pending browser custody retires, and Send becomes available. The route settles at the selected Conversation is visible and ready for a new message.
+- when the person retires the current Conversation, only that Conversation enters retirement; its session-only stopped presentation does not become durable history; then when retirement completes and the Product selects a surviving or fresh Conversation, the retired Conversation no longer appears as current/selectable and the resulting selected Conversation becomes ready. The route settles at the selected Conversation is visible and ready for a new message.
+<!-- END GENERATED DIRECT PERSONAL COMPANION EXPERIENCE -->
 
 ## Owners
 
