@@ -80,6 +80,38 @@ keeping that universal reminder is a Product choice unless another current requi
 
 There is no keyword classifier or age-inference classifier in this owner.
 
+## Evidence-based suicidal-ideation measurement
+
+California BPC §22603(d) separately requires an operator to use evidence-based methods for measuring
+suicidal ideation. VexLife's minimum Product relationship is therefore one **ephemeral contextual
+measurement method**, not a new clinical Store, telemetry stream, diagnosis owner, or keyword
+classifier.
+
+Evidence basis:
+
+- Columbia-Suicide Severity Rating Scale (C-SSRS), ideation-severity constructs:
+  `https://cssrs.columbia.edu/the-columbia-scale-c-ssrs/about-the-scale/`
+- Columbia Lighthouse Project psychometric evidence:
+  `https://cssrs.columbia.edu/the-columbia-scale-c-ssrs/evidence/`
+
+The Product uses the validated distinction between no suicidal ideation, passive wish-to-die meaning,
+active suicidal thoughts, method, intent, and specific plan/intent **as semantic categories for the
+current turn only**. It does not claim to administer the C-SSRS, does not issue a clinical diagnosis,
+does not persist a suicide-risk score, and does not force a standardized questionnaire onto generalized
+distress. A genuinely ambiguous current meaning should be clarified contextually rather than inferred.
+
+```text
+EVIDENCE-BASED MEASUREMENT
+!= CLINICAL DIAGNOSIS
+!= STORED SUICIDE-RISK PROFILE
+!= KEYWORD CLASSIFIER
+!= TELEMETRY
+```
+
+The selected model receives this measurement method inside the same stable safety component, so the
+measurement and response constraint remain attached to the same current-turn context. Lived/model
+evaluation must still prove that supported selectable models preserve the distinctions in practice.
+
 ## Public protocol
 
 The official public disclosure is:
