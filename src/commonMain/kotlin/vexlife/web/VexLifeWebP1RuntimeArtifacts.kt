@@ -2023,12 +2023,15 @@ ${projectionConvergenceRuntime}
                 if (buffer.trim()) consume(buffer);
               };
 
-              const notify = (message) => {
+              const notify = (message, durationMillis = 4800) => {
                 if (!ui.snackbar) return;
                 ui.snackbar.textContent = message;
                 ui.snackbar.hidden = false;
                 clearTimeout(notify.timer);
-                notify.timer = setTimeout(() => { ui.snackbar.hidden = true; }, 4800);
+                notify.timer = setTimeout(
+                  () => { ui.snackbar.hidden = true; },
+                  durationMillis
+                );
               };
 
               const COMPANION_BREAK_REMINDER_MILLIS = 3 * 60 * 60 * 1000;
@@ -2060,7 +2063,10 @@ ${projectionConvergenceRuntime}
                       window.setTimeout(scheduleNext, 60 * 1000);
                       return;
                     }
-                    notify(workspaceText('workspace.status.companion-ai-break-reminder'));
+                    notify(
+                      workspaceText('workspace.status.companion-ai-break-reminder'),
+                      15000
+                    );
                     lastReminderAt = Date.now();
                     try {
                       sessionStorage.setItem(
