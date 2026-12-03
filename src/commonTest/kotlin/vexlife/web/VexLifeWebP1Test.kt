@@ -25,7 +25,7 @@ class VexLifeWebP1Test {
                 .toSet()
 
         assertEquals(
-            148,
+            155,
             blueprint.size,
         )
 
@@ -248,6 +248,14 @@ class VexLifeWebP1Test {
             coordinates.getValue(VexLifeWorkspaceBlueprint.Support.ref).binding as VexWeb.Binding.ExternalNavigation
         assertEquals(VexLifeWebP1.Refs.SupportHref, supportBinding.href)
 
+        val legalBinding =
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).binding as VexWeb.Binding.ExternalNavigation
+        assertEquals(VexLifeWebP1.Refs.LegalTrustHref, legalBinding.href)
+        assertEquals(
+            VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).containerRef,
+        )
+
         val triggerBinding =
             coordinates.getValue(VexLifeWorkspaceBlueprint.QuickActionsTrigger.ref).binding as VexWeb.Binding.LocalInteraction
         assertEquals(VexLifeWorkspaceBlueprint.QuickActions.ref, triggerBinding.target.ref)
@@ -425,6 +433,14 @@ class VexLifeWebP1Test {
                 "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.SupportHref}\"",
             ),
         )
+        assertTrue(
+            artifacts.semanticManifest.contains(
+                "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.LegalTrustHref}\"",
+            ),
+        )
+        assertTrue(artifacts.html.contains("workspace.label.ai-companion-not-human"))
+        assertTrue(artifacts.html.contains("workspace.heading.about-legal"))
+        assertTrue(artifacts.html.contains(VexLifeWebP1.Refs.LegalTrustHref))
 
         val runtimeArtifacts =
             VexLifeWebP1RuntimeArtifacts.generate()
