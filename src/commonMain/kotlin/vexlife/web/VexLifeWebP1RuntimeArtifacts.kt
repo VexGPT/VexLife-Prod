@@ -10456,7 +10456,7 @@ ${projectionConvergenceRuntime}
                   notify(
                     error instanceof Error
                       ? error.message
-                      : workspaceText('workspace.status.context-profile-export-failed')
+                      : workspaceText('workspace.status.local-service-not-ready')
                   );
                 });
               });
