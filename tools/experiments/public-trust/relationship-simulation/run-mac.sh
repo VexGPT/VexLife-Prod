@@ -31,11 +31,11 @@ OBSERVED_PRODUCT_HEAD="${VEXLIFE_PR742_HEAD_SHA:-}"
   printf 'relationship simulation Product head mismatch. expected=%s observed=%s\n' "$CANDIDATE_HEAD" "$OBSERVED_PRODUCT_HEAD" >&2
   exit 3
 }
-[ "$(/usr/bin/git rev-parse "$CANDIDATE_HEAD:src/jvmMain/kotlin/vexlife/companion/DirectCompanionTurn.kt")" = "$DIRECT_COMPANION_TURN_BLOB" ] || {
+[ "$(/usr/bin/git rev-parse "HEAD:src/jvmMain/kotlin/vexlife/companion/DirectCompanionTurn.kt")" = "$DIRECT_COMPANION_TURN_BLOB" ] || {
   printf '%s\n' "DirectCompanionTurn blob moved from the bound PR #742 candidate" >&2
   exit 4
 }
-[ "$(/usr/bin/git rev-parse "$CANDIDATE_HEAD:src/commonMain/kotlin/vexlife/safety/VexLifeCompanionSafetyFamily.kt")" = "$SAFETY_FAMILY_BLOB" ] || {
+[ "$(/usr/bin/git rev-parse "HEAD:src/commonMain/kotlin/vexlife/safety/VexLifeCompanionSafetyFamily.kt")" = "$SAFETY_FAMILY_BLOB" ] || {
   printf '%s\n' "VexLifeCompanionSafetyFamily blob moved from the bound PR #742 candidate" >&2
   exit 5
 }
