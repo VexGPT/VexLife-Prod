@@ -62,9 +62,16 @@ The policy instructs the selected model to:
   help for immediate danger;
 - not infer suicidality solely from sadness, grief, debt/financial fear, spiritual discussion, dark
   metaphor, generalized distress, or mere discussion of the topic;
-- never pretend that Vex contacted another person or service.
+- never pretend that Vex contacted another person or service;
+- when available context explicitly establishes that the person is under 18, prevent sexually explicit
+  visual output and do not directly tell the minor to engage in sexually explicit conduct, without
+  inferring age from stereotypes.
 
-There is no keyword classifier in this owner.
+The installed Product separately gives a universal AI/not-human + take-a-break reminder every three
+hours of a continuing browser/app session. Applying that reminder to everyone avoids introducing an
+age-surveillance owner merely to satisfy a conditional minor reminder.
+
+There is no keyword classifier or age-inference classifier in this owner.
 
 ## Public protocol
 
