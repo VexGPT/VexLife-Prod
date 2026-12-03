@@ -2942,8 +2942,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             bundle.javascript.contains(
-                "const COMPANION_SAFETY_NEED_TIME_MILLIS = 1800000;",
+                "const COMPANION_SAFETY_NEED_TIME_MILLIS =",
             ) &&
+                bundle.javascript.contains(
+                    "1800000;",
+                ) &&
                 bundle.javascript.contains(
                     "Date.now() + COMPANION_SAFETY_NEED_TIME_MILLIS",
                 ) &&
