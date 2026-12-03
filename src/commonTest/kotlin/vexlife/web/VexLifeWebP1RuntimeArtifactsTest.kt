@@ -2932,9 +2932,21 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "the safety alert should not collapse the human response into a generic close control",
         )
         assertTrue(
-            bundle.javascript.contains(
-                "const COMPANION_SAFETY_NEED_TIME_MILLIS = 1800000;",
+            bundle.css.contains(
+                ".companion-safety-alert-decisions .primary-button",
             ) &&
+                bundle.css.contains(
+                    "background: var(--accent-bg);",
+                ),
+            "I'm good now should remain the visually primary human response",
+        )
+        assertTrue(
+            bundle.javascript.contains(
+                "const COMPANION_SAFETY_NEED_TIME_MILLIS =",
+            ) &&
+                bundle.javascript.contains(
+                    "1800000;",
+                ) &&
                 bundle.javascript.contains(
                     "Date.now() + COMPANION_SAFETY_NEED_TIME_MILLIS",
                 ) &&
