@@ -2394,8 +2394,27 @@ object DirectCompanionTurn {
                             VexLifeCapabilityBridge.Admission(
                                 productHome = productHome,
                                 requestEventHash = currentRequest.eventHash,
-                                workingFocusObservation =
-                                    workingFocusObservation,
+                                workingFocus =
+                                    VexLifeCapabilityBridge.WorkingFocusAdmission(
+                                        standing =
+                                            when (
+                                                workingFocusObservation.standing
+                                            ) {
+                                                DirectWorkingFocus.CurrentStanding.ABSENT ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.ABSENT
+
+                                                DirectWorkingFocus.CurrentStanding.ACTIVE ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.ACTIVE
+
+                                                DirectWorkingFocus.CurrentStanding.DISPLACED ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.DISPLACED
+
+                                                DirectWorkingFocus.CurrentStanding.CLEARED ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.CLEARED
+                                            },
+                                        workingFocusRefOrNull =
+                                            workingFocusObservation.workingFocusRefOrNull,
+                                    ),
                                 availableCapabilityRefs =
                                     base.materialization.receipt.capabilityFrameSnapshot
                                         ?.availableCapabilityRefs

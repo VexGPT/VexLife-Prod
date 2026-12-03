@@ -20,7 +20,6 @@ import vexlife.capability.reach.VexLifeRepositoryReach
 import vexlife.capability.reach.VexLifeSelfContext
 import vexlife.capability.reach.VexLifeWebReach
 import vexlife.companion.CompanionProviderMessage
-import vexlife.companion.DirectWorkingFocus
 import vexlife.continuity.VexLifeContextRevisit
 import vexlife.contract.VexContractJson
 import vexlife.logging.VexLogger
@@ -157,6 +156,25 @@ object VexLifeCapabilityBridge {
         val now: () -> Instant = { Instant.now() },
     )
 
+    enum class WorkingFocusStanding {
+        ABSENT,
+        ACTIVE,
+        DISPLACED,
+        CLEARED,
+    }
+
+    /**
+     * Public-safe prompt-bound Working Focus identity used only for capability admission.
+     *
+     * The richer Companion observation stays inside Companion composition. The Bridge needs only
+     * current standing and the optional focus ref to refuse displaced/invalid proposals; it never
+     * becomes a Working Focus currentness owner.
+     */
+    data class WorkingFocusAdmission(
+        val standing: WorkingFocusStanding,
+        val workingFocusRefOrNull: String?,
+    )
+
     data class Admission(
         val productHome: Path,
         val availableCapabilityRefs: Set<String>,
@@ -176,7 +194,7 @@ object VexLifeCapabilityBridge {
          * The model cannot supply this value. Focus proposal admission uses it only to preserve
          * ACTIVE/DISPLACED/CLEARED currentness; the proposal itself performs no focus effect.
          */
-        val workingFocusObservation: DirectWorkingFocus.Observation? = null,
+        val workingFocus: WorkingFocusAdmission? = null,
         /** Reused owner observations for this human turn only. */
         val readSession: TurnReadSession = TurnReadSession(),
         /**
@@ -1155,7 +1173,7 @@ object VexLifeCapabilityBridge {
         admission: Admission,
     ): Body {
         val observation =
-            admission.workingFocusObservation
+            admission.workingFocus
                 ?: return Body(
                     ResultState.NOT_AVAILABLE,
                     VexLifeWorkingFocusDefinitions.Handle,
@@ -1176,7 +1194,7 @@ object VexLifeCapabilityBridge {
                 )
         if (
             observation.standing ==
-                DirectWorkingFocus.CurrentStanding.DISPLACED
+                WorkingFocusStanding.DISPLACED
         ) {
             return Body(
                 ResultState.REFUSED,
@@ -1324,7 +1342,7 @@ object VexLifeCapabilityBridge {
             "clear" -> {
                 if (
                     observation.standing !=
-                        DirectWorkingFocus.CurrentStanding.ACTIVE
+                        WorkingFocusStanding.ACTIVE
                 ) {
                     return Body(
                         ResultState.REFUSED,

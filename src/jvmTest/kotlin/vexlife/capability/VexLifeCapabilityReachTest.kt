@@ -1231,8 +1231,27 @@ class VexLifeCapabilityReachTest {
                             "a".repeat(
                                 64,
                             ),
-                        workingFocusObservation =
-                            observation,
+                        workingFocus =
+                            VexLifeCapabilityBridge.WorkingFocusAdmission(
+                                standing =
+                                    when (
+                                        observation.standing
+                                    ) {
+                                        DirectWorkingFocus.CurrentStanding.ABSENT ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.ABSENT
+
+                                        DirectWorkingFocus.CurrentStanding.ACTIVE ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.ACTIVE
+
+                                        DirectWorkingFocus.CurrentStanding.DISPLACED ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.DISPLACED
+
+                                        DirectWorkingFocus.CurrentStanding.CLEARED ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.CLEARED
+                                    },
+                                workingFocusRefOrNull =
+                                    observation.workingFocusRefOrNull,
+                            ),
                     ),
                     estimateTokens =
                         tokens,
@@ -1309,8 +1328,27 @@ class VexLifeCapabilityReachTest {
                             "b".repeat(
                                 64,
                             ),
-                        workingFocusObservation =
-                            observation,
+                        workingFocus =
+                            VexLifeCapabilityBridge.WorkingFocusAdmission(
+                                standing =
+                                    when (
+                                        observation.standing
+                                    ) {
+                                        DirectWorkingFocus.CurrentStanding.ABSENT ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.ABSENT
+
+                                        DirectWorkingFocus.CurrentStanding.ACTIVE ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.ACTIVE
+
+                                        DirectWorkingFocus.CurrentStanding.DISPLACED ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.DISPLACED
+
+                                        DirectWorkingFocus.CurrentStanding.CLEARED ->
+                                            VexLifeCapabilityBridge.WorkingFocusStanding.CLEARED
+                                    },
+                                workingFocusRefOrNull =
+                                    observation.workingFocusRefOrNull,
+                            ),
                     ),
                     estimateTokens =
                         tokens,
