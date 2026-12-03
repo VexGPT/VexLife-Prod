@@ -20,6 +20,10 @@ object VexLifeWorkspaceBlueprint :
         Header.content(
             "brand",
         )
+    val AiIdentityDisclosure =
+        Header.content(
+            "ai-identity-disclosure",
+        )
     val BrowserQuery =
         Header.textField(
             "browser-query",
@@ -383,6 +387,14 @@ object VexLifeWorkspaceBlueprint :
     val DiagnosticsEnhancedCapture = SettingsDiagnostics.control("enhanced-capture")
     val DiagnosticsClearHistory = SettingsDiagnostics.control("clear-history")
     val DiagnosticsExport = SettingsDiagnostics.control("export")
+
+    /** Product identity + durable public trust/disclosure entry. */
+    val SettingsAboutLegal = Settings.region("about-legal")
+    val AboutLegalAiIdentity = SettingsAboutLegal.content("ai-identity")
+    val AboutLegalLocalFirst = SettingsAboutLegal.content("local-first")
+    val AboutLegalExternalProviders = SettingsAboutLegal.content("external-providers")
+    val AboutLegalMinors = SettingsAboutLegal.content("minors")
+    val AboutLegalTrust = SettingsAboutLegal.control("legal-trust")
 }
 
 // [VXG RealForever]
