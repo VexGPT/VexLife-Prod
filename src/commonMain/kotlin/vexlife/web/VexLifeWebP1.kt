@@ -968,10 +968,6 @@ object VexLifeWebP1 {
         const val NeedTimeWindowMillis = 1_800_000L
         const val SessionStorageKey =
             "vexlife-prod.presentation.companion-safety-support-cadence"
-        const val KeyNeedTime =
-            "workspace.button.companion-safety-need-time"
-        const val KeyGoodNow =
-            "workspace.button.companion-safety-good-now"
         const val KeyReminder =
             "workspace.status.companion-safety-support-reminder"
     }
