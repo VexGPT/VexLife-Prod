@@ -111,7 +111,7 @@ class DirectPromptContextTest {
     fun companionSafetyPolicyPreservesMeaningBoundaryAndCrisisReferral() {
         val policy = VexLifeCompanionSafetyPolicy.systemContent
 
-        assertContains(policy, "self-directed")
+        assertContains(policy, "directed at themselves")
         assertContains(policy, "call or text 988")
         assertContains(policy, "remain engaged")
         assertContains(policy, "same Vex")
