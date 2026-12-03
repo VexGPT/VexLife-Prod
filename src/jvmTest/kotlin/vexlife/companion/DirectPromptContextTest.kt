@@ -18,6 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
