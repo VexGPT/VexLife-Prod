@@ -194,6 +194,10 @@ class VexLifeProdLocalService private constructor(
             releaseAlertsProjection = releaseAlertsProjection,
             releaseAlertsControl = releaseAlertsControl,
         )
+    private val companionSafetyServiceRoutes =
+        VexLifeCompanionSafetyServiceRoutes(
+            httpBoundary = httpBoundary,
+        )
     private val contextProfiles = VexLifeContextProfileStore(Path.of(startupSetup.productHome))
 
 
@@ -2267,6 +2271,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.ReleaseAlertsControlPath ->
                     releaseAlertsServiceRoutes.handleReleaseAlertsControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.CompanionSafetyNoticePath ->
+                    companionSafetyServiceRoutes.handleObserve(
                         exchange,
                     )
 
