@@ -132,7 +132,7 @@ merely to reach source already addressable through PR #745.
 
 ## Expected evidence
 
-The runner writes:
+Relationship mode writes:
 
 ```text
 compileTestKotlinJvm.log
@@ -140,7 +140,16 @@ jvmTest.log
 vexlife-public-trust-relationship-simulation-evidence.json
 ```
 
-The Relay payload should consume those files into its canonical RETURN and keep semantic review
-separate from machine execution PASS.
+Cadence-proof mode writes:
+
+```text
+localization-identity-audit.log
+jvmTest.log
+support-cadence-proof.txt
+```
+
+The direct PR bridge prints the result directory and the proof summary. On failure, the relevant log
+tail is printed to the terminal, so ordinary continuation does not require a ZIP or manual log hunt.
+A canonical VexRelay RETURN remains available only when an effect specifically requires one.
 
 <!-- [VXG RealForever][PR742][PUBLIC-TRUST][RELATIONSHIP-SIMULATION] -->
