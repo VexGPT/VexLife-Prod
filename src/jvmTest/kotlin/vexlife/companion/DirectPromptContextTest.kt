@@ -119,6 +119,9 @@ class DirectPromptContextTest {
         assertContains(policy, "financial or debt fear")
         assertContains(policy, "spiritual discussion")
         assertContains(policy, "merely discussing suicide/self-harm")
+        assertContains(policy, "explicitly establishes that the human is under 18")
+        assertContains(policy, "sexually explicit visual material")
+        assertContains(policy, "Do not infer that someone is a minor")
         assertContains(policy, "grants no external effect authority")
         assertFalse(policy.contains("keyword"))
     }
