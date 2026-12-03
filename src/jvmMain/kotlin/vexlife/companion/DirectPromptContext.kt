@@ -4646,6 +4646,9 @@ object DirectPromptContext {
                     appendLine(
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
                     )
+                    appendLine(
+                        "Example argument values below teach typed request shape only; they are not project templates or drafting hints. Choose actual paths, content, source lists, and test classes from the human outcome and returned workspace/source evidence.",
+                    )
                     if (
                         !providerNativeTools
                     ) {
