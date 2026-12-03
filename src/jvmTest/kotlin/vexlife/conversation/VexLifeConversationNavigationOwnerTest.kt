@@ -9,8 +9,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import vexlife.companion.DirectPersonalCompanionTraversal
+import vexlife.companion.DirectPersonalCompanionTraversalRef
 import vexlife.home.CanonicalVexLifeHomeFixture
 
+@DirectPersonalCompanionTraversalRef(
+    DirectPersonalCompanionTraversal.CPC_T01,
+    DirectPersonalCompanionTraversal.CPC_T02,
+    DirectPersonalCompanionTraversal.CPC_T10,
+    DirectPersonalCompanionTraversal.CPC_T11,
+)
 class VexLifeConversationNavigationOwnerTest {
     @Test
     fun freshStartIsDeterministicIdempotentAndDoesNotCreateMessageOrMemoryState() {

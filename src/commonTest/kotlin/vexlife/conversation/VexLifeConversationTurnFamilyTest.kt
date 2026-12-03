@@ -4,7 +4,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import vexlife.companion.DirectPersonalCompanionTraversal
+import vexlife.companion.DirectPersonalCompanionTraversalRef
 
+@DirectPersonalCompanionTraversalRef(
+    DirectPersonalCompanionTraversal.CPC_T03,
+    DirectPersonalCompanionTraversal.CPC_T04,
+    DirectPersonalCompanionTraversal.CPC_T05,
+    DirectPersonalCompanionTraversal.CPC_T06,
+    DirectPersonalCompanionTraversal.CPC_T07,
+)
 class VexLifeConversationTurnFamilyTest {
     private val attempt =
         VexLifeConversationTurnFamily.Attempt(

@@ -5,6 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
+import vexlife.companion.DirectPersonalCompanionTraversal
+import vexlife.companion.DirectPersonalCompanionTraversalRef
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
@@ -146,6 +148,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T06,
+        DirectPersonalCompanionTraversal.CPC_T10,
+        DirectPersonalCompanionTraversal.CPC_T11,
+    )
     @Test
     fun failedAttemptPresentationIsScopedToExactConversationAddress() {
         val javascript =
@@ -185,6 +192,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T05,
+        DirectPersonalCompanionTraversal.CPC_T12,
+    )
     @Test
     fun completedCanonicalSendConsumesPriorSessionOnlyFailedTail() {
         val javascript =
@@ -1994,6 +2005,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T03,
+        DirectPersonalCompanionTraversal.CPC_T04,
+        DirectPersonalCompanionTraversal.CPC_T06,
+    )
     @Test
     fun conversationStopIsProjectedFromTheConversationTurnFamily() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
@@ -2022,6 +2038,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
             )
         }
     }
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T08,
+        DirectPersonalCompanionTraversal.CPC_T09,
+    )
     @Test
     fun ownerReadyConvergesStaleBrowserSendTransportThroughExactReconciliation() {
         val javascript =
@@ -2116,6 +2136,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T05,
+        DirectPersonalCompanionTraversal.CPC_T08,
+    )
     @Test
     fun canonicalSendKeepsBrowserCustodyUntilPendingIdentityRetires() {
         val javascript =
@@ -2158,6 +2182,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T04,
+        DirectPersonalCompanionTraversal.CPC_T08,
+        DirectPersonalCompanionTraversal.CPC_T09,
+    )
     @Test
     fun ownerReadyPreservesAdvancingReasoningStreamBeforeStaleTransportRecovery() {
         val javascript =
@@ -2681,6 +2710,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T01,
+        DirectPersonalCompanionTraversal.CPC_T02,
+        DirectPersonalCompanionTraversal.CPC_T10,
+        DirectPersonalCompanionTraversal.CPC_T11,
+    )
     @Test
     fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
         val bundle =
@@ -3009,6 +3044,9 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionTraversalRef(
+        DirectPersonalCompanionTraversal.CPC_T13,
+    )
     @Test
     fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {
         val bundle =
