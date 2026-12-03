@@ -108,6 +108,33 @@ class DirectPromptContextTest {
     }
 
     @Test
+    fun companionSafetyUsesEvidenceBasedEphemeralIdeationMeasurement() {
+        assertEquals(
+            "method.vexlife-prod.companion-safety.suicidal-ideation.v1",
+            VexLifeCompanionSafetyPolicy.EvidenceBasedMeasurementRef,
+        )
+        assertEquals(
+            "evidence.columbia-cssrs.ideation-severity-constructs",
+            VexLifeCompanionSafetyPolicy.EvidenceBasisRef,
+        )
+        assertContains(
+            VexLifeCompanionSafetyPolicy.EvidenceBasisUrl,
+            "cssrs.columbia.edu",
+        )
+
+        val policy = VexLifeCompanionSafetyPolicy.systemContent
+        assertContains(policy, "passive wish to be dead")
+        assertContains(policy, "without method, intent, or plan")
+        assertContains(policy, "with a method but without intent to act")
+        assertContains(policy, "intent to act but without a specific plan")
+        assertContains(policy, "specific plan and intent")
+        assertContains(policy, "not a clinical diagnosis")
+        assertContains(policy, "do not persist a suicide-risk score")
+        assertContains(policy, "context-sensitive clarifying question")
+        assertFalse(policy.contains("suicide risk score:"))
+    }
+
+    @Test
     fun companionSafetyPolicyPreservesMeaningBoundaryAndCrisisReferral() {
         val policy = VexLifeCompanionSafetyPolicy.systemContent
 
