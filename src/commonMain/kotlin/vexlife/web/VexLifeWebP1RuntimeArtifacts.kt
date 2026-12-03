@@ -797,6 +797,8 @@ ${projectionConvergenceRuntime}
                 companionSafetyAlertPrimary: byId('companion-safety-alert-primary'),
                 companionSafetyAlertSecondary: byId('companion-safety-alert-secondary'),
                 companionSafetyAlertAction: byId('companion-safety-alert-action'),
+                companionSafetyAlertNeedTime: byRef(${jsString(VexLifeWebP1.CompanionSafetyAlertNeedTime.identity.ref)}),
+                companionSafetyAlertGoodNow: byRef(${jsString(VexLifeWebP1.CompanionSafetyAlertGoodNow.identity.ref)}),
                 snackbar: byId('snackbar')
               });
 
@@ -2045,11 +2047,63 @@ ${projectionConvergenceRuntime}
                 );
               };
 
-              const showCompanionSafetyAlert = (notice) => {
+              const COMPANION_SAFETY_NEED_TIME_MILLIS =
+                ${VexLifeWebP1.CompanionSafetyPresentation.NeedTimeWindowMillis};
+              const COMPANION_SAFETY_CADENCE_SESSION_KEY =
+                ${jsString(VexLifeWebP1.CompanionSafetyPresentation.SessionStorageKey)};
+              let companionSafetyReminderTimer = null;
+              let companionSafetyCadence = {
+                needTimeUntil: null,
+                notice: null
+              };
+
+              const persistCompanionSafetyCadence = () => {
+                try {
+                  if (
+                    companionSafetyCadence.notice &&
+                    Number.isFinite(companionSafetyCadence.needTimeUntil)
+                  ) {
+                    sessionStorage.setItem(
+                      COMPANION_SAFETY_CADENCE_SESSION_KEY,
+                      JSON.stringify({
+                        needTimeUntil: companionSafetyCadence.needTimeUntil,
+                        notice: companionSafetyCadence.notice
+                      })
+                    );
+                  } else {
+                    sessionStorage.removeItem(COMPANION_SAFETY_CADENCE_SESSION_KEY);
+                  }
+                } catch {}
+              };
+
+              const companionSafetyNeedTimeActive = () =>
+                Boolean(
+                  companionSafetyCadence.notice &&
+                    Number.isFinite(companionSafetyCadence.needTimeUntil) &&
+                    Date.now() < companionSafetyCadence.needTimeUntil
+                );
+
+              const clearCompanionSafetyCadence = () => {
+                clearTimeout(companionSafetyReminderTimer);
+                companionSafetyReminderTimer = null;
+                companionSafetyCadence = {
+                  needTimeUntil: null,
+                  notice: null
+                };
+                try {
+                  sessionStorage.removeItem(COMPANION_SAFETY_CADENCE_SESSION_KEY);
+                } catch {}
+              };
+
+              const showCompanionSafetyAlert = (notice, reminder = false) => {
                 if (!ui.companionSafetyAlert) return;
+                companionSafetyCadence.notice = notice;
                 ui.companionSafetyAlertTitle.textContent =
                   notice.title ? resolveText(notice.title) : '';
-                ui.companionSafetyAlertPrimary.textContent = resolveText(notice.message);
+                ui.companionSafetyAlertPrimary.textContent =
+                  reminder
+                    ? workspaceText(${jsString(VexLifeWebP1.CompanionSafetyPresentation.KeyReminder)})
+                    : resolveText(notice.message);
                 const secondary = notice.secondaryMessage ?? null;
                 ui.companionSafetyAlertSecondary.textContent =
                   secondary ? resolveText(secondary) : '';
@@ -2070,15 +2124,100 @@ ${projectionConvergenceRuntime}
                   String(notice.categoryRef ?? '');
                 ui.companionSafetyAlert.dataset.noticeRequestRef =
                   String(notice.requestRef ?? '');
+                ui.companionSafetyAlert.dataset.reminder = String(reminder);
 
                 if (!ui.companionSafetyAlert.open) {
                   ui.companionSafetyAlert.showModal();
                 }
               };
 
+              const scheduleCompanionSafetyReminder = () => {
+                clearTimeout(companionSafetyReminderTimer);
+                companionSafetyReminderTimer = null;
+                if (
+                  !companionSafetyCadence.notice ||
+                  !Number.isFinite(companionSafetyCadence.needTimeUntil)
+                ) {
+                  return;
+                }
+                const delayMillis = Math.max(
+                  0,
+                  companionSafetyCadence.needTimeUntil - Date.now()
+                );
+                companionSafetyReminderTimer = window.setTimeout(() => {
+                  companionSafetyReminderTimer = null;
+                  const notice = companionSafetyCadence.notice;
+                  if (!notice) return;
+                  companionSafetyCadence.needTimeUntil = null;
+                  persistCompanionSafetyCadence();
+                  showCompanionSafetyAlert(notice, true);
+                }, delayMillis);
+              };
+
+              const chooseCompanionSafetyNeedTime = () => {
+                if (!companionSafetyCadence.notice) return;
+                companionSafetyCadence.needTimeUntil =
+                  Date.now() + COMPANION_SAFETY_NEED_TIME_MILLIS;
+                persistCompanionSafetyCadence();
+                scheduleCompanionSafetyReminder();
+                if (ui.companionSafetyAlert?.open) {
+                  ui.companionSafetyAlert.close('need-time');
+                }
+              };
+
+              const chooseCompanionSafetyGoodNow = () => {
+                clearCompanionSafetyCadence();
+                if (ui.companionSafetyAlert?.open) {
+                  ui.companionSafetyAlert.close('good-now');
+                }
+              };
+
+              const restoreCompanionSafetyCadence = () => {
+                let restored = null;
+                try {
+                  restored = JSON.parse(
+                    sessionStorage.getItem(COMPANION_SAFETY_CADENCE_SESSION_KEY) ?? 'null'
+                  );
+                } catch {}
+                const notice = restored?.notice ?? null;
+                const needTimeUntil = Number(restored?.needTimeUntil);
+                if (!notice || !Number.isFinite(needTimeUntil)) {
+                  clearCompanionSafetyCadence();
+                  return;
+                }
+                companionSafetyCadence = {
+                  needTimeUntil,
+                  notice
+                };
+                if (Date.now() < needTimeUntil) {
+                  scheduleCompanionSafetyReminder();
+                  return;
+                }
+                companionSafetyCadence.needTimeUntil = null;
+                persistCompanionSafetyCadence();
+                window.setTimeout(
+                  () => showCompanionSafetyAlert(notice, true),
+                  0
+                );
+              };
+
+              ui.companionSafetyAlertNeedTime?.addEventListener(
+                'click',
+                chooseCompanionSafetyNeedTime
+              );
+              ui.companionSafetyAlertGoodNow?.addEventListener(
+                'click',
+                chooseCompanionSafetyGoodNow
+              );
+              ui.companionSafetyAlert?.addEventListener('cancel', (event) => {
+                if (!companionSafetyCadence.notice) return;
+                event.preventDefault();
+                chooseCompanionSafetyNeedTime();
+              });
               ui.companionSafetyAlert?.addEventListener('close', () => {
                 delete ui.companionSafetyAlert.dataset.noticeCategory;
                 delete ui.companionSafetyAlert.dataset.noticeRequestRef;
+                delete ui.companionSafetyAlert.dataset.reminder;
               });
 
               const observeCompanionSafetyNotice = async (requestRef, content) => {
@@ -2091,6 +2230,11 @@ ${projectionConvergenceRuntime}
                 const notice = projection?.display?.notice ?? null;
                 if (!notice || String(notice.requestRef ?? '') !== String(requestRef)) return;
                 if (String(notice.presentation ?? '') === 'ALERT_DIALOG') {
+                  if (companionSafetyNeedTimeActive()) {
+                    companionSafetyCadence.notice = notice;
+                    persistCompanionSafetyCadence();
+                    return;
+                  }
                   showCompanionSafetyAlert(notice);
                   return;
                 }
@@ -2100,6 +2244,8 @@ ${projectionConvergenceRuntime}
                   String(notice.categoryRef ?? '')
                 );
               };
+
+              restoreCompanionSafetyCadence();
 
               const COMPANION_BREAK_REMINDER_MILLIS = 3 * 60 * 60 * 1000;
               const COMPANION_BREAK_REMINDER_SESSION_KEY =

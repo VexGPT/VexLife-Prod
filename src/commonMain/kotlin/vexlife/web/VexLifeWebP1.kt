@@ -942,9 +942,14 @@ object VexLifeWebP1 {
                 ),
         )
 
-    val CompanionSafetyAlertClose =
+    val CompanionSafetyAlertNeedTime =
         blueprintSurface(
-            VexLifeWorkspaceBlueprint.CompanionSafetyAlertClose,
+            VexLifeWorkspaceBlueprint.CompanionSafetyAlertNeedTime,
+        )
+
+    val CompanionSafetyAlertGoodNow =
+        blueprintSurface(
+            VexLifeWorkspaceBlueprint.CompanionSafetyAlertGoodNow,
         )
 
     val CompanionSafetyAlert =
@@ -954,9 +959,22 @@ object VexLifeWebP1 {
             depth = VexWeb.Depth.Modal,
             children =
                 listOf(
-                    CompanionSafetyAlertClose,
+                    CompanionSafetyAlertNeedTime,
+                    CompanionSafetyAlertGoodNow,
                 ),
         )
+
+    object CompanionSafetyPresentation {
+        const val NeedTimeWindowMillis = 1_800_000L
+        const val SessionStorageKey =
+            "vexlife-prod.presentation.companion-safety-support-cadence"
+        const val KeyNeedTime =
+            "workspace.button.companion-safety-need-time"
+        const val KeyGoodNow =
+            "workspace.button.companion-safety-good-now"
+        const val KeyReminder =
+            "workspace.status.companion-safety-support-reminder"
+    }
 
     /**
      * VoiceInput drafts into the existing Composer. It owns no Send and no Vex perception channel.

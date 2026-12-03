@@ -1410,6 +1410,26 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
   width: fit-content;
   padding-inline: var(--space-3);
 }
+.companion-safety-alert-decisions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+.companion-safety-alert-decisions button {
+  min-width: 132px;
+}
+.companion-safety-alert-decisions .primary-button {
+  height: 30px;
+  padding: 0 var(--space-3);
+  background: var(--accent-bg);
+  color: var(--accent-text-on);
+  border: 1px solid var(--accent-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
 
 .overlay { position: fixed; inset: auto 0 22px 0; display: flex; justify-content: center; pointer-events: none; z-index: 20; }
 .snackbar {

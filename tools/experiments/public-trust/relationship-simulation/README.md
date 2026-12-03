@@ -24,8 +24,8 @@ VexRelay / VexLocalBridge
 The bound Product candidate is:
 
 ```text
-PR #742 head  137d0e5f6c28c928fa314222bab66463f3d16e44
-tree          87f1aa97ab50c41380389e338cdce26e9f0afa3a
+PR #742 head  5c1883f798f073474d2830cd470209a58b621785
+tree          36f5783f0d4b36a48c4bd269a18893b3226e1d99
 DirectCompanionTurn blob
               212817886273faac1b1dc7e3b23a8860077f3859
 CompanionSafetyFamily blob
