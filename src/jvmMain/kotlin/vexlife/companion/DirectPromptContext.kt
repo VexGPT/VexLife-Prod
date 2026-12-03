@@ -31,7 +31,6 @@ import vexlife.memory.VexLifeCurrentMemoryProviderSelection
 import vexlife.memory.VexLifeMemoryContract
 import vexlife.model.heretic.HereticCompanionRepresentation
 import vexlife.model.heretic.HereticModelConfiguration
-import vexlife.safety.VexLifeCompanionSafetyPolicy
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
@@ -330,7 +329,6 @@ object DirectPromptContext {
         const val WorkingContinuity = Prefix + "working-continuity-successor"
         const val WorkingCycleRecovery = Prefix + "working-cycle-recovery"
         const val WorkingFocus = Prefix + "working-focus-current"
-        const val CompanionSafety = Prefix + "companion-safety"
         const val CapabilityFrame = Prefix + "capability-frame"
         const val CapabilityFrameCurrent = Prefix + "capability-frame-current"
         const val CurrentStateEnvelope = Prefix + "current-state-envelope"
@@ -368,16 +366,6 @@ object DirectPromptContext {
     }
 
     private fun systemPart(section: Section): Placed = Placed("system", ComponentPlacement.SYSTEM_PREFIX, listOf(section))
-
-    private fun companionSafetyPart(): Placed =
-        systemPart(
-            Section(
-                ComponentRefs.CompanionSafety,
-                ComponentStability.STABLE,
-                VexLifeCompanionSafetyPolicy.systemContent,
-                listOf(VexLifeCompanionSafetyPolicy.ProtocolRef),
-            ),
-        )
 
     private class Assembly(
         val messages: List<CompanionProviderMessage>,
@@ -1321,9 +1309,6 @@ object DirectPromptContext {
                         )
                     }
                 add(
-                    companionSafetyPart(),
-                )
-                add(
                     systemPart(
                         Section(
                             ComponentRefs.CapabilityFrame,
@@ -1450,24 +1435,22 @@ object DirectPromptContext {
         val capabilityFrame =
             turnContext.capabilityFrame
         val prefixMessages =
-            coalesceProviderSystemPrefix(
-                buildList {
-                    addAll(foundationalFieldMessages(turnContext))
-                    memory
-                        ?.systemContent
-                        ?.let {
-                            add(
-                                CompanionProviderMessage(
-                                    role = "system",
-                                    content = it,
-                                ),
-                            )
-                        }
-                    addAll(
-                        turnContext.prefixMessages,
-                    )
-                },
-            )
+            buildList {
+                addAll(foundationalFieldMessages(turnContext))
+                memory
+                    ?.systemContent
+                    ?.let {
+                        add(
+                            CompanionProviderMessage(
+                                role = "system",
+                                content = it,
+                            ),
+                        )
+                    }
+                addAll(
+                    turnContext.prefixMessages,
+                )
+            }
         val suffixMessages =
             turnContext.suffixMessages
         val selectionTurnContextEstimate =
@@ -3608,23 +3591,18 @@ object DirectPromptContext {
                 }
             }
         val systemParts =
-            buildList {
-                add(
-                    companionSafetyPart(),
-                )
+            listOfNotNull(
                 capabilityFrame?.let {
-                    add(
-                        systemPart(
-                            Section(
-                                ComponentRefs.CapabilityFrame,
-                                ComponentStability.STABLE,
-                                it.systemContent,
-                                listOf(VexLifeCapabilityAtlas.CompanionRoleRef),
-                            ),
+                    systemPart(
+                        Section(
+                            ComponentRefs.CapabilityFrame,
+                            ComponentStability.STABLE,
+                            it.systemContent,
+                            listOf(VexLifeCapabilityAtlas.CompanionRoleRef),
                         ),
                     )
-                }
-            }
+                },
+            )
         val baseCurrentParts = listOfNotNull(currentStateEnvelope(baseCurrentSections))
         val historyParts =
             listOfNotNull(
@@ -3678,10 +3656,7 @@ object DirectPromptContext {
                     ),
                 )
             }
-        val prefixMessages =
-            coalesceProviderSystemPrefix(
-                systemParts.map { it.message },
-            )
+        val prefixMessages = systemParts.map { it.message }
         val baseSuffixMessages = (historyParts + baseCurrentParts + liveParts).map { it.message }
         val otherTurnContextEstimate =
             (
@@ -3711,16 +3686,7 @@ object DirectPromptContext {
                                 DirectConversationSourceReturn.protocolMessage().content,
                             ),
                     )
-                (
-                    prefixMessages +
-                        (
-                            historyParts +
-                                listOfNotNull(measured) +
-                                liveParts
-                        ).map {
-                            it.message
-                        }
-                ).sumOf {
+                (systemParts + historyParts + listOfNotNull(measured) + liveParts).sumOf {
                     estimatedMessageTokens(it.content)
                 }
             }
