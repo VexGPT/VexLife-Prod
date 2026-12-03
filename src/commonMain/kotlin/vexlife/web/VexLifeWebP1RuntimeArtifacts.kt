@@ -917,7 +917,10 @@ ${projectionConvergenceRuntime}
                 // Session-only presentation of terminal failed Sends. Conversation/recovery remains
                 // the semantic owner; this only preserves what the human already saw in this browser
                 // so terminal failure does not erase the process before the next lawful Control.
-                failedAttempts: [],
+                // Browser-session presentation keyed by exact Conversation address. A stopped or
+                // terminally failed attempt belongs only to the Conversation in which it occurred.
+                // Canonical Conversation remains the durable owner; this map is never persisted.
+                failedAttemptsByConversation: new Map(),
                 liveProcessExpanded: true,
                 liveProcessManuallyToggled: false,
                 // What Vex reached during the live turn (bridge uses: handle/action/target/state), and
@@ -4194,6 +4197,11 @@ ${projectionConvergenceRuntime}
                 };
               };
 
+              const currentFailedAttempts = () =>
+                state.failedAttemptsByConversation.get(
+                  selectedConversationAddressKey()
+                ) ?? [];
+
               const activeConversationSurface = () => {
                 if (isVexLabs()) {
                   return ephemeralConversationSurface({
@@ -4229,7 +4237,7 @@ ${projectionConvergenceRuntime}
                         eventRef: 'presentation.pending.' + state.pending.idempotencyKey
                       }
                     : null,
-                  failedAttempts: state.failedAttempts,
+                  failedAttempts: currentFailedAttempts(),
                   emptyHeading: workspaceText(
                     freshSelected
                       ? 'workspace.heading.conversation-fresh'
@@ -4361,7 +4369,7 @@ ${projectionConvergenceRuntime}
                 if (
                   state.sendInFlight ||
                   state.pending ||
-                  state.failedAttempts.length > 0
+                  currentFailedAttempts().length > 0
                 ) {
                   return false;
                 }
@@ -6761,7 +6769,7 @@ ${projectionConvergenceRuntime}
                       ? workspaceText('workspace.description.composer-context-on-demand')
                       : state.pending && !state.sendInFlight
                         ? workspaceText('workspace.description.composer-send-unresolved')
-                        : state.failedAttempts.length
+                        : currentFailedAttempts().length
                           ? workspaceText('workspace.description.composer-send-failed-preserved')
                           : '';
                 // Family projection owns which Control is lawful. sendInFlight is only transport
@@ -9901,7 +9909,12 @@ ${projectionConvergenceRuntime}
                 return state.context;
               };
 
-              const completeCanonicalSend = async (result, streamed, preservedProcess = null) => {
+              const completeCanonicalSend = async (
+                result,
+                streamed,
+                preservedProcess = null,
+                conversationKey = selectedConversationAddressKey()
+              ) => {
                 if (streamed) followStreamSpeech(true);
                 state.sendInFlight = false;
                 state.sendCancelInFlight = false;
@@ -9965,7 +9978,7 @@ ${projectionConvergenceRuntime}
                 // A terminal failed/stopped Send is browser-session presentation only. Once a later
                 // canonical Send completes durably, that durable Conversation tail becomes current
                 // and the prior session-only failure card must not be appended after it again.
-                state.failedAttempts = [];
+                state.failedAttemptsByConversation.delete(conversationKey);
 
                 // Canonical Conversation/Context own completion. Streaming presentation is only a
                 // projection, so refresh from those durable owners before retiring the pending Send.
@@ -10075,6 +10088,7 @@ ${projectionConvergenceRuntime}
                       : ui.draft.value.trim();
                 if (!content) return;
 
+                const sendConversationKey = selectedConversationAddressKey();
                 const pending =
                   newAttemptSeed
                     ? Object.freeze({
@@ -10197,7 +10211,7 @@ ${projectionConvergenceRuntime}
                     if (event?.type === 'COMPLETED') result = event.response ?? null;
                   });
                   if (!result) throw new Error(workspaceText('workspace.status.conversation-stream-ended'));
-                  await completeCanonicalSend(result, true);
+                  await completeCanonicalSend(result, true, null, sendConversationKey);
                 } catch (error) {
                   // Preserve what the human already saw until the canonical turn owner returns
                   // terminal truth. Presentation transport is not authority to erase process state.
@@ -10214,7 +10228,12 @@ ${projectionConvergenceRuntime}
                     render();
                     try {
                       const reconciled = await reconcileSendOutcome(pending);
-                      await completeCanonicalSend(reconciled, false, interruptedProcess);
+                      await completeCanonicalSend(
+                        reconciled,
+                        false,
+                        interruptedProcess,
+                        sendConversationKey
+                      );
                       return;
                     } catch (reconciliationError) {
                       terminalError = reconciliationError;
@@ -10234,7 +10253,9 @@ ${projectionConvergenceRuntime}
                   state.sendCancelRequested = false;
                   if (retireAttempt) {
                     const failure = terminalError?.vexResponse ?? {};
-                    state.failedAttempts.push({
+                    const failedAttempts =
+                      state.failedAttemptsByConversation.get(sendConversationKey) ?? [];
+                    failedAttempts.push({
                       idempotencyKey: pending.idempotencyKey,
                       content: pending.content,
                       browserContext: pending.browserContext ?? null,
@@ -10243,6 +10264,10 @@ ${projectionConvergenceRuntime}
                       processEntries: interruptedProcess,
                       cancelledByPerson
                     });
+                    state.failedAttemptsByConversation.set(
+                      sendConversationKey,
+                      failedAttempts
+                    );
                     if (cancelledByPerson && !ui.draft.value.trim()) {
                       ui.draft.value = pending.content;
                     }
@@ -11077,7 +11102,8 @@ ${projectionConvergenceRuntime}
                 if (retryFailed) {
                   if (state.sendInFlight) return;
                   const key = String(retryFailed.dataset.failedAttemptKey ?? '');
-                  const failed = state.failedAttempts.find((attempt) => attempt.idempotencyKey === key);
+                  const failed = currentFailedAttempts()
+                    .find((attempt) => attempt.idempotencyKey === key);
                   if (!failed) return;
                   void send({
                     content: failed.content,
