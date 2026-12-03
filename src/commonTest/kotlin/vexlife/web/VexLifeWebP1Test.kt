@@ -729,14 +729,31 @@ class VexLifeWebP1Test {
                 "headers: { accept: 'application/json', 'content-type': 'application/json' }",
             ),
         )
+        val reconciliationCompletion =
+            javascript
+                .substringAfter(
+                    "const reconciled = await reconcileSendOutcome(pending);",
+                )
+                .substringBefore(
+                    "return;",
+                )
         assertTrue(
             javascript.contains(
                 "const interruptedProcess = snapshotLiveProcess()",
             ) &&
-                javascript.contains(
-                    "await completeCanonicalSend(reconciled, false, interruptedProcess)",
+                reconciliationCompletion.contains(
+                    "await completeCanonicalSend(",
+                ) &&
+                reconciliationCompletion.contains(
+                    "reconciled,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "interruptedProcess,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "sendConversationKey",
                 ),
-            "ambiguous stream reconciliation must carry forward the process the human already observed",
+            "ambiguous stream reconciliation must carry forward both the process the human already observed and the exact Conversation identity that admitted the Send",
         )
         assertTrue(
             reconciliation >=
