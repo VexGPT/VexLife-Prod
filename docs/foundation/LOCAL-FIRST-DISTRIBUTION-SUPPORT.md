@@ -114,9 +114,12 @@ Support must reuse that owner rather than creating a parallel telemetry/logging 
 A future support surface may explain, preview or hand off that export, but it must not silently upload
 it.
 
-The actual VexGPT contact channel is **not yet source-owned here**. Do not invent a private email,
-public issue upload, support endpoint, account system or paid plan merely to fill the UI. Bind the
-contact route only when VexGPT has deliberately selected and sourced one.
+This foundation does not own the VexGPT contact destination. The current public contact/support
+route is deliberately source-owned by Vextreme `pages/vex-support.html`; Product presentation may
+project that current public route (and a contact detail it explicitly sources), but must not invent or
+silently substitute a private email, public issue upload, support endpoint, account system or paid
+plan. If that public source changes, its Product projection must be currentized from the source rather
+than preserved here as an independent contact truth.
 
 ## External-provider boundary
 
