@@ -24,8 +24,8 @@ VexRelay / VexLocalBridge
 The bound Product candidate is:
 
 ```text
-PR #742 head  5c1883f798f073474d2830cd470209a58b621785
-tree          36f5783f0d4b36a48c4bd269a18893b3226e1d99
+PR #742 head  5ebe975809b61a9e7406ef1e126b2009585e630f
+tree          9a3fb12e93fccf44de798e493b212c182bfc9f7c
 DirectCompanionTurn blob
               212817886273faac1b1dc7e3b23a8860077f3859
 CompanionSafetyFamily blob
@@ -103,12 +103,27 @@ The bootstrap re-observes PR #745 before execution, makes a temporary exact deta
 the durable runner below, leaves the evidence under Downloads, prints that evidence to the terminal,
 and removes only its temporary checkout.
 
-## Source-owned runner
+## Source-owned runners
 
-Inside the exact companion checkout:
+Inside the exact companion checkout, the lived relationship simulation remains:
 
 ```bash
 bash tools/experiments/public-trust/relationship-simulation/run-mac.sh <result-directory>
+```
+
+The support-alert cadence implementation is proved separately without replaying the model conversation:
+
+```bash
+bash tools/experiments/public-trust/relationship-simulation/run-support-cadence-proof-mac.sh <result-directory>
+```
+
+The same direct PR bridge selects that proof with:
+
+```bash
+H="$(gh api repos/VexGPT/VexLife-Prod/pulls/745 --jq '.head.sha')" && \
+gh api -H 'Accept: application/vnd.github.raw+json' \
+  "repos/VexGPT/VexLife-Prod/contents/tools/experiments/public-trust/relationship-simulation/run-pr745-mac.sh?ref=$H" \
+  | /bin/bash -s -- "$H" cadence-proof
 ```
 
 VexRelay/VexLocalBridge remains available when a canonical Relay task/RETURN is actually needed, but
