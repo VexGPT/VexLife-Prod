@@ -34,18 +34,18 @@ object VexLifeWorkingFocusDefinitions {
             val replaceCurrent: Boolean,
         ) : Proposal {
             init {
-                requireCompactText(
+                VexLifeWorkingFocusDefinitions.requireCompactText(
                     objective,
                     "objective",
                 )
                 currentQuestionOrNull?.let {
-                    requireCompactText(
+                    VexLifeWorkingFocusDefinitions.requireCompactText(
                         it,
                         "currentQuestion",
                     )
                 }
                 nextProbeOrNull?.let {
-                    requireCompactText(
+                    VexLifeWorkingFocusDefinitions.requireCompactText(
                         it,
                         "nextProbe",
                     )

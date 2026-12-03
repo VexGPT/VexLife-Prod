@@ -805,6 +805,102 @@ class DirectCompanionTurnTest {
     }
 
     @Test
+    fun failedHumanTurnDoesNotCurrentizeAcceptedWorkingFocusProposal() {
+        val home =
+            productHome()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                if (
+                    calls ==
+                        1
+                ) {
+                    DirectCompanionConnection.HttpResult(
+                        status =
+                            200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": ${JsonPrimitive(
+                                        VexLifeCapabilityRequest.RequestHeader +
+                                            "\n" +
+                                            """{"capability":"focus","action":"hold","arguments":{"objective":"Keep this objective only if the human turn completes."}}""",
+                                    )}
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                } else {
+                    throw IllegalStateException(
+                        "synthetic provider failure after accepted focus proposal",
+                    )
+                }
+            }
+
+        try {
+            assertFailsWith<DirectCompanionTurn.TurnException> {
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.working-focus-proposal-failed.001",
+                            content =
+                                "This objective must not become current if the turn fails.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                transport,
+                        ),
+                )
+            }
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertNull(
+                VexLifeWorkingFocusOwner(
+                    home,
+                )
+                    .readCurrent(
+                        lineageRef =
+                            "companion-lineage.vexlife.turn-lineage",
+                        threadRef =
+                            DirectConversationIdentity.ThreadRef,
+                    ),
+                "failed human turn must not currentize a Working Focus proposal",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun qwen4BSiblingWireNormalizesToCanonicalEnvelopeBeforeBridgeAndContinuation() {
         val home =
             productHome()

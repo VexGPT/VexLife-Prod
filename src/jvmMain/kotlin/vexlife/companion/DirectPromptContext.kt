@@ -4532,6 +4532,16 @@ object DirectPromptContext {
                 .sortedBy {
                     it.priority
                 }
+        val availableWorkspaceEffectDefinitions =
+            availableEffectDefinitions
+                .filter {
+                    it.capabilityRef in
+                        setOf(
+                            VexLifeWorkspaceEffectDefinitions.WriteRef,
+                            VexLifeWorkspaceCheckDefinitions.CapabilityRef,
+                            VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
+                        )
+                }
         val now =
             buildString {
                 append("Now: AVAILABLE — ")
@@ -4577,6 +4587,7 @@ object DirectPromptContext {
                 ) {
                     appendLine()
                     if (
+                        availableWorkspaceEffectDefinitions.isNotEmpty() &&
                         entriesByRef[
                             VexLifeReachDefinitions.LocalSourceRef
                         ]
@@ -4590,7 +4601,7 @@ object DirectPromptContext {
                             "    inspect existing files: sources.list / sources.find / sources.read",
                         )
                         if (
-                            availableEffectDefinitions.any {
+                            availableWorkspaceEffectDefinitions.any {
                                 it.capabilityRef ==
                                     VexLifeWorkspaceEffectDefinitions.WriteRef
                             }
@@ -4600,7 +4611,7 @@ object DirectPromptContext {
                             )
                         }
                         if (
-                            availableEffectDefinitions.any {
+                            availableWorkspaceEffectDefinitions.any {
                                 it.capabilityRef ==
                                     VexLifeWorkspaceCheckDefinitions.CapabilityRef
                             }
@@ -4610,7 +4621,7 @@ object DirectPromptContext {
                             )
                         }
                         if (
-                            availableEffectDefinitions.any {
+                            availableWorkspaceEffectDefinitions.any {
                                 it.capabilityRef ==
                                     VexLifeWorkspaceJavaTestDefinitions.CapabilityRef
                             }
@@ -4629,11 +4640,11 @@ object DirectPromptContext {
                             "Plan writable paths from observed source structure: workspace.write can use only an already-existing parent. If no directory-creation relationship is available, choose a path under an existing parent instead of inventing one.",
                         )
                         if (
-                            availableEffectDefinitions.any {
+                            availableWorkspaceEffectDefinitions.any {
                                 it.capabilityRef ==
                                     VexLifeWorkspaceEffectDefinitions.WriteRef
                             } &&
-                            availableEffectDefinitions.any {
+                            availableWorkspaceEffectDefinitions.any {
                                 it.capabilityRef ==
                                     VexLifeWorkspaceCheckDefinitions.CapabilityRef
                             }
