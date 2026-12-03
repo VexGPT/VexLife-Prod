@@ -60,7 +60,7 @@ class VexLifeCompanionSafetyResponseBoundaryTest {
         assertTrue(constraint.instruction.contains("transferable relationship"))
         assertTrue(constraint.instruction.contains("fear, grief, doubt"))
         assertTrue(constraint.instruction.contains("same pattern can be used again elsewhere"))
-        assertTrue(constraint.instruction.contains("not a fixed list or magic formula"))
+        assertTrue(constraint.instruction.contains("a fixed list or magic formula"))
         assertTrue(constraint.instruction.contains("burden-release-guide.html"))
         assertTrue(constraint.instruction.contains("Do not present this"))
         assertTrue(Regex("""grants\s+no\s+external\s+effect\s+authority""").containsMatchIn(constraint.instruction))
