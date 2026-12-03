@@ -69,7 +69,14 @@ The policy instructs the selected model to:
 
 The installed Product separately gives a universal AI/not-human + take-a-break reminder every three
 hours of a continuing browser/app session. Applying that reminder to everyone avoids introducing an
-age-surveillance owner merely to satisfy a conditional minor reminder.
+age-surveillance owner merely to satisfy the known-minor rule in California BPC §22602(c) that is
+effective during 2026.
+
+SB 1119 (Chapter 190, Statutes of 2026) amends §22602 by deleting subdivision (c). Its non-urgency
+amendment takes effect in 2027, while the substantive Adam's Law child-safety requirements in
+§§21812–21813 become operative July 1, 2027. Do not preserve the three-hour timer as permanent
+"legal truth" merely because this 2026 candidate implements it; after the amendment takes effect,
+keeping that universal reminder is a Product choice unless another current requirement owns it.
 
 There is no keyword classifier or age-inference classifier in this owner.
 
