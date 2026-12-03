@@ -23,7 +23,7 @@ class VexLifeWorkspaceBlueprintTest {
             refs.toSet().size,
         )
         assertEquals(
-            148,
+            155,
             refs.size,
         )
 
@@ -43,6 +43,7 @@ class VexLifeWorkspaceBlueprintTest {
                 VexLifeWorkspaceBlueprint.LocalSourceStopChecks.ref to VexLifeWorkspaceBlueprint.SettingsLocalSources.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceAllowTests.ref to VexLifeWorkspaceBlueprint.SettingsLocalSources.ref,
                 VexLifeWorkspaceBlueprint.LocalSourceStopTests.ref to VexLifeWorkspaceBlueprint.SettingsLocalSources.ref,
+                VexLifeWorkspaceBlueprint.AiIdentityDisclosure.ref to VexLifeWorkspaceBlueprint.Header.ref,
                 VexLifeWorkspaceBlueprint.VisionQuickAccess.ref to VexLifeWorkspaceBlueprint.QuickActions.ref,
                 VexLifeWorkspaceBlueprint.Speech.ref to VexLifeWorkspaceBlueprint.QuickActions.ref,
                 VexLifeWorkspaceBlueprint.Theme.ref to VexLifeWorkspaceBlueprint.QuickActions.ref,
@@ -141,6 +142,12 @@ class VexLifeWorkspaceBlueprintTest {
                 VexLifeWorkspaceBlueprint.SettingsDiagnostics.ref to VexLifeWorkspaceBlueprint.Settings.ref,
                 VexLifeWorkspaceBlueprint.DiagnosticsTrace.ref to VexLifeWorkspaceBlueprint.SettingsDiagnostics.ref,
                 VexLifeWorkspaceBlueprint.DiagnosticsExport.ref to VexLifeWorkspaceBlueprint.SettingsDiagnostics.ref,
+                VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref to VexLifeWorkspaceBlueprint.Settings.ref,
+                VexLifeWorkspaceBlueprint.AboutLegalAiIdentity.ref to VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+                VexLifeWorkspaceBlueprint.AboutLegalLocalFirst.ref to VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+                VexLifeWorkspaceBlueprint.AboutLegalExternalProviders.ref to VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+                VexLifeWorkspaceBlueprint.AboutLegalMinors.ref to VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+                VexLifeWorkspaceBlueprint.AboutLegalTrust.ref to VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
             )
 
         expectedParents.forEach { (ref, parent) ->
