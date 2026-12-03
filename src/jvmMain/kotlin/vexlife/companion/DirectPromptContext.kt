@@ -2298,6 +2298,8 @@ object DirectPromptContext {
         conversationExtentIncluded: Boolean = false,
         capabilityRequestsAdmitted: Boolean = false,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -2332,6 +2334,7 @@ object DirectPromptContext {
             conversationExtentIncluded = conversationExtentIncluded,
             capabilityRequestsAdmitted = capabilityRequestsAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants = localSourceGrants,
             workspaceEffectGrants = workspaceEffectGrants,
             workspaceCheckGrants = workspaceCheckGrants,
             workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -2368,6 +2371,8 @@ object DirectPromptContext {
         conversationExtentIncluded: Boolean,
         capabilityRequestsAdmitted: Boolean,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -2886,6 +2891,8 @@ object DirectPromptContext {
         conversationExtentIncluded: Boolean = false,
         capabilityRequestsAdmitted: Boolean = false,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -2921,6 +2928,7 @@ object DirectPromptContext {
             conversationExtentIncluded = conversationExtentIncluded,
             capabilityRequestsAdmitted = capabilityRequestsAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants = localSourceGrants,
             workspaceEffectGrants = workspaceEffectGrants,
             workspaceCheckGrants = workspaceCheckGrants,
             workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -2952,6 +2960,8 @@ object DirectPromptContext {
         conversationExtentIncluded: Boolean,
         capabilityRequestsAdmitted: Boolean,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -3300,6 +3310,8 @@ object DirectPromptContext {
         conversationExtentIncluded: Boolean = false,
         capabilityRequestsAdmitted: Boolean = false,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -3507,6 +3519,7 @@ object DirectPromptContext {
                         runtimeEvidence = it,
                         capabilityRequestsAdmitted = capabilityRequestsAdmitted,
                         providerNativeTools = providerNativeTools,
+                        localSourceGrants = localSourceGrants,
                         workspaceEffectGrants = workspaceEffectGrants,
             workspaceCheckGrants = workspaceCheckGrants,
             workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -4103,6 +4116,8 @@ object DirectPromptContext {
         runtimeEvidence: HereticModelConfiguration.QualifiedRuntimeEvidence,
         capabilityRequestsAdmitted: Boolean = false,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -4126,6 +4141,13 @@ object DirectPromptContext {
             } else {
                 DirectTurnCapabilityRefs
             }
+        val localSourceRefs =
+            localSourceGrants
+                .map(
+                    VexLifeLocalSourcesFamily.Grant::sourceRef,
+                )
+                .distinct()
+                .sorted()
         val workspaceSourceRefs =
             workspaceEffectGrants
                 .flatMap {
@@ -4226,7 +4248,15 @@ object DirectPromptContext {
                         },
                     tokenBudget = if (capabilityRequestsAdmitted) ReachFrameTokenBudget else 1_600,
                     resourceFacts =
-                        (if (capabilityRequestsAdmitted) reachResourceFacts(currentRequest, memoryCurrent) else emptyList()) +
+                        (if (capabilityRequestsAdmitted) {
+                            reachResourceFacts(
+                                currentRequest = currentRequest,
+                                memoryCurrent = memoryCurrent,
+                                localSourceRefs = localSourceRefs,
+                            )
+                        } else {
+                            emptyList()
+                        }) +
                         (
                             if (
                                 capabilityRequestsAdmitted
@@ -4348,6 +4378,7 @@ object DirectPromptContext {
                 reachFrameContent(
                     frame = frame,
                     providerNativeTools = providerNativeTools,
+                    localSourceGrants = localSourceGrants,
                 )
             } else {
                 capabilityFrameContent(frame)
@@ -4385,6 +4416,7 @@ object DirectPromptContext {
     private fun reachResourceFacts(
         currentRequest: DirectConversationStore.Event,
         memoryCurrent: Boolean,
+        localSourceRefs: List<String>,
     ): List<VexLifeCapabilityAtlas.ResourceFact> {
         val bridge = "source-path:src/jvmMain/kotlin/vexlife/capability/VexLifeCapabilityBridge.kt"
         fun available(resource: String, vararg refs: String) =
@@ -4399,7 +4431,11 @@ object DirectPromptContext {
             available("resource.vexlife-prod.network.public-github"),
             available("resource.vexlife-prod.home.files", currentRequest.homeRef),
             available("resource.vexlife-prod.request-artifacts", currentRequest.eventRef),
-            available("resource.vexlife-prod.local-sources.folders", currentRequest.homeRef),
+            available(
+                "resource.vexlife-prod.local-sources.folders",
+                currentRequest.homeRef,
+                *localSourceRefs.toTypedArray(),
+            ),
             available(
                 VexLifeWorkingFocusDefinitions.ResourceRef,
                 currentRequest.eventRef,
@@ -4508,6 +4544,7 @@ object DirectPromptContext {
     private fun reachFrameContent(
         frame: VexLifeCapabilityAtlas.Frame,
         providerNativeTools: Boolean,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant>,
     ): Pair<String, String> {
         val byState = frame.capabilityEntries.groupBy { it.state }
         fun handles(state: VexLifeCapabilityAtlas.FrameState) =
@@ -4558,6 +4595,32 @@ object DirectPromptContext {
                         .append('.')
                 }
                 append(" (").append(frame.selfCapabilityFrameRef).append(')')
+                if (
+                    entriesByRef[
+                        VexLifeReachDefinitions.LocalSourceRef
+                    ]
+                        ?.state ==
+                        VexLifeCapabilityAtlas.FrameState.AVAILABLE &&
+                    localSourceGrants.isNotEmpty()
+                ) {
+                    append(" Current Local Sources — ")
+                        .append(
+                            localSourceGrants
+                                .sortedBy(
+                                    VexLifeLocalSourcesFamily.Grant::sourceRef,
+                                )
+                                .joinToString(
+                                    ", ",
+                                ) {
+                                    grant ->
+                                    grant.name +
+                                        " (" +
+                                        grant.sourceRef +
+                                        ")"
+                                },
+                        )
+                        .append('.')
+                }
                 frame.capabilityEntries
                     .singleOrNull {
                         it.capabilityRef ==
