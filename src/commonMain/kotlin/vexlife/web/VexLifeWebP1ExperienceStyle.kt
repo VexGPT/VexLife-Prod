@@ -261,7 +261,7 @@ svg { display: block; }
 .brand-name { font-weight: 650; font-size: var(--step-2); letter-spacing: -0.01em; }
 .brand-ai {
   display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2);
-  border: 1px solid var(--border-default); border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default); border-radius: var(--radius-full);
   color: var(--text-secondary); background: var(--bg-surface-raised);
   font-size: var(--step--2); font-weight: 600; white-space: nowrap;
 }
