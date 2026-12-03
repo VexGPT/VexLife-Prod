@@ -5773,11 +5773,11 @@ class VexLifeProdLocalServiceTest {
                         ).current()
                     assertEquals(
                         listOf(
-                            "human",
-                            "vex",
+                            VexLifeConversationContract.RequestKind,
+                            VexLifeConversationContract.ResponseKind,
                         ),
                         after.events.map {
-                            it.role
+                            it.eventKind
                         },
                     )
                     assertEquals(
@@ -5981,11 +5981,11 @@ class VexLifeProdLocalServiceTest {
                         ).current()
                     assertEquals(
                         listOf(
-                            "human",
-                            "vex",
+                            VexLifeConversationContract.RequestKind,
+                            VexLifeConversationContract.ResponseKind,
                         ),
                         canonicalBeforeStop.events.map {
-                            it.role
+                            it.eventKind
                         },
                         "the completed response must already be canonical before the Stop arrives",
                     )
