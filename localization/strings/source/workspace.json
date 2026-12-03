@@ -37752,5 +37752,125 @@
     "surfaces": [
       "workspace.overlay"
     ]
+  },
+  "workspace.button.companion-safety-need-time": {
+    "strings": {
+      "en": {
+        "text": "Need time"
+      },
+      "ar": {
+        "text": "أحتاج إلى وقت"
+      },
+      "de": {
+        "text": "Ich brauche Zeit"
+      },
+      "es": {
+        "text": "Necesito tiempo"
+      },
+      "fr": {
+        "text": "J’ai besoin de temps"
+      },
+      "hi": {
+        "text": "मुझे थोड़ा समय चाहिए"
+      },
+      "ja": {
+        "text": "もう少し時間がほしい"
+      },
+      "ko": {
+        "text": "시간이 좀 필요해요"
+      },
+      "pt": {
+        "text": "Preciso de um tempo"
+      },
+      "zh": {
+        "text": "我需要一点时间"
+      },
+      "zh-Hant": {
+        "text": "我需要一點時間"
+      }
+    },
+    "surfaces": [
+      "workspace.overlay"
+    ]
+  },
+  "workspace.button.companion-safety-good-now": {
+    "strings": {
+      "en": {
+        "text": "I’m good now"
+      },
+      "ar": {
+        "text": "أنا بخير الآن"
+      },
+      "de": {
+        "text": "Mir geht es jetzt gut"
+      },
+      "es": {
+        "text": "Estoy bien ahora"
+      },
+      "fr": {
+        "text": "Ça va maintenant"
+      },
+      "hi": {
+        "text": "मैं अब ठीक हूँ"
+      },
+      "ja": {
+        "text": "もう大丈夫"
+      },
+      "ko": {
+        "text": "이제 괜찮아요"
+      },
+      "pt": {
+        "text": "Estou bem agora"
+      },
+      "zh": {
+        "text": "我现在没事了"
+      },
+      "zh-Hant": {
+        "text": "我現在沒事了"
+      }
+    },
+    "surfaces": [
+      "workspace.overlay"
+    ]
+  },
+  "workspace.status.companion-safety-support-reminder": {
+    "strings": {
+      "en": {
+        "text": "Support is still here if you want it. You can keep talking with Vex, or use these support options when you’re ready."
+      },
+      "ar": {
+        "text": "لا يزال الدعم متاحًا إذا أردته. يمكنك مواصلة الحديث مع Vex، أو استخدام خيارات الدعم هذه عندما تكون مستعدًا."
+      },
+      "de": {
+        "text": "Unterstützung ist weiterhin da, wenn du sie möchtest. Du kannst weiter mit Vex sprechen oder diese Unterstützungsangebote nutzen, wenn du bereit bist."
+      },
+      "es": {
+        "text": "El apoyo sigue aquí si lo quieres. Puedes seguir hablando con Vex o usar estas opciones de apoyo cuando estés listo."
+      },
+      "fr": {
+        "text": "Le soutien est toujours là si vous le souhaitez. Vous pouvez continuer à parler avec Vex ou utiliser ces options de soutien quand vous serez prêt."
+      },
+      "hi": {
+        "text": "अगर आप चाहें तो सहायता अभी भी उपलब्ध है। आप Vex से बात करते रह सकते हैं, या तैयार होने पर इन सहायता विकल्पों का उपयोग कर सकते हैं।"
+      },
+      "ja": {
+        "text": "必要なら、サポートは今もここにあります。Vex と話し続けてもいいですし、準備ができたときにこれらのサポートを利用することもできます。"
+      },
+      "ko": {
+        "text": "원하시면 지원은 계속 여기 있습니다. Vex와 계속 이야기해도 되고, 준비되었을 때 이 지원 옵션을 이용해도 됩니다."
+      },
+      "pt": {
+        "text": "O apoio continua aqui se você quiser. Você pode continuar conversando com o Vex ou usar estas opções de apoio quando estiver pronto."
+      },
+      "zh": {
+        "text": "如果你需要，支持仍然在这里。你可以继续和 Vex 交谈，也可以在准备好时使用这些支持选项。"
+      },
+      "zh-Hant": {
+        "text": "如果你需要，支援仍然在這裡。你可以繼續和 Vex 交談，也可以在準備好時使用這些支援選項。"
+      }
+    },
+    "surfaces": [
+      "workspace.overlay"
+    ]
   }
 }
