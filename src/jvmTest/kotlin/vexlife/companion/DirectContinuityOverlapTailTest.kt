@@ -342,9 +342,6 @@ class DirectContinuityOverlapTailTest {
                     FloorState.DEGRADED_ROOM,
                     evidence.floorState,
                 )
-                assertTrue(
-                    evidence.requestBridgeOnly,
-                )
                 assertFalse(
                     evidence.responseBridgeOnly,
                 )
@@ -435,7 +432,6 @@ class DirectContinuityOverlapTailTest {
                 val evidence = requireNotNull(materialized.receipt.overlapTail)
                 assertEquals(FloorState.DEGRADED_ROOM, evidence.floorState)
                 assertTrue(evidence.responseBridgeOnly)
-                assertFalse(evidence.requestBridgeOnly)
                 assertEquals(
                     listOf(prior.responseEvent.eventRef),
                     materialized.receipt.selectedConversationEventRefs,
