@@ -27,7 +27,12 @@ jobs:
 
       - name: Prove Experience Graph and the two uncovered service race routes
         run: |
-          ./gradlew jvmTest \
+          ./gradlew \
+            --no-daemon \
+            -Dorg.gradle.jvmargs=-Xmx4g \
+            -Dkotlin.daemon.jvm.options=-Xmx4g \
+            --max-workers=1 \
+            jvmTest \
             --tests 'vexlife.companion.DirectPersonalCompanionExperienceGraphTest' \
             --tests 'vexlife.service.VexLifeProdLocalServiceTest.lateStopAfterCompletedStreamingSendIsRefusedWithoutAnotherTurnEffect' \
             --tests 'vexlife.service.VexLifeProdLocalServiceTest.completionWinsWhenStopArrivesAfterCanonicalCommitBeforeServiceRetires'
