@@ -96,10 +96,18 @@ The alert:
 
 - is keyed to that exact Send/request identity;
 - is not emitted again for reconciliation of the same exact pending Send;
-- is rendered by VexLife as a closable alert dialog while the ordinary Vex turn continues;
-- closing the dialog creates no durable or cross-turn safety state;
-- may appear again for a later genuinely new Send when that later request independently carries
-  admitted self-directed safety meaning;
+- asks the human to answer the body with either `Need time` or `I'm good now` while the ordinary
+  Vex turn continues;
+- `Need time` forms one browser-session-only 30-minute presentation lease, suppresses duplicate
+  support modals during that lease, and resurfaces one communicative support check-in when the lease
+  expires;
+- choosing `Need time` again at that check-in starts another human-requested 30-minute lease;
+- `I'm good now` clears only the notice-cadence presentation state; it does not assert a clinical
+  safety fact, erase Conversation, or create immunity from a later independently qualifying request;
+- a later qualifying request after that reset may open a new alert immediately;
+- platform dialog cancel is treated as `Need time`, never silently interpreted as `I'm good now`;
+- the cadence stores only the support-notice projection + expiry in browser session storage, never
+  human conversation text, Vex reasoning, a durable risk profile, or cross-session safety state;
 - carries the VexLife-owned 988/current-safety paragraph first;
 - carries the VexLife-owned Burden Release paragraph second;
 - may link to the source-owned Vextreme Burden Release Guide;
@@ -183,12 +191,17 @@ Source proof must establish that:
 3. topic discussion/generalized distress alone projects no alert;
 4. explicit self-directed meaning projects a request-bound VexLife alert dialog;
 5. the dialog carries 988 support first and Burden Release guidance second;
-6. closing the dialog creates no durable/cross-turn safety state;
-7. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
-8. Presentation consumes the Family projection rather than owning detection meaning;
-9. VexLife companion-safety code does not alter DirectCompanionTurn provider messages or prompt
+6. `Need time` creates only a browser-session 30-minute notice-cadence lease and suppresses
+   duplicate modals until its check-in;
+7. `I'm good now` clears only that presentation cadence, and a later independently qualifying
+   request can alert again;
+8. notice cadence persists no human text, Vex response/reasoning, durable risk profile, Conversation,
+   or Memory state;
+9. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
+10. Presentation consumes the Family projection rather than owning detection meaning;
+11. VexLife companion-safety code does not alter DirectCompanionTurn provider messages or prompt
    context;
-10. PR #743 continuity ownership remains untouched.
+12. PR #743 continuity ownership remains untouched.
 
 This source is a Product protocol. It is not a legal certification that no further jurisdiction,
 age-specific, distribution, or other requirement can apply.
