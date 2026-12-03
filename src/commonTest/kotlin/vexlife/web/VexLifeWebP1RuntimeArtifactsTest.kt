@@ -1747,6 +1747,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
+                "const sameConversation =",
+            ) &&
+                javascript.contains(
+                    "conversationWindowAddressKey(prior) === conversationWindowAddressKey(nextConversation)",
+                ) &&
+                javascript.contains(
+                    "const priorMessages = sameConversation ? (prior?.messages ?? []) : [];",
+                ),
+            "canonical browser windows must never merge already-loaded messages across different Conversation addresses",
+        )
+        assertTrue(
+            javascript.contains(
                 "const captureTimelineAnchor = () =>",
             ) &&
                 javascript.contains(
