@@ -45,6 +45,7 @@ internal object VexLifeWebP1ExperienceMarkup {
       </span>
       <span class="brand-name">VexLife</span>
     </a>
+    <span class="brand-ai" data-vex-ref="${VexLifeWebP1.AiIdentityDisclosure.identity.ref}" data-vex-text="workspace.label.ai-companion-not-human">workspace.label.ai-companion-not-human</span>
 
     <form class="address" id="address-form" autocomplete="off">
       <label class="visually-hidden" for="query" data-vex-text="workspace.label.browser-page-address">workspace.label.browser-page-address</label>
@@ -614,6 +615,17 @@ ${VexLifeWorkspaceApp.entries.joinToString("\n") { "        <option value=\"${it
           </div>
           <p class="setting-note-line" data-vex-text="workspace.description.diagnostics-enhanced-note"></p>
           <p class="setting-note-line" data-vex-text="workspace.description.diagnostics-export-note"></p>
+        </section>
+
+        <section class="setting" data-vex-ref="${VexLifeWebP1.SettingsAboutLegal.identity.ref}" aria-labelledby="about-legal-heading">
+          <h2 id="about-legal-heading" data-vex-text="workspace.heading.about-legal">workspace.heading.about-legal</h2>
+          <p class="setting-note-line" data-vex-ref="${VexLifeWebP1.AboutLegalAiIdentity.identity.ref}" data-vex-text="workspace.description.about-legal-ai">workspace.description.about-legal-ai</p>
+          <p class="setting-note-line" data-vex-ref="${VexLifeWebP1.AboutLegalLocalFirst.identity.ref}" data-vex-text="workspace.description.about-legal-local">workspace.description.about-legal-local</p>
+          <p class="setting-note-line" data-vex-ref="${VexLifeWebP1.AboutLegalExternalProviders.identity.ref}" data-vex-text="workspace.description.about-legal-external">workspace.description.about-legal-external</p>
+          <p class="setting-note-line" data-vex-ref="${VexLifeWebP1.AboutLegalMinors.identity.ref}" data-vex-text="workspace.description.about-legal-minors">workspace.description.about-legal-minors</p>
+          <div class="home-row">
+            <a class="outline-button" data-vex-ref="${VexLifeWebP1.AboutLegalTrust.identity.ref}" href="${VexLifeWebP1.Refs.LegalTrustHref}" target="_blank" rel="noopener noreferrer" data-vex-text="workspace.button.legal-trust">workspace.button.legal-trust</a>
+          </div>
         </section>
 
         <section class="setting setting-renderer">
