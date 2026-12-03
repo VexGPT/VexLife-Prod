@@ -3811,6 +3811,37 @@ class DirectPromptContextTest {
                         ),
                     )
 
+                    val writeOnly =
+                        materialize(
+                            listOf(
+                                writeGrant,
+                            ),
+                            emptyList(),
+                            emptyList(),
+                            null,
+                            null,
+                        )
+                    val writeOnlyCurrent =
+                        writeOnly.messages[
+                            writeOnly.messages.size -
+                                2
+                        ]
+                            .content
+                    assertContains(
+                        writeOnlyCurrent,
+                        "change text: workspace.write",
+                    )
+                    assertFalse(
+                        writeOnlyCurrent.contains(
+                            "workspace-check.check on that exact path",
+                        ),
+                    )
+                    assertFalse(
+                        writeOnlyCurrent.contains(
+                            "workspace.write.expectedSha256",
+                        ),
+                    )
+
                     val available =
                         materialize(
                             listOf(
