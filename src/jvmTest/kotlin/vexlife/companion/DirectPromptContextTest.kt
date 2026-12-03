@@ -3974,6 +3974,18 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "Example argument values below teach typed request shape only",
+                    )
+                    assertContains(
+                        current,
+                        "they are not project templates or drafting hints",
+                    )
+                    assertContains(
+                        current,
+                        "Choose actual paths, content, source lists, and test classes from the human outcome and returned workspace/source evidence.",
+                    )
+                    assertContains(
+                        current,
                         "Text-control action boundary: example arguments below are not a request by themselves.",
                     )
                     assertContains(
@@ -4038,7 +4050,16 @@ class DirectPromptContextTest {
                             .exampleArguments,
                     )
                     assertEquals(
-                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["Main.java","MainTest.java"],"testClass":"MainTest"}""",
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                        VexLifeWorkspaceEffectDefinitions
+                            .Definitions
+                            .single()
+                            .actions
+                            .single()
+                            .exampleArguments,
+                    )
+                    assertEquals(
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["<relative-java-source-path>","<relative-java-test-path>"],"testClass":"<fully-qualified-test-main-class>"}""",
                         VexLifeWorkspaceJavaTestDefinitions
                             .Definitions
                             .single()
@@ -4048,12 +4069,22 @@ class DirectPromptContextTest {
                     )
                     assertFalse(
                         current.contains(
-                            "src/Calculator.java",
+                            "app.js",
                         ),
                     )
                     assertFalse(
                         current.contains(
-                            "test/CalculatorTest.java",
+                            "answer = 42",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "Main.java",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "MainTest.java",
                         ),
                     )
                     assertContains(
