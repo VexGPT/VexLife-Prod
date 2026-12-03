@@ -37265,5 +37265,292 @@
     "surfaces": [
       "workspace.browser"
     ]
+  },
+  "workspace.label.ai-companion-not-human": {
+    "strings": {
+      "en": {
+        "text": "AI companion · not human"
+      },
+      "ar": {
+        "text": "رفيق ذكاء اصطناعي · ليس إنسانًا"
+      },
+      "de": {
+        "text": "KI-Begleiter · kein Mensch"
+      },
+      "es": {
+        "text": "Compañero de IA · no es humano"
+      },
+      "fr": {
+        "text": "Compagnon IA · pas humain"
+      },
+      "hi": {
+        "text": "AI साथी · इंसान नहीं"
+      },
+      "ja": {
+        "text": "AI コンパニオン · 人間ではありません"
+      },
+      "ko": {
+        "text": "AI 동반자 · 사람이 아님"
+      },
+      "pt": {
+        "text": "Companheiro de IA · não é humano"
+      },
+      "zh": {
+        "text": "AI 伙伴 · 不是人类"
+      },
+      "zh-Hant": {
+        "text": "AI 夥伴 · 不是人類"
+      }
+    },
+    "surfaces": [
+      "workspace.chrome"
+    ],
+    "lens": "element.vexlife-workspace.header.ai-identity-disclosure"
+  },
+  "workspace.heading.about-legal": {
+    "strings": {
+      "en": {
+        "text": "About & Legal"
+      },
+      "ar": {
+        "text": "حول VexLife والمعلومات القانونية"
+      },
+      "de": {
+        "text": "Über VexLife & Rechtliches"
+      },
+      "es": {
+        "text": "Acerca de VexLife y aspectos legales"
+      },
+      "fr": {
+        "text": "À propos de VexLife et mentions légales"
+      },
+      "hi": {
+        "text": "VexLife परिचय और कानूनी जानकारी"
+      },
+      "ja": {
+        "text": "VexLife 情報と法的事項"
+      },
+      "ko": {
+        "text": "VexLife 정보 및 법적 고지"
+      },
+      "pt": {
+        "text": "Sobre o VexLife e aspectos legais"
+      },
+      "zh": {
+        "text": "关于 VexLife 与法律信息"
+      },
+      "zh-Hant": {
+        "text": "關於 VexLife 與法律資訊"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal"
+  },
+  "workspace.description.about-legal-ai": {
+    "strings": {
+      "en": {
+        "text": "Vex is artificial intelligence, not a human."
+      },
+      "ar": {
+        "text": "Vex هو ذكاء اصطناعي وليس إنسانًا."
+      },
+      "de": {
+        "text": "Vex ist künstliche Intelligenz, kein Mensch."
+      },
+      "es": {
+        "text": "Vex es inteligencia artificial, no una persona."
+      },
+      "fr": {
+        "text": "Vex est une intelligence artificielle, pas un être humain."
+      },
+      "hi": {
+        "text": "Vex कृत्रिम बुद्धिमत्ता है, इंसान नहीं।"
+      },
+      "ja": {
+        "text": "Vex は人工知能であり、人間ではありません。"
+      },
+      "ko": {
+        "text": "Vex는 인공지능이며 사람이 아닙니다."
+      },
+      "pt": {
+        "text": "Vex é uma inteligência artificial, não uma pessoa."
+      },
+      "zh": {
+        "text": "Vex 是人工智能，不是人类。"
+      },
+      "zh-Hant": {
+        "text": "Vex 是人工智慧，不是人類。"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal.ai-identity"
+  },
+  "workspace.description.about-legal-local": {
+    "strings": {
+      "en": {
+        "text": "Conversation, Memory, and local models stay on this computer by default."
+      },
+      "ar": {
+        "text": "تبقى المحادثات والذاكرة والنماذج المحلية على هذا الكمبيوتر افتراضيًا."
+      },
+      "de": {
+        "text": "Conversation, Memory und lokale Modelle bleiben standardmäßig auf diesem Computer."
+      },
+      "es": {
+        "text": "Conversation, Memory y los modelos locales permanecen en este equipo de forma predeterminada."
+      },
+      "fr": {
+        "text": "Conversation, Memory et les modèles locaux restent par défaut sur cet ordinateur."
+      },
+      "hi": {
+        "text": "Conversation, Memory और स्थानीय मॉडल डिफ़ॉल्ट रूप से इसी कंप्यूटर पर रहते हैं।"
+      },
+      "ja": {
+        "text": "Conversation、Memory、ローカルモデルは、デフォルトではこのコンピューター上に残ります。"
+      },
+      "ko": {
+        "text": "Conversation, Memory 및 로컬 모델은 기본적으로 이 컴퓨터에 남습니다."
+      },
+      "pt": {
+        "text": "Conversation, Memory e os modelos locais permanecem neste computador por padrão."
+      },
+      "zh": {
+        "text": "Conversation、Memory 和本地模型默认保留在这台电脑上。"
+      },
+      "zh-Hant": {
+        "text": "Conversation、Memory 和本地模型預設保留在這台電腦上。"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal.local-first"
+  },
+  "workspace.description.about-legal-external": {
+    "strings": {
+      "en": {
+        "text": "When you choose an external provider, the content needed for that request is sent to that provider."
+      },
+      "ar": {
+        "text": "عندما تختار موفرًا خارجيًا، يُرسل إليه المحتوى اللازم لذلك الطلب."
+      },
+      "de": {
+        "text": "Wenn du einen externen Anbieter auswählst, werden die für diese Anfrage benötigten Inhalte an diesen Anbieter gesendet."
+      },
+      "es": {
+        "text": "Cuando eliges un proveedor externo, el contenido necesario para esa solicitud se envía a ese proveedor."
+      },
+      "fr": {
+        "text": "Lorsque vous choisissez un fournisseur externe, le contenu nécessaire à cette requête lui est envoyé."
+      },
+      "hi": {
+        "text": "जब आप किसी बाहरी प्रदाता को चुनते हैं, तो उस अनुरोध के लिए आवश्यक सामग्री उस प्रदाता को भेजी जाती है।"
+      },
+      "ja": {
+        "text": "外部プロバイダーを選択すると、そのリクエストに必要な内容がそのプロバイダーへ送信されます。"
+      },
+      "ko": {
+        "text": "외부 제공자를 선택하면 해당 요청에 필요한 내용이 그 제공자에게 전송됩니다."
+      },
+      "pt": {
+        "text": "Quando você escolhe um provedor externo, o conteúdo necessário para essa solicitação é enviado a esse provedor."
+      },
+      "zh": {
+        "text": "当你选择外部提供商时，该请求所需的内容会发送给该提供商。"
+      },
+      "zh-Hant": {
+        "text": "當你選擇外部提供者時，該請求所需的內容會傳送給該提供者。"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal.external-providers"
+  },
+  "workspace.description.about-legal-minors": {
+    "strings": {
+      "en": {
+        "text": "Companion chatbots may not be suitable for some minors."
+      },
+      "ar": {
+        "text": "قد لا تكون روبوتات المحادثة الرفيقة مناسبة لبعض القاصرين."
+      },
+      "de": {
+        "text": "Begleitende Chatbots sind möglicherweise für manche Minderjährige nicht geeignet."
+      },
+      "es": {
+        "text": "Los chatbots de compañía pueden no ser adecuados para algunos menores."
+      },
+      "fr": {
+        "text": "Les chatbots compagnons peuvent ne pas convenir à certains mineurs."
+      },
+      "hi": {
+        "text": "कम्पैनियन चैटबॉट कुछ नाबालिगों के लिए उपयुक्त नहीं हो सकते हैं।"
+      },
+      "ja": {
+        "text": "コンパニオン型チャットボットは、一部の未成年者には適さない場合があります。"
+      },
+      "ko": {
+        "text": "동반자형 챗봇은 일부 미성년자에게 적합하지 않을 수 있습니다."
+      },
+      "pt": {
+        "text": "Chatbots de companhia podem não ser adequados para alguns menores."
+      },
+      "zh": {
+        "text": "陪伴型聊天机器人可能不适合某些未成年人。"
+      },
+      "zh-Hant": {
+        "text": "陪伴型聊天機器人可能不適合某些未成年人。"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal.minors"
+  },
+  "workspace.button.legal-trust": {
+    "strings": {
+      "en": {
+        "text": "Legal & Trust"
+      },
+      "ar": {
+        "text": "القانون والثقة"
+      },
+      "de": {
+        "text": "Rechtliches & Vertrauen"
+      },
+      "es": {
+        "text": "Legal y confianza"
+      },
+      "fr": {
+        "text": "Mentions légales et confiance"
+      },
+      "hi": {
+        "text": "कानूनी और विश्वास"
+      },
+      "ja": {
+        "text": "法的事項と信頼"
+      },
+      "ko": {
+        "text": "법적 고지 및 신뢰"
+      },
+      "pt": {
+        "text": "Aspectos legais e confiança"
+      },
+      "zh": {
+        "text": "法律与信任"
+      },
+      "zh-Hant": {
+        "text": "法律與信任"
+      }
+    },
+    "surfaces": [
+      "workspace.settings"
+    ],
+    "lens": "element.vexlife-workspace.companion.settings.about-legal.legal-trust"
   }
 }
