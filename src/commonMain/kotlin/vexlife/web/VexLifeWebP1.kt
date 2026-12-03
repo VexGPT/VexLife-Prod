@@ -113,6 +113,7 @@ object VexLifeWebP1 {
 
         const val ColorModeToggleAction = "color-mode.toggle"
         const val SupportHref = "https://vgong24.github.io/Vextreme/pages/vex-support.html"
+        const val LegalTrustHref = "https://vexgpt.github.io/VexLife-Prod/legal.html"
 
         /** Browser-session presentation choices; neither mutates durable Product state. */
         const val ContextProcessRetentionChangeAction = "context-process.retention.change"
@@ -183,6 +184,11 @@ object VexLifeWebP1 {
     val Brand =
         blueprintSurface(
             VexLifeWorkspaceBlueprint.Brand,
+        )
+
+    val AiIdentityDisclosure =
+        blueprintSurface(
+            VexLifeWorkspaceBlueprint.AiIdentityDisclosure,
         )
 
     val BrowserQueryError =
@@ -501,6 +507,7 @@ object VexLifeWebP1 {
             children =
                 listOf(
                     Brand,
+                    AiIdentityDisclosure,
                     BrowserQuery,
                     BrowserReload,
                     AppSelector,
@@ -1354,6 +1361,33 @@ object VexLifeWebP1 {
                 ),
         )
 
+    val AboutLegalAiIdentity = blueprintSurface(VexLifeWorkspaceBlueprint.AboutLegalAiIdentity)
+    val AboutLegalLocalFirst = blueprintSurface(VexLifeWorkspaceBlueprint.AboutLegalLocalFirst)
+    val AboutLegalExternalProviders = blueprintSurface(VexLifeWorkspaceBlueprint.AboutLegalExternalProviders)
+    val AboutLegalMinors = blueprintSurface(VexLifeWorkspaceBlueprint.AboutLegalMinors)
+    val AboutLegalTrust =
+        VexWebAuthoring.element(
+            element = VexLifeWorkspaceBlueprint.AboutLegalTrust,
+            placement = VexWeb.Placement.InFlow,
+            depth = VexWeb.Depth.Content,
+            presentation = VexWeb.Presentation.Surface,
+            interactions = setOf(VexWeb.Interaction.Activate),
+            binding = VexWebAuthoring.externalNavigation(Refs.LegalTrustHref),
+        )
+
+    val SettingsAboutLegal =
+        blueprintSurface(
+            element = VexLifeWorkspaceBlueprint.SettingsAboutLegal,
+            children =
+                listOf(
+                    AboutLegalAiIdentity,
+                    AboutLegalLocalFirst,
+                    AboutLegalExternalProviders,
+                    AboutLegalMinors,
+                    AboutLegalTrust,
+                ),
+        )
+
     val Settings =
         blueprintSurface(
             element = VexLifeWorkspaceBlueprint.Settings,
@@ -1368,6 +1402,7 @@ object VexLifeWebP1 {
                     SettingsModels,
                     SettingsLocalAsr,
                     SettingsDiagnostics,
+                    SettingsAboutLegal,
                 ),
         )
 
