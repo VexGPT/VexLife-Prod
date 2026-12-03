@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
-import vexlife.companion.DirectPersonalCompanionTraversal
-import vexlife.companion.DirectPersonalCompanionTraversalRef
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.model.VexLifeModelsFamily
 import vexlife.conversation.VexLifeConversationHistoricalReachFamily
@@ -148,10 +148,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T06,
-        DirectPersonalCompanionTraversal.CPC_T10,
-        DirectPersonalCompanionTraversal.CPC_T11,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
     )
     @Test
     fun failedAttemptPresentationIsScopedToExactConversationAddress() {
@@ -192,9 +193,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T05,
-        DirectPersonalCompanionTraversal.CPC_T12,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
     )
     @Test
     fun completedCanonicalSendConsumesPriorSessionOnlyFailedTail() {
@@ -2005,10 +2007,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T03,
-        DirectPersonalCompanionTraversal.CPC_T04,
-        DirectPersonalCompanionTraversal.CPC_T06,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+        DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
     )
     @Test
     fun conversationStopIsProjectedFromTheConversationTurnFamily() {
@@ -2038,9 +2040,9 @@ class VexLifeWebP1RuntimeArtifactsTest {
             )
         }
     }
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T08,
-        DirectPersonalCompanionTraversal.CPC_T09,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
     fun ownerReadyConvergesStaleBrowserSendTransportThroughExactReconciliation() {
@@ -2136,9 +2138,9 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T05,
-        DirectPersonalCompanionTraversal.CPC_T08,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
     )
     @Test
     fun canonicalSendKeepsBrowserCustodyUntilPendingIdentityRetires() {
@@ -2182,10 +2184,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T04,
-        DirectPersonalCompanionTraversal.CPC_T08,
-        DirectPersonalCompanionTraversal.CPC_T09,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
     fun ownerReadyPreservesAdvancingReasoningStreamBeforeStaleTransportRecovery() {
@@ -2710,11 +2712,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T01,
-        DirectPersonalCompanionTraversal.CPC_T02,
-        DirectPersonalCompanionTraversal.CPC_T10,
-        DirectPersonalCompanionTraversal.CPC_T11,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
     )
     @Test
     fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
@@ -3044,8 +3046,9 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T13,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ARCHIVES_RETIRE_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.RETIREMENT_CONVERGES,
     )
     @Test
     fun archivesDeleteConsumesTheRetirementFamilyWithoutCreatingClientDeletionTruth() {

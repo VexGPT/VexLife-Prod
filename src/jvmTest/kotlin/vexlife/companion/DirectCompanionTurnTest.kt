@@ -3454,9 +3454,10 @@ class DirectCompanionTurnTest {
         }
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T03,
-        DirectPersonalCompanionTraversal.CPC_T05,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
     )
     @Test
     fun threeTurnsCarryRecentCanonicalConversationAndRemainCanonical() {
@@ -4505,8 +4506,8 @@ class DirectCompanionTurnTest {
         }
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T09,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
     fun exactCompletedSendRetryReturnsDurableResultWithoutAnotherModelCall() {
@@ -4885,9 +4886,9 @@ class DirectCompanionTurnTest {
         }
     }
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T06,
-        DirectPersonalCompanionTraversal.CPC_T12,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
     )
     @Test
     fun failedFollowUpResumesLastValidHeadOnlyWithANewSendAttempt() {
@@ -5189,9 +5190,10 @@ class DirectCompanionTurnTest {
     }
 
 
-    @DirectPersonalCompanionTraversalRef(
-        DirectPersonalCompanionTraversal.CPC_T04,
-        DirectPersonalCompanionTraversal.CPC_T09,
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
     fun explicitHumanReasoningIsEphemeralAndNeverRecoveredFromDurableDuplicate() {
