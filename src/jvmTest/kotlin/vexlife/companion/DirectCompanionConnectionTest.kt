@@ -626,12 +626,6 @@ class DirectCompanionConnectionTest {
                                 """{"callRef":"call.test","state":"$resultState"}""",
                     ),
                 ),
-            capabilityOffer =
-                VexLifeCapabilityAtlas
-                    .definitions()
-                    .filter {
-                        it.actions.isNotEmpty()
-                    },
             transport =
                 DirectCompanionConnection.Transport {
                     observed ->
@@ -695,7 +689,7 @@ class DirectCompanionConnectionTest {
     }
 
     @Test
-    fun qualifiedMacQwen4BMalformedTextControlCorrectionUsesLivedStageCeiling() {
+    fun qualifiedMacQwen4BMalformedTextControlCorrectionUsesLivedStageCeilingWithoutProviderNativeOffer() {
         val malformedRequest =
             VexLifeCapabilityRequest.RequestHeader +
                 "\n" +
@@ -713,7 +707,7 @@ class DirectCompanionConnectionTest {
     }
 
     @Test
-    fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
+    fun qualifiedMacQwen4BTextControlContinuationUsesLivedStageCeilingWithoutProviderNativeOffer() {
         val request =
             VexLifeCapabilityRequest.RequestHeader +
                 "\n" +
