@@ -19,25 +19,28 @@ class VexLifeLegalTrustSiteTest {
 
     @Test
     fun legalTrustPageCarriesIdentityPrivacySafetyMinorsAndSupportBoundaries() {
-        assertContains(legal, "Vex is artificial intelligence, not a human.")
-        assertContains(legal, "Your Vex lives on your computer by default.")
-        assertContains(legal, "When a person expresses suicidal ideation, suicide, or self-harm")
+        assertContains(legal, "Vex is AI software, not a person.")
+        assertContains(legal, "Local data stays on this computer by default.")
+        assertContains(legal, "If the current message expresses self-directed suicidal thoughts or self-harm")
         assertContains(legal, "<strong>988</strong>")
-        assertContains(legal, "Companion chatbots may not be suitable for some minors.")
+        assertContains(legal, "Some protections apply when the user is known to be under 18.")
         assertContains(legal, "at least every three hours")
-        assertContains(legal, "explicitly establishes that a person is under 18")
-        assertContains(legal, "VexLife keeps working without a support subscription.")
+        assertContains(legal, "clearly establishes that a person is under 18")
+        assertContains(legal, "Support is optional.")
         assertContains(legal, "THIRD-PARTY-NOTICES.txt")
-        assertContains(legal, "downstream fork")
+        assertContains(legal, "A fork is not automatically an official or supported VexGPT release.")
+        assertFalse(legal.contains("Safety should add care"))
+        assertFalse(legal.contains("Your Vex lives on your computer"))
+        assertFalse(legal.contains("That relationship does not change"))
     }
 
     @Test
     fun legalTrustPageExplainsEvidenceBasedMeasurementWithoutClinicalProfile() {
         assertContains(legal, "Columbia-Suicide Severity Rating Scale (C-SSRS)")
-        assertContains(legal, "passive wish-to-die meaning")
-        assertContains(legal, "specific plan/intent")
-        assertContains(legal, "not a clinical diagnosis")
-        assertContains(legal, "not stored as a suicide-risk profile")
+        assertContains(legal, "a passive wish to die")
+        assertContains(legal, "method, intent, and plan")
+        assertContains(legal, "does not administer the C-SSRS, make a clinical diagnosis")
+        assertContains(legal, "store a suicide-risk profile")
     }
 
     @Test
@@ -47,7 +50,7 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "onnx-community/Kokoro-82M-v1.0-ONNX")
         assertContains(legal, "1939ad2a8e416c0acfeecc08a694d14ef25f2231")
         assertContains(legal, "kokoro-js → phonemizer → eSpeak-NG")
-        assertContains(legal, "Runtime-downloaded natural-voice components")
+        assertContains(legal, "Runtime-downloaded natural-voice components are listed here separately.")
     }
 
     @Test
