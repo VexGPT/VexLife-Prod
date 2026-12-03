@@ -677,6 +677,99 @@ class DirectCompanionConnectionTest {
     }
 
     @Test
+    fun qualifiedMacQwen4BMalformedTextControlCorrectionUsesLivedStageCeiling() {
+        var call: DirectCompanionConnection.HttpCall? =
+            null
+        val malformedRequest =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                "I need to reach the workspace but I have not emitted the JSON object yet."
+        val invalidResult =
+            VexLifeCapabilityRequest.ResultHeader +
+                "\n" +
+                """{"callRef":"call.malformed","state":"INVALID_REQUEST"}"""
+
+        DirectCompanionConnection.invoke(
+            runtime =
+                qualifiedMac4BRuntime()
+                    .copy(
+                        qualification =
+                            HereticRuntimeQualification.qualified(
+                                vexReachQualified = true,
+                            ),
+                    ),
+            model =
+                HereticModelCatalog.Models.Qwen4B,
+            messages =
+                listOf(
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = "Build the project.",
+                    ),
+                    CompanionProviderMessage(
+                        role = "assistant",
+                        content = malformedRequest,
+                    ),
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = invalidResult,
+                    ),
+                ),
+            capabilityOffer =
+                VexLifeCapabilityAtlas
+                    .definitions()
+                    .filter {
+                        it.actions.isNotEmpty()
+                    },
+            transport =
+                DirectCompanionConnection.Transport {
+                    observed ->
+                    call =
+                        observed
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "finish_reason": "stop",
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": "Corrected continuation."
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                },
+        )
+
+        val body =
+            Json
+                .parseToJsonElement(
+                    requireNotNull(
+                        call,
+                    )
+                        .body,
+                )
+                .jsonObject
+
+        assertEquals(
+            HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
+            body[
+                "max_tokens"
+            ]
+                ?.jsonPrimitive
+                ?.content
+                ?.toInt(),
+            "a real INVALID_REQUEST correction stage must remain inside qualified text-control output custody",
+        )
+    }
+
+    @Test
     fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
         var call: DirectCompanionConnection.HttpCall? =
             null
