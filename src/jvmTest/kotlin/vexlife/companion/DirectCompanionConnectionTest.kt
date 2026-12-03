@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import vexlife.capability.VexLifeCapabilityAtlas
+import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.model.heretic.HereticCompanionRepresentation
 import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticModelCatalog
@@ -26,6 +27,7 @@ import vexlife.model.heretic.HereticProductIdentity
 import vexlife.model.heretic.HereticRuntimeQualification
 import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.HereticRuntimeState
+import vexlife.model.heretic.HereticTextControlCapabilityWire
 
 class DirectCompanionConnectionTest {
     private fun qualifiedRuntime(): HereticModelConfiguration.QualifiedRuntimeEvidence =
@@ -526,6 +528,16 @@ class DirectCompanionConnectionTest {
                 )
                 .jsonObject
         assertEquals(
+            16_000,
+            body[
+                "max_tokens"
+            ]
+                ?.jsonPrimitive
+                ?.content
+                ?.toInt(),
+            "ordinary first-stage Qwen 4B answer capacity must remain unchanged",
+        )
+        assertEquals(
             3,
             body[
                 "vexlife_prompt_cache_boundary_message_count"
@@ -574,6 +586,104 @@ class DirectCompanionConnectionTest {
             )
                 .jsonObject
                 .keys,
+        )
+    }
+
+    @Test
+    fun qualifiedMacQwen4BTextControlContinuationReusesLivedQualificationStageCeiling() {
+        var call: DirectCompanionConnection.HttpCall? =
+            null
+        val request =
+            VexLifeCapabilityRequest.RequestHeader +
+                "\n" +
+                """{"capability":"atlas","action":"list","arguments":{}}"""
+        val result =
+            VexLifeCapabilityRequest.ResultHeader +
+                "\n" +
+                """{"callRef":"call.test","state":"RETURNED"}"""
+        val offer =
+            VexLifeCapabilityAtlas
+                .definitions()
+                .filter {
+                    it.actions.isNotEmpty()
+                }
+
+        DirectCompanionConnection.invoke(
+            runtime =
+                qualifiedMac4BRuntime()
+                    .copy(
+                        qualification =
+                            HereticRuntimeQualification.qualified(
+                                vexReachQualified = true,
+                            ),
+                    ),
+            model =
+                HereticModelCatalog.Models.Qwen4B,
+            messages =
+                listOf(
+                    CompanionProviderMessage(
+                        role = "system",
+                        content = "Stable system",
+                    ),
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = "Build the project.",
+                    ),
+                    CompanionProviderMessage(
+                        role = "assistant",
+                        content = request,
+                    ),
+                    CompanionProviderMessage(
+                        role = "user",
+                        content = result,
+                    ),
+                ),
+            capabilityOffer =
+                offer,
+            transport =
+                DirectCompanionConnection.Transport {
+                    observed ->
+                    call =
+                        observed
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "finish_reason": "stop",
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": "Continue from the returned tool evidence."
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                },
+        )
+
+        val body =
+            Json
+                .parseToJsonElement(
+                    requireNotNull(
+                        call,
+                    )
+                        .body,
+                )
+                .jsonObject
+
+        assertEquals(
+            HereticTextControlCapabilityWire.QualifiedContinuationOutputTokenCeiling,
+            body[
+                "max_tokens"
+            ]
+                ?.jsonPrimitive
+                ?.content
+                ?.toInt(),
         )
     }
 
