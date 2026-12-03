@@ -2023,6 +2023,88 @@ class VexLifeWebP1RuntimeArtifactsTest {
         }
     }
     @Test
+    fun ownerReadyConvergesStaleBrowserSendTransportThroughExactReconciliation() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadTurn =
+            javascript
+                .substringAfter(
+                    "const loadConversationTurn = async () => {",
+                )
+                .substringBefore(
+                    "const loadAttachmentDraft = async",
+                )
+        val sendBlock =
+            javascript
+                .substringAfter(
+                    "const send = async",
+                )
+                .substringBefore(
+                    "const sizeDraft =",
+                )
+
+        assertTrue(
+            javascript.contains(
+                "sendTransportAbortController: null",
+            ) &&
+                javascript.contains(
+                    "sendTransportAdmitted: false",
+                ),
+            "browser transport recovery must remain explicit session-only presentation state",
+        )
+        assertTrue(
+            loadTurn.contains(
+                "const ownerReady =",
+            ) &&
+                loadTurn.contains(
+                    "conversationTurn.control.send",
+                ) &&
+                loadTurn.contains(
+                    "state.sendInFlight",
+                ) &&
+                loadTurn.contains(
+                    "state.pending",
+                ) &&
+                loadTurn.contains(
+                    "state.sendTransportAdmitted",
+                ) &&
+                loadTurn.contains(
+                    "transport.abort();",
+                ),
+            "ConversationTurn READY must be able to retire one stale SSE observation instead of leaving browser transport to veto every Family Control",
+        )
+        assertFalse(
+            loadTurn.contains(
+                "state.sendInFlight = false",
+            ),
+            "owner observation must not manufacture transport completion; abort must route through exact Send reconciliation",
+        )
+        assertTrue(
+            sendBlock.contains(
+                "const transportAbortController = new AbortController();",
+            ) &&
+                sendBlock.contains(
+                    "signal: transportAbortController.signal",
+                ) &&
+                sendBlock.contains(
+                    "state.sendTransportAdmitted =",
+                ),
+            "only an admitted SSE observation may be abandoned from owner-current READY",
+        )
+        assertTrue(
+            sendBlock.contains(
+                "const reconciled = await reconcileSendOutcome(pending);",
+            ) &&
+                sendBlock.contains(
+                    "sendConversationKey",
+                ),
+            "stale presentation transport must converge through the existing exact-idempotency Send owner with the admitting Conversation identity",
+        )
+    }
+
+    @Test
     fun firstLocalStartStatusExplainsTheOneInitialLocalTurnWithoutOwningSend() {
         val bundle =
             VexLifeWebP1RuntimeArtifacts.generate(
