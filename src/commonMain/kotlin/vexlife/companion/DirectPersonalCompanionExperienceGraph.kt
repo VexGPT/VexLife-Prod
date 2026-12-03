@@ -428,9 +428,9 @@ object DirectPersonalCompanionExperienceGraph {
                 appendLine(
                     "  " +
                         node.name +
-                        "[\\"" +
+                        "[\"" +
                         node.graphLabel +
-                        "\\"]",
+                        "\"]",
                 )
             }
             edges.forEach {
@@ -438,11 +438,11 @@ object DirectPersonalCompanionExperienceGraph {
                 appendLine(
                     "  " +
                         edge.from.name +
-                        " -->|\\"" +
+                        " -->|\"" +
                         edge.graphLabel +
                         " · " +
                         edge.id.ref +
-                        "\\"| " +
+                        "\"| " +
                         edge.to.name,
                 )
             }
@@ -453,9 +453,9 @@ object DirectPersonalCompanionExperienceGraph {
             edges.forEach {
                 edge ->
                 appendLine(
-                    "- \`" +
+                    "- `" +
                         edge.id.ref +
-                        "\`: When " +
+                        "`: When " +
                         edge.from.human +
                         ", if " +
                         edge.trigger +
