@@ -82,10 +82,25 @@ class VexLifeWebP1RuntimeArtifactsTest {
             assertTrue(
                 prefix.contains(
                     "effectFetch(",
-                ),
-                "every browser POST effect must carry presentation-source currentness",
+                ) ||
+                    prefix.contains(
+                        "productFetch(",
+                    ),
+                "every browser POST observation/effect must carry presentation-source currentness",
             )
         }
+        assertTrue(
+            javascript.contains(
+                "productFetch(service.companionSafetyNoticePath",
+            ),
+            "Companion safety is a read/projection POST and must use the Product currentness boundary without pretending to be an effect",
+        )
+        assertFalse(
+            javascript.contains(
+                "effectFetch(service.companionSafetyNoticePath",
+            ),
+            "Companion safety notice observation must not be mislabeled as a Product effect",
+        )
         assertTrue(
             javascript.contains(
                 "effectFetch(service.localAsrComposerOutputPath",
