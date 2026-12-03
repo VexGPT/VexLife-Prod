@@ -3907,6 +3907,22 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "workspace-check.check on that exact path",
+                    )
+                    assertContains(
+                        current,
+                        "observedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "workspace.write.expectedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "Omit expectedSha256 only when creating a path that is absent",
+                    )
+                    assertContains(
+                        current,
                         "A Local Source grant admits an already-existing folder the person selected",
                     )
                     assertContains(
