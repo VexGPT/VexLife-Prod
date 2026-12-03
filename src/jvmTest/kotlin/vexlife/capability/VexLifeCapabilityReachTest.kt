@@ -19,6 +19,7 @@ import vexlife.capability.reach.VexLifeHtmlText
 import vexlife.capability.reach.VexLifeMemoryRecall
 import vexlife.capability.reach.VexLifeRepositoryReach
 import vexlife.capability.reach.VexLifeWebReach
+import vexlife.companion.DirectWorkingFocus
 import vexlife.contract.VexContractJson
 import vexlife.memory.VexLifeMemoryContextFixture
 
@@ -1192,6 +1193,140 @@ class VexLifeCapabilityReachTest {
             )
         assertEquals(VexLifeCapabilityBridge.ResultState.HELD_TOKEN_BUDGET, held.entry.state)
     }
+
+    @Test
+    fun workingFocusHoldReturnsOnePendingProposalWithoutMutatingFocus() =
+        withHome {
+            home ->
+            val lineageRef =
+                "companion-lineage.vexlife.focus-proposal-test"
+            val threadRef =
+                "thread.vexlife.focus-proposal-test"
+            val observation =
+                DirectWorkingFocus.observeCurrent(
+                    productHome =
+                        home,
+                    lineageRef =
+                        lineageRef,
+                    threadRef =
+                        threadRef,
+                )
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    request(
+                        """{"capability":"focus","action":"hold","arguments":{"objective":"Finish the exact requested Java task.","currentQuestion":"What remains unverified?","nextProbe":"Use returned workspace evidence.","replaceCurrent":false}}""",
+                    ),
+                    VexLifeCapabilityBridge.Admission(
+                        productHome =
+                            home,
+                        availableCapabilityRefs =
+                            setOf(
+                                VexLifeWorkingFocusDefinitions.CapabilityRef,
+                            ),
+                        requestNumber =
+                            1,
+                        tokensAvailable =
+                            20_000,
+                        requestEventHash =
+                            "a".repeat(
+                                64,
+                            ),
+                        workingFocusObservation =
+                            observation,
+                    ),
+                    estimateTokens =
+                        tokens,
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.RETURNED,
+                exchange.entry.state,
+            )
+            assertFalse(
+                exchange.entry.externalEffectsExecuted,
+            )
+            assertFalse(
+                exchange.entry.effectAuthorityGranted,
+            )
+            val proposal =
+                assertIs<VexLifeWorkingFocusDefinitions.Proposal.Hold>(
+                    exchange.workingFocusProposalOrNull,
+                )
+            assertEquals(
+                "Finish the exact requested Java task.",
+                proposal.objective,
+            )
+            assertFalse(
+                proposal.replaceCurrent,
+            )
+            assertTrue(
+                exchange.resultMessage.content.contains(
+                    "not changed current Working Focus inside this provider turn",
+                ),
+            )
+            assertNull(
+                vexlife.continuity.VexLifeWorkingFocusOwner(
+                    home,
+                )
+                    .readCurrent(
+                        lineageRef,
+                        threadRef,
+                    ),
+                "Bridge proposal acceptance must not currentize Working Focus inside the provider turn",
+            )
+        }
+
+    @Test
+    fun workingFocusClearRefusesWhenNoActiveFocusExists() =
+        withHome {
+            home ->
+            val observation =
+                DirectWorkingFocus.observeCurrent(
+                    productHome =
+                        home,
+                    lineageRef =
+                        "companion-lineage.vexlife.focus-clear-test",
+                    threadRef =
+                        "thread.vexlife.focus-clear-test",
+                )
+            val exchange =
+                VexLifeCapabilityBridge.perform(
+                    request(
+                        """{"capability":"focus","action":"clear","arguments":{}}""",
+                    ),
+                    VexLifeCapabilityBridge.Admission(
+                        productHome =
+                            home,
+                        availableCapabilityRefs =
+                            setOf(
+                                VexLifeWorkingFocusDefinitions.CapabilityRef,
+                            ),
+                        requestNumber =
+                            1,
+                        tokensAvailable =
+                            20_000,
+                        requestEventHash =
+                            "b".repeat(
+                                64,
+                            ),
+                        workingFocusObservation =
+                            observation,
+                    ),
+                    estimateTokens =
+                        tokens,
+                )
+
+            assertEquals(
+                VexLifeCapabilityBridge.ResultState.REFUSED,
+                exchange.entry.state,
+            )
+            assertNull(
+                exchange.workingFocusProposalOrNull,
+            )
+            assertFalse(
+                exchange.entry.externalEffectsExecuted,
+            )
+        }
 
     @Test
     fun bodyStateIsRegisteredAsTurnBoundOwnerReadAndDoesNotInventMissingTurnEvidence() =

@@ -12,6 +12,7 @@ import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeCapabilityAtlas
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
@@ -4369,6 +4370,7 @@ object DirectPromptContext {
     /** Effect capability remains descriptive in the frame; W1 owns every actual mutation. */
     private val DirectTurnEffectRefs =
         listOf(
+            VexLifeWorkingFocusDefinitions.CapabilityRef,
             VexLifeWorkspaceEffectDefinitions.WriteRef,
             VexLifeWorkspaceCheckDefinitions.CapabilityRef,
             VexLifeWorkspaceJavaTestDefinitions.CapabilityRef,
@@ -4398,6 +4400,10 @@ object DirectPromptContext {
             available("resource.vexlife-prod.home.files", currentRequest.homeRef),
             available("resource.vexlife-prod.request-artifacts", currentRequest.eventRef),
             available("resource.vexlife-prod.local-sources.folders", currentRequest.homeRef),
+            available(
+                VexLifeWorkingFocusDefinitions.ResourceRef,
+                currentRequest.eventRef,
+            ),
             VexLifeCapabilityAtlas.ResourceFact(
                 "resource.vexlife-prod.memory.current-pages",
                 if (memoryCurrent) VexLifeCapabilityAtlas.ResourceState.AVAILABLE else VexLifeCapabilityAtlas.ResourceState.UNAVAILABLE,
@@ -4645,6 +4651,9 @@ object DirectPromptContext {
                     }
                     appendLine(
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
+                    )
+                    appendLine(
+                        "Working Focus is the non-semantic current-work whiteboard, not Memory or Conversation. Use focus.hold only when a compact objective/question/next probe needs to survive later turns; a returned proposal does not become current until this human turn completes. Do not re-hold an unchanged ACTIVE focus. Set replaceCurrent=true only when the human has actually moved to different work; use focus.clear only when current work is genuinely complete or abandoned.",
                     )
                     appendLine(
                         "Example argument values below teach typed request shape only; they are not project templates or drafting hints. Choose actual paths, content, source lists, and test classes from the human outcome and returned workspace/source evidence.",

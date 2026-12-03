@@ -57,6 +57,7 @@ import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.capability.VexLifeWorkspaceTextCheck
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 
 /**
  * One direct personal human -> Vex turn over the isolated VexLife-Prod local foundation.
@@ -706,6 +707,7 @@ object DirectCompanionTurn {
         val turnRef: String,
         val workingContinuity: DirectWorkingContinuity.Prepared,
         val workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
+        val workingFocusProposal: DirectWorkingFocusProposal.Prepared?,
     )
 
     private data class ContinuityPromptSelection(
@@ -735,6 +737,7 @@ object DirectCompanionTurn {
         val capabilityTrace: VexLifeCapabilityBridge.Trace?,
         val capabilityUses: List<VexLifeCapabilityBridge.Use>,
         val providerRequests: List<ProviderRequestView>,
+        val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal?,
     )
 
     fun perform(
@@ -1245,6 +1248,27 @@ object DirectCompanionTurn {
                             contextSha256 = context.contextSha256,
                             formedAt = hooks.now(),
                         )
+                    val workingFocusProposal =
+                        providerTurn.workingFocusProposalOrNull
+                            ?.let {
+                                proposal ->
+                                DirectWorkingFocusProposal.prepare(
+                                    proposal =
+                                        proposal,
+                                    lineageRef =
+                                        request.companionLineageRef,
+                                    threadRef =
+                                        request.threadRef,
+                                    requestEventRef =
+                                        request.eventRef,
+                                    responseEventRef =
+                                        response.eventRef,
+                                    conversationHeadSha256 =
+                                        head.conversationHeadSha256,
+                                    observedFocus =
+                                        workingFocusObservation,
+                                )
+                            }
 
                     hooks.continuitySourceLocatorBackend
                         ?.let {
@@ -1300,6 +1324,8 @@ object DirectCompanionTurn {
                         workingContinuity = workingContinuity,
                         workingCycleRecovery =
                             workingCycleRecovery,
+                        workingFocusProposal =
+                            workingFocusProposal,
                     )
                 } catch (
                     error: Throwable,
@@ -1421,6 +1447,27 @@ object DirectCompanionTurn {
                         detail = error.javaClass.simpleName,
                     )
                 }
+
+                completed.workingFocusProposal
+                    ?.let {
+                        proposal ->
+                        try {
+                            DirectWorkingFocusProposal.commitAfterCompletedTurn(
+                                productHome =
+                                    productHome,
+                                prepared =
+                                    proposal,
+                                formedAt =
+                                    hooks.now(),
+                            )
+                        } catch (
+                            _: Throwable,
+                        ) {
+                            // The Conversation head is already committed. Working Focus is
+                            // independent post-completion stewardship; the next turn's owner-current
+                            // projection remains the truth about whether currentization succeeded.
+                        }
+                    }
 
                 completed.result
             }
@@ -2347,6 +2394,8 @@ object DirectCompanionTurn {
                             VexLifeCapabilityBridge.Admission(
                                 productHome = productHome,
                                 requestEventHash = currentRequest.eventHash,
+                                workingFocusObservation =
+                                    workingFocusObservation,
                                 availableCapabilityRefs =
                                     base.materialization.receipt.capabilityFrameSnapshot
                                         ?.availableCapabilityRefs
@@ -2485,6 +2534,12 @@ object DirectCompanionTurn {
                         exchanges.takeIf { it.isNotEmpty() }?.let { done -> VexLifeCapabilityBridge.trace(done.map { it.entry }) },
                     capabilityUses = exchanges.map { it.use },
                     providerRequests = providerRequests.toList(),
+                    workingFocusProposalOrNull =
+                        exchanges
+                            .mapNotNull {
+                                it.workingFocusProposalOrNull
+                            }
+                            .lastOrNull(),
                 )
             }
 
@@ -2965,6 +3020,8 @@ object DirectCompanionTurn {
                         requestBody = inference.providerRequestBody,
                     ),
                 ),
+            workingFocusProposalOrNull =
+                null,
         )
     }
 

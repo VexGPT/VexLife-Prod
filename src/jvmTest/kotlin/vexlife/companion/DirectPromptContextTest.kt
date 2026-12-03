@@ -18,6 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
@@ -3971,6 +3972,26 @@ class DirectPromptContextTest {
                     assertContains(
                         current,
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
+                    )
+                    assertContains(
+                        current,
+                        "Working Focus is the non-semantic current-work whiteboard",
+                    )
+                    assertContains(
+                        current,
+                        "a returned proposal does not become current until this human turn completes",
+                    )
+                    assertContains(
+                        current,
+                        "- ${VexLifeWorkingFocusDefinitions.Handle}:",
+                    )
+                    assertContains(
+                        current,
+                        "focus.hold",
+                    )
+                    assertContains(
+                        current,
+                        "focus.clear",
                     )
                     assertContains(
                         current,
