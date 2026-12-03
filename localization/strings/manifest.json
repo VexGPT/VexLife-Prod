@@ -16785,6 +16785,21 @@
         "zh",
         "zh-Hant"
       ]
+    },
+    "workspace.status.companion-ai-break-reminder": {
+      "enHash": "dc448cc854eb",
+      "langs": [
+        "ar",
+        "de",
+        "es",
+        "fr",
+        "hi",
+        "ja",
+        "ko",
+        "pt",
+        "zh",
+        "zh-Hant"
+      ]
     }
   }
 }
