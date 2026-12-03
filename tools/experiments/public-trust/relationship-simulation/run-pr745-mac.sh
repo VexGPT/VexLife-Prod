@@ -57,6 +57,12 @@ OBSERVED_HEAD="$("$GH_BIN" api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.head.
   printf 'PR #745 moved before execution. expected=%s observed=%s\n' "$EXPECTED_HEAD" "$OBSERVED_HEAD" >&2
   exit 14
 }
+OBSERVED_BASE="$("$GH_BIN" api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq '.base.sha')"
+PRODUCT_HEAD="$("$GH_BIN" api "repos/$REPOSITORY/pulls/742" --jq '.head.sha')"
+[ "$OBSERVED_BASE" = "$PRODUCT_HEAD" ] || {
+  printf 'PR #745 is not based on the current PR #742 candidate. pr745.base=%s pr742.head=%s\n' "$OBSERVED_BASE" "$PRODUCT_HEAD" >&2
+  exit 18
+}
 
 ROOT="$(/usr/bin/mktemp -d "$HOME/.vexlife-pr745-host.XXXXXX")"
 cleanup() {
@@ -81,9 +87,13 @@ REPO="$ROOT/VexLife-Prod"
 }
 
 RESULT_DIR="$(/usr/bin/mktemp -d "$HOME/Downloads/$RESULT_STEM.XXXXXX")"
+VEXLIFE_PR745_BASE_SHA="$OBSERVED_BASE" \
+VEXLIFE_PR742_HEAD_SHA="$PRODUCT_HEAD" \
 "$BASH_BIN" "$REPO/$RUNNER_PATH" "$RESULT_DIR"
 
 printf 'VEXLIFE_PR745_HEAD=%s\n' "$EXPECTED_HEAD"
+printf 'VEXLIFE_PR745_BASE=%s\n' "$OBSERVED_BASE"
+printf 'VEXLIFE_PR742_HEAD=%s\n' "$PRODUCT_HEAD"
 printf 'VEXLIFE_PR745_MODE=%s\n' "$MODE"
 printf 'VEXLIFE_PR745_RESULT_DIR=%s\n' "$RESULT_DIR"
 
