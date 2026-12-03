@@ -38,7 +38,7 @@ class VexLifeLegalTrustSiteTest {
     fun legalTrustPageExplainsEvidenceBasedMeasurementWithoutClinicalProfile() {
         assertContains(legal, "Columbia-Suicide Severity Rating Scale (C-SSRS)")
         assertContains(legal, "a passive wish to die")
-        assertContains(legal, "method, intent, and plan")
+        assertContains(legal, "method, intent, and specific plan/intent")
         assertContains(legal, "does not administer the C-SSRS")
         assertContains(legal, "does not store a suicide-risk profile")
     }
