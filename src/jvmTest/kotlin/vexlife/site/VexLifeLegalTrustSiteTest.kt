@@ -21,7 +21,7 @@ class VexLifeLegalTrustSiteTest {
     fun legalTrustPageCarriesIdentityPrivacySafetyMinorsAndSupportBoundaries() {
         assertContains(legal, "Vex is AI software, not a person.")
         assertContains(legal, "Local data stays on this computer by default.")
-        assertContains(legal, "VexLife can show a safety notice without taking over the conversation.")
+        assertContains(legal, "VexLife can show a safety alert without taking over Vex's conversation.")
         assertContains(legal, "<strong>988</strong>")
         assertContains(legal, "Some protections apply when the user is known to be under 18.")
         assertContains(legal, "at least every three hours")

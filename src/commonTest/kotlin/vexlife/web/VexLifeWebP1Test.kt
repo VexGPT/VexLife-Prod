@@ -25,7 +25,7 @@ class VexLifeWebP1Test {
                 .toSet()
 
         assertEquals(
-            155,
+            157,
             blueprint.size,
         )
 
