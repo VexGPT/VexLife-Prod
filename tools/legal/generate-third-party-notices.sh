@@ -51,13 +51,31 @@ if [ -f "$IMAGE_ROOT/runtime/release" ] && [ ! -L "$IMAGE_ROOT/runtime/release" 
   emit_path "$IMAGE_ROOT/runtime/release" "Packaged Java runtime identity"
 fi
 
+# jlink carries the JDK distribution's per-module legal material here. Keep every regular file,
+# including ASSEMBLY_EXCEPTION and ADDITIONAL_LICENSE_INFO, not only names beginning with LICENSE.
+if [ -d "$IMAGE_ROOT/runtime/legal" ]; then
+  while IFS= read -r path; do
+    relative="${path#"$IMAGE_ROOT"/}"
+    emit_path "$path" "Packaged Java legal material: $relative"
+  done < <(
+    /usr/bin/find "$IMAGE_ROOT/runtime/legal" -type f -print |
+      LC_ALL=C /usr/bin/sort
+  )
+fi
+
+# Other packaged providers/components may carry conventional legal files outside the Java runtime.
 while IFS= read -r path; do
   relative="${path#"$IMAGE_ROOT"/}"
   emit_path "$path" "Packaged notice: $relative"
 done < <(
-  /usr/bin/find "$IMAGE_ROOT" -type f \(     -iname 'LICENSE*' -o -iname 'NOTICE*' -o -iname 'COPYING*' -o -iname 'COPYRIGHT*'   \) -print | LC_ALL=C /usr/bin/sort
+  /usr/bin/find "$IMAGE_ROOT" -type f \
+    ! -path "$IMAGE_ROOT/runtime/legal/*" \
+    \( -iname 'LICENSE*' -o -iname 'NOTICE*' -o -iname 'COPYING*' -o -iname 'COPYRIGHT*' \) \
+    -print |
+    LC_ALL=C /usr/bin/sort
 )
 
+# Runtime dependency JARs may carry their own notice/license material under META-INF.
 if [ -d "$IMAGE_ROOT/lib" ]; then
   while IFS= read -r jar; do
     [ -f "$jar" ] && [ ! -L "$jar" ] || continue
@@ -69,12 +87,13 @@ if [ -d "$IMAGE_ROOT/lib" ]; then
         printf 'jar-sha256: '
         /usr/bin/shasum -a 256 "$jar" | /usr/bin/awk '{print $1}'
         printf '%s\n' '-------------------------------------------------------------------------------'
-        /usr/bin/unzip -p "$jar" "$entry" || fail "JAR_NOTICE_READ_FAILED:$(basename "$jar"):$entry"
+        /usr/bin/unzip -p "$jar" "$entry" ||
+          fail "JAR_NOTICE_READ_FAILED:$(basename "$jar"):$entry"
         printf '\n'
       } >> "$TMP"
     done < <(
       /usr/bin/unzip -Z1 "$jar" |
-        /usr/bin/grep -E '^META-INF/(.*/)?(LICENSE|NOTICE|COPYING|COPYRIGHT)([-_.].*)?
+        /usr/bin/grep -E '^META-INF/(.*/)?(LICENSE|NOTICE|COPYING|COPYRIGHT)([-_.].*)?$' |
         LC_ALL=C /usr/bin/sort -u || true
     )
   done < <(
@@ -87,18 +106,5 @@ fi
 /bin/mkdir -p "$(dirname "$OUTPUT")"
 /bin/mv "$TMP" "$OUTPUT"
 trap - EXIT HUP INT TERM
-printf 'VEXLIFE_THIRD_PARTY_NOTICES_FORMED\t%s\t%s\n' "$SOURCE_SHA" "$OUTPUT"
- |
-        LC_ALL=C /usr/bin/sort -u || true
-    )
-  done < <(
-    /usr/bin/find "$IMAGE_ROOT/lib" -maxdepth 1 -type f -name '*.jar' -print |
-      LC_ALL=C /usr/bin/sort
-  )
-fi
 
-[ -s "$TMP" ] || fail "NOTICES_EMPTY"
-/bin/mkdir -p "$(dirname "$OUTPUT")"
-/bin/mv "$TMP" "$OUTPUT"
-trap - EXIT HUP INT TERM
 printf 'VEXLIFE_THIRD_PARTY_NOTICES_FORMED\t%s\t%s\n' "$SOURCE_SHA" "$OUTPUT"
