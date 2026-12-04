@@ -239,6 +239,47 @@ Conversation navigation is ready and the selected address is exact. A012 left it
 Conversations because the old run could start before that original coordinate was grounded; the
 next host carrier recovers those exact run-owned artifacts before replay.
 
+### A013 startup checkpoint — static enabled select is not projected navigation readiness
+
+A013 first recovered the exact A012 run-owned Conversations successfully. The recovery retired both
+targets and performed no broader Walker replay.
+
+The new walk then failed before creating any run-owned Conversation:
+
+```text
+ORIGINAL_CONVERSATION_ADDRESS_MISSING:null
+```
+
+The Navigation owner itself does not have a no-address State: both Current and Held carry one exact
+address, and Start New Fresh is lawful from either. The browser gap was earlier.
+
+The static workspace markup contains an empty Conversation `<select>` that is enabled before the
+Product Navigation projection arrives. Therefore this predicate was insufficient:
+
+```text
+select exists
++ select.disabled == false
++ aria-busy != true
+```
+
+It can pass while the control has no selected option/address yet.
+
+Current readiness law:
+
+```text
+Conversation navigation surface visible
++ selector enabled
++ aria-busy != true
++ selected option has exact threadRef
++ selected option has exact channelRef
+= browser has received one usable Product navigation coordinate
+```
+
+Only after that coordinate exists may the Walker bind its cleanup `original` or issue Start New /
+Select.
+
+A013 is the regression specimen for this distinction.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
