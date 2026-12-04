@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifySendAdmissionState } from '../walks/pr767-conversation-reliability.mjs';
+import { classifySendAdmissionState, fetchJson } from '../walks/pr767-conversation-reliability.mjs';
 
 const active = {
   waiting: true,
@@ -107,3 +107,36 @@ test('no pending Product identity means keep observing rather than inventing a r
 });
 
 // [VXG RealForever]
+
+
+test('bounded Models observation reports a typed fetch timeout instead of raw AbortError', async () => {
+  const priorFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init = {}) =>
+    new Promise((_resolve, reject) => {
+      const abort = () => {
+        const error = new Error('aborted');
+        error.name = 'AbortError';
+        reject(error);
+      };
+      if (init.signal?.aborted) {
+        abort();
+        return;
+      }
+      init.signal?.addEventListener('abort', abort, { once: true });
+    });
+
+  try {
+    await assert.rejects(
+      () => fetchJson('http://127.0.0.1:18210/api/v1/models', {}, 5),
+      (error) => {
+        assert.equal(error.code, 'FETCH_TIMEOUT');
+        assert.equal(error.timeoutMs, 5);
+        assert.equal(error.url, 'http://127.0.0.1:18210/api/v1/models');
+        assert.match(error.message, /^FETCH_TIMEOUT:5:/u);
+        return true;
+      },
+    );
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+});
