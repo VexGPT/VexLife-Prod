@@ -3454,6 +3454,11 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
     @Test
     fun threeTurnsCarryRecentCanonicalConversationAndRemainCanonical() {
         val home =
@@ -4501,6 +4506,9 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
     @Test
     fun exactCompletedSendRetryReturnsDurableResultWithoutAnotherModelCall() {
         val home =
@@ -4878,6 +4886,10 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    )
     @Test
     fun failedFollowUpResumesLastValidHeadOnlyWithANewSendAttempt() {
         val home =
@@ -5178,6 +5190,11 @@ class DirectCompanionTurnTest {
     }
 
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
     @Test
     fun explicitHumanReasoningIsEphemeralAndNeverRecoveredFromDurableDuplicate() {
         val home =

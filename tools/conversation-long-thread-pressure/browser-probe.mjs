@@ -41,6 +41,7 @@ const evidence = {
   startedAt: new Date().toISOString(),
   host: { platform: process.platform, arch: process.arch, node: process.version },
   assertions: [],
+  experienceEdges: [],
   metrics: {},
   network: [],
 };
@@ -48,6 +49,23 @@ const evidence = {
 function record(name, passed, detail = null) {
   evidence.assertions.push({ name, passed: Boolean(passed), detail });
   if (!passed) fail(`ASSERTION_FAILED_${name}`, typeof detail === 'string' ? detail : JSON.stringify(detail));
+}
+
+function recordExperienceEdge(edgeRef, name, passed, detail = null) {
+  evidence.experienceEdges.push({
+    edgeRef,
+    assertion: name,
+    passed: Boolean(passed),
+    detail,
+  });
+  record(
+    name,
+    passed,
+    {
+      experienceEdgeRef: edgeRef,
+      detail,
+    },
+  );
 }
 
 class CdpPipe {
@@ -368,6 +386,360 @@ async function selectThread(cdp, session, threadRef, expectedMaxSequence, expect
       && !document.querySelector('#conversation-choice')?.disabled;
   })()`, `select ${threadRef}`, 15_000);
   return performance.now() - start;
+}
+
+
+function installSendPresentationFixtureInPage(mode) {
+  if (!window.__l6NativeFetch) window.__l6NativeFetch = window.fetch.bind(window);
+  const nativeFetch = window.__l6NativeFetch;
+  const fixture = {
+    mode,
+    streamRequests:0,
+    reconcileRequests:0,
+    cancelRequests:0,
+    streamKeys:[],
+    reconcileKeys:[],
+    cancelAttemptRefs:[],
+    deliveredFrames:0,
+    deliveredEvents:0,
+    deliveredTypes:[],
+    sawReasoning:false,
+    sawCompleted:false,
+    streamActive:false,
+    stallEntered:false,
+    lingerEntered:false,
+    abortObserved:false,
+    abortAtDeliveredEvents:null,
+    abortAtPerformanceMs:null,
+    streamError:null,
+    cancelled:false
+  };
+  window.__l6SendPresentationFixture = fixture;
+
+  const abortReason = (signal) =>
+    signal?.reason || new DOMException('The operation was aborted.', 'AbortError');
+
+  const waitOrAbort = (ms, signal) =>
+    new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(abortReason(signal));
+        return;
+      }
+      const timer = window.setTimeout(done, ms);
+      const onAbort = () => {
+        window.clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        reject(abortReason(signal));
+      };
+      function done() {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }
+      signal?.addEventListener('abort', onAbort, { once:true });
+    });
+
+  const pendingKey = (init) => {
+    try {
+      const value = JSON.parse(String(init?.body ?? ''));
+      return String(value?.idempotencyKey ?? '');
+    } catch {
+      return '';
+    }
+  };
+
+  window.fetch = async (input, init = {}) => {
+    const inputUrl =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : String(input?.url ?? input ?? '');
+    const url = new URL(inputUrl, window.location.href);
+    const method =
+      String(init?.method ?? (input instanceof Request ? input.method : 'GET'))
+        .toUpperCase();
+    const headers =
+      new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    const accept = String(headers.get('accept') ?? '').toLowerCase();
+    const isSend = url.pathname === '/api/v1/conversation/send';
+    const isCancel = url.pathname === '/api/v1/conversation/cancel';
+    const key = isSend ? pendingKey(init) : '';
+
+    if (isSend && method === 'POST' && accept.includes('application/json')) {
+      fixture.reconcileRequests += 1;
+      fixture.reconcileKeys.push(key);
+    }
+    if (isSend && method === 'POST' && accept.includes('text/event-stream')) {
+      fixture.streamRequests += 1;
+      fixture.streamKeys.push(key);
+    }
+    if (isCancel && method === 'POST') {
+      fixture.cancelRequests += 1;
+      try {
+        const value = JSON.parse(String(init?.body ?? ''));
+        fixture.cancelAttemptRefs.push(String(value?.attemptRef ?? ''));
+      } catch {
+        fixture.cancelAttemptRefs.push('');
+      }
+    }
+
+    const response = await nativeFetch(input, init);
+
+     if (
+      !isSend ||
+      method !== 'POST' ||
+      !accept.includes('text/event-stream') ||
+      !response.ok ||
+      !response.body
+    ) {
+      return response;
+    }
+
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+    fixture.streamActive = true;
+    if (signal) {
+      if (signal.aborted) {
+        fixture.abortObserved = true;
+        fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+        fixture.abortAtPerformanceMs = performance.now();
+      } else {
+        signal.addEventListener(
+          'abort',
+          () => {
+            fixture.abortObserved = true;
+            fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+            fixture.abortAtPerformanceMs = performance.now();
+          },
+          { once:true }
+        );
+      }
+    }
+
+    const sourceReader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let buffer = '';
+    let sourceDone = false;
+    let currentStreamSawReasoning = false;
+    let currentStreamSawCompleted = false;
+
+    const nextFrame = async () => {
+      for (;;) {
+        const match = buffer.match(/\r?\n\r?\n/u);
+        if (match && match.index !== undefined) {
+          const end = match.index + match[0].length;
+          const frame = buffer.slice(0, end);
+          buffer = buffer.slice(end);
+          return frame;
+        }
+        if (sourceDone) {
+          if (!buffer.length) return null;
+          const tail = buffer;
+          buffer = '';
+          return tail;
+        }
+        const next = await sourceReader.read();
+        if (next.done) {
+          buffer += decoder.decode();
+          sourceDone = true;
+          continue;
+        }
+        buffer += decoder.decode(next.value, { stream:true });
+      }
+    };
+
+    const stream =
+      new ReadableStream({
+        async pull(controller) {
+          try {
+            if (
+              fixture.mode === 'STALL_AFTER_REASONING' &&
+              currentStreamSawReasoning
+            ) {
+              fixture.stallEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('PRESENTATION_STALL_WAS_NOT_ABORTED');
+            }
+            if (
+              fixture.mode === 'LINGER_AFTER_COMPLETED' &&
+              currentStreamSawCompleted
+            ) {
+              fixture.lingerEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('COMPLETED_PRESENTATION_WAITED_FOR_TRANSPORT_EOF');
+            }
+            if (
+              fixture.mode === 'STALL_SECOND_STREAM_AFTER_REASONING' &&
+              fixture.streamRequests >= 2 &&
+              currentStreamSawReasoning
+            ) {
+              fixture.stallEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('SECOND_PRESENTATION_STALL_WAS_NOT_ABORTED');
+            }
+
+            const frame = await nextFrame();
+            if (frame === null) {
+              fixture.streamActive = false;
+              controller.close();
+              return;
+            }
+
+            fixture.deliveredFrames += 1;
+            const dataLine =
+              frame
+                .split(/\r?\n/u)
+                .find((line) => line.startsWith('data:'));
+            const data = String(dataLine ?? '').slice(5).trimStart();
+            if (data && data !== '[DONE]') {
+              fixture.deliveredEvents += 1;
+              try {
+                const event = JSON.parse(data);
+                const type = String(event?.type ?? 'UNKNOWN');
+                fixture.deliveredTypes.push(type);
+                if (type === 'REASONING_DELTA') {
+                  fixture.sawReasoning = true;
+                  currentStreamSawReasoning = true;
+                }
+                if (type === 'COMPLETED') {
+                  fixture.sawCompleted = true;
+                  currentStreamSawCompleted = true;
+                }
+              } catch {
+                fixture.deliveredTypes.push('INVALID');
+              }
+            }
+            controller.enqueue(encoder.encode(frame));
+          } catch (error) {
+            fixture.streamActive = false;
+            fixture.streamError =
+              error instanceof Error
+                ? error.name + ': ' + error.message
+                : String(error);
+            try { controller.error(error); } catch {}
+            try { await sourceReader.cancel(error); } catch {}
+          }
+        },
+        async cancel(reason) {
+          fixture.cancelled = true;
+          fixture.streamActive = false;
+          try { await sourceReader.cancel(reason); } catch {}
+        }
+      });
+
+    return new Response(stream, {
+      status:response.status,
+      statusText:response.statusText,
+      headers:response.headers
+    });
+  };
+
+  return { mode:fixture.mode };
+}
+
+function readSendPresentationFixtureInPage(restore) {
+  const fixture = window.__l6SendPresentationFixture ?? null;
+  const snapshot = fixture ? JSON.parse(JSON.stringify(fixture)) : null;
+  if (restore && window.__l6NativeFetch) window.fetch = window.__l6NativeFetch;
+  return snapshot;
+}
+
+async function installSendPresentationFixture(
+  cdp,
+  session,
+  mode
+) {
+  const expression =
+    '(' +
+    installSendPresentationFixtureInPage.toString() +
+    ')(' +
+    JSON.stringify(mode) +
+    ')';
+  return evalJs(cdp, session, expression);
+}
+
+async function sendPresentationFixtureSnapshot(cdp, session, restore = false) {
+  const expression =
+    '(' +
+    readSendPresentationFixtureInPage.toString() +
+    ')(' +
+    JSON.stringify(Boolean(restore)) +
+    ')';
+  return evalJs(cdp, session, expression);
+}
+
+async function submitConversationText(cdp, session, content) {
+  const expression =
+    '(() => {' +
+    'const draft=document.querySelector("#draft");' +
+    'if(!draft)return false;' +
+    'draft.value=' + JSON.stringify(content) + ';' +
+    'draft.dispatchEvent(new Event("input",{bubbles:true}));' +
+    'document.querySelector("#compose-form")?.requestSubmit();' +
+    'return true;' +
+    '})()';
+  return evalJs(cdp, session, expression);
+}
+
+async function chooseWorkspaceApp(cdp, session, key) {
+  const changed = await evalJs(
+    cdp,
+    session,
+    '(() => {' +
+      'const select=document.querySelector("#app-selector");' +
+      'const option=Array.from(select?.options || []).find(item => item.value === ' + JSON.stringify(key) + ');' +
+      'if(!select || !option)return {ok:false,value:select?.value ?? null};' +
+      'select.value=option.value;' +
+      'select.dispatchEvent(new Event("change",{bubbles:true}));' +
+      'return {ok:true,value:select.value};' +
+    '})()'
+  );
+  record(`workspace_app_${key}_option_present`, changed?.ok === true, changed);
+  const archivesHidden = key !== 'archives';
+  await waitFor(
+    cdp,
+    session,
+    'document.querySelector("#app-selector")?.value === ' + JSON.stringify(key) +
+      ' && document.querySelector("#archives")?.hidden === ' + JSON.stringify(archivesHidden),
+    `workspace app ${key}`,
+    10_000
+  );
+}
+
+async function selectArchiveThread(
+  cdp,
+  session,
+  threadRef,
+  expectedMarker,
+  expectedFailedAttempts
+) {
+  const changed = await evalJs(
+    cdp,
+    session,
+    '(() => {' +
+      'const button=Array.from(document.querySelectorAll("#archives-threads .archives-thread-select"))' +
+        '.find(item => item.dataset.threadRef === ' + JSON.stringify(threadRef) + ');' +
+      'if(!button)return {ok:false};' +
+      'const disabled=Boolean(button.disabled);' +
+      'if(!disabled)button.click();' +
+      'return {ok:!disabled,disabled};' +
+    '})()'
+  );
+  record(`archives_select_${threadRef}_available`, changed?.ok === true, changed);
+  await waitFor(
+    cdp,
+    session,
+    '(() => {' +
+      'const selected=document.querySelector("#conversation-choice option:checked");' +
+      'const canonicalVexText=String(Array.from(document.querySelectorAll("#timeline .message-vex:not(.failed-attempt) .bubble")).at(-1)?.innerText || "");' +
+      'const failed=document.querySelectorAll("#timeline .failed-attempt").length;' +
+      'return selected?.dataset.threadRef === ' + JSON.stringify(threadRef) +
+        ' && canonicalVexText.includes(' + JSON.stringify(expectedMarker) + ')' +
+        ' && failed === ' + Number(expectedFailedAttempts) + ';' +
+    '})()',
+    `Archives select ${threadRef}`,
+    15_000
+  );
 }
 
 async function runRestartOnly(cdp, session) {
@@ -975,18 +1347,75 @@ async function runFull(cdp, session) {
     `document.querySelector('#jump-latest')?.hidden === false`,
     'jump latest becomes available after leaving tail'
   );
+  // forceScrollTop can schedule one bounded older-residency shift on requestAnimationFrame.
+  // A synthetic CDP click can otherwise outrun that frame; the pending restoreTimelineAnchor then
+  // truthfully returns the browser to reading mode and makes Jump Latest visible again. A person
+  // cannot click between the scroll event and that next paint. Require the visible reading
+  // coordinate to remain stable across consecutive browser frames before exercising the control.
+  await waitFor(
+    cdp,
+    session,
+    `(async () => {
+      const signature = () => {
+        const timeline = document.querySelector('#timeline');
+        const messages = Array.from(
+          timeline?.querySelectorAll('.message[data-event-ref]') || []
+        );
+        return JSON.stringify({
+          first:messages[0]?.dataset.eventRef || null,
+          last:messages.at(-1)?.dataset.eventRef || null,
+          scrollTop:timeline?.scrollTop ?? null,
+          jumpHidden:document.querySelector('#jump-latest')?.hidden ?? true
+        });
+      };
+      const first = signature();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const second = signature();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const third = signature();
+      return first === second &&
+        second === third &&
+        document.querySelector('#jump-latest')?.hidden === false;
+    })()`,
+    'older residency settles before Jump Latest',
+    10_000
+  );
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
   await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true`, 'jump latest after natural downward traversal');
   snap = await timelineSnapshot(cdp, session);
   record('jump_latest_recovers_seed_tail', snap.maxSequence === expectedATurns * 2 - 1 && snap.jumpHidden === true, snap);
   evidence.metrics.switchToBMs = await selectThread(cdp, session, args['thread-b'], expectedBTurns * 2 - 1, 'L6-B');
   let bSnap = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'ready-select-conversation',
+    'experience_ready_select_conversation_b',
+    bSnap.selectedThreadRef === args['thread-b'],
+    bSnap
+  );
+  recordExperienceEdge(
+    'switch-loads-ready-conversation',
+    'experience_switch_loads_ready_conversation_b',
+    bSnap.maxSequence === expectedBTurns * 2 - 1,
+    bSnap
+  );
   record('thread_b_tail_is_independent', bSnap.maxSequence === expectedBTurns * 2 - 1, bSnap);
   const bLastText = await evalJs(cdp, session, `(() => Array.from(document.querySelectorAll('#timeline .message .bubble')).at(-1)?.innerText || '')()`);
   record('thread_b_content_is_independent', String(bLastText).includes('L6-B'), bLastText);
   evidence.metrics.threadBTimeline = bSnap;
   evidence.metrics.switchBackToAMs = await selectThread(cdp, session, args['thread-a'], expectedATurns * 2 - 1, 'L6-A');
   snap = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'ready-select-conversation',
+    'experience_ready_select_conversation_a',
+    snap.selectedThreadRef === args['thread-a'],
+    snap
+  );
+  recordExperienceEdge(
+    'switch-loads-ready-conversation',
+    'experience_switch_loads_ready_conversation_a',
+    snap.maxSequence === expectedATurns * 2 - 1 && snap.jumpHidden === true,
+    snap
+  );
   record('a_b_a_returns_a_tail', snap.maxSequence === expectedATurns * 2 - 1 && snap.jumpHidden === true, snap);
   const aLastText = await evalJs(cdp, session, `(() => Array.from(document.querySelectorAll('#timeline .message .bubble')).at(-1)?.innerText || '')()`);
   record('a_b_a_content_returns_a', String(aLastText).includes('L6-A'), aLastText);
@@ -1010,13 +1439,16 @@ async function runFull(cdp, session) {
     return {eventRef:item.dataset.eventRef, sequence:Number(item.dataset.sequence), offsetTop:window.__l6ReadAnchorOffset, scrollTop:t.scrollTop};
   })()`);
   record('pre_send_read_anchor_present', Boolean(readBeforeSend?.eventRef), readBeforeSend);
-  await evalJs(cdp, session, `(() => {
-    const draft=document.querySelector('#draft');
-    draft.value='L6 live stream while reading older history';
-    draft.dispatchEvent(new Event('input',{bubbles:true}));
-    document.querySelector('#compose-form').requestSubmit();
-    return true;
-  })()`);
+  await installSendPresentationFixture(cdp, session, 'PASS_THROUGH');
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_live_send_while_reading_older_history',
+    await submitConversationText(
+      cdp,
+      session,
+      'L6 live stream while reading older history'
+    ) === true
+  );
   await waitFor(cdp, session, `Boolean(document.querySelector('#timeline .message.waiting .thinking-now')) && document.querySelector('#stop')?.hidden === false`, 'live streaming node appears', 15_000);
   const tagged = await evalJs(cdp, session, `(() => {
     window.__l6WaitingNode=document.querySelector('#timeline .message.waiting');
@@ -1036,8 +1468,18 @@ async function runFull(cdp, session) {
   })()`);
   record('live_nodes_tagged', tagged.waiting && tagged.thought, tagged);
   record('send_does_not_take_read_ownership', tagged.jumpHidden === false, tagged);
-  record('send_start_preserves_read_anchor_identity', tagged.anchorRef === readBeforeSend.eventRef, { before:readBeforeSend, after:tagged });
-  record('send_start_preserves_read_anchor_offset', Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5, { before:readBeforeSend, after:tagged });
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_identity',
+    tagged.anchorRef === readBeforeSend.eventRef,
+    { before:readBeforeSend, after:tagged }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_offset',
+    Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5,
+    { before:readBeforeSend, after:tagged }
+  );
 
   // Pressure residency during live reasoning/content.
   await forceScrollTop(cdp, session);
@@ -1059,13 +1501,71 @@ async function runFull(cdp, session) {
       contentText:String(document.querySelector('#timeline .message.waiting .bubble .text-presentation')?.innerText || '').length,
     };
   })()`);
-  record('live_waiting_node_identity_survives_residency_move', liveStable.waitingSame && liveStable.waitingConnected, liveStable);
-  record('live_thought_node_identity_survives_residency_move', liveStable.thoughtSame && liveStable.thoughtConnected, liveStable);
-  record('live_read_anchor_survives_residency_move', liveStable.anchorConnected, liveStable);
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_waiting_node_identity_survives_residency_move',
+    liveStable.waitingSame && liveStable.waitingConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_thought_node_identity_survives_residency_move',
+    liveStable.thoughtSame && liveStable.thoughtConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_read_anchor_survives_residency_move',
+    liveStable.anchorConnected,
+    liveStable
+  );
   record('live_stream_has_progress', liveStable.thoughtText > 0 || liveStable.contentText > 0, liveStable);
 
-  await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && document.querySelector('#stop')?.hidden === true`, 'first streamed send completes', 25_000);
+  await waitFor(
+    cdp,
+    session,
+    `!document.querySelector('#timeline .message.waiting') && document.querySelector('#send')?.hidden === false && document.querySelector('#stop')?.hidden === true`,
+    'first streamed send completes',
+    25_000
+  );
   const postSend = await timelineSnapshot(cdp, session);
+  const postSendSource = await fetchWindow();
+  validateWindow(postSendSource.value, 'post_send_source');
+  const postSendSourceMessages = postSendSource.value.messages ?? [];
+  const postSendCanonicalTail = postSendSourceMessages.at(-1) ?? null;
+  const ordinarySendFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  recordExperienceEdge(
+    'active-completes',
+    'experience_live_send_completes',
+    Number(postSendCanonicalTail?.sequence) === expectedATurns * 2 + 1,
+    {
+      canonicalTail: postSendCanonicalTail,
+      currentConversationHeadSha256: postSendSource.value.currentConversationHeadSha256,
+      timeline: postSend
+    }
+  );
+  recordExperienceEdge(
+    'draining-settles',
+    'experience_live_terminal_presentation_settles',
+    postSend.waiting === false &&
+      postSend.jumpHidden === false &&
+      ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.sawCompleted === true &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    {
+      timeline: postSend,
+      fixture: ordinarySendFixture
+    }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'stale_pre_send_ready_does_not_abort_or_reconcile_new_send',
+    ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    ordinarySendFixture
+  );
   record('new_tail_arrival_preserves_older_read_mode', postSend.jumpHidden === false, postSend);
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
   await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true && Array.from(document.querySelectorAll('#timeline .message-vex .text-presentation')).some(n => n.innerText.includes('L6 final answer'))`, 'jump latest reveals completed first send', 10_000);
@@ -1078,7 +1578,225 @@ async function runFull(cdp, session) {
   const afterRefs = stableOlderAfter.value.messages.map(m => m.eventRef);
   record('old_boundary_stable_after_new_tail_append', JSON.stringify(beforeRefs) === JSON.stringify(afterRefs), { before:firstLast(beforeRefs), after:firstLast(afterRefs) });
 
-  // Continued Send after deep traversal + Jump Latest.
+  // Withhold only the terminal Send presentation after visible reasoning. The service continues to
+  // canonical completion. When ConversationTurn reaches terminal READY first, the browser immediately
+  // abandons only that unresolved presentation stream and reconciles the exact same Send identity.
+  const beforeStall = await timelineSnapshot(cdp, session);
+  await installSendPresentationFixture(cdp, session, 'STALL_AFTER_REASONING');
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'presentation_stall_send_submitted',
+    await submitConversationText(cdp, session, 'L6 presentation stall exact reconciliation route') === true
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.stallEntered === true && window.__l6SendPresentationFixture?.sawReasoning === true && Boolean(document.querySelector("#timeline .message.waiting"))',
+    'presentation stalls after visible reasoning',
+    10_000
+  );
+  const stalledProcessText = await evalJs(
+    cdp,
+    session,
+    'String(document.querySelector("#timeline .message.waiting .thinking-now")?.innerText || document.querySelector("#timeline .message.waiting .live-process-history")?.innerText || "")'
+  );
+  record(
+    'presentation_stall_preserves_visible_process_before_recovery',
+    String(stalledProcessText).includes('L6 reasoning chunk 01'),
+    stalledProcessText
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.abortObserved === true && window.__l6SendPresentationFixture?.reconcileRequests >= 1',
+    'StateFlow READY immediately aborts unresolved Send presentation and reconciles',
+    12_000
+  );
+  await waitFor(
+    cdp,
+    session,
+    '!document.querySelector("#timeline .message.waiting") && document.querySelector("#send")?.hidden === false && document.querySelector("#stop")?.hidden === true',
+    'exact-turn reconciliation settles to one fresh Send',
+    15_000
+  );
+  const afterStall = await timelineSnapshot(cdp, session);
+  const stallFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  recordExperienceEdge(
+    'draining-stalls',
+    'stalled_stream_recovers_from_reactive_ready_without_polling',
+    stallFixture?.sawReasoning === true &&
+      stallFixture?.abortObserved === true &&
+      stallFixture?.reconcileRequests === 1,
+    stallFixture
+  );
+  recordExperienceEdge(
+    'reconcile-exact-turn',
+    'reconcile_exact_turn_reuses_one_send_identity',
+    stallFixture?.streamRequests === 1 &&
+      stallFixture?.reconcileRequests === 1 &&
+      Boolean(stallFixture?.streamKeys?.[0]) &&
+      stallFixture?.streamKeys?.[0] === stallFixture?.reconcileKeys?.[0],
+    stallFixture
+  );
+  const preservedAfterReconcile = await evalJs(
+    cdp,
+    session,
+    'String(document.querySelector("#timeline")?.innerText || "")'
+  );
+  record(
+    'reconcile_exact_turn_preserves_seen_process',
+    String(preservedAfterReconcile).includes('L6 reasoning chunk 01'),
+    String(preservedAfterReconcile).slice(-1200)
+  );
+  record(
+    'reconcile_exact_turn_projects_one_canonical_completion',
+    afterStall.maxSequence === Number(beforeStall.maxSequence) + 2,
+    { before:beforeStall, after:afterStall }
+  );
+
+  // Archives itself is presentation/navigation, not canonical Conversation truth.
+  await chooseWorkspaceApp(cdp, session, 'archives');
+  let archiveState = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'ready-open-archives',
+    'experience_ready_open_archives_preserves_selected_conversation',
+    archiveState.selectedThreadRef === args['thread-a'] &&
+      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
+    archiveState
+  );
+  await chooseWorkspaceApp(cdp, session, 'source-template');
+  archiveState = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'archives-return-ready',
+    'experience_archives_return_ready_preserves_selected_conversation',
+    archiveState.selectedThreadRef === args['thread-a'],
+    archiveState
+  );
+
+  // Stop the exact active attempt. The canonical completed head must stay unchanged while the
+  // session-only stopped presentation remains scoped to Conversation A.
+  const beforeStopWindow = await fetchWindow();
+  validateWindow(beforeStopWindow.value, 'before_stop_window');
+  const beforeStopCanonicalTailSequence =
+    Number(beforeStopWindow.value.messages?.at(-1)?.sequence ?? NaN);
+  record(
+    'before_stop_canonical_tail_sequence_present',
+    Number.isFinite(beforeStopCanonicalTailSequence),
+    beforeStopCanonicalTailSequence
+  );
+  await installSendPresentationFixture(cdp, session, 'STALL_SECOND_STREAM_AFTER_REASONING');
+  record(
+    'stop_route_send_submitted',
+    await submitConversationText(cdp, session, 'L6 Stop exact active attempt route') === true
+  );
+  await waitFor(
+    cdp,
+    session,
+    'Boolean(document.querySelector("#timeline .message.waiting .thinking-now")) && document.querySelector("#stop")?.hidden === false && document.querySelector("#stop")?.disabled === false',
+    'Stop becomes lawful for exact active attempt',
+    15_000
+  );
+  let stopFixture = await sendPresentationFixtureSnapshot(cdp, session);
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_stop_route_starts_one_new_send',
+    stopFixture?.streamRequests === 1 &&
+      Boolean(stopFixture?.streamKeys?.[0]),
+    stopFixture
+  );
+  record(
+    'stop_exact_active_control_clicked',
+    await evalJs(
+      cdp,
+      session,
+      '(() => { const stop=document.querySelector("#stop"); if(!stop || stop.hidden || stop.disabled)return false; stop.click(); return true; })()'
+    ) === true
+  );
+  await waitFor(
+    cdp,
+    session,
+    'document.querySelectorAll("#timeline .failed-attempt").length === 1 && document.querySelector("#send")?.hidden === false && !document.querySelector("#timeline .message.waiting")',
+    'cancellation wins and stopped presentation becomes visible',
+    15_000
+  );
+  const afterStopWindow = await fetchWindow();
+  validateWindow(afterStopWindow.value, 'after_stop_window');
+  stopFixture = await sendPresentationFixtureSnapshot(cdp, session);
+  const beforeStopRefs = beforeStopWindow.value.messages.map((message) => message.eventRef);
+  const afterStopRefs = afterStopWindow.value.messages.map((message) => message.eventRef);
+  recordExperienceEdge(
+    'active-stop-requested',
+    'experience_stop_targets_exact_active_attempt',
+    stopFixture?.cancelRequests === 1 &&
+      Boolean(stopFixture?.cancelAttemptRefs?.[0]),
+    stopFixture
+  );
+  recordExperienceEdge(
+    'cancellation-wins',
+    'experience_cancellation_preserves_prior_canonical_head',
+    afterStopWindow.value.currentConversationHeadSha256 ===
+        beforeStopWindow.value.currentConversationHeadSha256 &&
+      JSON.stringify(afterStopRefs) === JSON.stringify(beforeStopRefs),
+    {
+      beforeHead:beforeStopWindow.value.currentConversationHeadSha256,
+      afterHead:afterStopWindow.value.currentConversationHeadSha256,
+      fixture:stopFixture,
+    }
+  );
+
+  await chooseWorkspaceApp(cdp, session, 'archives');
+  archiveState = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'stopped-open-archives',
+    'experience_stopped_open_archives_keeps_a_scoped_stopped_presentation',
+    archiveState.selectedThreadRef === args['thread-a'] &&
+      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 1,
+    archiveState
+  );
+
+  await selectArchiveThread(cdp, session, args['thread-b'], 'L6-B', 0);
+  bSnap = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'archives-select-conversation',
+    'experience_archives_selects_conversation_b',
+    bSnap.selectedThreadRef === args['thread-b'],
+    bSnap
+  );
+  recordExperienceEdge(
+    'switch-loads-ready-conversation',
+    'experience_archives_b_has_no_a_stopped_presentation',
+    await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
+    bSnap
+  );
+
+  await selectArchiveThread(cdp, session, args['thread-a'], 'L6 final answer', 1);
+  snap = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'archives-select-conversation',
+    'experience_archives_selects_conversation_a_again',
+    snap.selectedThreadRef === args['thread-a'],
+    snap
+  );
+  recordExperienceEdge(
+    'switch-loads-stopped-conversation',
+    'experience_archives_a_restores_only_a_stopped_presentation',
+    await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 1,
+    snap
+  );
+
+  await chooseWorkspaceApp(cdp, session, 'source-template');
+  archiveState = await timelineSnapshot(cdp, session);
+  recordExperienceEdge(
+    'archives-return-stopped',
+    'experience_archives_return_stopped_keeps_same_a_scope',
+    archiveState.selectedThreadRef === args['thread-a'] &&
+      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 1,
+    archiveState
+  );
+
+  // Continued Send after deep traversal + Jump Latest. This is also the new Send after a stopped
+  // attempt: it must use a new identity, keep the stopped card until canonical completion, then
+  // allow the new canonical tail to consume only that session-only stopped presentation.
   await evalJs(cdp, session, `(() => {
     const draft=document.querySelector('#draft');
     draft.value='L6 second send after Jump Latest';
@@ -1086,10 +1804,71 @@ async function runFull(cdp, session) {
     document.querySelector('#compose-form').requestSubmit();
     return true;
   })()`);
-  await waitFor(cdp, session, `Boolean(document.querySelector('#timeline .message.waiting'))`, 'second send starts', 10_000);
+  await waitFor(
+    cdp,
+    session,
+    `Boolean(document.querySelector('#timeline .message.waiting')) && document.querySelector('#stop')?.hidden === false && document.querySelectorAll('#timeline .failed-attempt').length === 1`,
+    'new Send after stopped attempt starts without replaying it',
+    10_000
+  );
+  const postStopSendFixture = await sendPresentationFixtureSnapshot(cdp, session);
+  recordExperienceEdge(
+    'stopped-send-new-message',
+    'experience_stopped_send_uses_new_identity_without_replaying_stopped_attempt',
+    postStopSendFixture?.streamRequests === 2 &&
+      Boolean(postStopSendFixture?.streamKeys?.[0]) &&
+      Boolean(postStopSendFixture?.streamKeys?.[1]) &&
+      postStopSendFixture?.streamKeys?.[0] !== postStopSendFixture?.streamKeys?.[1] &&
+      postStopSendFixture?.reconcileRequests === 0,
+    postStopSendFixture
+  );
   await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && Array.from(document.querySelectorAll('#timeline .message-vex .text-presentation')).some(n => n.innerText.includes('L6 second answer'))`, 'second send completes', 20_000);
   const finalSnap = await timelineSnapshot(cdp, session);
-  record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 3 && finalSnap.jumpHidden === true, finalSnap);
+  const postStopFinalFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  recordExperienceEdge(
+    'active-completes',
+    'experience_post_stop_new_send_becomes_canonical',
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline:finalSnap,
+      fixture:postStopFinalFixture
+    }
+  );
+  recordExperienceEdge(
+    'draining-stalls',
+    'experience_post_stop_missing_terminal_reconciles_from_reactive_ready',
+    finalSnap.jumpHidden === true &&
+      postStopFinalFixture?.abortObserved === true &&
+      postStopFinalFixture?.reconcileRequests === 1 &&
+      Number(postStopFinalFixture?.abortAtDeliveredEvents ?? 0) >= 1,
+    { timeline:finalSnap, fixture:postStopFinalFixture }
+  );
+  recordExperienceEdge(
+    'reconcile-exact-turn',
+    'experience_post_stop_exact_reconciliation_reuses_send',
+    postStopFinalFixture?.streamRequests === 2 &&
+      postStopFinalFixture?.reconcileRequests === 1 &&
+      Boolean(postStopFinalFixture?.streamKeys?.[1]) &&
+      postStopFinalFixture?.streamKeys?.[1] ===
+        postStopFinalFixture?.reconcileKeys?.[0] &&
+      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
+    { timeline:finalSnap, fixture:postStopFinalFixture }
+  );
+  record(
+    'post_stop_reconciliation_consumes_old_stopped_card',
+    await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
+    finalSnap
+  );
+  record(
+    'continued_send_after_jump_latest',
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2 &&
+      finalSnap.jumpHidden === true,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline: finalSnap
+    }
+  );
   evidence.metrics.finalTimeline = finalSnap;
   await cdp.send('HeapProfiler.collectGarbage', {}, session).catch(() => ({}));
   evidence.metrics.finalPerformance = await performanceMetrics(cdp, session);

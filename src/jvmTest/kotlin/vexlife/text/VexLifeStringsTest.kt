@@ -91,7 +91,10 @@ class VexLifeStringsTest {
             Files.walk(root.resolve("src")).use { stream ->
                 stream
                     .filter { file ->
-                        file.toString().endsWith(".kt") &&
+                        (
+                            file.toString().endsWith(".kt") ||
+                                file.toString().endsWith(".js")
+                        ) &&
                             !root
                                 .resolve("src")
                                 .relativize(file)

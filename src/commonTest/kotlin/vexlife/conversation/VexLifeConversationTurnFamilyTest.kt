@@ -4,7 +4,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+)
 class VexLifeConversationTurnFamilyTest {
     private val attempt =
         VexLifeConversationTurnFamily.Attempt(

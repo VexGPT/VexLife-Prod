@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.artifact.VexLifeLocalArtifact
@@ -56,10 +57,17 @@ class VexLifeAttachmentDraftRuntimeTest {
             runtime.sendLeased(),
         )
 
+        val projectedBeforeCancellationRequest =
+            runtime.states.value
         assertTrue(
             runtime.cancelStage(
                 "draft.attachment.runtime.001",
             ),
+        )
+        assertEquals(
+            projectedBeforeCancellationRequest,
+            runtime.states.value,
+            "cancellation request is internal transport state and must not invent a draft-State change",
         )
         assertTrue(
             runtime.cancellationRequested(
@@ -70,6 +78,10 @@ class VexLifeAttachmentDraftRuntimeTest {
             runtime.cancelled(
                 "draft.attachment.runtime.001",
             ),
+        )
+        assertIs<VexLifeAttachmentDraftFamily.Empty>(
+            runtime.states.value,
+            "realized cancellation must publish the resulting Family State",
         )
         assertTrue(
             runtime.state()

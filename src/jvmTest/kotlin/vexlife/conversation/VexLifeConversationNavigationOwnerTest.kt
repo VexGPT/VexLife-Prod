@@ -9,8 +9,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.home.CanonicalVexLifeHomeFixture
 
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.FRESH_CONVERSATION_READY,
+    DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
+)
 class VexLifeConversationNavigationOwnerTest {
     @Test
     fun freshStartIsDeterministicIdempotentAndDoesNotCreateMessageOrMemoryState() {

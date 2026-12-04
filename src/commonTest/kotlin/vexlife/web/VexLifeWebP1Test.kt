@@ -438,8 +438,7 @@ class VexLifeWebP1Test {
                 "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.LegalTrustHref}\"",
             ),
         )
-        val experienceHtml =
-            VexLifeWebP1ExperienceMarkup.render()
+        val experienceHtml = VexLifeWebP1ExperienceMarkup.render()
         assertTrue(experienceHtml.contains("workspace.label.ai-companion-not-human"))
         assertTrue(experienceHtml.contains("workspace.heading.about-legal"))
         assertTrue(experienceHtml.contains(VexLifeWebP1.Refs.LegalTrustHref))
@@ -747,14 +746,31 @@ class VexLifeWebP1Test {
                 "headers: { accept: 'application/json', 'content-type': 'application/json' }",
             ),
         )
+        val reconciliationCompletion =
+            javascript
+                .substringAfter(
+                    "const reconciled = await reconcileSendOutcome(pending);",
+                )
+                .substringBefore(
+                    "return;",
+                )
         assertTrue(
             javascript.contains(
                 "const interruptedProcess = snapshotLiveProcess()",
             ) &&
-                javascript.contains(
-                    "await completeCanonicalSend(reconciled, false, interruptedProcess)",
+                reconciliationCompletion.contains(
+                    "await completeCanonicalSend(",
+                ) &&
+                reconciliationCompletion.contains(
+                    "reconciled,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "interruptedProcess,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "sendConversationKey",
                 ),
-            "ambiguous stream reconciliation must carry forward the process the human already observed",
+            "ambiguous stream reconciliation must carry forward both the process the human already observed and the exact Conversation identity that admitted the Send",
         )
         assertTrue(
             reconciliation >=
@@ -993,14 +1009,25 @@ class VexLifeWebP1Test {
                 ),
             "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
         )
+        val navigationEventObserver =
+            javascript
+                .substringAfter(
+                    "const observeConversationNavigationEvents = async () => {",
+                )
+                .substringBefore(
+                    "const observeConversationNavigation = async",
+                )
         assertTrue(
-            javascript.contains(
-                ".then((navigationObservation) =>",
+            navigationEventObserver.contains(
+                "applyConversationNavigationProjection(",
             ) &&
-                javascript.contains(
-                    "navigationObservation.changedDimensions.includes('selection') &&",
+                navigationEventObserver.contains(
+                    "observation.changedDimensions.includes('selection') &&",
+                ) &&
+                navigationEventObserver.contains(
+                    "void refreshSelectedConversation().catch(() => {});",
                 ),
-            "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
+            "owner-event transcript refresh must consume the Relay's selected-coordinate dimension instead of relying on timer rediscovery",
         )
         assertTrue(
             javascript.contains(

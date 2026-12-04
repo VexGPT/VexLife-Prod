@@ -187,7 +187,7 @@ class VexLifeWebP1ThoughtVisibilityTest {
         )
         assertTrue(
             bundle.javascript.contains(
-                "if (state.liveProcessManuallyToggled && state.liveProcessExpanded)",
+                "state.liveProcessManuallyToggled && state.liveProcessExpanded",
             ),
             "completion must preserve an explicit human choice to keep the live process open",
         )

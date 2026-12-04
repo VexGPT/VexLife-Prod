@@ -7,10 +7,13 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.runBlocking
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.companion.DirectCompanionTurn
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.companion.DirectPromptContext
 import vexlife.context.VexLifeContextProfile
 import vexlife.context.VexLifeContextProfileStore
@@ -40,6 +43,18 @@ import vexlife.service.VexLifeProdLocalService.TurnExecutor
  * Memory, Models, Partner currentness, attachment custody and provider execution keep their existing
  * owners. This adapter owns only service admission/orchestration and streaming presentation carriage.
  */
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_ARRIVES_AFTER_COMPLETION,
+    DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+    DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+    DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+)
 internal class VexLifeConversationTurnServiceRoutes(
     private val httpBoundary: VexLifeProdHttpBoundary,
     private val productHome: Path,
@@ -143,6 +158,69 @@ internal class VexLifeConversationTurnServiceRoutes(
             status = 200,
             value = conversationTurnProjection(),
         )
+    }
+
+    fun handleConversationTurnEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                conversationServiceHost.turnHost.observations.collect {
+                    observation ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            conversationServiceHost.turnHost.projection(
+                                observation,
+                            ),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Turn truth remains
+            // in StateFlow and the next subscriber immediately receives the current value.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
     }
 
 
@@ -554,6 +632,7 @@ internal class VexLifeConversationTurnServiceRoutes(
                     partnerTextTurn ==
                     null,
                 executor = streaming,
+                executionLease = executionLease,
             )
             return
         }
@@ -600,6 +679,7 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
+            conversationServiceHost.publishConversationChange()
 
             httpBoundary.respondJson(
                 exchange = exchange,
@@ -696,6 +776,7 @@ internal class VexLifeConversationTurnServiceRoutes(
         begin: VexLifeConversationTurnFamily.BeginTurn,
         localTurn: Boolean,
         executor: StreamingTurnExecutor,
+        executionLease: VexLifeConversationExecutionGate.Lease,
     ) {
         require(
             intent.idempotencyKey ==
@@ -729,6 +810,11 @@ internal class VexLifeConversationTurnServiceRoutes(
 
         fun retireActiveTurn() {
             streamingSession.retire()
+            // Execution custody ends with the canonical turn, not with browser presentation
+            // carriage. The terminal SSE may still be draining after ConversationTurn is READY.
+            // Release this exact Send lease at the same boundary so exact-idempotency recovery (or
+            // a later lawful Send) cannot be blocked by an abandoned presentation socket.
+            executionLease.close()
         }
 
         try {
@@ -902,7 +988,11 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
-            retireActiveTurn()
+            conversationServiceHost.publishConversationChange()
+            // Canonical completion already exists. Offer its terminal presentation projection to
+            // the bounded local queue before releasing ConversationTurn custody. This does not wait
+            // on browser IO; it only makes the normal causal order explicit:
+            // durable completion -> terminal projection offered -> Family READY.
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.completed(
                     sendResponse(
@@ -910,22 +1000,24 @@ internal class VexLifeConversationTurnServiceRoutes(
                     ),
                 ),
             )
+            retireActiveTurn()
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
-            retireActiveTurn()
+            conversationServiceHost.publishConversationChange()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.failed(
                     error,
                 ),
             )
+            retireActiveTurn()
         } catch (
             _: Throwable,
         ) {
-            retireActiveTurn()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.serviceFailure(),
             )
+            retireActiveTurn()
         } finally {
             producerDone.set(
                 true,
