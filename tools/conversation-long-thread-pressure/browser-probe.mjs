@@ -1677,6 +1677,13 @@ async function runFull(cdp, session) {
   // session-only stopped presentation remains scoped to Conversation A.
   const beforeStopWindow = await fetchWindow();
   validateWindow(beforeStopWindow.value, 'before_stop_window');
+  const beforeStopCanonicalTailSequence =
+    Number(beforeStopWindow.value.messages?.at(-1)?.sequence ?? NaN);
+  record(
+    'before_stop_canonical_tail_sequence_present',
+    Number.isFinite(beforeStopCanonicalTailSequence),
+    beforeStopCanonicalTailSequence
+  );
   await installSendPresentationFixture(cdp, session, 'STALL_SECOND_STREAM_AFTER_REASONING');
   record(
     'stop_route_send_submitted',
@@ -1821,8 +1828,12 @@ async function runFull(cdp, session) {
   recordExperienceEdge(
     'active-completes',
     'experience_post_stop_new_send_becomes_canonical',
-    finalSnap.maxSequence === expectedATurns * 2 + 7,
-    { timeline:finalSnap, fixture:postStopFinalFixture }
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline:finalSnap,
+      fixture:postStopFinalFixture
+    }
   );
   recordExperienceEdge(
     'draining-stalls',
@@ -1849,7 +1860,15 @@ async function runFull(cdp, session) {
     await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
     finalSnap
   );
-  record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 7 && finalSnap.jumpHidden === true, finalSnap);
+  record(
+    'continued_send_after_jump_latest',
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2 &&
+      finalSnap.jumpHidden === true,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline: finalSnap
+    }
+  );
   evidence.metrics.finalTimeline = finalSnap;
   await cdp.send('HeapProfiler.collectGarbage', {}, session).catch(() => ({}));
   evidence.metrics.finalPerformance = await performanceMetrics(cdp, session);
