@@ -198,7 +198,7 @@ internal class VexLifeConversationTurnServiceRoutes(
                         (
                             "data: " +
                                 payload +
-                                "\\n\\n"
+                                "\n\n"
                         )
                             .toByteArray(
                                 StandardCharsets.UTF_8,
