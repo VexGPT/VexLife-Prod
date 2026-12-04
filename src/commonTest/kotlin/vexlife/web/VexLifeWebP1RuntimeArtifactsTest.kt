@@ -2713,12 +2713,6 @@ class VexLifeWebP1RuntimeArtifactsTest {
 
 
     @DirectPersonalCompanionExperienceRef(
-        DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
-        DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
-        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
-        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
-    )
-    @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.OPEN_RESTORES_SELECTED_CONVERSATION,
     )
     @Test
@@ -2783,6 +2777,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION,
+        DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION,
+    )
     @Test
     fun conversationNavigationRefinementKeepsAuthoritativeControlsHumanLegible() {
         val bundle =
