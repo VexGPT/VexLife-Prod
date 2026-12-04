@@ -2099,6 +2099,22 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     it.value
                 }
                 .toList()
+        val sendBlock =
+            javascript
+                .substringAfter(
+                    "const send = async",
+                )
+                .substringBefore(
+                    "const sizeDraft =",
+                )
+        val admittedStream =
+            sendBlock
+                .substringAfter(
+                    "state.sendTransportAdmitted =",
+                )
+                .substringBefore(
+                    "let result = null;",
+                )
 
         assertTrue(
             javascript.contains(
@@ -2168,6 +2184,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "sendStreamProgressSequence",
             ),
             "model/content cadence must not become control-state currentness",
+        )
+        assertTrue(
+            admittedStream.contains(
+                "applySendPresentationConvergence();",
+            ),
+            "Send admission should re-evaluate the exact-attempt relationship immediately",
+        )
+        assertFalse(
+            admittedStream.contains(
+                "loadConversationTurn()",
+            ),
+            "Send transport admission must not sample ConversationTurn owner State before stream reading",
         )
         assertTrue(
             javascript.contains(
@@ -2318,68 +2346,6 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "return true;",
                 ),
             "COMPLETED must settle the exact browser Send as soon as the Product terminal projection arrives",
-        )
-    }
-
-    @DirectPersonalCompanionExperienceRef(
-        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
-        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
-        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
-    )
-    @Test
-    fun ownerReadyRecoveryIsOneShotFromReactiveStateAndNotResetByModelProgress() {
-        val javascript =
-            VexLifeWebP1RuntimeArtifacts
-                .generate()
-                .javascript
-        val projection =
-            javascript
-                .substringAfter(
-                    "const applyConversationTurnProjection = (projection) => {",
-                )
-                .substringBefore(
-                    "const loadConversationTurn = async",
-                )
-        val sendBlock =
-            javascript
-                .substringAfter(
-                    "const send = async",
-                )
-                .substringBefore(
-                    "const sizeDraft =",
-                )
-
-        assertTrue(
-            projection.contains(
-                "state.sendOwnerReadyRecoveryTimer == null",
-            ) &&
-                projection.contains(
-                    "window.setTimeout(() => {",
-                ) &&
-                projection.contains(
-                    "CONVERSATION_OWNER_READY_RECOVERY_MS",
-                ),
-            "reactive owner terminal immediately requests exact missing-terminal reconciliation",
-        )
-        val admittedStream =
-            sendBlock
-                .substringAfter(
-                    "state.sendTransportAdmitted =",
-                )
-                .substringBefore(
-                    "let result = null;",
-                )
-        assertFalse(
-            admittedStream.contains(
-                "loadConversationTurn()",
-            ),
-            "Send transport admission must not sample ConversationTurn owner State before stream reading",
-        )
-        assertFalse(
-            sendBlock.contains(
-                "sendStreamProgressSequence",
-            ),
-            "reasoning/content progress must not reset owner-state recovery",
         )
     }
 
