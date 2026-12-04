@@ -12,14 +12,27 @@ const EDGES = Object.freeze({
   stoppedSend: ['stopped-send-new-message', 'active-completes', 'draining-settles'],
 });
 
-async function fetchJson(url, options = {}, timeoutMs = 10_000) {
+export async function fetchJson(url, options = {}, timeoutMs = 10_000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
     const text = await response.text();
     if (!response.ok) throw new Error(`HTTP_${response.status}:${url}:${text.slice(0, 500)}`);
     return text.trim() ? JSON.parse(text) : {};
+  } catch (error) {
+    if (timedOut && error?.name === 'AbortError') {
+      const timeout = new Error(`FETCH_TIMEOUT:${timeoutMs}:${url}`);
+      timeout.code = 'FETCH_TIMEOUT';
+      timeout.url = url;
+      timeout.timeoutMs = timeoutMs;
+      throw timeout;
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -34,12 +47,12 @@ async function currentWindow(origin) {
   });
 }
 
-async function currentModels(origin) {
+async function currentModels(origin, timeoutMs = 180_000) {
   return fetchJson(`${origin}/api/v1/models`, {
     headers: {
       accept: 'application/json',
     },
-  });
+  }, timeoutMs);
 }
 
 export function classifySendAdmissionState({ lifecycle, models, canonicalAdvanced = false }) {
@@ -92,7 +105,26 @@ async function waitSendAdmission({
       lifecycle?.sendEnabled &&
       !lifecycle?.stopVisible
     ) {
-      models = await currentModels(origin);
+      const remainingBudgetMs = Math.max(1, deadline - Date.now());
+      try {
+        models = await currentModels(origin, remainingBudgetMs);
+      } catch (error) {
+        if (error?.code === 'FETCH_TIMEOUT') {
+          throw new JourneyHeld(
+            'HELD_MODELS_PROJECTION_PENDING_AT_RUN_BUDGET',
+            JSON.stringify({
+              pendingAttemptEventRef: lifecycle.pendingAttemptEventRef,
+              lifecycle,
+              fetch: {
+                url: error.url ?? null,
+                timeoutMs: error.timeoutMs ?? remainingBudgetMs,
+              },
+              observations,
+            }),
+          );
+        }
+        throw error;
+      }
     }
 
     const state = classifySendAdmissionState({
