@@ -264,7 +264,7 @@ async function tryCancellation({ ui, origin, attempts = 3 }) {
     await ui.submit(`Journey Walker Stop pressure attempt ${attempt}. Produce a long response of at least 200 numbered short lines. Begin immediately and continue without summarizing.`);
     await ui.waitActive(45_000);
     const live = await ui.timelineSnapshot();
-    const pendingHuman = await ui.driver.evaluate(`(() => Array.from(document.querySelectorAll('#timeline .message-human[data-event-ref^="presentation.pending."]')).at(-1)?.dataset.eventRef || null)()`);
+    const pendingHuman = await ui.driver.evaluate(`(() => Array.from(document.querySelectorAll('#timeline .message[data-event-ref^="presentation.pending."]')).at(-1)?.dataset.eventRef || null)()`);
     let stopClicked = true;
     try {
       await ui.click(ProductRefs.Stop);
