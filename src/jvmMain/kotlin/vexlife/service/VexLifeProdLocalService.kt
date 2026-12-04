@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -230,9 +229,14 @@ class VexLifeProdLocalService private constructor(
         )
     private val localAsrServiceHost =
         VexLifeLocalAsrServiceHost(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            replyLanguage = {
+                personSettings.read()
+                    .replyLanguage
+            },
         )
 
     private val localAsrServiceRoutes =
@@ -374,21 +378,6 @@ class VexLifeProdLocalService private constructor(
             diagnostics = diagnostics,
         )
 
-    private val modelsObservationCounter =
-        AtomicLong(
-            0,
-        )
-
-    private val modelsObservationRevision =
-        MutableStateFlow(
-            0L,
-        )
-
-    private fun publishModelsObservation() {
-        modelsObservationRevision.value =
-            modelsObservationCounter.incrementAndGet()
-    }
-
     /** Settings → Models projects the current serving Session; runtime effects stay outside it. */
     private val models =
         VexLifeModels(
@@ -407,8 +396,18 @@ class VexLifeProdLocalService private constructor(
                 ),
             modelSwitchRealization = modelSwitchRealization,
             partnerSwitchRealization = partnerSwitchRealization,
-            onChanged = ::publishModelsObservation,
+            onChanged = ::publishModelsProjection,
         )
+
+    private val mutableModelsProjection =
+        MutableStateFlow(
+            models.projection(),
+        )
+
+    private fun publishModelsProjection() {
+        mutableModelsProjection.value =
+            models.projection()
+    }
 
     private val inferenceControlLock =
         Any()
@@ -527,10 +526,11 @@ class VexLifeProdLocalService private constructor(
 
         try {
             runBlocking {
-                modelsObservationRevision.collect {
+                mutableModelsProjection.collect {
+                    projection ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            models.projection(),
+                            projection,
                         )
                     exchange.responseBody.write(
                         (
