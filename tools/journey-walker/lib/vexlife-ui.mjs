@@ -38,6 +38,17 @@ export class VexLifeUi {
     return result;
   }
 
+  async waitForRef(ref, timeoutMs = 30_000) {
+    await this.driver.wait(
+      `Boolean(document.querySelector(${JSON.stringify(refSelector(ref))}))`,
+      {
+        label: `Product ref ${ref}`,
+        timeoutMs,
+      },
+    );
+    return this.ensureRef(ref);
+  }
+
   async click(ref) {
     await this.ensureRef(ref);
     const result = await this.driver.evaluate(`(() => {
