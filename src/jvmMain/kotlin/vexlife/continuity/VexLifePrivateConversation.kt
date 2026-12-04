@@ -186,8 +186,20 @@ class VexLifePrivateConversation(
 
     @Synchronized
     fun declineNote() {
-        checkNotNull(session) { "no private conversation is open" }.proposedNote = null
-        onChanged()
+        val open =
+            checkNotNull(
+                session,
+            ) {
+                "no private conversation is open"
+            }
+        if (
+            open.proposedNote !=
+                null
+        ) {
+            open.proposedNote =
+                null
+            onChanged()
+        }
     }
 
     /** Ends the private conversation: the transcript is dropped, the interval is recorded. */
