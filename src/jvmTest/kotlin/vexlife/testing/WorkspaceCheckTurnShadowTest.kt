@@ -162,7 +162,6 @@ class WorkspaceCheckTurnShadowTest {
 
                 val result =
                     fixture.performTurn(
-                        ordinal = 1,
                         human = "Check whether README.md says ready.",
                         hooks = hooks,
                     )
