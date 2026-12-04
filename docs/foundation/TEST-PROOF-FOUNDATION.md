@@ -64,21 +64,25 @@ Do not form a whole Companion turn merely because another test did.
 
 ## Current reusable entry
 
+The global foundation doc routes the decision; reusable code stays beside the production/test owner it
+supports. A001 therefore places the DirectTurn fixture in the existing `vexlife.companion` test
+package rather than creating a generic test-helper bucket.
+
 ```text
-src/jvmTest/kotlin/vexlife/testing/
-  DirectTurnTestFoundation.kt
-  WorkspaceCheckTurnShadowTest.kt
-  WorkspaceJavaTestTurnShadowTest.kt
+src/jvmTest/kotlin/vexlife/companion/
+  DirectCompanionTurnFixture.kt
+  VexLifeWorkspaceCheckTurnRefactorShadowTest.kt
+  VexLifeWorkspaceJavaTestTurnRefactorShadowTest.kt
 ```
 
-`DirectTurnTestFoundation.kt` is the one entry point for A001. It currently contains only mechanics
+`DirectCompanionTurnFixture.kt` is the one entry point for A001. It currently contains only mechanics
 consumed by the two shadow proofs:
 
 - `TestRefs` — deterministic fake identities where identity is not the claim;
 - fixture-private synthetic serving evidence — exact Product realization -> assumed serving
   prerequisite for the upper-layer DirectTurn proof;
 - `ScriptedCompanionTransport` — provider-stage counting + valid assistant response formation;
-- `DirectTurnTestFixture` — canonical Home + portable runtime foundation + cleanup.
+- `DirectCompanionTurnFixture` — canonical Home + portable runtime foundation + cleanup.
 
 Do not split these into more fixture files until repeated consumers make separate addresses useful.
 
@@ -150,7 +154,7 @@ VexLifeProdHomeFiles.bootstrap(...)
 
 ### Mac convenience
 
-`DirectTurnTestFixture.macCanonical(...)` is explicitly Mac because the existing
+`DirectCompanionTurnFixture.macCanonical(...)` is explicitly Mac because the existing
 `CanonicalVexLifeHomeFixture` forms a `darwin/arm64` installation.
 
 ### Other platforms
