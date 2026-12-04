@@ -2124,6 +2124,98 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @Test
+    fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadModels =
+            javascript
+                .substringAfter(
+                    "const loadModels = async () => {",
+                )
+                .substringBefore(
+                    "const observeModels = async () => {",
+                )
+        val observeModels =
+            javascript
+                .substringAfter(
+                    "const observeModels = async () => {",
+                )
+                .substringBefore(
+                    "const checkModelImport = async",
+                )
+        val loadLocalAsr =
+            javascript
+                .substringAfter(
+                    "const loadLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const observeLocalAsr = async () => {",
+                )
+        val observeLocalAsr =
+            javascript
+                .substringAfter(
+                    "const observeLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const selectLocalAsr = async",
+                )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ModelsEventsPath,
+            ) &&
+                observeModels.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeModels();",
+                ),
+            "Models owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.LocalAsrEventsPath,
+            ) &&
+                observeLocalAsr.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeLocalAsr();",
+                ),
+            "Local ASR owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertFalse(
+            loadModels.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);",
+                ),
+            "Models download/switch currentness must not be rediscovered by one-second polling",
+        )
+        assertFalse(
+            loadLocalAsr.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "void loadLocalAsr().catch(() => {});\n                  }, 1000);",
+                ),
+            "Local ASR download currentness must not be rediscovered by one-second polling",
+        )
+        assertTrue(
+            observeModels.contains(
+                "window.setTimeout(resolve, 250)",
+            ) &&
+                observeLocalAsr.contains(
+                    "window.setTimeout(resolve, 1000)",
+                ),
+            "subscription reconnect backoff remains a transport bound, not semantic-state polling",
+        )
+    }
+
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
