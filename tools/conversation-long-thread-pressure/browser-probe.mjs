@@ -1534,7 +1534,7 @@ async function runFull(cdp, session) {
   // PR767 browser-native proof: canonical owner completion may precede browser presentation.
   // Slow one SSE event at a time so owner READY is observed while browser progress is still moving.
   const beforeDraining = await timelineSnapshot(cdp, session);
-  await installSendPresentationFixture(cdp, session, 'LINGER_AFTER_COMPLETED', 500, false);
+  await installSendPresentationFixture(cdp, session, 'LINGER_AFTER_COMPLETED', 250, false);
   recordExperienceEdge(
     'ready-send-new-message',
     'presentation_draining_send_submitted',
