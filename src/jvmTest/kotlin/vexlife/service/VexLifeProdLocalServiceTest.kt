@@ -6929,6 +6929,11 @@ class VexLifeProdLocalServiceTest {
                         setup(
                             root,
                         ),
+                    currentStateObserver = {
+                        currentState(
+                            root,
+                        )
+                    },
                     turnExecutor =
                         VexLifeProdLocalService.TurnExecutor {
                             _,
