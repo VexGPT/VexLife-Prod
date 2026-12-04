@@ -4435,6 +4435,12 @@ ${projectionConvergenceRuntime}
               const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
+                const readAnchor =
+                  restoreViewport &&
+                  surface.kind === 'canonical' &&
+                  !state.timelineFollowTail
+                    ? captureTimelineAnchor()
+                    : null;
                 ui.timeline.dataset.private = String(surface.kind === 'private');
                 ui.timeline.dataset.vexLabs = String(surface.kind === 'vex-labs');
                 pruneInactiveEphemeralReasoning(surface.reasoningPrefix);
@@ -4489,7 +4495,10 @@ ${projectionConvergenceRuntime}
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
                 measureConversationDomHeights();
-                if (restoreViewport) applyTimelineViewport();
+                if (restoreViewport) {
+                  if (readAnchor?.eventRef) restoreTimelineAnchor(readAnchor);
+                  else applyTimelineViewport();
+                }
                 markReading();
                 updateConversationDayJump();
               };
