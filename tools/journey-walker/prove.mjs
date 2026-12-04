@@ -7,9 +7,11 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const syntaxTargets = [
   'lib/cdp.mjs',
   'lib/evidence.mjs',
+  'lib/host-handoff.mjs',
   'lib/vexlife-ui.mjs',
   'walks/pr767-conversation-reliability.mjs',
   'run-pr767.mjs',
+  'surface-return.mjs',
 ];
 
 function run(args, label) {
@@ -32,6 +34,7 @@ run(
   [
     '--test',
     path.join(root, 'test/evidence.test.mjs'),
+    path.join(root, 'test/host-handoff.test.mjs'),
     path.join(root, 'test/product-refs.test.mjs'),
     path.join(root, 'test/send-admission.test.mjs'),
   ],

@@ -66,6 +66,50 @@ node tools/journey-walker/prove.mjs
 
 This checks JavaScript syntax plus the current focused evidence/semantic-ref tests. It does not claim a real Product walk occurred.
 
+## Host carrier handoff
+
+When a real host is required, the Journey Walker consumes the accepted VexRelay/VexLocalBridge
+human boundary rather than inventing a second carriage protocol:
+
+```text
+one digest-bound input ZIP
+-> one exact human command
+-> one canonical human-facing RETURN ZIP
+```
+
+Use the source-owned helper for every terminal carrier path:
+
+```bash
+node tools/journey-walker/surface-return.mjs \
+  --path "$RETURN_PATH" \
+  --sha256 "$RETURN_SHA256" \
+  --label VEXLIFE_JOURNEY_WALKER_RETURN
+```
+
+Permanent recovery laws:
+
+```text
+valid RETURN + Finder reveal failure
+-> RETURN remains valid
+-> do not replay business work
+
+valid nested Walker RETURN + nonzero child exit
+-> consume/verify the inner RETURN first
+-> classify business PASS / HELD / FAIL from that result
+-> do not mislabel the carrier
+
+Walker inner RETURN
+-> verify exact bytes
+-> embed unchanged in outer carrier evidence
+-> surface only the outer RETURN to the human
+
+disposable source checkout
+!= carrier process cwd
+```
+
+The helper owns RETURN-byte validation and best-effort Finder reveal only. It does not own task
+formation, Product truth, result semantics, or VexRelay itself.
+
 ## Run
 
 With the exact candidate already installed/running on the Mac:
