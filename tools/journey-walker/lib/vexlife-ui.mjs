@@ -38,6 +38,17 @@ export class VexLifeUi {
     return result;
   }
 
+  async waitForRef(ref, timeoutMs = 30_000) {
+    await this.driver.wait(
+      `Boolean(document.querySelector(${JSON.stringify(refSelector(ref))}))`,
+      {
+        label: `Product ref ${ref}`,
+        timeoutMs,
+      },
+    );
+    return this.ensureRef(ref);
+  }
+
   async click(ref) {
     await this.ensureRef(ref);
     const result = await this.driver.evaluate(`(() => {
@@ -78,30 +89,54 @@ export class VexLifeUi {
     })()`);
   }
 
+  async waitConversationNavigationReady(timeoutMs = 30_000) {
+    return this.driver.wait(`(() => {
+      const select = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))});
+      const navigation = document.querySelector('#conversation-navigation');
+      const selected = select?.selectedOptions?.[0] ?? null;
+      return Boolean(select) &&
+        Boolean(navigation) &&
+        navigation.hidden === false &&
+        select.disabled === false &&
+        select.getAttribute('aria-busy') !== 'true' &&
+        Boolean(selected?.dataset.threadRef) &&
+        Boolean(selected?.dataset.channelRef);
+    })()`, { label:'Conversation navigation ready', timeoutMs });
+  }
+
   async startFreshConversation() {
+    await this.waitConversationNavigationReady();
     const before = await this.conversationAddress();
     await this.click(ProductRefs.ConversationStartNew);
     await this.driver.wait(`(() => {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return Boolean(selected?.dataset.threadRef) && selected.value !== ${JSON.stringify(before?.key ?? '')};
     })()`, { label:'fresh Conversation selection', timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
     return this.conversationAddress();
   }
 
   async selectConversation(address) {
+    await this.waitConversationNavigationReady();
     const result = await this.driver.evaluate(`(() => {
       const select = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))});
       const option = Array.from(select?.options || []).find((item) => item.dataset.threadRef === ${JSON.stringify(address.threadRef)} && item.dataset.channelRef === ${JSON.stringify(address.channelRef)});
-      if (!select || !option) return {ok:false};
+      if (!select || !option) return {ok:false, reason:'missing'};
+      if (select.disabled || select.getAttribute('aria-busy') === 'true') {
+        return {ok:false, reason:'navigation-not-ready'};
+      }
       select.value = option.value;
       select.dispatchEvent(new Event('change', {bubbles:true}));
       return {ok:true, key:option.value};
     })()`);
-    if (!result?.ok) throw new Error(`CONVERSATION_OPTION_MISSING:${address.threadRef}`);
+    if (!result?.ok) {
+      throw new Error(`CONVERSATION_SELECTION_NOT_ADMITTED:${address.threadRef}:${result?.reason ?? 'unknown'}`);
+    }
     await this.driver.wait(`(() => {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return selected?.dataset.threadRef === ${JSON.stringify(address.threadRef)} && selected?.dataset.channelRef === ${JSON.stringify(address.channelRef)};
     })()`, { label:`select Conversation ${address.threadRef}`, timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
   }
 
   async typeComposer(value) {
@@ -128,6 +163,47 @@ export class VexLifeUi {
     if (!submitted) throw new Error('COMPOSE_FORM_MISSING');
   }
 
+  async sendLifecycleSnapshot() {
+    return this.driver.evaluate(`(() => {
+      const send = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Send))});
+      const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
+      const waiting = document.querySelector('#timeline .message.waiting');
+      const pendingHuman = Array.from(
+        document.querySelectorAll('#timeline .message[data-event-ref^="presentation.pending."]')
+      ).at(-1);
+      const visible = (node) => {
+        if (!node) return false;
+        const style = getComputedStyle(node);
+        return !node.hidden && style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      return {
+        waiting: Boolean(waiting),
+        pendingAttemptEventRef: pendingHuman?.dataset.eventRef || null,
+        sendVisible: visible(send),
+        sendEnabled: Boolean(send) && !send.disabled && send.getAttribute('aria-disabled') !== 'true',
+        stopVisible: visible(stop),
+        stopEnabled: Boolean(stop) && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true',
+      };
+    })()`);
+  }
+
+  async retryPendingSend(expectedPendingEventRef = null) {
+    const snapshot = await this.sendLifecycleSnapshot();
+    if (
+      !snapshot?.pendingAttemptEventRef ||
+      (expectedPendingEventRef && snapshot.pendingAttemptEventRef !== expectedPendingEventRef) ||
+      !snapshot.sendVisible ||
+      !snapshot.sendEnabled ||
+      snapshot.stopVisible
+    ) {
+      throw new Error(
+        `PENDING_SEND_NOT_RETRYABLE:${JSON.stringify({expectedPendingEventRef,snapshot})}`
+      );
+    }
+    await this.click(ProductRefs.Send);
+    return snapshot.pendingAttemptEventRef;
+  }
+
   async waitActive(timeoutMs = 30_000) {
     return this.driver.wait(`(() => {
       const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
@@ -139,7 +215,7 @@ export class VexLifeUi {
     return this.driver.wait(`(() => {
       const send = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Send))});
       const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
-      return Boolean(send) && send.hidden === false && send.disabled === false && Boolean(stop) && stop.hidden === true && !document.querySelector('#timeline .message.waiting');
+      return Boolean(send) && send.hidden === false && Boolean(stop) && stop.hidden === true && !document.querySelector('#timeline .message.waiting');
     })()`, { label:'Conversation presentation settled', timeoutMs, intervalMs:125 });
   }
 
@@ -199,6 +275,7 @@ export class VexLifeUi {
 
   async selectArchiveConversation(address) {
     await this.selectApp(AppKeys.Archives);
+    await this.waitConversationNavigationReady();
     const clicked = await this.driver.evaluate(`(() => {
       const button = Array.from(document.querySelectorAll('#archives-threads .archives-thread-select')).find((node)=>node.dataset.threadRef === ${JSON.stringify(address.threadRef)} && node.dataset.channelRef === ${JSON.stringify(address.channelRef)});
       if (!button || button.disabled) return false;
@@ -210,6 +287,7 @@ export class VexLifeUi {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return selected?.dataset.threadRef === ${JSON.stringify(address.threadRef)} && selected?.dataset.channelRef === ${JSON.stringify(address.channelRef)};
     })()`, { label:`Archives select ${address.threadRef}`, timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
   }
 
   async openSettings() {

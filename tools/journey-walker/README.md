@@ -66,50 +66,18 @@ node tools/journey-walker/prove.mjs
 
 This checks JavaScript syntax plus the current focused evidence/semantic-ref tests. It does not claim a real Product walk occurred.
 
-## Host carrier handoff — consume VexRelay, do not reinvent it
+## Host carrier handoff
 
-The Journey Walker does not own VexRelay. When a Mac/Windows host carrier is required, consume the
-accepted current Relay contract:
+When a real host is required, the Journey Walker consumes the accepted VexRelay/VexLocalBridge
+human boundary rather than inventing a second carriage protocol:
 
 ```text
-contractRef source.vexrelay.current-contract/v1
-
 one digest-bound input ZIP
 -> one exact human command
--> one canonical RETURN ZIP
+-> one canonical human-facing RETURN ZIP
 ```
 
-The repeated human-boundary mechanics are now source-placed here so a future chat instance does not
-have to reconstruct them from a predecessor transcript.
-
-### What the human receives
-
-A host-carrier handoff must present all three together:
-
-1. one downloadable digest-bound carrier ZIP;
-2. its SHA-256;
-3. one exact command that starts from the human's ordinary Downloads directory, verifies/expands the
-   carrier, and runs the one source-owned entry script.
-
-Do not tell the human to open the ZIP, inspect its internals, choose among scripts, locate a result
-directory, or reconstruct a shell command from prose.
-
-The carrier's own `README-FIRST.md` must repeat the exact command and expected terminal result shape
-so the run remains understandable outside the originating chat.
-
-### What every terminal path does
-
-PASS, HELD, and failure-with-a-valid-result all converge on the same handoff:
-
-```text
-business/result bytes formed
--> validate exact RETURN path + SHA-256
--> retain RETURN unchanged
--> attempt Finder reveal on macOS
--> print exact RETURN path + SHA-256 regardless of reveal outcome
-```
-
-Use the source-owned helper instead of reimplementing this in each carrier branch:
+Use the source-owned helper for every terminal carrier path:
 
 ```bash
 node tools/journey-walker/surface-return.mjs \
@@ -118,162 +86,29 @@ node tools/journey-walker/surface-return.mjs \
   --label VEXLIFE_JOURNEY_WALKER_RETURN
 ```
 
-On macOS it performs a best-effort:
-
-```bash
-/usr/bin/open -R "$RETURN_PATH"
-```
-
-Finder reveal is presentation only:
+Permanent recovery laws:
 
 ```text
-RETURN VALID + Finder reveal succeeds
--> human sees the exact RETURN selected
+valid RETURN + Finder reveal failure
+-> RETURN remains valid
+-> do not replay business work
 
-RETURN VALID + Finder reveal fails
--> RETURN remains canonical
--> print RETURN_VALID_DO_NOT_REPLAY
--> do not rerun business work
-```
-
-This is the important recovery law exposed by PR767 Journey Walker A002. A valid RETURN that merely
-failed to surface is not permission to replay the candidate build, Product entry, model turn, or
-browser journey.
-
-### Disposable checkout working-directory law
-
-A host carrier may create and delete temporary source checkouts, but the carrier process itself must
-not make a disposable checkout its durable working directory.
-
-```text
-carrier cwd
--> stable carrier / run root outside disposable source
-
-build command
--> enter disposable checkout in a bounded subshell
--> return to stable carrier cwd automatically
-
-delete/reclone checkout
--> only while carrier cwd remains outside that tree
-```
-
-Do not use this unsafe shape:
-
-```bash
-cd "$SOURCE"
-# build succeeds
-rm -rf "$SOURCE"
-gh repo clone ... "$SOURCE"   # current working directory no longer exists
-```
-
-A004 exposed the concrete failure:
-
-```text
-first clean build completed
--> evidence retained outside checkout
--> second fresh-build preparation deleted checkout while shell cwd was still inside it
--> git: Unable to read current working directory
-```
-
-Recovery law:
-
-```text
-valid retained first-build evidence
-!= replay first build
-
-retain exact evidence
--> recover exact prior source path when the comparison depends on path identity
--> run only the missing second build
--> compare
-```
-
-Use subshells (or an equivalent bounded-directory primitive) for disposable checkout commands so a
-failure or cleanup cannot strand later source acquisition inside a deleted working directory.
-
-### Expected nonzero business result != carrier failure
-
-Some Journey Walker outcomes are intentionally represented by a nonzero child-process exit **and**
-a valid canonical RETURN. The carrier must consume that RETURN before deciding whether the carrier
-itself failed.
-
-A007 exposed the concrete shell trap:
-
-```text
-Walker forms canonical FAIL RETURN
--> Walker exits nonzero
--> carrier intends to capture that status
--> global Bash ERR trap fires on the pipeline first
--> outer carrier mislabels the run as CARRIER_DEFECT
-```
-
-Do not rely on `set +e` alone when a global `ERR` trap / `pipefail` is active. Prefer an explicit
-status-capture shape in which the nonzero result is syntactically expected, for example:
-
-```bash
-if node "$WALKER/run-pr767.mjs" ... > >(tee "$LOG") 2>&1; then
-  walk_status=0
-else
-  walk_status=$?
-fi
-```
-
-or temporarily scope/disable the carrier-level ERR trap around the child invocation and restore it
-before subsequent carrier operations.
-
-After the child exits:
-
-```text
-canonical inner RETURN exists + digest verifies
--> retain/consume inner RETURN
+valid nested Walker RETURN + nonzero child exit
+-> consume/verify the inner RETURN first
 -> classify business PASS / HELD / FAIL from that result
--> child nonzero does not become carrier failure
+-> do not mislabel the carrier
 
-no valid inner RETURN
--> carrier/walker carriage defect may be classified
+Walker inner RETURN
+-> verify exact bytes
+-> embed unchanged in outer carrier evidence
+-> surface only the outer RETURN to the human
+
+disposable source checkout
+!= carrier process cwd
 ```
 
-This is the same recover-before-replay law at a nested boundary: a valid inner RETURN is durable
-evidence even when the child process exits nonzero.
-
-### Input carrier != RETURN
-
-The extracted carrier folder contains the runnable input:
-
-```text
-README-FIRST.md
-MANIFEST.json
-RUN-....command
-tools/...
-```
-
-Seeing that folder in Finder does **not** mean the result was surfaced. The canonical handoff target
-is the separately formed `RETURN-...--sha256-<digest>.zip`.
-
-When the RETURN already exists, the human's only remaining action is to hand that ZIP back for
-consumption. Future instances should not ask the human to browse carrier internals or repeat the run.
-
-### Nested Walker RETURN != second human handoff
-
-A host carrier may execute a Journey Walker that forms its own canonical inner RETURN. That nested
-artifact remains valid evidence, but the human boundary should still present **one** return choice.
-
-```text
-Walker forms inner RETURN
--> host carrier verifies exact inner bytes
--> host carrier embeds inner RETURN unchanged in outer evidence
--> outer carrier RETURN becomes the one human-facing handoff
-```
-
-The standalone inner RETURN may remain temporarily on disk for recovery, but the carrier should not
-reveal both inner and outer ZIPs as if the person must choose between them. Once the inner bytes are
-verified and retained unchanged inside the outer RETURN, only the outer RETURN is surfaced in Finder.
-
-If both are nevertheless visible, they are not competing truths:
-- inner = Journey Walker business evidence;
-- outer = host-carriage result that contains the exact inner artifact and its digest.
-
-The person should hand back the outer RETURN unless a recovery instruction explicitly asks for the
-inner artifact because the outer could not be formed.
+The helper owns RETURN-byte validation and best-effort Finder reveal only. It does not own task
+formation, Product truth, result semantics, or VexRelay itself.
 
 ## Run
 
@@ -293,6 +128,287 @@ node tools/journey-walker/run-pr767.mjs \
 ```
 
 The run creates isolated fresh Conversations A/B, restores the original selected Conversation before cleanup, and deletes only the exact run-created Conversations when cleanup is enabled.
+
+### Local-runtime startup before Send admission
+
+The first Local Send after service restart may meet a Models-owned runtime switch that is still
+progressing. The Product keeps the exact Send identity pending and manifests that relationship as
+Reconnecting rather than inventing a new turn.
+
+The Walker therefore does not use elapsed time as proof that Send failed:
+
+```text
+new Send
+-> Product pending identity exists
+
+Models switching
+-> observe/wait through Models owner
+
+Models current
++ same Product pending identity still retryable
+-> invoke existing Send Control
+-> retry exact pending idempotency key
+-> never create a new Send identity
+
+canonical completion appears before active presentation is observed
+-> accept durable completion
+-> do not require a transient Stop-visible frame
+
+model switch remains in progress past the bounded host-run budget
+-> HELD_MODEL_SWITCH_STILL_PROGRESSING_AT_RUN_BUDGET
+-> not Product failure
+```
+
+The bounded run budget is operational containment only. It is not semantic ownership of runtime
+readiness.
+
+A007 is the pressure specimen for this relationship: both initial and immediate exact-reconciliation
+Send requests returned 409 while the Product visibly remained in `reconnecting Vex` /
+`Starting Vex locally`. The prior Walker incorrectly waited 45 seconds only for an active
+Stop-enabled turn and called the still-progressing pre-admission state a failure.
+
+A010 exposed one deeper realization detail. The production Local model switch replaces the current
+runtime Session under a write lock. The Models projection asks for current qualified runtime evidence
+through the corresponding read lock, so a real `GET /api/v1/models` may remain pending while that
+switch is in progress.
+
+That relationship means:
+
+```text
+Models projection pending during exact local runtime switch
+!= Models failure
+!= Product failure
+!= permission to invent another readiness owner
+
+pending exact Send
+-> wait for the Models owner to return within the bounded host-run budget
+-> once it returns, classify switching/current/failed from the owner projection
+-> only then retry the same pending Send when lawful
+
+Models projection still pending at the host-run budget
+-> HELD_MODELS_PROJECTION_PENDING_AT_RUN_BUDGET
+-> not raw AbortError / FAIL
+```
+
+Do not impose a short generic HTTP timeout on that owner and then call elapsed time semantic
+readiness. A010's 10-second Models fetch did exactly that and is retained as the regression specimen.
+
+### A011 real-Send checkpoint — canonical success before presentation-settled assertion
+
+A011 is the first real-surface patient-zero run that crossed the complete first Send relationship:
+
+```text
+startup-race Send
+-> 409
+
+exact same-Send reconciliation
+-> 409
+
+local runtime becomes available
+-> exact pending Send retry
+-> 200 text/event-stream
+
+canonical Conversation advances
+-> real Heretic 4B response rendered
+-> Companion Ready
+-> Follow-up readiness visible
+```
+
+The run then failed only because the Walker's old `waitSettled()` required:
+
+```text
+Send visible + Send enabled + Stop hidden + no waiting message
+```
+
+The Product intentionally disables Send when the composer is empty:
+
+```text
+Ready Conversation
++ empty draft
+-> Send visible
+-> Send disabled
+```
+
+Therefore Send enablement is not a settled-Conversation predicate. The rightful presentation check is:
+
+```text
+Send control manifested
++ Stop hidden
++ no waiting message
+```
+
+Canonical Conversation advance has already been checked separately by its owner before this
+presentation predicate runs. This preserves the VexArchitecture distinction between canonical truth,
+turn State, and renderer affordance state.
+
+A011 evidence is the regression specimen for this relationship.
+
+### A012 Conversation navigation checkpoint — selected option is not completed Control
+
+A012 proved ordinary Send PASS with the A011 settlement correction, then created fresh Conversation B.
+It failed only when immediately switching back to A.
+
+Returned network evidence contains:
+```text
+START_NEW_FRESH A -> POST navigation/control 200
+ordinary Send -> PASS
+START_NEW_FRESH B -> POST navigation/control 200
+switch B -> A -> no navigation/control POST at all
+```
+
+The Product navigation owner keeps `conversationNavigationInFlight` true while it finishes the
+downstream selected-Conversation refresh. During that interval the real selector is disabled and
+`aria-busy="true"`. A human cannot lawfully issue another navigation Control there.
+
+The old Walker observed that B had become the selected option and immediately changed the disabled
+select in JavaScript. The Product correctly rejected that synthetic timing by returning before any
+navigation Effect.
+
+Current Walker law:
+```text
+selected option changed
+!= navigation Control settled
+
+before Start New / Select
+-> wait Conversation selector enabled + aria-busy != true
+
+after selected address changes
+-> wait Conversation selector enabled + aria-busy != true
+
+only then may the next navigation action begin
+```
+
+Cleanup original custody follows the same rule. The Walker must not capture `original` until
+Conversation navigation is ready and the selected address is exact. A012 left its run-owned A/B
+Conversations because the old run could start before that original coordinate was grounded; the
+next host carrier recovers those exact run-owned artifacts before replay.
+
+### A013 startup checkpoint — static enabled select is not projected navigation readiness
+
+A013 first recovered the exact A012 run-owned Conversations successfully. The recovery retired both
+targets and performed no broader Walker replay.
+
+The new walk then failed before creating any run-owned Conversation:
+
+```text
+ORIGINAL_CONVERSATION_ADDRESS_MISSING:null
+```
+
+The Navigation owner itself does not have a no-address State: both Current and Held carry one exact
+address, and Start New Fresh is lawful from either. The browser gap was earlier.
+
+The static workspace markup contains an empty Conversation `<select>` that is enabled before the
+Product Navigation projection arrives. Therefore this predicate was insufficient:
+
+```text
+select exists
++ select.disabled == false
++ aria-busy != true
+```
+
+It can pass while the control has no selected option/address yet.
+
+Current readiness law:
+
+```text
+Conversation navigation surface visible
++ selector enabled
++ aria-busy != true
++ selected option has exact threadRef
++ selected option has exact channelRef
+= browser has received one usable Product navigation coordinate
+```
+
+Only after that coordinate exists may the Walker bind its cleanup `original` or issue Start New /
+Select.
+
+A013 is the regression specimen for this distinction.
+
+### A014 Stop/scoping checkpoint — Archives selected address is not settled presentation
+
+A014 crossed every earlier patient-zero boundary and reached the Stop/scoping claim:
+
+```text
+ordinary Send             PASS
+return to A               PASS
+read-position ownership   PASS
+Jump Latest               PASS
+real Stop/cancellation    PASS
+A stopped presentation    PASS
+```
+
+It then selected B through Archives and immediately counted one stopped card, producing:
+
+```text
+B_LEAKED_A_STOPPED_PRESENTATION:1
+```
+
+The returned failure screenshot is critical: the header still says **Switching conversation...** while
+the Conversation selector has already moved to B and the right-hand timeline still shows A's stopped
+presentation. Therefore the assertion happened during the Product-owned navigation transition, not
+after B's presentation had settled.
+
+The old `selectArchiveConversation()` waited only for the selected option to match the target.
+That repeats the same ownership mistake A012 exposed on the primary selector.
+
+Current Archives-selection law:
+
+```text
+Archives app active
+-> wait Conversation navigation ready
+-> click exact Archives conversation
+-> observe selected target address
+-> wait Conversation navigation ready again
+-> only then inspect target presentation/scoping
+```
+
+A stopped-card count observed before that final readiness point cannot establish cross-Conversation
+leakage.
+
+A014 is the regression specimen for this distinction.
+
+### A015 whole-feature route checkpoint — behavioral route PASS, cleanup proof tightened
+
+A015 is the first patient-zero run where the entire admitted feature route returned PASS:
+
+```text
+ordinary Send                       PASS
+read-position ownership             PASS
+Jump Latest                         PASS
+real Stop/cancellation              PASS
+A stopped presentation              PASS
+A -> B no stopped leakage           PASS
+B -> A stopped presentation restored PASS
+fresh Send after Stop               PASS
+old stopped presentation consumed   PASS
+Diagnostics ZIP                     PASS
+Context Profile export              PASS
+```
+
+The exact real downloads are evidence-bound by filename, bytes, and SHA-256.
+
+A015 also restored the original selected Conversation before cleanup. Its network trace shows one
+run-owned retirement response captured as HTTP 200 and a second retirement request started before the
+browser closed. Because the old cleanup swallowed failures and did not re-observe Navigation truth,
+the run could report PASS without explicitly proving zero run-owned residue.
+
+That is a proof-hygiene gap, not a feature-route contradiction.
+
+Current cleanup law:
+
+```text
+restore original selected Conversation
+-> retire each exact run-owned Conversation if still present
+-> re-observe Product Conversation Navigation
+-> require original selected exactly
+-> require zero run-owned addresses remain
+-> record cleanup PASS / FAIL into journey evidence
+```
+
+A route may no longer report overall PASS while cleanup verification is missing or failed.
+
+A015 is the golden behavioral specimen; the next bounded continuation verifies/reconciles only its
+exact cleanup residue and closes self-cleaning proof without replaying the real feature route.
 
 ### Real-route Stop pressure
 
@@ -377,6 +493,36 @@ chrome.log
 
 No screenshot proves hidden state. The walk also checks Product canonical Conversation head movement and exact selected Conversation identity where those are the claims.
 
+## Terminal patient-zero result
+
+PR767 is now merged. The first patient-zero route reached:
+
+~~~text
+ordinary real Send                         PASS
+read-position ownership                    PASS
+Jump Latest                                PASS
+real Stop/cancellation                     PASS
+A -> B no stopped leakage                  PASS
+B -> A stopped presentation restored       PASS
+fresh Send after Stop                      PASS
+old stopped presentation consumed          PASS
+Diagnostics ZIP                            PASS
+Context Profile export                     PASS
+original selection restored                PASS
+zero run-owned Conversation residue        PASS
+~~~
+
+This is the reusable proof example for a whole-feature real-surface journey. It does not make PR767
+history a new owner and does not imply every future journey needs all of these steps.
+
+For a fresh feature:
+1. name the human route;
+2. descend to the exact semantic owners / Experience Graph edges;
+3. reuse only the Walker mechanics that answer the same mechanical question;
+4. add the smallest new target-specific realization for the new route;
+5. return visual + semantic + download/network evidence;
+6. prove cleanup of exact run-owned effects.
+
 ## What is intentionally not here yet
 
 - universal journey DSL;
@@ -388,4 +534,4 @@ No screenshot proves hidden state. The walk also checks Product canonical Conver
 
 Extract a shared mechanic only after this patient zero and at least one additional real consumer prove the repeated question.
 
-<!-- [VXG RealForever][VEXLIFE-PROD][JOURNEY-WALKER][PR767-PATIENT-ZERO] -->
+<!-- [VXG RealForever][VEXLIFE-PROD][JOURNEY-WALKER][PR767-PATIENT-ZERO][TERMINAL] -->

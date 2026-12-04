@@ -12,14 +12,27 @@ const EDGES = Object.freeze({
   stoppedSend: ['stopped-send-new-message', 'active-completes', 'draining-settles'],
 });
 
-async function fetchJson(url, options = {}, timeoutMs = 10_000) {
+export async function fetchJson(url, options = {}, timeoutMs = 10_000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
     const text = await response.text();
     if (!response.ok) throw new Error(`HTTP_${response.status}:${url}:${text.slice(0, 500)}`);
     return text.trim() ? JSON.parse(text) : {};
+  } catch (error) {
+    if (timedOut && error?.name === 'AbortError') {
+      const timeout = new Error(`FETCH_TIMEOUT:${timeoutMs}:${url}`);
+      timeout.code = 'FETCH_TIMEOUT';
+      timeout.url = url;
+      timeout.timeoutMs = timeoutMs;
+      throw timeout;
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -34,6 +47,249 @@ async function currentWindow(origin) {
   });
 }
 
+async function currentModels(origin, timeoutMs = 180_000) {
+  return fetchJson(`${origin}/api/v1/models`, {
+    headers: {
+      accept: 'application/json',
+    },
+  }, timeoutMs);
+}
+
+async function currentConversationNavigation(origin) {
+  return fetchJson(`${origin}/api/v1/conversation-navigation`, {
+    headers: {
+      accept: 'application/json',
+    },
+  });
+}
+
+export function classifyCleanupProjection({ projection, original, created }) {
+  const conversations = Array.isArray(projection?.conversations) ? projection.conversations : [];
+  const selectedExact =
+    projection?.selectedThreadRef === original?.threadRef &&
+    projection?.selectedChannelRef === original?.channelRef;
+  const remainingRunOwned = (created ?? []).filter((address) =>
+    conversations.some(
+      (entry) =>
+        entry?.threadRef === address?.threadRef &&
+        entry?.channelRef === address?.channelRef,
+    ),
+  );
+  return {
+    selectedExact,
+    remainingRunOwned,
+    pass: selectedExact && remainingRunOwned.length === 0,
+  };
+}
+
+async function waitCleanupProjection({
+  origin,
+  original,
+  created,
+  timeoutMs = 30_000,
+}) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    const projection = await currentConversationNavigation(origin);
+    const classified = classifyCleanupProjection({
+      projection,
+      original,
+      created,
+    });
+    last = {
+      projection,
+      ...classified,
+    };
+    if (classified.pass) return last;
+    await new Promise((resolve) => setTimeout(resolve, 125));
+  }
+  throw new Error(
+    `CLEANUP_DID_NOT_CONVERGE:${JSON.stringify({
+      selectedThreadRef: last?.projection?.selectedThreadRef ?? null,
+      selectedChannelRef: last?.projection?.selectedChannelRef ?? null,
+      expectedOriginal: original ?? null,
+      remainingRunOwned: last?.remainingRunOwned ?? created ?? [],
+    })}`,
+  );
+}
+
+export function classifySendAdmissionState({ lifecycle, models, canonicalAdvanced = false }) {
+  if (canonicalAdvanced) return 'COMPLETED';
+  if (lifecycle?.waiting && lifecycle?.stopVisible && lifecycle?.stopEnabled) return 'ACTIVE';
+
+  const pendingRetryable =
+    Boolean(lifecycle?.pendingAttemptEventRef) &&
+    lifecycle?.waiting === true &&
+    lifecycle?.sendVisible === true &&
+    lifecycle?.sendEnabled === true &&
+    lifecycle?.stopVisible === false;
+
+  if (!pendingRetryable) return 'WAIT';
+
+  if (models?.switching) return 'WAIT_MODEL_SWITCH';
+  if (models?.switchPending === true && models?.lastOutcome?.state === 'FAILED') {
+    return 'HELD_MODEL_SWITCH';
+  }
+  if (models?.switchPending === true) return 'WAIT_MODEL_SWITCH';
+  return 'RETRY_EXACT_PENDING';
+}
+
+async function waitSendAdmission({
+  ui,
+  origin,
+  beforeHead,
+  budgetMs = 180_000,
+  maxExactRetries = 2,
+}) {
+  const deadline = Date.now() + budgetMs;
+  const observations = [];
+  let exactRetries = 0;
+  let last = null;
+
+  while (Date.now() < deadline) {
+    const canonical = await currentWindow(origin);
+    const messages = canonical.messages ?? [];
+    const canonicalAdvanced =
+      Boolean(canonical.currentConversationHeadSha256) &&
+      canonical.currentConversationHeadSha256 !== beforeHead &&
+      messages.at(-1)?.role === 'vex';
+
+    const lifecycle = await ui.sendLifecycleSnapshot();
+    let models = null;
+    if (
+      lifecycle?.pendingAttemptEventRef &&
+      lifecycle?.waiting &&
+      lifecycle?.sendVisible &&
+      lifecycle?.sendEnabled &&
+      !lifecycle?.stopVisible
+    ) {
+      const remainingBudgetMs = Math.max(1, deadline - Date.now());
+      try {
+        models = await currentModels(origin, remainingBudgetMs);
+      } catch (error) {
+        if (error?.code === 'FETCH_TIMEOUT') {
+          throw new JourneyHeld(
+            'HELD_MODELS_PROJECTION_PENDING_AT_RUN_BUDGET',
+            JSON.stringify({
+              pendingAttemptEventRef: lifecycle.pendingAttemptEventRef,
+              lifecycle,
+              fetch: {
+                url: error.url ?? null,
+                timeoutMs: error.timeoutMs ?? remainingBudgetMs,
+              },
+              observations,
+            }),
+          );
+        }
+        throw error;
+      }
+    }
+
+    const state = classifySendAdmissionState({
+      lifecycle,
+      models,
+      canonicalAdvanced,
+    });
+
+    const observation = {
+      state,
+      pendingAttemptEventRef: lifecycle?.pendingAttemptEventRef ?? null,
+      waiting: Boolean(lifecycle?.waiting),
+      sendVisible: Boolean(lifecycle?.sendVisible),
+      stopVisible: Boolean(lifecycle?.stopVisible),
+      switching: models?.switching
+        ? {
+            handle: models.switching.handle ?? null,
+            phase: models.switching.phase ?? null,
+            startedAt: models.switching.startedAt ?? null,
+          }
+        : null,
+      switchPending: models?.switchPending ?? null,
+      selectedHandle: models?.selectedHandle ?? null,
+      servingHandle: models?.servingHandle ?? null,
+      lastOutcome: models?.lastOutcome
+        ? {
+            controlRef: models.lastOutcome.controlRef ?? null,
+            state: models.lastOutcome.state ?? null,
+          }
+        : null,
+      exactRetries,
+    };
+    const encoded = JSON.stringify(observation);
+    if (last !== encoded) {
+      observations.push(observation);
+      if (observations.length > 24) observations.shift();
+      last = encoded;
+    }
+
+    if (state === 'COMPLETED') {
+      return {
+        state,
+        canonical,
+        live: await ui.timelineSnapshot(),
+        exactRetries,
+        observations,
+      };
+    }
+    if (state === 'ACTIVE') {
+      return {
+        state,
+        canonical: null,
+        live: await ui.timelineSnapshot(),
+        exactRetries,
+        observations,
+      };
+    }
+    if (state === 'HELD_MODEL_SWITCH') {
+      throw new JourneyHeld(
+        'HELD_MODEL_SWITCH_NOT_CURRENT',
+        JSON.stringify({ models, lifecycle, observations }),
+      );
+    }
+    if (state === 'RETRY_EXACT_PENDING') {
+      if (exactRetries >= maxExactRetries) {
+        throw new Error(
+          `PENDING_SEND_NOT_ADMITTED_AFTER_MODEL_CURRENT:${JSON.stringify({
+            lifecycle,
+            models,
+            observations,
+          })}`
+        );
+      }
+      await ui.retryPendingSend(lifecycle.pendingAttemptEventRef);
+      exactRetries += 1;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      continue;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  const finalLifecycle = await ui.sendLifecycleSnapshot().catch(() => null);
+  const finalModels = await currentModels(origin).catch(() => null);
+  const state = classifySendAdmissionState({
+    lifecycle: finalLifecycle,
+    models: finalModels,
+    canonicalAdvanced: false,
+  });
+  const detail = JSON.stringify({
+    state,
+    lifecycle: finalLifecycle,
+    models: finalModels,
+    exactRetries,
+    observations,
+  });
+
+  if (state === 'WAIT_MODEL_SWITCH') {
+    throw new JourneyHeld(
+      'HELD_MODEL_SWITCH_STILL_PROGRESSING_AT_RUN_BUDGET',
+      detail,
+    );
+  }
+  throw new Error(`SEND_ADMISSION_DID_NOT_RESOLVE:${detail}`);
+}
+
 async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
@@ -46,17 +302,29 @@ async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
   throw new Error(`CANONICAL_HEAD_DID_NOT_ADVANCE:${beforeHead ?? 'null'}:${last?.currentConversationHeadSha256 ?? 'null'}`);
 }
 
-async function settledSend({ ui, origin, text, activeTimeoutMs = 45_000, settleTimeoutMs = 180_000 }) {
+async function settledSend({ ui, origin, text, admissionBudgetMs = 180_000, settleTimeoutMs = 180_000 }) {
   const before = await currentWindow(origin);
   await ui.submit(text);
-  await ui.waitActive(activeTimeoutMs);
-  const live = await ui.timelineSnapshot();
-  const canonical = await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, settleTimeoutMs);
+
+  const admission = await waitSendAdmission({
+    ui,
+    origin,
+    beforeHead: before.currentConversationHeadSha256,
+    budgetMs: admissionBudgetMs,
+  });
+
+  const canonical =
+    admission.canonical ??
+    await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, settleTimeoutMs);
   await ui.waitSettled(settleTimeoutMs);
+
   return {
     beforeHead: before.currentConversationHeadSha256 ?? null,
     afterHead: canonical.currentConversationHeadSha256,
-    live,
+    admissionState: admission.state,
+    exactPendingRetries: admission.exactRetries,
+    admissionObservations: admission.observations,
+    live: admission.live,
     final: await ui.timelineSnapshot(),
     canonicalTail: canonical.messages?.at(-1) ?? null,
   };
@@ -87,7 +355,7 @@ async function tryCancellation({ ui, origin, attempts = 3 }) {
     await ui.submit(`Journey Walker Stop pressure attempt ${attempt}. Produce a long response of at least 200 numbered short lines. Begin immediately and continue without summarizing.`);
     await ui.waitActive(45_000);
     const live = await ui.timelineSnapshot();
-    const pendingHuman = await ui.driver.evaluate(`(() => Array.from(document.querySelectorAll('#timeline .message-human[data-event-ref^="presentation.pending."]')).at(-1)?.dataset.eventRef || null)()`);
+    const pendingHuman = await ui.driver.evaluate(`(() => Array.from(document.querySelectorAll('#timeline .message[data-event-ref^="presentation.pending."]')).at(-1)?.dataset.eventRef || null)()`);
     let stopClicked = true;
     try {
       await ui.click(ProductRefs.Stop);
@@ -119,13 +387,17 @@ async function tryCancellation({ ui, origin, attempts = 3 }) {
 
 export async function runPr767ConversationReliability({ run, driver, origin, cleanup = true }) {
   const ui = new VexLifeUi(driver);
-  await ui.ensureRef(ProductRefs.AppSelector);
-  await ui.ensureRef(ProductRefs.ConversationSelection);
-  await ui.ensureRef(ProductRefs.ConversationStartNew);
-  await ui.ensureRef(ProductRefs.Send);
-  await ui.ensureRef(ProductRefs.Stop);
+  await ui.waitForRef(ProductRefs.AppSelector, 30_000);
+  await ui.waitForRef(ProductRefs.ConversationSelection, 30_000);
+  await ui.waitForRef(ProductRefs.ConversationStartNew, 30_000);
+  await ui.waitForRef(ProductRefs.Send, 30_000);
+  await ui.waitForRef(ProductRefs.Stop, 30_000);
+  await ui.waitConversationNavigationReady(30_000);
 
   const original = await ui.conversationAddress();
+  if (!original?.threadRef || !original?.channelRef) {
+    throw new Error(`ORIGINAL_CONVERSATION_ADDRESS_MISSING:${JSON.stringify(original)}`);
+  }
   const created = [];
   let a = null;
   let b = null;
@@ -312,16 +584,98 @@ export async function runPr767ConversationReliability({ run, driver, origin, cle
     };
   } finally {
     if (cleanup && original?.threadRef) {
+      let cleanupFailure = null;
+      let cleanupProjection = null;
       try {
         await ui.closeSettings();
         await ui.selectApp(AppKeys.SourceTemplate);
-        await ui.selectConversation(original);
-        for (const address of [...created].reverse()) {
-          if (!address?.threadRef || address.threadRef === original.threadRef) continue;
-          try { await ui.retireConversation(address); } catch {}
+
+        const current = await ui.conversationAddress();
+        if (
+          current?.threadRef !== original.threadRef ||
+          current?.channelRef !== original.channelRef
+        ) {
+          await ui.selectConversation(original);
         }
-        try { await ui.selectApp(AppKeys.SourceTemplate); } catch {}
-      } catch {}
+
+        for (const address of [...created].reverse()) {
+          if (
+            !address?.threadRef ||
+            !address?.channelRef ||
+            (
+              address.threadRef === original.threadRef &&
+              address.channelRef === original.channelRef
+            )
+          ) {
+            continue;
+          }
+          const navigation = await currentConversationNavigation(origin);
+          const present = (navigation.conversations ?? []).some(
+            (entry) =>
+              entry?.threadRef === address.threadRef &&
+              entry?.channelRef === address.channelRef,
+          );
+          if (!present) continue;
+          await ui.retireConversation(address);
+        }
+
+        cleanupProjection = await waitCleanupProjection({
+          origin,
+          original,
+          created,
+        });
+        await ui.selectApp(AppKeys.SourceTemplate);
+      } catch (error) {
+        cleanupFailure = error;
+      }
+
+      if (cleanupFailure) {
+        let visual = null;
+        try {
+          visual = await run.evidence.capture(driver, {
+            stepRef:'cleanup.restore-and-retire',
+            phase:'ON_FAILURE',
+            edgeRefs:[],
+            details:{
+              code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+              message:cleanupFailure.message ?? String(cleanupFailure),
+            },
+          });
+        } catch {}
+        run.evidence.record('cleanup.restore-and-retire', 'FAIL', {
+          edgeRefs:[],
+          phase:'ON_FAILURE',
+          details:{
+            code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+            message:cleanupFailure.message ?? String(cleanupFailure),
+            original,
+            created,
+          },
+          visual,
+        });
+        run.evidence.checkpoint('cleanup.restore-and-retire', 'FAIL', {
+          code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+          message:cleanupFailure.message ?? String(cleanupFailure),
+        });
+      } else {
+        run.evidence.record('cleanup.restore-and-retire', 'PASS', {
+          edgeRefs:[],
+          phase:'AFTER_RESULT',
+          details:{
+            original,
+            created,
+            selectedThreadRef: cleanupProjection?.projection?.selectedThreadRef ?? null,
+            selectedChannelRef: cleanupProjection?.projection?.selectedChannelRef ?? null,
+            remainingRunOwned: cleanupProjection?.remainingRunOwned ?? [],
+          },
+          visual:null,
+        });
+        run.evidence.checkpoint('cleanup.restore-and-retire', 'PASS', {
+          selectedThreadRef: cleanupProjection?.projection?.selectedThreadRef ?? null,
+          selectedChannelRef: cleanupProjection?.projection?.selectedChannelRef ?? null,
+          remainingRunOwned: cleanupProjection?.remainingRunOwned ?? [],
+        });
+      }
     }
   }
 }
