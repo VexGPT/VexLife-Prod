@@ -2374,7 +2374,18 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.SettingsPath -> languageServiceRoutes.handleSettings(exchange)
+                VexLifeProdServiceContract.SettingsPath -> {
+                    languageServiceRoutes.handleSettings(exchange)
+                    if (
+                        exchange.requestMethod ==
+                            "POST"
+                    ) {
+                        // Local ASR projects reply-language meaning owned by Person Settings.
+                        // Republish that dependent projection after the admitted Settings mutation;
+                        // StateFlow equality suppresses screen-only changes that do not alter it.
+                        localAsrServiceHost.publishProjection()
+                    }
+                }
 
                 VexLifeProdServiceContract.LocalAsrPath ->
                     localAsrServiceRoutes.handleLocalAsr(
