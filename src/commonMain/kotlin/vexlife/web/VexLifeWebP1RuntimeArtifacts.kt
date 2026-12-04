@@ -392,6 +392,7 @@ ${projectionConvergenceRuntime}
                 conversationTurnPath: ${jsString(VexLifeProdServiceContract.ConversationTurnPath)},
                 conversationTurnEventsPath: ${jsString(VexLifeProdServiceContract.ConversationTurnEventsPath)},
                 attachmentDraftPath: ${jsString(VexLifeProdServiceContract.AttachmentDraftPath)},
+                attachmentDraftEventsPath: ${jsString(VexLifeProdServiceContract.AttachmentDraftEventsPath)},
                 attachmentStagePath: ${jsString(VexLifeProdServiceContract.AttachmentStagePath)},
                 attachmentControlPath: ${jsString(VexLifeProdServiceContract.AttachmentControlPath)},
                 localSourcesPath: ${jsString(VexLifeProdServiceContract.LocalSourcesPath)},
@@ -427,6 +428,7 @@ ${projectionConvergenceRuntime}
                 localAsrPreparePath: ${jsString(VexLifeProdServiceContract.LocalAsrPreparePath)},
                 localAsrTranscribePath: ${jsString(VexLifeProdServiceContract.LocalAsrTranscribePath)},
                 privatePath: ${jsString(VexLifeProdServiceContract.PrivatePath)},
+                privateEventsPath: ${jsString(VexLifeProdServiceContract.PrivateEventsPath)},
                 privateControlPath: ${jsString(VexLifeProdServiceContract.PrivateControlPath)},
                 privateSendPath: ${jsString(VexLifeProdServiceContract.PrivateSendPath)},
                 privateNoteProposePath: ${jsString(VexLifeProdServiceContract.PrivateNoteProposePath)},
@@ -4602,14 +4604,46 @@ ${projectionConvergenceRuntime}
                 ui.privateDecline.disabled = state.privateInFlight;
               };
 
-              const loadPrivate = async () => {
-                const response = await productFetch(service.privatePath, { headers: { accept: 'application/json' }, cache: 'no-store' });
+              const applyPrivateProjection = (projection) => {
                 const wasPrivate = isPrivate();
-                state.privateMode = await readJson(response);
+                state.privateMode = projection;
                 renderPrivate();
                 if (wasPrivate !== isPrivate()) renderTimeline();
                 if (state.app === apps.archives) renderArchives();
-                return state.privateMode;
+                return projection;
+              };
+
+              const loadPrivate = async () => {
+                const response = await productFetch(service.privatePath, {
+                  headers: { accept: 'application/json' },
+                  cache: 'no-store'
+                });
+                return applyPrivateProjection(
+                  await readJson(response)
+                );
+              };
+
+              const observePrivate = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.privateEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.private-change-failed'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyPrivateProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Private owner state is retained by the service-local realization. Reconnect
+                    // only this presentation subscriber instead of sampling Private on a timer.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
+                }
               };
 
               const privatePost = async (path, body) => {
@@ -8910,14 +8944,44 @@ ${projectionConvergenceRuntime}
                 }
               };
 
+              const applyAttachmentDraftProjection = (projection, renderNow = true) => {
+                state.attachmentDraft = projection;
+                if (renderNow) renderComposer();
+                return projection;
+              };
+
               const loadAttachmentDraft = async (renderNow = true) => {
                 const response = await productFetch(service.attachmentDraftPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.attachmentDraft = await readJson(response);
-                if (renderNow) renderComposer();
-                return state.attachmentDraft;
+                return applyAttachmentDraftProjection(
+                  await readJson(response),
+                  renderNow
+                );
+              };
+
+              const observeAttachmentDraft = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.attachmentDraftEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.attachment-refused'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyAttachmentDraftProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Draft state is owned by the Product runtime. Reconnect this presentation
+                    // subscriber rather than periodically rediscovering the draft.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
+                }
               };
 
               const observeConversationNavigation = async (renderNow = true) => {
@@ -11096,11 +11160,6 @@ ${projectionConvergenceRuntime}
                   notify(error instanceof Error ? error.message : workspaceText('workspace.status.attachment-refused'));
                 } finally {
                   renderComposer();
-                  if (controlRef === attachmentDraft.control.cancelStage) {
-                    window.setTimeout(() => {
-                      void loadAttachmentDraft().catch(() => {});
-                    }, 75);
-                  }
                 }
               };
 
@@ -11165,22 +11224,16 @@ ${projectionConvergenceRuntime}
                     notify(workspaceText('workspace.status.attachment-refused'));
                   } finally {
                     settle();
-                    void loadAttachmentDraft().catch(() => {});
                   }
                 });
                 xhr.addEventListener('error', () => {
                   settle();
                   notify(workspaceText('workspace.status.attachment-refused'));
-                  void loadAttachmentDraft().catch(() => {});
                 });
                 xhr.addEventListener('abort', () => {
                   settle();
-                  void loadAttachmentDraft().catch(() => {});
                 });
                 xhr.send(file);
-                window.setTimeout(() => {
-                  void loadAttachmentDraft().catch(() => {});
-                }, 100);
               };
 
               const stageAttachmentFiles = (files) => {
@@ -11575,6 +11628,8 @@ ${projectionConvergenceRuntime}
                     );
                   });
                   void observeConversationTurn();
+                  void observeAttachmentDraft();
+                  void observePrivate();
                   void loadContextProfiles().catch(() => {});
                   void loadVexLabs().catch((error) => {
                     state.vexLabs = null;
@@ -11608,10 +11663,8 @@ ${projectionConvergenceRuntime}
                 });
 
               setInterval(() => {
-                void loadAttachmentDraft().catch(() => {});
                 if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});
-                if (!state.privateInFlight) void loadPrivate().catch(() => {});
                 if (!state.conversationNavigationInFlight) {
                   void loadConversationNavigation()
                     .then((navigationObservation) => {
