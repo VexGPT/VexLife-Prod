@@ -369,7 +369,6 @@ internal class VexLifeLocalAsrModels(
                     )
                 }
             onChanged()
-            onChanged()
             VexLogger.record(
                 VexLogger.Fact.LocalAsrProviderDownloadCompleted,
                 refs =
@@ -425,6 +424,7 @@ internal class VexLifeLocalAsrModels(
                 productHome =
                     home,
             )
+            onChanged()
             VexLogger.record(
                 VexLogger.Fact.LocalAsrProviderDownloadCompleted,
                 refs =
