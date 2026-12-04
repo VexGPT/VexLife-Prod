@@ -183,7 +183,6 @@ internal class ScriptedCompanionTransport(
  */
 internal class DirectTurnTestFixture private constructor(
     private val scenario: String,
-    val home: Path,
     val foundation: VexLifeProdRuntimeSession.Foundation,
     private val ownedRoot: Path?,
 ) : AutoCloseable {
@@ -206,36 +205,6 @@ internal class DirectTurnTestFixture private constructor(
                 deviceSuffix = "test-${TestRefs.sha256("$scenario-device").take(32)}",
                 lineageSuffix = "test-${TestRefs.sha256("$scenario-lineage").take(32)}",
             )
-            return existingHome(
-                scenario = scenario,
-                home = home,
-                realization = realization,
-                ownedRoot = parent,
-            )
-        }
-
-        /**
-         * Platform-neutral entry after the caller has already formed a truthful canonical Home.
-         * This method observes that Home; it does not create or reinterpret its platform identity.
-         */
-        fun existingHome(
-            scenario: String,
-            home: Path,
-            realization: HereticRuntimeRealization.Value,
-        ): DirectTurnTestFixture =
-            existingHome(
-                scenario = scenario,
-                home = home,
-                realization = realization,
-                ownedRoot = null,
-            )
-
-        private fun existingHome(
-            scenario: String,
-            home: Path,
-            realization: HereticRuntimeRealization.Value,
-            ownedRoot: Path?,
-        ): DirectTurnTestFixture {
             val canonicalHome = home.toAbsolutePath().normalize()
             requireNotNull(VexLifeProdHomeFiles.observeExisting(canonicalHome)) {
                 "DirectTurn test fixture requires one existing canonical VexLife Home"
@@ -245,16 +214,16 @@ internal class DirectTurnTestFixture private constructor(
                     realization = realization,
                     scenario = scenario,
                 )
+
             return DirectTurnTestFixture(
                 scenario = scenario,
-                home = canonicalHome,
                 foundation =
                     VexLifeProdRuntimeSession.Foundation(
                         state = VexLifeProdRuntimeSession.ReadyState,
                         productHome = canonicalHome.toString(),
                         qualifiedRuntimeEvidence = runtimeEvidence,
                     ),
-                ownedRoot = ownedRoot,
+                ownedRoot = parent,
             )
         }
 
