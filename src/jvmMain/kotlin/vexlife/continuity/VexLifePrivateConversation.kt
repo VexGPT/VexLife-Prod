@@ -25,6 +25,7 @@ import vexlife.filesystem.VexOwnedPath
 class VexLifePrivateConversation(
     private val productHome: Path,
     private val now: () -> Instant = { Instant.now() },
+    private val onChanged: () -> Unit = {},
 ) {
     /**
      * One provider call; the default speaks to the qualified local runtime.
@@ -96,6 +97,7 @@ class VexLifePrivateConversation(
     fun begin() {
         check(session == null) { "a private conversation is already open" }
         session = Session(now())
+        onChanged()
     }
 
     /**
@@ -117,7 +119,10 @@ class VexLifePrivateConversation(
                     ?.takeIf(String::isNotEmpty)
             return synchronized(this) {
                 check(session === open) { "the private conversation ended while Vex was replying" }
-                Exchange(content, reply, reasoning, now()).also { open.exchanges += it }
+                Exchange(content, reply, reasoning, now()).also {
+                    open.exchanges += it
+                    onChanged()
+                }
             }
         } finally {
             endCall(open)
@@ -143,6 +148,7 @@ class VexLifePrivateConversation(
                     "the private conversation ended while Vex was writing the note"
                 }
                 open.proposedNote = note
+                onChanged()
                 note
             }
         } finally {
@@ -175,11 +181,13 @@ class VexLifePrivateConversation(
         }
         open.keptNotes += text
         open.proposedNote = null
+        onChanged()
     }
 
     @Synchronized
     fun declineNote() {
         checkNotNull(session) { "no private conversation is open" }.proposedNote = null
+        onChanged()
     }
 
     /** Ends the private conversation: the transcript is dropped, the interval is recorded. */
@@ -204,6 +212,7 @@ class VexLifePrivateConversation(
             value = record,
         )
         session = null
+        onChanged()
         return record
     }
 
