@@ -1733,7 +1733,7 @@ async function runFull(cdp, session) {
   // session-only stopped presentation remains scoped to Conversation A.
   const beforeStopWindow = await fetchWindow();
   validateWindow(beforeStopWindow.value, 'before_stop_window');
-  await installSendPresentationFixture(cdp, session, 'SLOW_SECOND_STREAM', 1600, false);
+  await installSendPresentationFixture(cdp, session, 'SLOW_SECOND_STREAM', 2200, false);
   record(
     'stop_route_send_submitted',
     await submitConversationText(cdp, session, 'L6 Stop exact active attempt route') === true
