@@ -219,7 +219,6 @@ class WorkspaceJavaTestTurnShadowTest {
 
                 val result =
                     fixture.performTurn(
-                        ordinal = 1,
                         human = "Run the project test and use the real failure to decide what to fix.",
                         hooks = hooks,
                     )
