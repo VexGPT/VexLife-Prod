@@ -465,8 +465,8 @@ class VexLifeProdLocalService private constructor(
                 conversationServiceHost::selectedAddressOrNull,
             navigationProjection =
                 conversationNavigationServiceProjection::project,
-            conversationObservationRevision =
-                conversationServiceHost.conversationObservationRevision,
+            conversationChanges =
+                conversationServiceHost.conversationChanges,
         )
 
     private val conversationTurnResponseProjection =

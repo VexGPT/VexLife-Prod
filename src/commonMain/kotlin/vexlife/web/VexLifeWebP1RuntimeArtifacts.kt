@@ -9870,10 +9870,25 @@ ${projectionConvergenceRuntime}
                       await readJson(response);
                       throw new Error(workspaceText('workspace.status.local-service-not-ready'));
                     }
-                    await readEventStream(response, (_change) => {
-                      // The stream is only a lightweight wake coordinate. Canonical messages remain
-                      // in the bounded Conversation window owner and are fetched on actual change.
+                    await readEventStream(response, (change) => {
+                      const selectedThreadRef =
+                        String(state.conversationNavigation?.selectedThreadRef ?? '');
+                      const selectedChannelRef =
+                        String(state.conversationNavigation?.selectedChannelRef ?? '');
+                      const changeThreadRef =
+                        String(change?.threadRef ?? '');
+                      const changeChannelRef =
+                        String(change?.channelRef ?? '');
+                      const observedHead =
+                        change?.currentConversationHeadSha256 ?? null;
+                      const presentedHead =
+                        state.conversation?.currentConversationHeadSha256 ?? null;
+                      const selectedConversationChanged =
+                        changeThreadRef === selectedThreadRef &&
+                        changeChannelRef === selectedChannelRef &&
+                        observedHead !== presentedHead;
                       if (
+                        selectedConversationChanged &&
                         !state.pending &&
                         !state.sendInFlight &&
                         !state.conversationTurn?.display?.active

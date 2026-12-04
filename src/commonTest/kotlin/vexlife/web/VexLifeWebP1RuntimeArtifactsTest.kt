@@ -2341,12 +2341,24 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "accept: 'text/event-stream'",
                 ) &&
                 conversationObserver.contains(
+                    "change?.currentConversationHeadSha256",
+                ) &&
+                conversationObserver.contains(
+                    "change?.threadRef",
+                ) &&
+                conversationObserver.contains(
+                    "change?.channelRef",
+                ) &&
+                conversationObserver.contains(
+                    "observedHead !== presentedHead",
+                ) &&
+                conversationObserver.contains(
                     "void loadConversation().catch",
                 ) &&
                 javascript.contains(
                     "void observeConversationChanges();",
                 ),
-            "Conversation change currentness must be event-woken and reuse the bounded window loader",
+            "Conversation currentness must carry exact address/head meaning and reuse the bounded window loader only when that meaning changed",
         )
         assertTrue(
             javascript.contains(

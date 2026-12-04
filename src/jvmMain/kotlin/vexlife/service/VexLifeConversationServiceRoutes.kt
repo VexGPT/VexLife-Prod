@@ -58,10 +58,11 @@ internal class VexLifeConversationServiceRoutes(
 
         try {
             runBlocking {
-                host.navigationObservationRevision.collect {
+                host.navigationProjections.collect {
+                    projection ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            navigationProjection.project(),
+                            projection,
                         )
                     exchange.responseBody.write(
                         (
@@ -212,7 +213,7 @@ internal class VexLifeConversationServiceRoutes(
         if (
             titleMutationPerformed
         ) {
-            host.publishNavigationObservation()
+            host.publishNavigationProjection()
         }
 
         httpBoundary.respondJson(
@@ -449,7 +450,7 @@ internal class VexLifeConversationServiceRoutes(
             before.allowed !=
                 reading.allowed
         ) {
-            host.publishNavigationObservation()
+            host.publishNavigationProjection()
         }
 
         httpBoundary.respondJson(

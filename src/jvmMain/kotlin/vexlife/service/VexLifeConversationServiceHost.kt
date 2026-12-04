@@ -1,19 +1,20 @@
 package vexlife.service
 
 import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.companion.VexLifePromptPreparation
 import vexlife.conversation.DirectConversationAddressDirectory
+import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationExecutionGate
 import vexlife.conversation.VexLifeConversationHistoricalReachStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
 import vexlife.conversation.VexLifeConversationNavigationOwner
 import vexlife.conversation.VexLifeConversationRetirementExecution
 import vexlife.conversation.VexLifeConversationSelection
+import vexlife.conversation.VexLifeConversationTitleFamily
 import vexlife.conversation.VexLifeConversationTitleStore
 
 /**
@@ -39,54 +40,10 @@ internal class VexLifeConversationServiceHost(
     followUpReadiness:
         (active: Boolean) -> VexLifeProdServiceContract.FollowUpReadinessProjection,
 ) {
-    private val navigationObservationCounter =
-        AtomicLong(
-            0,
-        )
-
-    private val mutableNavigationObservationRevision =
-        MutableStateFlow(
-            0L,
-        )
-
-    val navigationObservationRevision: StateFlow<Long> =
-        mutableNavigationObservationRevision.asStateFlow()
-
-    fun publishNavigationObservation() {
-        mutableNavigationObservationRevision.value =
-            navigationObservationCounter.incrementAndGet()
-    }
-
-    private val conversationObservationCounter =
-        AtomicLong(
-            0,
-        )
-
-    private val mutableConversationObservationRevision =
-        MutableStateFlow(
-            0L,
-        )
-
-    val conversationObservationRevision: StateFlow<Long> =
-        mutableConversationObservationRevision.asStateFlow()
-
-    fun publishConversationObservation() {
-        mutableConversationObservationRevision.value =
-            conversationObservationCounter.incrementAndGet()
-    }
-
     val turnHost =
         VexLifeConversationTurnServiceHost(
             promptPreparation = promptPreparation,
             followUpReadiness = followUpReadiness,
-        )
-
-    val retirementExecution =
-        VexLifeConversationRetirementExecution(
-            productHome = productHome,
-            attachmentDraft = attachmentDraft,
-            executionGate = executionGate,
-            onCompleted = ::publishNavigationObservation,
         )
 
     val titleStore =
@@ -105,23 +62,6 @@ internal class VexLifeConversationServiceHost(
             productHome,
         )
 
-    fun realizeNavigation(
-        control: VexLifeConversationNavigationFamily.Control,
-    ): VexLifeConversationNavigationOwner.Result {
-        val result =
-            VexLifeConversationNavigationOwner.realize(
-                productHome = productHome,
-                control = control,
-            )
-        if (
-            result.sourceMutationPerformed ||
-            result.selectionMutationPerformed
-        ) {
-            publishNavigationObservation()
-        }
-        return result
-    }
-
     fun addresses():
         List<DirectConversationAddressDirectory.Binding> =
         DirectConversationAddressDirectory.list(
@@ -135,6 +75,165 @@ internal class VexLifeConversationServiceHost(
             productHome = productHome,
             threadRef = threadRef,
         )
+
+    fun navigationProjection():
+        VexLifeProdServiceContract.ConversationNavigationProjection {
+        val state =
+            observeNavigation()
+        val selected =
+            state.address
+        val addresses =
+            addresses()
+
+        return VexLifeProdServiceContract.ConversationNavigationProjection(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationNavigationProjectionSchema,
+            state =
+                when (
+                    state
+                ) {
+                    is VexLifeConversationNavigationFamily.Current ->
+                        "CURRENT"
+
+                    is VexLifeConversationNavigationFamily.Held ->
+                        "HELD"
+                },
+            heldReason =
+                (
+                    state as?
+                        VexLifeConversationNavigationFamily.Held
+                )
+                    ?.reason,
+            selectedThreadRef =
+                selected.threadRef,
+            selectedChannelRef =
+                selected.channelRef,
+            conversations =
+                addresses.map {
+                    address ->
+                    VexLifeProdServiceContract.ConversationAddressProjection(
+                        threadRef =
+                            address.threadRef,
+                        channelRef =
+                            address.channelRef,
+                        formedAt =
+                            address.formedAt,
+                        title =
+                            titleStore
+                                .read(
+                                    VexLifeConversationTitleFamily.Address(
+                                        threadRef =
+                                            address.threadRef,
+                                        channelRef =
+                                            address.channelRef,
+                                    ),
+                                )
+                                .titleOrNull,
+                        addressSource =
+                            address.source,
+                        selected =
+                            address.threadRef ==
+                                selected.threadRef &&
+                                address.channelRef ==
+                                selected.channelRef,
+                        historicalReachAllowed =
+                            historicalReachStore
+                                .read(
+                                    address.threadRef,
+                                )
+                                .allowed,
+                    )
+                },
+            effectsPerformed =
+                false,
+        )
+    }
+
+    private val mutableNavigationProjections =
+        MutableStateFlow(
+            navigationProjection(),
+        )
+
+    val navigationProjections:
+        StateFlow<VexLifeProdServiceContract.ConversationNavigationProjection> =
+        mutableNavigationProjections.asStateFlow()
+
+    fun publishNavigationProjection() {
+        mutableNavigationProjections.value =
+            navigationProjection()
+    }
+
+    private fun conversationChangeProjection():
+        VexLifeProdServiceContract.ConversationChangeProjection {
+        val selected =
+            observeNavigation()
+                .address
+        val head =
+            DirectConversationStore(
+                productHome = productHome,
+                threadRef = selected.threadRef,
+                channelRef = selected.channelRef,
+            )
+                .currentHeadCoordinate()
+
+        return VexLifeProdServiceContract.ConversationChangeProjection(
+            schemaVersion =
+                VexLifeProdServiceContract.ConversationChangeProjectionSchema,
+            threadRef =
+                selected.threadRef,
+            channelRef =
+                selected.channelRef,
+            currentConversationHeadSha256 =
+                head
+                    ?.conversationHeadSha256,
+            priorConversationHeadSha256 =
+                head
+                    ?.priorConversationHeadSha256,
+            currentConversationSequence =
+                head
+                    ?.sequence,
+        )
+    }
+
+    private val mutableConversationChanges =
+        MutableStateFlow(
+            conversationChangeProjection(),
+        )
+
+    val conversationChanges:
+        StateFlow<VexLifeProdServiceContract.ConversationChangeProjection> =
+        mutableConversationChanges.asStateFlow()
+
+    fun publishConversationChange() {
+        mutableConversationChanges.value =
+            conversationChangeProjection()
+    }
+
+    val retirementExecution =
+        VexLifeConversationRetirementExecution(
+            productHome = productHome,
+            attachmentDraft = attachmentDraft,
+            executionGate = executionGate,
+            onCompleted = ::publishNavigationProjection,
+        )
+
+    fun realizeNavigation(
+        control: VexLifeConversationNavigationFamily.Control,
+    ): VexLifeConversationNavigationOwner.Result {
+        val result =
+            VexLifeConversationNavigationOwner.realize(
+                productHome = productHome,
+                control = control,
+            )
+        if (
+            result.sourceMutationPerformed ||
+            result.selectionMutationPerformed
+        ) {
+            publishNavigationProjection()
+            publishConversationChange()
+        }
+        return result
+    }
 
     fun retirementFrontier(
         threadRef: String,

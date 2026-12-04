@@ -22,7 +22,8 @@ internal class VexLifeConversationReadServiceRoutes(
     private val selectedAddress: () -> VexLifeConversationSelection.Address?,
     private val navigationProjection:
         () -> VexLifeProdServiceContract.ConversationNavigationProjection,
-    private val conversationObservationRevision: StateFlow<Long>,
+    private val conversationChanges:
+        StateFlow<VexLifeProdServiceContract.ConversationChangeProjection>,
 ) {
     fun handleConversationEvents(
         exchange: HttpExchange,
@@ -50,15 +51,11 @@ internal class VexLifeConversationReadServiceRoutes(
 
         try {
             runBlocking {
-                conversationObservationRevision.collect {
-                    revision ->
+                conversationChanges.collect {
+                    change ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            VexLifeProdServiceContract.ConversationChangeProjection(
-                                schemaVersion =
-                                    VexLifeProdServiceContract.ConversationChangeProjectionSchema,
-                                revision = revision,
-                            ),
+                            change,
                         )
                     exchange.responseBody.write(
                         (

@@ -676,7 +676,7 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
-            conversationServiceHost.publishConversationObservation()
+            conversationServiceHost.publishConversationChange()
 
             httpBoundary.respondJson(
                 exchange = exchange,
@@ -985,7 +985,7 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
-            conversationServiceHost.publishConversationObservation()
+            conversationServiceHost.publishConversationChange()
             retireActiveTurn()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.completed(
@@ -997,7 +997,7 @@ internal class VexLifeConversationTurnServiceRoutes(
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
-            conversationServiceHost.publishConversationObservation()
+            conversationServiceHost.publishConversationChange()
             retireActiveTurn()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.failed(
