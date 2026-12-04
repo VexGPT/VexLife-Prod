@@ -113,6 +113,59 @@ class VexLifeConversationTurnServiceHostTest {
     }
 
     @Test
+    fun emittedFamilyStateProjectsWithoutReReadingLaterCurrentState() {
+        val host =
+            host()
+        val attempt =
+            VexLifeConversationTurnFamily.Attempt(
+                "attempt.test.turn-host.emitted-state",
+            )
+        val active =
+            assertNotNull(
+                host.beginStreaming(
+                    attempt = attempt,
+                    cancellation = DirectCompanionCancellation(),
+                    localTurn = true,
+                ),
+            )
+        val emittedActive =
+            host.stateFlow.value
+
+        host.retire(
+            active,
+        )
+        assertEquals(
+            VexLifeConversationTurnFamily.Ready,
+            host.stateFlow.value,
+            "test pressure requires current owner State to have advanced after the emitted Active State",
+        )
+
+        val projected =
+            host.projection(
+                emittedActive,
+            )
+
+        assertEquals(
+            VexLifeConversationTurnFamily.StateActive,
+            projected.state,
+            "projection of an emitted State must not re-read a later Family State",
+        )
+        assertEquals(
+            VexLifeConversationTurnFamily.ControlStop,
+            projected.display.primaryControlRef,
+            "the exact emitted Active State must preserve its lawful Stop Control",
+        )
+        assertEquals(
+            VexLifeProdServiceContract.FollowUpReadinessPreparing,
+            assertNotNull(
+                projected.followUpReadiness,
+            )
+                .state,
+            "supporting follow-up projection must derive active-ness from the emitted Family State",
+        )
+    }
+
+    @Test
     fun oneActiveAttemptOwnsCustodyUntilReleased() {
         val host =
             host()
