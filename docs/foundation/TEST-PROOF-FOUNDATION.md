@@ -26,9 +26,8 @@ The first proven duplicate pair is:
 - `VexLifeWorkspaceCheckTurnIntegrationTest`;
 - `VexLifeWorkspaceJavaTestTurnIntegrationTest`.
 
-A001 extracts only the mechanics those two tests already repeat. Larger consumers such as PR #745's
-five-turn relationship simulation and `FamilyBBuilderCanary` may pressure later reuse, but they do
-not pre-author A001 abstractions.
+A001 extracts only the mechanics those two tests already repeat. Larger multi-turn/lived consumers
+may pressure later reuse, but they do not pre-author A001 abstractions.
 
 ## Governing law
 
@@ -104,8 +103,8 @@ val result =
 ```
 
 If a later scenario needs loops, restart, context pressure or corrections, keep those branches and
-loops in that scenario. A reusable multi-turn host is not part of A001; PR #745/A027 or another real
-consumer must earn that shape first.
+loops in that scenario. A reusable multi-turn host is not part of A001; a real multi-turn consumer
+must earn that shape first.
 
 ## Runtime evidence is not model admission
 
@@ -246,11 +245,11 @@ Same Experience Graph edge participation does not prove test equivalence.
 
 A001 therefore leaves the two original workspace integration tests untouched.
 
-## Relationship to PR #767
+## Relationship to Journey / Experience Graph work
 
-PR #767 owns the active Direct Personal Companion Experience Graph + browser Journey pressure.
+Journey / Experience Graph work remains a separate higher proof layer.
 
-This foundation sits below that work and edits none of its current Companion/Web/Journey paths.
+This foundation sits below that work and must not create or replace Journey topology.
 
 ```text
 Journey / lived proof
