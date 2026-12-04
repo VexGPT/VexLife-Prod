@@ -41,6 +41,9 @@ object VexLifeProdServiceContract {
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
 
+    const val ConversationChangeProjectionSchema =
+        "vexlife-prod.local-service-conversation-change/v2"
+
     const val ConversationWindowProjectionSchema =
         "vexlife-prod.local-service-conversation-window/v1"
 
@@ -252,6 +255,9 @@ object VexLifeProdServiceContract {
     const val ConversationPath =
         "/api/v1/conversation"
 
+    const val ConversationEventsPath =
+        "/api/v1/conversation/events"
+
     const val ConversationWindowPath =
         "/api/v1/conversation/window"
 
@@ -272,6 +278,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
+
+    const val ConversationNavigationEventsPath =
+        "/api/v1/conversation-navigation/events"
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
@@ -350,6 +359,9 @@ object VexLifeProdServiceContract {
     /** Settings + currentness for the person's selected local speech-to-text realization. */
     const val LocalAsrPath = "/api/v1/local-asr"
 
+    /** Reactive projection changes from Product-owned Local ASR state. */
+    const val LocalAsrEventsPath = "/api/v1/local-asr/events"
+
     /** Load the selected local recognizer before microphone capture enters Listening. */
     const val LocalAsrPreparePath = "/api/v1/local-asr/prepare"
 
@@ -388,6 +400,8 @@ object VexLifeProdServiceContract {
 
     /** Settings → Models: offered models as this Home holds them, and their Controls. */
     const val ModelsPath = "/api/v1/models"
+    /** Reactive projection changes from Models-owned download/switch/control state. */
+    const val ModelsEventsPath = "/api/v1/models/events"
     const val ModelsSourcesPath = "/api/v1/models/sources"
     const val ModelsSourcesControlPath = "/api/v1/models/sources/control"
     const val PartnerConnectionsPath = "/api/v1/partner-connections"
@@ -418,6 +432,7 @@ object VexLifeProdServiceContract {
     const val SettingsSchema = "vexlife-prod.local-service-settings/v2"
 
     const val PrivatePath = "/api/v1/private"
+    const val PrivateEventsPath = "/api/v1/private/events"
     const val PrivateControlPath = "/api/v1/private/control"
     const val PrivateSendPath = "/api/v1/private/send"
     const val PrivateNoteProposePath = "/api/v1/private/note/propose"
@@ -463,6 +478,9 @@ object VexLifeProdServiceContract {
 
     const val AttachmentDraftPath =
         "/api/v1/attachments/draft"
+
+    const val AttachmentDraftEventsPath =
+        "/api/v1/attachments/draft/events"
 
     const val AttachmentStagePath =
         "/api/v1/attachments/draft/stage"
@@ -1460,6 +1478,67 @@ object VexLifeProdServiceContract {
                     )
             ) {
                 "Conversation navigation Control result is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationChangeProjection(
+        val schemaVersion: String,
+        val threadRef: String,
+        val channelRef: String,
+        val currentConversationHeadSha256: String?,
+        val priorConversationHeadSha256: String?,
+        val currentConversationSequence: Long?,
+    ) {
+        init {
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            currentConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "currentConversationHeadSha256",
+                    )
+                }
+            priorConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "priorConversationHeadSha256",
+                    )
+                }
+            require(
+                schemaVersion ==
+                    ConversationChangeProjectionSchema &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null
+                    ) ==
+                    (
+                        currentConversationSequence !=
+                            null
+                    ) &&
+                    (
+                        currentConversationSequence ==
+                            null ||
+                            currentConversationSequence >=
+                            0
+                    ) &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null ||
+                            priorConversationHeadSha256 ==
+                            null
+                    ),
+            ) {
+                "Conversation change projection is invalid"
             }
         }
     }

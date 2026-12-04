@@ -679,6 +679,7 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
+            conversationServiceHost.publishConversationChange()
 
             httpBoundary.respondJson(
                 exchange = exchange,
@@ -987,6 +988,7 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
+            conversationServiceHost.publishConversationChange()
             // Canonical completion already exists. Offer its terminal presentation projection to
             // the bounded local queue before releasing ConversationTurn custody. This does not wait
             // on browser IO; it only makes the normal causal order explicit:
@@ -1002,6 +1004,7 @@ internal class VexLifeConversationTurnServiceRoutes(
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
+            conversationServiceHost.publishConversationChange()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.failed(
                     error,

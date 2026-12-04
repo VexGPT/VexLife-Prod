@@ -1,5 +1,8 @@
 package vexlife.attachment
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import vexlife.artifact.VexLifeLocalArtifact
 
 /**
@@ -34,6 +37,14 @@ class VexLifeAttachmentDraftRuntime {
 
     private val entries =
         linkedMapOf<String, Entry>()
+
+    private val mutableStates =
+        MutableStateFlow<VexLifeAttachmentDraftFamily.State>(
+            VexLifeAttachmentDraftFamily.Empty,
+        )
+
+    val states: StateFlow<VexLifeAttachmentDraftFamily.State> =
+        mutableStates.asStateFlow()
 
     /**
      * True only while one canonical Send owns the exact READY draft snapshot.
@@ -195,6 +206,7 @@ class VexLifeAttachmentDraftRuntime {
                             totalBytesOrNull = totalBytesOrNull,
                         ),
                 )
+            publishStateLocked()
 
             StageAdmission(
                 draftRef = draftRef,
@@ -235,7 +247,7 @@ class VexLifeAttachmentDraftRuntime {
             ) {
                 "attachment progress moved backward"
             }
-            entry.item =
+            val next =
                 entry.item.copy(
                     completedBytes = completedBytes,
                     totalBytesOrNull =
@@ -249,6 +261,14 @@ class VexLifeAttachmentDraftRuntime {
                                     0
                             },
                 )
+            if (
+                next !=
+                    entry.item
+            ) {
+                entry.item =
+                    next
+                publishStateLocked()
+            }
         }
     }
 
@@ -318,6 +338,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.remove(
                 draftRef,
             )
+            publishStateLocked()
             true
         }
 
@@ -355,6 +376,7 @@ class VexLifeAttachmentDraftRuntime {
                 )
             entry.item =
                 ready
+            publishStateLocked()
             ready
         }
 
@@ -392,6 +414,7 @@ class VexLifeAttachmentDraftRuntime {
                 )
             entry.item =
                 held
+            publishStateLocked()
             held
         }
 
@@ -421,6 +444,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.remove(
                 draftRef,
             )
+            publishStateLocked()
             true
         }
 
@@ -469,6 +493,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.clear()
             sendLeased =
                 false
+            publishStateLocked()
             true
         }
 
@@ -533,6 +558,11 @@ class VexLifeAttachmentDraftRuntime {
         ) {
             "canonical Send attachment snapshot changed while leased"
         }
+    }
+
+    private fun publishStateLocked() {
+        mutableStates.value =
+            stateLocked()
     }
 
     private fun stateLocked(): VexLifeAttachmentDraftFamily.State =

@@ -2,6 +2,7 @@
 //! One fragment of the single VexLife P1 runtime closure; see README.md in this directory.
   const applyAttachmentControl = async (controlRef, draftRef) => {
     if (!controlRef || !draftRef || state.sendInFlight || state.pending) return;
+    const observedSequence = attachmentDraftStreamSequence;
     try {
       const response = await effectFetch(service.attachmentControlPath, {
         method: 'POST',
@@ -9,7 +10,9 @@
         body: JSON.stringify({ controlRef, draftRef })
       });
       const result = await readJson(response);
-      state.attachmentDraft = result.draft ?? state.attachmentDraft;
+      if (result.draft) {
+        applyAttachmentDraftSnapshot(result.draft, observedSequence);
+      }
       if (
         result.outcome === attachmentDraft.controlOutcome.realized &&
         controlRef === attachmentDraft.control.cancelStage
@@ -20,11 +23,6 @@
       notify(error instanceof Error ? error.message : workspaceText('workspace.status.attachment-refused'));
     } finally {
       renderComposer();
-      if (controlRef === attachmentDraft.control.cancelStage) {
-        window.setTimeout(() => {
-          void loadAttachmentDraft().catch(() => {});
-        }, 75);
-      }
     }
   };
 
@@ -32,6 +30,7 @@
     if (!file || state.sendInFlight || state.pending) return;
     const draftRef = 'draft.attachment.' + crypto.randomUUID().toLowerCase();
     const xhr = new XMLHttpRequest();
+    const observedSequence = attachmentDraftStreamSequence;
     const upload = {
       draftRef,
       name: String(file.name || 'file'),
@@ -74,7 +73,7 @@
           window.setTimeout(() => window.location.reload(), 2500);
         }
         if (xhr.status >= 200 && xhr.status < 300 && result?.draft) {
-          state.attachmentDraft = result.draft;
+          applyAttachmentDraftSnapshot(result.draft, observedSequence);
           if (result.outcome === attachmentDraft.stageOutcome.held && result.message) {
             notify(resolveText(result.message));
           }
@@ -89,22 +88,16 @@
         notify(workspaceText('workspace.status.attachment-refused'));
       } finally {
         settle();
-        void loadAttachmentDraft().catch(() => {});
       }
     });
     xhr.addEventListener('error', () => {
       settle();
       notify(workspaceText('workspace.status.attachment-refused'));
-      void loadAttachmentDraft().catch(() => {});
     });
     xhr.addEventListener('abort', () => {
       settle();
-      void loadAttachmentDraft().catch(() => {});
     });
     xhr.send(file);
-    window.setTimeout(() => {
-      void loadAttachmentDraft().catch(() => {});
-    }, 100);
   };
 
   const stageAttachmentFiles = (files) => {

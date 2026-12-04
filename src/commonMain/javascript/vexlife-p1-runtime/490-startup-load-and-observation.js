@@ -29,6 +29,10 @@
         );
       });
       void observeConversationTurn();
+      void observeConversationChanges();
+      void observeConversationNavigationEvents();
+      void observeAttachmentDraft();
+      void observePrivate();
       void loadContextProfiles().catch(() => {});
       void loadVexLabs().catch((error) => {
         state.vexLabs = null;
@@ -44,6 +48,7 @@
       void loadMemory().catch(() => {});
       void loadDiagnostics().catch(() => renderDiagnostics());
       void loadModels().catch(() => {});
+      void observeModels();
       void loadPartnerConnectionAvailability().catch(() => {
         state.partnerConnectionAvailability = null;
         renderPartnerApiConnection();
@@ -60,26 +65,9 @@
       notify(error instanceof Error ? error.message : workspaceText('workspace.status.local-service-not-ready'));
     });
 
+  // Vision still crosses a native/OS boundary whose push relationship is not yet
+  // established. Keep only that held observation here until its source boundary is proven.
   setInterval(() => {
-    void loadAttachmentDraft().catch(() => {});
-    if (!state.pending) void loadConversation().catch(() => {});
     if (!state.visionInFlight) void loadVision().catch(() => {});
-    if (!state.privateInFlight) void loadPrivate().catch(() => {});
-    if (!state.conversationNavigationInFlight) {
-      void loadConversationNavigation()
-        .then((navigationObservation) => {
-          if (
-            navigationObservation.changedDimensions.includes('selection') &&
-            state.conversationNavigation?.state === 'CURRENT' &&
-            !state.pending &&
-            !state.sendInFlight &&
-            !state.conversationTurn?.display?.active
-          ) {
-            return refreshSelectedConversation();
-          }
-          return null;
-        })
-        .catch(() => {});
-    }
   }, 2500);
 })();

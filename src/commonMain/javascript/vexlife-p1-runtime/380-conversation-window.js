@@ -166,6 +166,52 @@
     }
   };
 
+  const observeConversationChanges = async () => {
+    for (;;) {
+      try {
+        const response = await productFetch(service.conversationEventsPath, {
+          headers: { accept: 'text/event-stream' },
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(workspaceText('workspace.status.local-service-not-ready'));
+        }
+        await readEventStream(response, (change) => {
+          const selectedThreadRef =
+            String(state.conversationNavigation?.selectedThreadRef ?? '');
+          const selectedChannelRef =
+            String(state.conversationNavigation?.selectedChannelRef ?? '');
+          const changeThreadRef =
+            String(change?.threadRef ?? '');
+          const changeChannelRef =
+            String(change?.channelRef ?? '');
+          const observedHead =
+            change?.currentConversationHeadSha256 ?? null;
+          const presentedHead =
+            state.conversation?.currentConversationHeadSha256 ?? null;
+          const selectedConversationChanged =
+            changeThreadRef === selectedThreadRef &&
+            changeChannelRef === selectedChannelRef &&
+            observedHead !== presentedHead;
+          if (
+            selectedConversationChanged &&
+            !state.pending &&
+            !state.sendInFlight &&
+            !state.conversationTurn?.display?.active
+          ) {
+            void loadConversation().catch(() => {});
+          }
+          return false;
+        });
+      } catch {
+        // Canonical Conversation is durable. Reconnect this wake subscriber instead of
+        // periodically sampling the transcript/window.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+  };
+
   const captureTimelineAnchor = () => {
     if (!ui.timeline) return null;
     const timelineRect = ui.timeline.getBoundingClientRect();

@@ -1,5 +1,79 @@
 //! Owner: Conversation Navigation, Title, Retirement, Historical Reach controls
 //! One fragment of the single VexLife P1 runtime closure; see README.md in this directory.
+  const applyConversationNavigationProjection = (
+    sourceRef,
+    projection,
+    renderNow = true
+  ) => {
+    state.conversationNavigation = projection;
+    const observation =
+      conversationNavigationConvergenceRelay.acceptCurrent(sourceRef);
+    const pendingRetirement =
+      state.conversationRetirementPending;
+    if (
+      pendingRetirement &&
+      !(projection?.conversations ?? []).some(
+        (entry) =>
+          String(entry?.threadRef ?? '') ===
+            String(pendingRetirement.threadRef ?? '') &&
+          String(entry?.channelRef ?? '') ===
+            String(pendingRetirement.channelRef ?? '')
+      )
+    ) {
+      state.conversationRetirementPending = null;
+      notify(workspaceText('workspace.status.conversation-deleted'));
+    }
+    if (renderNow) {
+      renderCompanionHead();
+      if (
+        state.app === apps.archives &&
+        observation.meaningChanged
+      ) {
+        renderArchives();
+      }
+    }
+    return observation;
+  };
+
+  const observeConversationNavigationEvents = async () => {
+    for (;;) {
+      try {
+        const response = await productFetch(
+          service.conversationNavigationEventsPath,
+          {
+            headers: { accept: 'text/event-stream' },
+            cache: 'no-store'
+          }
+        );
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(workspaceText('workspace.status.local-service-not-ready'));
+        }
+        await readEventStream(response, (projection) => {
+          const observation =
+            applyConversationNavigationProjection(
+              'PRODUCT_EVENT',
+              projection
+            );
+          if (
+            observation.changedDimensions.includes('selection') &&
+            state.conversationNavigation?.state === 'CURRENT' &&
+            !state.pending &&
+            !state.sendInFlight &&
+            !state.conversationTurn?.display?.active
+          ) {
+            void refreshSelectedConversation().catch(() => {});
+          }
+          return false;
+        });
+      } catch {
+        // Navigation owners retain current projection. Reconnect this subscriber;
+        // do not rediscover selection/title/reach on the 2.5-second timer.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+  };
+
   const observeConversationNavigation = async (renderNow = true) => {
     const observation =
       await conversationNavigationConvergenceRelay.observe(

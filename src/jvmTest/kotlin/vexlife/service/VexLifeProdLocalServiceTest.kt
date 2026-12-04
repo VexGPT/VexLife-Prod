@@ -2426,6 +2426,147 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun replyLanguageChangeRepublishesLocalAsrProjectionToExistingSubscriber() {
+        val root =
+            Files.createTempDirectory(
+                "vexlife-prod-service-local-asr-reply-language-events-",
+            )
+                .toAbsolutePath()
+                .resolve(
+                    "VexLife-Prod",
+                )
+        try {
+            bootstrapHome(
+                root,
+            )
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "no turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    Socket().use {
+                        socket ->
+                        socket.connect(
+                            InetSocketAddress(
+                                "127.0.0.1",
+                                service.port,
+                            ),
+                        )
+                        socket.soTimeout =
+                            5_000
+                        val request =
+                            "GET " +
+                                VexLifeProdServiceContract.LocalAsrEventsPath +
+                                " HTTP/1.1\r\n" +
+                                "Host: 127.0.0.1:" +
+                                service.port +
+                                "\r\n" +
+                                "Accept: text/event-stream\r\n" +
+                                "Connection: close\r\n" +
+                                "\r\n"
+                        socket.getOutputStream()
+                            .write(
+                                request.toByteArray(
+                                    StandardCharsets.US_ASCII,
+                                ),
+                            )
+                        socket.getOutputStream()
+                            .flush()
+                        val reader =
+                            socket.getInputStream()
+                                .bufferedReader(
+                                    StandardCharsets.UTF_8,
+                                )
+                        while (
+                            true
+                        ) {
+                            val line =
+                                requireNotNull(
+                                    reader.readLine(),
+                                ) {
+                                    "Local ASR event stream closed before headers completed"
+                                }
+                            if (
+                                line.isEmpty()
+                            ) {
+                                break
+                            }
+                        }
+
+                        fun nextProjection():
+                            VexLifeProdServiceContract.LocalAsrProjection {
+                            while (
+                                true
+                            ) {
+                                val line =
+                                    requireNotNull(
+                                        reader.readLine(),
+                                    ) {
+                                        "Local ASR event stream closed before the next projection"
+                                    }
+                                if (
+                                    line.startsWith(
+                                        "data: ",
+                                    )
+                                ) {
+                                    return json.decodeFromString(
+                                        line.removePrefix(
+                                            "data: ",
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        val initial =
+                            nextProjection()
+                        assertEquals(
+                            "en",
+                            initial.resolvedSpokenLanguageCode,
+                        )
+
+                        assertEquals(
+                            200,
+                            postJson(
+                                service.origin,
+                                VexLifeProdServiceContract.SettingsPath,
+                                """{"replyLanguage":"ja"}""",
+                            ).statusCode(),
+                        )
+
+                        val updated =
+                            nextProjection()
+                        assertEquals(
+                            "ja",
+                            updated.resolvedSpokenLanguageCode,
+                        )
+                    }
+                }
+        } finally {
+            root.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun replyLanguageIsAHomeSettingWithOnlySupportedLanguages() {
         val root = Files.createTempDirectory("vexlife-prod-service-settings-").toAbsolutePath().resolve("VexLife-Prod")
         try {

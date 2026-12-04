@@ -550,8 +550,50 @@
     renderComposer();
   };
 
-  const loadModels = async () => {
+  // Presentation-local ordering only. A stream observation that arrives after a
+  // snapshot starts must win over that older response; these counters are not State.
+  let modelsStreamSequence = 0;
+  let modelSourcesRequestSequence = 0;
+
+  const applyModelsProjection = (projection) => {
     const wasSwitching = Boolean(state.models?.switching);
+    state.models = projection;
+    const switchingNow = Boolean(state.models?.switching);
+    renderModels();
+    if (wasSwitching && !switchingNow) {
+      void loadConversationTurn().catch(() => {});
+      void loadModelSources().catch(() => {});
+    }
+    return projection;
+  };
+
+  const applyModelsSnapshot = (projection, observedSequence) => {
+    if (modelsStreamSequence !== observedSequence) return projection;
+    return applyModelsProjection(projection);
+  };
+
+  const applyModelSourcesSnapshot = (projection, requestSequence) => {
+    if (modelSourcesRequestSequence !== requestSequence) return projection;
+    state.modelSources = projection;
+    renderModels();
+    return projection;
+  };
+
+  const loadModelSources = async () => {
+    const requestSequence = ++modelSourcesRequestSequence;
+    const response = await productFetch(service.modelsSourcesPath, {
+      headers: { accept: 'application/json' },
+      cache: 'no-store'
+    });
+    return applyModelSourcesSnapshot(
+      await readJson(response),
+      requestSequence
+    );
+  };
+
+  const loadModels = async () => {
+    const observedSequence = modelsStreamSequence;
+    const sourceRequestSequence = ++modelSourcesRequestSequence;
     const [localResponse, sourceResponse] = await Promise.all([
       productFetch(service.modelsPath, {
         headers: { accept: 'application/json' },
@@ -562,18 +604,36 @@
         cache: 'no-store'
       })
     ]);
-    state.models = await readJson(localResponse);
-    state.modelSources = await readJson(sourceResponse);
-    const switchingNow = Boolean(state.models?.switching);
-    renderModels();
-    if (wasSwitching && !switchingNow) {
-      void loadConversationTurn().catch(() => {});
+    const projection = await readJson(localResponse);
+    applyModelSourcesSnapshot(
+      await readJson(sourceResponse),
+      sourceRequestSequence
+    );
+    return applyModelsSnapshot(projection, observedSequence);
+  };
+
+  const observeModels = async () => {
+    for (;;) {
+      try {
+        const response = await productFetch(service.modelsEventsPath, {
+          headers: { accept: 'text/event-stream' },
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(workspaceText('workspace.status.models-unavailable'));
+        }
+        await readEventStream(response, (projection) => {
+          modelsStreamSequence += 1;
+          applyModelsProjection(projection);
+          return false;
+        });
+      } catch {
+        // Owner-known Models changes are retained by service-lifetime observation.
+        // Reconnect the presentation subscriber; do not sample Models on a timer.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
-    // Follow only active model work; nothing polls when the relationship is stable.
-    if (state.models?.downloading || state.models?.switching) {
-      window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-    }
-    return state.models;
   };
 
   const checkModelImport = async () => {
@@ -583,8 +643,9 @@
     state.modelImportInFlight = true;
     renderModels();
     try {
+      const observedSequence = modelsStreamSequence;
       const response = await effectFetch(service.modelsImportCheckPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sourceUrl }) });
-      state.models = await readJson(response);
+      applyModelsSnapshot(await readJson(response), observedSequence);
     } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
     finally { state.modelImportInFlight = false; renderModels(); }
   };
@@ -596,8 +657,9 @@
     state.modelImportInFlight = true;
     renderModels();
     try {
+      const observedSequence = modelsStreamSequence;
       const response = await effectFetch(service.modelsImportAddPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ importRef }) });
-      state.models = await readJson(response);
+      applyModelsSnapshot(await readJson(response), observedSequence);
       await loadModels();
     } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
     finally { state.modelImportInFlight = false; renderModels(); }
@@ -615,6 +677,9 @@
       const sourceAware =
         controlRef === {{kotlin:jsString(vexlife.model.VexLifeModelsFamily.ControlUse)}} ||
         controlRef === {{kotlin:jsString(vexlife.model.VexLifeModelsFamily.ControlSelect)}};
+      const observedSequence = modelsStreamSequence;
+      const sourceRequestSequence =
+        sourceAware ? ++modelSourcesRequestSequence : null;
       const response = await effectFetch(
         sourceAware
           ? service.modelsSourcesControlPath
@@ -626,10 +691,13 @@
         }
       );
       if (sourceAware) {
-        state.modelSources = await readJson(response);
+        applyModelSourcesSnapshot(
+          await readJson(response),
+          sourceRequestSequence
+        );
         await loadModels();
       } else {
-        state.models = await readJson(response);
+        applyModelsSnapshot(await readJson(response), observedSequence);
       }
       if (
         controlRef === {{kotlin:jsString(vexlife.model.VexLifeModelsFamily.ControlUse)}} ||
@@ -646,9 +714,6 @@
     } finally {
       state.modelsInFlight = false;
       renderModels();
-      if (state.models?.downloading || state.models?.switching) {
-        window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-      }
     }
   };
 

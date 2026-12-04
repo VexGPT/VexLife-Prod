@@ -43,19 +43,74 @@
     ui.privateDecline.disabled = state.privateInFlight;
   };
 
-  const loadPrivate = async () => {
-    const response = await productFetch(service.privatePath, { headers: { accept: 'application/json' }, cache: 'no-store' });
+  // Presentation-local ordering only. Private meaning remains in its Family/runtime.
+  let privateStreamSequence = 0;
+
+  const applyPrivateProjection = (projection) => {
     const wasPrivate = isPrivate();
-    state.privateMode = await readJson(response);
+    const previousPrivateExchangeCount =
+      Number(state.privateMode?.exchanges?.length ?? 0);
+    state.privateMode = projection;
+    const privateNow = isPrivate();
+    const privateExchangeCount =
+      Number(state.privateMode?.exchanges?.length ?? 0);
     renderPrivate();
-    if (wasPrivate !== isPrivate()) renderTimeline();
+    if (
+      wasPrivate !== privateNow ||
+      previousPrivateExchangeCount !== privateExchangeCount
+    ) {
+      renderTimeline();
+    }
+    if (wasPrivate !== privateNow) renderComposer();
     if (state.app === apps.archives) renderArchives();
-    return state.privateMode;
+    return projection;
+  };
+
+  const applyPrivateSnapshot = (projection, observedSequence) => {
+    if (privateStreamSequence !== observedSequence) return projection;
+    return applyPrivateProjection(projection);
+  };
+
+  const loadPrivate = async () => {
+    const observedSequence = privateStreamSequence;
+    const response = await productFetch(service.privatePath, {
+      headers: { accept: 'application/json' },
+      cache: 'no-store'
+    });
+    return applyPrivateSnapshot(
+      await readJson(response),
+      observedSequence
+    );
+  };
+
+  const observePrivate = async () => {
+    for (;;) {
+      try {
+        const response = await productFetch(service.privateEventsPath, {
+          headers: { accept: 'text/event-stream' },
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(workspaceText('workspace.status.private-change-failed'));
+        }
+        await readEventStream(response, (projection) => {
+          privateStreamSequence += 1;
+          applyPrivateProjection(projection);
+          return false;
+        });
+      } catch {
+        // Private owner State is retained by the service-local realization. Reconnect
+        // only this presentation subscriber instead of sampling Private on a timer.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
   };
 
   const privatePost = async (path, body) => {
     state.privateInFlight = true;
     renderPrivate();
+    const observedSequence = privateStreamSequence;
     try {
       const response = await effectFetch(path, {
         method: 'POST',
@@ -63,7 +118,7 @@
         body: JSON.stringify(body ?? {})
       });
       const value = await readJson(response);
-      state.privateMode = value?.private ?? value;
+      applyPrivateSnapshot(value?.private ?? value, observedSequence);
     } finally {
       state.privateInFlight = false;
     }

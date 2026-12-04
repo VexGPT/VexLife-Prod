@@ -118,3 +118,21 @@
     }
   };
 
+  // Presentation-local ordering only. Attachment Draft meaning remains in its Family/runtime.
+  let attachmentDraftStreamSequence = 0;
+
+  const applyAttachmentDraftProjection = (projection, renderNow = true) => {
+    state.attachmentDraft = projection;
+    if (renderNow) renderComposer();
+    return projection;
+  };
+
+  const applyAttachmentDraftSnapshot = (
+    projection,
+    observedSequence,
+    renderNow = true
+  ) => {
+    if (attachmentDraftStreamSequence !== observedSequence) return projection;
+    return applyAttachmentDraftProjection(projection, renderNow);
+  };
+

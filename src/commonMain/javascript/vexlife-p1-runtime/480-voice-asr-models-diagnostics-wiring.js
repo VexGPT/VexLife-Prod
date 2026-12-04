@@ -3,15 +3,8 @@
   observeVoiceInputCapability();
   renderVoiceInput();
   // Local ASR currentness is independent from Conversation/Context/Release startup.
-  // One bounded retry covers setup/service convergence without creating stable polling.
-  void loadLocalAsr().catch(() => {
-    window.setTimeout(() => {
-      void loadLocalAsr().catch(() => {
-        observeVoiceInputCapability();
-        renderVoiceInput();
-      });
-    }, 1000);
-  });
+  // StateFlow-backed SSE replays the current projection and future owner-known changes.
+  void observeLocalAsr();
 
   void loadWorkspaceStrings().catch(() => applyStaticText());
   ui.modelImportCheck?.addEventListener('click', () => { void checkModelImport(); });

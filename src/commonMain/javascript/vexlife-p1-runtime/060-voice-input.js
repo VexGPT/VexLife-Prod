@@ -67,8 +67,7 @@
       .map((value) => value ? '1' : '0')
       .join(':');
 
-  const selectedLocalAsrOption = () => {
-    const projection = state.localAsr;
+  const selectedLocalAsrOption = (projection = state.localAsr) => {
     if (!projection) return null;
     return (projection.options ?? []).find((option) =>
       option.providerRef === projection.selectedProviderRef &&

@@ -191,23 +191,54 @@
     renderVoiceInput();
   };
 
+  // Presentation-local ordering only; Local ASR meaning remains in its owners.
+  let localAsrStreamSequence = 0;
+
+  const applyLocalAsrProjection = (projection) => {
+    state.localAsr = projection;
+    renderLocalAsr();
+    return projection;
+  };
+
+  const applyLocalAsrSnapshot = (projection, observedSequence) => {
+    if (localAsrStreamSequence !== observedSequence) return projection;
+    return applyLocalAsrProjection(projection);
+  };
+
   const loadLocalAsr = async () => {
+    const observedSequence = localAsrStreamSequence;
     const response = await productFetch(service.localAsrPath, {
       headers: { accept: 'application/json' },
       cache: 'no-store'
     });
-    state.localAsr = await readJson(response);
-    renderLocalAsr();
-    if (
-      (state.localAsr?.options ?? []).some(
-        (option) => option.downloadedBytes != null
-      )
-    ) {
-      window.setTimeout(() => {
-        void loadLocalAsr().catch(() => {});
-      }, 1000);
+    return applyLocalAsrSnapshot(
+      await readJson(response),
+      observedSequence
+    );
+  };
+
+  const observeLocalAsr = async () => {
+    for (;;) {
+      try {
+        const response = await productFetch(service.localAsrEventsPath, {
+          headers: { accept: 'text/event-stream' },
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(workspaceText('workspace.status.local-asr-unavailable'));
+        }
+        await readEventStream(response, (projection) => {
+          localAsrStreamSequence += 1;
+          applyLocalAsrProjection(projection);
+          return false;
+        });
+      } catch {
+        // Local ASR owners retain current state. Reconnect this presentation
+        // subscription rather than rediscovering download progress every second.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
     }
-    return state.localAsr;
   };
 
   const selectLocalAsr = async (providerRef, modelRef) => {
@@ -224,6 +255,7 @@
     state.localAsrInFlight = true;
     renderLocalAsr();
     try {
+      const observedSequence = localAsrStreamSequence;
       const response = await effectFetch(service.localAsrPath, {
         method: 'POST',
         headers: {
@@ -232,8 +264,9 @@
         },
         body: JSON.stringify({ providerRef, modelRef })
       });
-      state.localAsr = await readJson(response);
-      const selected = selectedLocalAsrOption();
+      const projection = await readJson(response);
+      applyLocalAsrSnapshot(projection, observedSequence);
+      const selected = selectedLocalAsrOption(projection);
       notify(
         selected
           ? workspaceText('workspace.status.local-asr-selected')
@@ -274,6 +307,7 @@
     state.localAsrInFlight = true;
     renderLocalAsr();
     try {
+      const observedSequence = localAsrStreamSequence;
       const response = await effectFetch(service.localAsrModelControlPath, {
         method: 'POST',
         headers: {
@@ -285,7 +319,7 @@
           modelRef: String(modelRef)
         })
       });
-      state.localAsr = await readJson(response);
+      applyLocalAsrSnapshot(await readJson(response), observedSequence);
       observeVoiceInputCapability();
     } catch (error) {
       notify(
@@ -296,15 +330,6 @@
     } finally {
       state.localAsrInFlight = false;
       renderLocalAsr();
-      if (
-        (state.localAsr?.options ?? []).some(
-          (option) => option.downloadedBytes != null
-        )
-      ) {
-        window.setTimeout(() => {
-          void loadLocalAsr().catch(() => {});
-        }, 1000);
-      }
     }
   };
 
@@ -322,6 +347,7 @@
     state.localAsrInFlight = true;
     renderLocalAsr();
     try {
+      const observedSequence = localAsrStreamSequence;
       const response = await effectFetch(service.localAsrSpokenLanguagePath, {
         method: 'POST',
         headers: {
@@ -333,7 +359,7 @@
           languageCode: languageCode == null ? null : String(languageCode)
         })
       });
-      state.localAsr = await readJson(response);
+      applyLocalAsrSnapshot(await readJson(response), observedSequence);
       observeVoiceInputCapability();
     } catch (error) {
       notify(
@@ -361,6 +387,7 @@
     state.localAsrInFlight = true;
     renderLocalAsr();
     try {
+      const observedSequence = localAsrStreamSequence;
       const response = await effectFetch(service.localAsrComposerOutputPath, {
         method: 'POST',
         headers: {
@@ -369,7 +396,7 @@
         },
         body: JSON.stringify({ mode: String(mode) })
       });
-      state.localAsr = await readJson(response);
+      applyLocalAsrSnapshot(await readJson(response), observedSequence);
       observeVoiceInputCapability();
     } catch (error) {
       notify(

@@ -66,7 +66,7 @@ const FRAGMENTS = [
   ['340-memory-vision-load.js', 'Memory + Vision loads', 'const loadMemory = async'],
   ['350-conversation-turn.js', 'VexLifeConversationTurnFamily + send presentation convergence', 'const conversationRenderIdentity = '],
   ['360-attachment-draft-load.js', 'VexLifeAttachmentDraftFamily load', 'const loadAttachmentDraft = async'],
-  ['370-conversation-controls.js', 'Conversation Navigation, Title, Retirement, Historical Reach controls', 'const observeConversationNavigation = async'],
+  ['370-conversation-controls.js', 'Conversation Navigation, Title, Retirement, Historical Reach controls', 'const applyConversationNavigationProjection = ('],
   ['380-conversation-window.js', 'Conversation window + DOM recycling', 'const conversationWindowAddressKey = '],
   ['390-send.js', 'Context load + canonical Send', 'const loadContext = async'],
   ['400-layout-and-inspector.js', 'Draft sizing, Browser/Companion split, inspector', 'const sizeDraft = () =>'],

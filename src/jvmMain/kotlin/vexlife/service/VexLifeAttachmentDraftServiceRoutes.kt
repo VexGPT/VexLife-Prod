@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import java.io.ByteArrayOutputStream
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import kotlinx.coroutines.runBlocking
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactReader
 import vexlife.artifact.VexLifeLocalArtifactStore
@@ -34,9 +35,10 @@ internal class VexLifeAttachmentDraftServiceRoutes(
     private val currentVisualInputEvidence:
         () -> VexLifeVisualInputQualification.QualifiedRuntimeEvidence?,
 ) {
-    private fun attachmentDraftProjection(): VexLifeProdServiceContract.AttachmentDraftProjection {
-        val state =
-            attachmentDraft.state()
+    private fun attachmentDraftProjection(
+        state: VexLifeAttachmentDraftFamily.State =
+            attachmentDraft.state(),
+    ): VexLifeProdServiceContract.AttachmentDraftProjection {
         return VexLifeProdServiceContract.AttachmentDraftProjection(
             schemaVersion =
                 VexLifeProdServiceContract.AttachmentDraftProjectionSchema,
@@ -48,6 +50,69 @@ internal class VexLifeAttachmentDraftServiceRoutes(
             items = state.items,
             effectsPerformed = false,
         )
+    }
+
+    fun handleAttachmentDraftEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                attachmentDraft.states.collect {
+                    state ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            attachmentDraftProjection(
+                                state,
+                            ),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Draft truth remains
+            // with the existing runtime and the next subscriber receives its current projection.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
     }
 
     fun handleAttachmentDraft(

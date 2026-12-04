@@ -14,6 +14,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -227,9 +229,14 @@ class VexLifeProdLocalService private constructor(
         )
     private val localAsrServiceHost =
         VexLifeLocalAsrServiceHost(
-            Path.of(
-                startupSetup.productHome,
-            ),
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            replyLanguage = {
+                personSettings.read()
+                    .replyLanguage
+            },
         )
 
     private val localAsrServiceRoutes =
@@ -389,7 +396,18 @@ class VexLifeProdLocalService private constructor(
                 ),
             modelSwitchRealization = modelSwitchRealization,
             partnerSwitchRealization = partnerSwitchRealization,
+            onChanged = ::publishModelsProjection,
         )
+
+    private val mutableModelsProjection =
+        MutableStateFlow(
+            models.projection(),
+        )
+
+    private fun publishModelsProjection() {
+        mutableModelsProjection.value =
+            models.projection()
+    }
 
     private val inferenceControlLock =
         Any()
@@ -406,17 +424,10 @@ class VexLifeProdLocalService private constructor(
             followUpReadiness = ::followUpReadinessProjection,
         )
 
-    private val conversationNavigationServiceProjection =
-        VexLifeConversationNavigationServiceProjection(
-            conversationServiceHost,
-        )
-
     private val conversationServiceRoutes =
         VexLifeConversationServiceRoutes(
             httpBoundary = httpBoundary,
             host = conversationServiceHost,
-            navigationProjection =
-                conversationNavigationServiceProjection,
             executionGate = conversationExecutionGate,
             afterNavigationRealized = {
                 runCatching {
@@ -440,7 +451,7 @@ class VexLifeProdLocalService private constructor(
             selectedAddress =
                 conversationServiceHost::selectedAddressOrNull,
             navigationProjection =
-                conversationNavigationServiceProjection::project,
+                conversationServiceHost::navigationProjection,
         )
 
     private val conversationTurnResponseProjection =
@@ -481,6 +492,67 @@ class VexLifeProdLocalService private constructor(
             conversationTurnResponseProjection =
                 conversationTurnResponseProjection,
         )
+
+    private fun handleModelsEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                mutableModelsProjection.collect {
+                    projection ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            projection,
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Models truth remains
+            // with its existing owner and the next subscriber receives the current projection.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
+    }
 
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
         val composition =
@@ -2146,6 +2218,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationEventsPath ->
+                    conversationServiceRoutes.handleConversationEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationWindowPath ->
                     conversationReadServiceRoutes.handleConversationWindow(
                         exchange,
@@ -2153,6 +2230,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.ConversationNavigationPath ->
                     conversationServiceRoutes.handleNavigation(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ConversationNavigationEventsPath ->
+                    conversationServiceRoutes.handleNavigationEvents(
                         exchange,
                     )
 
@@ -2295,10 +2377,26 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
-                VexLifeProdServiceContract.SettingsPath -> languageServiceRoutes.handleSettings(exchange)
+                VexLifeProdServiceContract.SettingsPath -> {
+                    languageServiceRoutes.handleSettings(exchange)
+                    if (
+                        exchange.requestMethod ==
+                            "POST"
+                    ) {
+                        // Local ASR projects reply-language meaning owned by Person Settings.
+                        // Republish that dependent projection after the admitted Settings mutation;
+                        // StateFlow equality suppresses screen-only changes that do not alter it.
+                        localAsrServiceHost.publishProjection()
+                    }
+                }
 
                 VexLifeProdServiceContract.LocalAsrPath ->
                     localAsrServiceRoutes.handleLocalAsr(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.LocalAsrEventsPath ->
+                    localAsrServiceRoutes.handleLocalAsrEvents(
                         exchange,
                     )
 
@@ -2334,6 +2432,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.DiagnosticsControlPath ->
                     diagnosticsServiceRoutes.handleDiagnosticsControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ModelsEventsPath ->
+                    handleModelsEvents(
                         exchange,
                     )
 
@@ -2435,6 +2538,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.PrivatePath -> privateServiceRoutes.handlePrivate(exchange)
 
+                VexLifeProdServiceContract.PrivateEventsPath ->
+                    privateServiceRoutes.handlePrivateEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.PrivateControlPath -> privateServiceRoutes.handlePrivateControl(exchange)
 
                 VexLifeProdServiceContract.PrivateSendPath -> privateServiceRoutes.handlePrivateSend(exchange)
@@ -2484,6 +2592,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.AttachmentDraftPath ->
                     attachmentDraftServiceRoutes.handleAttachmentDraft(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.AttachmentDraftEventsPath ->
+                    attachmentDraftServiceRoutes.handleAttachmentDraftEvents(
                         exchange,
                     )
 
