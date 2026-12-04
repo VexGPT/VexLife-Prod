@@ -25,6 +25,8 @@ VexWebArtifacts
         ↓
 VexLifeWebP1RuntimeArtifacts
   current service / browser realization
+  JavaScript authored as owner-named fragments:
+  src/commonMain/javascript/vexlife-p1-runtime/
         ↓
 VexLifeWebP1ArtifactMaterializer
         ↓
