@@ -66,6 +66,97 @@ node tools/journey-walker/prove.mjs
 
 This checks JavaScript syntax plus the current focused evidence/semantic-ref tests. It does not claim a real Product walk occurred.
 
+## Host carrier handoff — consume VexRelay, do not reinvent it
+
+The Journey Walker does not own VexRelay. When a Mac/Windows host carrier is required, consume the
+accepted current Relay contract:
+
+```text
+contractRef source.vexrelay.current-contract/v1
+
+one digest-bound input ZIP
+-> one exact human command
+-> one canonical RETURN ZIP
+```
+
+The repeated human-boundary mechanics are now source-placed here so a future chat instance does not
+have to reconstruct them from a predecessor transcript.
+
+### What the human receives
+
+A host-carrier handoff must present all three together:
+
+1. one downloadable digest-bound carrier ZIP;
+2. its SHA-256;
+3. one exact command that starts from the human's ordinary Downloads directory, verifies/expands the
+   carrier, and runs the one source-owned entry script.
+
+Do not tell the human to open the ZIP, inspect its internals, choose among scripts, locate a result
+directory, or reconstruct a shell command from prose.
+
+The carrier's own `README-FIRST.md` must repeat the exact command and expected terminal result shape
+so the run remains understandable outside the originating chat.
+
+### What every terminal path does
+
+PASS, HELD, and failure-with-a-valid-result all converge on the same handoff:
+
+```text
+business/result bytes formed
+-> validate exact RETURN path + SHA-256
+-> retain RETURN unchanged
+-> attempt Finder reveal on macOS
+-> print exact RETURN path + SHA-256 regardless of reveal outcome
+```
+
+Use the source-owned helper instead of reimplementing this in each carrier branch:
+
+```bash
+node tools/journey-walker/surface-return.mjs \
+  --path "$RETURN_PATH" \
+  --sha256 "$RETURN_SHA256" \
+  --label VEXLIFE_JOURNEY_WALKER_RETURN
+```
+
+On macOS it performs a best-effort:
+
+```bash
+/usr/bin/open -R "$RETURN_PATH"
+```
+
+Finder reveal is presentation only:
+
+```text
+RETURN VALID + Finder reveal succeeds
+-> human sees the exact RETURN selected
+
+RETURN VALID + Finder reveal fails
+-> RETURN remains canonical
+-> print RETURN_VALID_DO_NOT_REPLAY
+-> do not rerun business work
+```
+
+This is the important recovery law exposed by PR767 Journey Walker A002. A valid RETURN that merely
+failed to surface is not permission to replay the candidate build, Product entry, model turn, or
+browser journey.
+
+### Input carrier != RETURN
+
+The extracted carrier folder contains the runnable input:
+
+```text
+README-FIRST.md
+MANIFEST.json
+RUN-....command
+tools/...
+```
+
+Seeing that folder in Finder does **not** mean the result was surfaced. The canonical handoff target
+is the separately formed `RETURN-...--sha256-<digest>.zip`.
+
+When the RETURN already exists, the human's only remaining action is to hand that ZIP back for
+consumption. Future instances should not ask the human to browse carrier internals or repeat the run.
+
 ## Run
 
 With the exact candidate already installed/running on the Mac:
