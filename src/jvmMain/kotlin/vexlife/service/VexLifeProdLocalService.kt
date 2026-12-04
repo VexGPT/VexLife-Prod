@@ -158,7 +158,29 @@ class VexLifeProdLocalService private constructor(
         ) -> VexLifeReleaseUpdates.ControlResult,
     privateCompletionOverride: VexLifePrivateConversation.Completion? = null,
 ) : AutoCloseable {
-    private val privateConversation = VexLifePrivateConversation(Path.of(startupSetup.productHome))
+    private val privateObservationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val privateObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    private fun publishPrivateObservation() {
+        privateObservationRevision.value =
+            privateObservationCounter.incrementAndGet()
+    }
+
+    private val privateConversation =
+        VexLifePrivateConversation(
+            productHome =
+                Path.of(
+                    startupSetup.productHome,
+                ),
+            onChanged = ::publishPrivateObservation,
+        )
 
     private val httpBoundary =
         VexLifeProdHttpBoundary(
@@ -291,8 +313,25 @@ class VexLifeProdLocalService private constructor(
             ),
         )
 
+    private val attachmentDraftObservationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val attachmentDraftObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    private fun publishAttachmentDraftObservation() {
+        attachmentDraftObservationRevision.value =
+            attachmentDraftObservationCounter.incrementAndGet()
+    }
+
     private val attachmentDraft =
-        VexLifeAttachmentDraftRuntime()
+        VexLifeAttachmentDraftRuntime(
+            onChanged = ::publishAttachmentDraftObservation,
+        )
 
     private val localSources =
         VexLifeLocalSourceStore(
@@ -744,6 +783,7 @@ class VexLifeProdLocalService private constructor(
                 personSettings.read().replyLanguage
             },
             completion = privateCompletion,
+            observationRevision = privateObservationRevision,
         )
 
     companion object {
@@ -2524,6 +2564,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.PrivatePath -> privateServiceRoutes.handlePrivate(exchange)
 
+                VexLifeProdServiceContract.PrivateEventsPath ->
+                    privateServiceRoutes.handlePrivateEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.PrivateControlPath -> privateServiceRoutes.handlePrivateControl(exchange)
 
                 VexLifeProdServiceContract.PrivateSendPath -> privateServiceRoutes.handlePrivateSend(exchange)
@@ -2573,6 +2618,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.AttachmentDraftPath ->
                     attachmentDraftServiceRoutes.handleAttachmentDraft(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.AttachmentDraftEventsPath ->
+                    attachmentDraftServiceRoutes.handleAttachmentDraftEvents(
                         exchange,
                     )
 
@@ -3081,6 +3131,7 @@ class VexLifeProdLocalService private constructor(
             localArtifactStore = localArtifactStore,
             draftMutableNow = ::attachmentDraftMutableNow,
             currentVisualInputEvidence = ::currentVisualInputEvidenceOrNull,
+            observationRevision = attachmentDraftObservationRevision,
         )
 
     private fun currentVisualInputEvidenceOrNull(): VexLifeVisualInputQualification.QualifiedRuntimeEvidence? =
