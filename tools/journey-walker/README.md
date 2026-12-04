@@ -85,6 +85,44 @@ node tools/journey-walker/run-pr767.mjs \
 
 The run creates isolated fresh Conversations A/B, restores the original selected Conversation before cleanup, and deletes only the exact run-created Conversations when cleanup is enabled.
 
+### Local-runtime startup before Send admission
+
+The first Local Send after service restart may meet a Models-owned runtime switch that is still
+progressing. The Product keeps the exact Send identity pending and manifests that relationship as
+Reconnecting rather than inventing a new turn.
+
+The Walker therefore does not use elapsed time as proof that Send failed:
+
+```text
+new Send
+-> Product pending identity exists
+
+Models switching
+-> observe/wait through Models owner
+
+Models current
++ same Product pending identity still retryable
+-> invoke existing Send Control
+-> retry exact pending idempotency key
+-> never create a new Send identity
+
+canonical completion appears before active presentation is observed
+-> accept durable completion
+-> do not require a transient Stop-visible frame
+
+model switch remains in progress past the bounded host-run budget
+-> HELD_MODEL_SWITCH_STILL_PROGRESSING_AT_RUN_BUDGET
+-> not Product failure
+```
+
+The bounded run budget is operational containment only. It is not semantic ownership of runtime
+readiness.
+
+A007 is the pressure specimen for this relationship: both initial and immediate exact-reconciliation
+Send requests returned 409 while the Product visibly remained in `reconnecting Vex` /
+`Starting Vex locally`. The prior Walker incorrectly waited 45 seconds only for an active
+Stop-enabled turn and called the still-progressing pre-admission state a failure.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
