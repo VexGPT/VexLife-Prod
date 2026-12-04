@@ -5,7 +5,13 @@ import java.nio.file.Files
 import java.nio.file.Path
 import vexlife.platform.VexLifePlatformRealization
 
-/** Test-only exact current VexLife Home bytes used to prove Kotlin compatibility. */
+/**
+ * Canonical VexLife Home fixtures for owner-local tests.
+ *
+ * [form] preserves the predecessor-compatible Mac-shaped Home byte witness used by compatibility
+ * tests. [formForTarget] forms a fresh target-shaped Home through the Product Home owner. They answer
+ * different test questions and must not be collapsed into one test-owned platform authority.
+ */
 object CanonicalVexLifeHomeFixture {
     data class Formed(
         val home: Path,
@@ -122,7 +128,7 @@ object CanonicalVexLifeHomeFixture {
     ): Formed {
         val root = home.toAbsolutePath().normalize()
         val plan =
-            VexLifeProdHome.plan(
+            VexLifeProdHome.planForTarget(
                 personRef = VexLifeProdHome.DefaultPersonRef,
                 familyRef = VexLifeProdHome.DefaultFamilyRef,
                 deviceName = deviceName,

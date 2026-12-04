@@ -40,6 +40,70 @@ KEEP SCENARIO MEANING VISIBLE
 TEST FIXTURE != PRODUCT OWNER
 ```
 
+## VexArchitecture alignment
+
+Test environments do not receive a parallel architecture. They consume the same rightful-owner
+questions as Product source.
+
+See `docs/foundation/TEST-ENVIRONMENT-VEXARCHITECTURE.md`.
+
+The stable rule is:
+
+```text
+TEST CLAIM
+  -> rightful Product owner
+
+TEST ENVIRONMENT
+  -> construction of exact owner-owned conditions
+
+TEST FIXTURE
+  -> repeated mechanics only
+
+TEST CONFIGURATION
+  != Product truth
+```
+
+VexArchitecture's reusable unit is the question and relationship, not a universal helper class. A
+fixture may compose platform target, Home, runtime realization, person context and capability truth,
+but it may not become the owner of any of them.
+
+## Reusable foundation map
+
+Start from the question, then enter the owner-adjacent reusable source:
+
+```text
+Need a canonical existing-Home compatibility witness?
+  -> CanonicalVexLifeHomeFixture.form(...)
+
+Need a fresh canonical Home for an exact Product target?
+  -> CanonicalVexLifeHomeFixture.formForTarget(...)
+  -> VexLifeProdHome.planForTarget(...)
+  -> VexLifeProdHomeFiles.bootstrap(...)
+
+Need deterministic Direct Companion mechanics?
+  -> DirectCompanionTurnFixture
+  -> macCanonical(...) remains the current earned DirectTurn entry
+
+Need deterministic provider stages?
+  -> ScriptedCompanionTransport
+
+Need platform truth?
+  -> VexLifePlatformRealization.Target / VexLifeJvmPlatformTarget
+
+Need runtime realization truth?
+  -> HereticRuntimeRealization.Value
+
+Need current reply-language/person conditions?
+  -> DirectPromptContext.PersonContext
+
+Need capability availability?
+  -> VexLifeCapabilityAtlas + capability Definitions
+```
+
+Owner-adjacent source prevents a generic test-helper bucket from becoming a second architecture.
+Canonical documentation prevents reusable foundations from becoming invisible and being rebuilt.
+
+
 Before using the DirectTurn fixture, ask whether a cheaper proof owns the claim.
 
 ```text

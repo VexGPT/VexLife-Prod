@@ -207,7 +207,7 @@ object VexLifeProdHome {
      * This maps only canonical Home installation wire coordinates. It does not claim that the
      * target has a runtime realization, capability availability or physical-host proof.
      */
-    fun plan(
+    fun planForTarget(
         personRef: String,
         familyRef: String,
         deviceName: String,

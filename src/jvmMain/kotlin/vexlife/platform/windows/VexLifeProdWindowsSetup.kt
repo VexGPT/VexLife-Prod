@@ -456,7 +456,7 @@ internal object VexLifeProdWindowsSetup {
             }
 
             val plan =
-                VexLifeProdHome.plan(
+                VexLifeProdHome.planForTarget(
                     personRef = VexLifeProdHome.DefaultPersonRef,
                     familyRef = VexLifeProdHome.DefaultFamilyRef,
                     deviceName =

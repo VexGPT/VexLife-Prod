@@ -26,9 +26,6 @@ class VexLifeProdWindowsSetupTest {
                 .toAbsolutePath()
         val home = parent.resolve(".vexlife")
         val location = VexLifeProdHomeFiles.observeLocation(home)
-        val existing = assertIs<VexLifeProdHomeFiles.Location.Existing>(location)
-        assertEquals("windows", existing.home.installation.platform)
-        assertEquals("x86_64", existing.home.installation.architecture)
 
         val observed =
             VexLifeProdWindowsSetup.observeWithHooks(
@@ -58,11 +55,7 @@ class VexLifeProdWindowsSetupTest {
             Files.createTempDirectory("vexlife-windows-setup-missing-")
                 .toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.formForTarget(
-            home = home,
-            target = HereticRuntimeRealization.WindowsX64,
-            deviceName = "Test Windows",
-        )
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
 
         val observed =
@@ -93,11 +86,7 @@ class VexLifeProdWindowsSetupTest {
             Files.createTempDirectory("vexlife-windows-setup-ready-")
                 .toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.formForTarget(
-            home = home,
-            target = HereticRuntimeRealization.WindowsX64,
-            deviceName = "Test Windows",
-        )
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
         val model = HereticModelCatalog.Models.Qwen4B
         check(
@@ -140,11 +129,7 @@ class VexLifeProdWindowsSetupTest {
             Files.createTempDirectory("vexlife-windows-setup-unsupported-")
                 .toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.formForTarget(
-            home = home,
-            target = HereticRuntimeRealization.WindowsX64,
-            deviceName = "Test Windows",
-        )
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
         val macOnlyModel = HereticModelCatalog.Models.Qwen27B
         check(
@@ -259,6 +244,21 @@ class VexLifeProdWindowsSetupTest {
             ),
         )
     }
+
+    private fun formWindowsHome(
+        home: Path,
+    ): CanonicalVexLifeHomeFixture.Formed =
+        CanonicalVexLifeHomeFixture
+            .formForTarget(
+                home = home,
+                target = HereticRuntimeRealization.WindowsX64,
+                deviceName = "Test Windows",
+            )
+            .also {
+                formed ->
+                assertEquals("windows", formed.installation.platform)
+                assertEquals("x86_64", formed.installation.architecture)
+            }
 
     private fun hooks(
         location: VexLifeProdHomeFiles.Location,

@@ -33,7 +33,7 @@ class VexLifeProdHomeTest {
                     "companion-lineage.vexlife.00000000-0000-0000-0000-000000000012",
             )
         val mac =
-            VexLifeProdHome.plan(
+            VexLifeProdHome.planForTarget(
                 personRef = VexLifeProdHome.DefaultPersonRef,
                 familyRef = VexLifeProdHome.DefaultFamilyRef,
                 deviceName = "Test Mac",
@@ -46,7 +46,7 @@ class VexLifeProdHomeTest {
                 createdAt = "2026-12-03T20:00:00-08:00",
             )
         val windows =
-            VexLifeProdHome.plan(
+            VexLifeProdHome.planForTarget(
                 personRef = VexLifeProdHome.DefaultPersonRef,
                 familyRef = VexLifeProdHome.DefaultFamilyRef,
                 deviceName = "Test Windows",
@@ -68,6 +68,31 @@ class VexLifeProdHomeTest {
         assertEquals("arm64", mac.installation.architecture)
         assertEquals("windows", windows.installation.platform)
         assertEquals("x86_64", windows.installation.architecture)
+    }
+
+    @Test
+    fun targetAwarePlanRefusesHomeWireCoordinatesThatProductHasNotDefined() {
+        val unsupported =
+            VexLifePlatformRealization.Target(
+                platform = VexLifePlatformRealization.PlatformFamily.ANDROID,
+                architecture = VexLifePlatformRealization.Architecture.ARM64,
+            )
+
+        assertFailsWith<IllegalStateException> {
+            VexLifeProdHome.planForTarget(
+                personRef = VexLifeProdHome.DefaultPersonRef,
+                familyRef = VexLifeProdHome.DefaultFamilyRef,
+                deviceName = "Android test device",
+                target = unsupported,
+                ids =
+                    VexLifeProdHome.InstallationIds(
+                        deviceRef = "device.vexlife.00000000-0000-0000-0000-000000000023",
+                        companionLineageRef =
+                            "companion-lineage.vexlife.00000000-0000-0000-0000-000000000024",
+                    ),
+                createdAt = "2026-12-03T20:00:00-08:00",
+            )
+        }
     }
 
     @Test
