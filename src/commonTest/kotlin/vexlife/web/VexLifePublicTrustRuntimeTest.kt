@@ -54,6 +54,27 @@ class VexLifePublicTrustRuntimeTest {
         assertContains(javascript, "15000")
         assertContains(javascript, "scheduleCompanionBreakAiReminder();")
     }
+    @Test
+    fun aiIdentityDisclosureKeepsQuickActionsInTheAuthoredHeaderRelationship() {
+        val css =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .css
+
+        assertContains(
+            css,
+            "grid-template-columns: auto auto minmax(220px, 520px) auto minmax(0, 1fr);",
+        )
+        assertContains(
+            css,
+            "grid-template-columns: auto auto minmax(0, 1fr) auto;",
+        )
+        assertContains(
+            css,
+            ".utilities { grid-column: 1 / -1;",
+        )
+    }
+
 }
 
 // [VXG RealForever]

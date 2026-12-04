@@ -240,7 +240,7 @@ svg { display: block; }
 
 .chrome {
   display: grid;
-  grid-template-columns: auto minmax(220px, 520px) auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(220px, 520px) auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
   padding: 0 0 0 14px;
@@ -1500,7 +1500,7 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
 @media (max-width: 860px) {
   .workspace { grid-template-rows: auto minmax(0, 1fr); }
   .chrome {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     padding: 10px var(--space-3); row-gap: 10px;
   }
   .brand-name { display: none; }
