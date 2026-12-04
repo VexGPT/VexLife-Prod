@@ -78,7 +78,7 @@ internal class VexLifeConversationReadServiceRoutes(
             _: Throwable,
         ) {
             // A disconnected browser ends only this change subscription. Canonical Conversation
-            // remains durable and the next subscriber immediately receives the current revision.
+            // remains durable and the next subscriber immediately receives its current address/head coordinate.
         } finally {
             runCatching {
                 exchange.responseBody.close()
