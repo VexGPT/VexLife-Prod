@@ -2308,6 +2308,14 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const captureTimelineAnchor = () => {",
                 )
+        val navigationProjectionApply =
+            javascript
+                .substringAfter(
+                    "const applyConversationNavigationProjection = (",
+                )
+                .substringBefore(
+                    "const observeConversationNavigationEvents = async () => {",
+                )
         val navigationObserver =
             javascript
                 .substringAfter(
@@ -2347,8 +2355,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 navigationObserver.contains(
                     "accept: 'text/event-stream'",
                 ) &&
-                navigationObserver.contains(
+                navigationProjectionApply.contains(
                     "conversationNavigationConvergenceRelay.acceptCurrent",
+                ) &&
+                navigationObserver.contains(
+                    "applyConversationNavigationProjection",
                 ) &&
                 navigationObserver.contains(
                     "refreshSelectedConversation()",
