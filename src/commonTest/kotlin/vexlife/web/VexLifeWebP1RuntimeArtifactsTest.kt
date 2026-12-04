@@ -2347,6 +2347,26 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ),
             "Private owner observations must drive VexWeb and beat older in-flight snapshots",
         )
+        val privateProjectionApplication =
+            javascript
+                .substringAfter(
+                    "const applyPrivateProjection = (projection) => {",
+                )
+                .substringBefore(
+                    "const applyPrivateSnapshot = (projection, observedSequence) => {",
+                )
+        assertTrue(
+            privateProjectionApplication.contains(
+                "previousPrivateExchangeCount !== privateExchangeCount",
+            ) &&
+                privateProjectionApplication.contains(
+                    "renderTimeline();",
+                ) &&
+                privateProjectionApplication.contains(
+                    "if (wasPrivate !== privateNow) renderComposer();",
+                ),
+            "Private owner observations must refresh transcript and active composer consequences",
+        )
         assertTrue(
             javascript.contains(
                 VexLifeProdServiceContract.AttachmentDraftEventsPath,
