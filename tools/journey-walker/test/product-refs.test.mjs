@@ -67,3 +67,21 @@ test('pending Send identity is read from Product event-ref, not a presentation C
   assert.doesNotMatch(expression, /message-human/u);
   assert.doesNotMatch(expression, /message-you/u);
 });
+
+
+test('settled Conversation does not require Send enabled when the draft is empty', async () => {
+  let expression = '';
+  const driver = {
+    wait: async (value, options) => {
+      expression = value;
+      assert.equal(options.label, 'Conversation presentation settled');
+      return true;
+    },
+  };
+  const ui = new VexLifeUi(driver);
+  await ui.waitSettled(1_000);
+  assert.match(expression, /stop\.hidden === true/u);
+  assert.match(expression, /!document\.querySelector\('#timeline \.message\.waiting'\)/u);
+  assert.match(expression, /send\.hidden === false/u);
+  assert.doesNotMatch(expression, /send\.disabled === false/u);
+});
