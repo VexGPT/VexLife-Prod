@@ -420,6 +420,7 @@ ${projectionConvergenceRuntime}
                 releaseAlertsStringsPath: ${jsString(VexLifeProdServiceContract.ReleaseAlertsStringsPath)},
                 settingsPath: ${jsString(VexLifeProdServiceContract.SettingsPath)},
                 localAsrPath: ${jsString(VexLifeProdServiceContract.LocalAsrPath)},
+                localAsrEventsPath: ${jsString(VexLifeProdServiceContract.LocalAsrEventsPath)},
                 localAsrSpokenLanguagePath: ${jsString(VexLifeProdServiceContract.LocalAsrSpokenLanguagePath)},
                 localAsrComposerOutputPath: ${jsString(VexLifeProdServiceContract.LocalAsrComposerOutputPath)},
                 localAsrModelControlPath: ${jsString(VexLifeProdServiceContract.LocalAsrModelControlPath)},
@@ -437,6 +438,7 @@ ${projectionConvergenceRuntime}
                 diagnosticsControlPath: ${jsString(VexLifeProdServiceContract.DiagnosticsControlPath)},
                 diagnosticsExportPath: ${jsString(VexLifeProdServiceContract.DiagnosticsExportPath)},
                 modelsPath: ${jsString(VexLifeProdServiceContract.ModelsPath)},
+                modelsEventsPath: ${jsString(VexLifeProdServiceContract.ModelsEventsPath)},
                 modelsSourcesPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesPath)},
                 modelsSourcesControlPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesControlPath)},
                 partnerConnectionsPath: ${jsString(VexLifeProdServiceContract.PartnerConnectionsPath)},
@@ -8203,8 +8205,29 @@ ${projectionConvergenceRuntime}
                 renderComposer();
               };
 
-              const loadModels = async () => {
+              const applyModelsProjection = (projection) => {
                 const wasSwitching = Boolean(state.models?.switching);
+                state.models = projection;
+                const switchingNow = Boolean(state.models?.switching);
+                renderModels();
+                if (wasSwitching && !switchingNow) {
+                  void loadConversationTurn().catch(() => {});
+                  void loadModelSources().catch(() => {});
+                }
+                return projection;
+              };
+
+              const loadModelSources = async () => {
+                const response = await productFetch(service.modelsSourcesPath, {
+                  headers: { accept: 'application/json' },
+                  cache: 'no-store'
+                });
+                state.modelSources = await readJson(response);
+                renderModels();
+                return state.modelSources;
+              };
+
+              const loadModels = async () => {
                 const [localResponse, sourceResponse] = await Promise.all([
                   productFetch(service.modelsPath, {
                     headers: { accept: 'application/json' },
@@ -8215,18 +8238,32 @@ ${projectionConvergenceRuntime}
                     cache: 'no-store'
                   })
                 ]);
-                state.models = await readJson(localResponse);
+                const projection = await readJson(localResponse);
                 state.modelSources = await readJson(sourceResponse);
-                const switchingNow = Boolean(state.models?.switching);
-                renderModels();
-                if (wasSwitching && !switchingNow) {
-                  void loadConversationTurn().catch(() => {});
+                return applyModelsProjection(projection);
+              };
+
+              const observeModels = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.modelsEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.models-unavailable'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyModelsProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Owner-known Models changes are retained by service-lifetime observation.
+                    // Reconnect the presentation subscriber; do not sample Models on a timer.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
                 }
-                // Follow only active model work; nothing polls when the relationship is stable.
-                if (state.models?.downloading || state.models?.switching) {
-                  window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-                }
-                return state.models;
               };
 
               const checkModelImport = async () => {
@@ -8299,9 +8336,6 @@ ${projectionConvergenceRuntime}
                 } finally {
                   state.modelsInFlight = false;
                   renderModels();
-                  if (state.models?.downloading || state.models?.switching) {
-                    window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-                  }
                 }
               };
 
@@ -8496,23 +8530,43 @@ ${projectionConvergenceRuntime}
                 renderVoiceInput();
               };
 
+              const applyLocalAsrProjection = (projection) => {
+                state.localAsr = projection;
+                renderLocalAsr();
+                return projection;
+              };
+
               const loadLocalAsr = async () => {
                 const response = await productFetch(service.localAsrPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.localAsr = await readJson(response);
-                renderLocalAsr();
-                if (
-                  (state.localAsr?.options ?? []).some(
-                    (option) => option.downloadedBytes != null
-                  )
-                ) {
-                  window.setTimeout(() => {
-                    void loadLocalAsr().catch(() => {});
-                  }, 1000);
+                return applyLocalAsrProjection(
+                  await readJson(response)
+                );
+              };
+
+              const observeLocalAsr = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.localAsrEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.local-asr-unavailable'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyLocalAsrProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Local ASR owners retain current state. Reconnect this presentation
+                    // subscription rather than rediscovering download progress every second.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 1000));
                 }
-                return state.localAsr;
               };
 
               const selectLocalAsr = async (providerRef, modelRef) => {
@@ -8601,15 +8655,6 @@ ${projectionConvergenceRuntime}
                 } finally {
                   state.localAsrInFlight = false;
                   renderLocalAsr();
-                  if (
-                    (state.localAsr?.options ?? []).some(
-                      (option) => option.downloadedBytes != null
-                    )
-                  ) {
-                    window.setTimeout(() => {
-                      void loadLocalAsr().catch(() => {});
-                    }, 1000);
-                  }
                 }
               };
 
@@ -11441,15 +11486,8 @@ ${projectionConvergenceRuntime}
               observeVoiceInputCapability();
               renderVoiceInput();
               // Local ASR currentness is independent from Conversation/Context/Release startup.
-              // One bounded retry covers setup/service convergence without creating stable polling.
-              void loadLocalAsr().catch(() => {
-                window.setTimeout(() => {
-                  void loadLocalAsr().catch(() => {
-                    observeVoiceInputCapability();
-                    renderVoiceInput();
-                  });
-                }, 1000);
-              });
+              // StateFlow-backed SSE replays the current projection and future owner-known changes.
+              void observeLocalAsr();
 
               void loadWorkspaceStrings().catch(() => applyStaticText());
               ui.modelImportCheck?.addEventListener('click', () => { void checkModelImport(); });
@@ -11552,6 +11590,7 @@ ${projectionConvergenceRuntime}
                   void loadMemory().catch(() => {});
                   void loadDiagnostics().catch(() => renderDiagnostics());
                   void loadModels().catch(() => {});
+                  void observeModels();
                   void loadPartnerConnectionAvailability().catch(() => {
                     state.partnerConnectionAvailability = null;
                     renderPartnerApiConnection();
