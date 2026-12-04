@@ -2,7 +2,6 @@ package vexlife.platform.windows
 
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
 import vexlife.entry.VexLifeProdEntryFamily
@@ -24,9 +23,10 @@ import vexlife.setup.VexLifeProdSetupModel
  * Windows Product-entry realization for the lived release preview.
  *
  * The portable Entry Family still owns State / Control / Effect meaning. This owner supplies only
- * Windows host/Home/model/runtime observations and realizes the exact Home + runtime effects selected
- * by the Family. It deliberately does not install a Windows Service or invent a second Product
- * lifecycle owner: the preview EXE retains [RunningProduct] custody until the person closes it.
+ * Windows host/Home/model/runtime observations and realizes the exact Home + runtime effects
+ * selected by the Family. It deliberately does not install a Windows Service or invent a second
+ * Product lifecycle owner: the preview EXE retains [RunningProduct] custody until the person closes
+ * it.
  */
 internal object VexLifeProdWindowsSetup {
     private val GitSha = Regex("[0-9a-f]{40}")
@@ -43,9 +43,8 @@ internal object VexLifeProdWindowsSetup {
         val freeStorageBytes: Long?,
     )
 
-    class RunningProduct internal constructor(
-        private val service: VexLifeProdLocalService,
-    ) : AutoCloseable {
+    class RunningProduct internal constructor(private val service: VexLifeProdLocalService) :
+        AutoCloseable {
         val origin: String
             get() = service.origin
 
@@ -62,8 +61,10 @@ internal object VexLifeProdWindowsSetup {
         val observeCurrentState: (Path) -> VexLifeProdServiceContract.CurrentStateProjection =
             VexLifeProdWindowsCurrentState::observe,
         val observeMaterialization:
-            (Path, HereticRuntimeRealization.Value) ->
-                VexLifeWindowsRuntimeMaterialization.Observation =
+            (
+                Path,
+                HereticRuntimeRealization.Value,
+            ) -> VexLifeWindowsRuntimeMaterialization.Observation =
             { productHome, realization ->
                 VexLifeWindowsRuntimeMaterialization.observe(
                     productHome = productHome,
@@ -102,12 +103,14 @@ internal object VexLifeProdWindowsSetup {
         val location = hooks.observeHomeLocation(home)
         val host = hooks.observeHost()
 
-        if (host !is VexLifeWindowsHostObservation.Result.Resolved ||
-            host.target != HereticRuntimeRealization.WindowsX64
+        if (
+            host !is VexLifeWindowsHostObservation.Result.Resolved ||
+                host.target != HereticRuntimeRealization.WindowsX64
         ) {
             val reason =
                 when (host) {
-                    is VexLifeWindowsHostObservation.Result.UnsupportedHost -> "PLATFORM_UNSUPPORTED"
+                    is VexLifeWindowsHostObservation.Result.UnsupportedHost ->
+                        "PLATFORM_UNSUPPORTED"
                     is VexLifeWindowsHostObservation.Result.UnsupportedArchitecture ->
                         "ARCHITECTURE_UNSUPPORTED"
                     else -> "ARCHITECTURE_UNSUPPORTED"
@@ -120,9 +123,7 @@ internal object VexLifeProdWindowsSetup {
                     totalMemoryBytes = VexLifeProdWindowsCurrentState.totalMemoryBytes(),
                     requiredChipModel = "Windows x64",
                     requiredMemoryBytes =
-                        requireNotNull(
-                            HereticModelCatalog.Models.Qwen4B.recommendedMemoryBytes,
-                        ) {
+                        requireNotNull(HereticModelCatalog.Models.Qwen4B.recommendedMemoryBytes) {
                             "Windows 4B host admission requires one declared memory expectation"
                         },
                     homePresent = location is VexLifeProdHomeFiles.Location.Existing,
@@ -139,8 +140,9 @@ internal object VexLifeProdWindowsSetup {
         }
 
         val current = hooks.observeCurrentState(home)
-        if (Path.of(current.homePath).normalize() != home ||
-            current.homeDisposition != location.disposition.wireValue
+        if (
+            Path.of(current.homePath).normalize() != home ||
+                current.homeDisposition != location.disposition.wireValue
         ) {
             val state =
                 VexLifeProdEntryFamily.HeldUnknown(
@@ -162,52 +164,42 @@ internal object VexLifeProdWindowsSetup {
             HereticRuntimeRealization.Resolver(
                 HereticRuntimeRealization.TargetSource {
                     HereticRuntimeRealization.WindowsX64
-                },
+                }
             )
         val offeredModels =
             when (location) {
-                is VexLifeProdHomeFiles.Location.Existing ->
-                    HereticModelOfferings.entries(
-                        home,
-                    )
+                is VexLifeProdHomeFiles.Location.Existing -> HereticModelOfferings.entries(home)
 
                 is VexLifeProdHomeFiles.Location.Formable,
-                is VexLifeProdHomeFiles.Location.Held,
-                ->
-                    HereticModelCatalog.Entries
+                is VexLifeProdHomeFiles.Location.Held -> HereticModelCatalog.Entries
             }
-        val supportedModels =
-            resolver.supportedModels(
-                offeredModels,
-            )
+        val supportedModels = resolver.supportedModels(offeredModels)
         val savedModel = VexLifeProdSetupModel.saved(home)
         val savedModelSupported =
             savedModel == null ||
                 resolver.resolve(savedModel) is HereticRuntimeRealization.Resolution.Supported
         val selectedModel =
             when {
-                explicitModelHandle != null ->
-                    runCatching {
-                            VexLifeProdSetupModel.resolve(
-                                productHome = home,
-                                explicit = explicitModelHandle,
-                                totalMemoryBytes = current.totalMemoryBytes,
-                                runtimeRealizations = resolver,
-                            )
-                        }
+                explicitModelHandle != null -> runCatching {
+                        VexLifeProdSetupModel.resolve(
+                            productHome = home,
+                            explicit = explicitModelHandle,
+                            totalMemoryBytes = current.totalMemoryBytes,
+                            runtimeRealizations = resolver,
+                        )
+                    }
                         .getOrNull()
 
                 savedModel != null && !savedModelSupported -> null
 
-                else ->
-                    runCatching {
-                            VexLifeProdSetupModel.resolve(
-                                productHome = home,
-                                explicit = null,
-                                totalMemoryBytes = current.totalMemoryBytes,
-                                runtimeRealizations = resolver,
-                            )
-                        }
+                else -> runCatching {
+                        VexLifeProdSetupModel.resolve(
+                            productHome = home,
+                            explicit = null,
+                            totalMemoryBytes = current.totalMemoryBytes,
+                            runtimeRealizations = resolver,
+                        )
+                    }
                         .getOrNull()
             }
 
@@ -215,7 +207,7 @@ internal object VexLifeProdWindowsSetup {
             is VexLifeProdHomeFiles.Location.Formable -> {
                 val state =
                     VexLifeProdEntryFamily.HomeFormationRequired(
-                        desiredSourceSha = desiredSourceSha,
+                        desiredSourceSha = desiredSourceSha
                     )
                 return observation(
                     state = state,
@@ -273,15 +265,11 @@ internal object VexLifeProdWindowsSetup {
         val resolution = resolver.resolve(model)
         val realization =
             requireNotNull(
-                (resolution as? HereticRuntimeRealization.Resolution.Supported)?.realization,
+                (resolution as? HereticRuntimeRealization.Resolution.Supported)?.realization
             ) {
                 "selected Product model has no Windows runtime realization"
             }
-        val materialization =
-            hooks.observeMaterialization(
-                home,
-                realization,
-            )
+        val materialization = hooks.observeMaterialization(home, realization)
 
         if (!hooks.servicePortAvailable()) {
             val state =
@@ -323,9 +311,9 @@ internal object VexLifeProdWindowsSetup {
             materialization.runtimeArchiveState ==
                 VexLifeWindowsRuntimeMaterialization.FileState.INVALID ||
                 materialization.runtimeImageState ==
-                VexLifeWindowsRuntimeMaterialization.FileState.INVALID ||
+                    VexLifeWindowsRuntimeMaterialization.FileState.INVALID ||
                 materialization.runtimeExecutableState ==
-                VexLifeWindowsRuntimeMaterialization.FileState.INVALID
+                    VexLifeWindowsRuntimeMaterialization.FileState.INVALID
         ) {
             val state =
                 VexLifeProdEntryFamily.HeldUnknown(
@@ -347,7 +335,8 @@ internal object VexLifeProdWindowsSetup {
 
         val needsAcquisition =
             savedModel != model ||
-                materialization.modelState != VexLifeWindowsRuntimeMaterialization.FileState.VERIFIED ||
+                materialization.modelState !=
+                    VexLifeWindowsRuntimeMaterialization.FileState.VERIFIED ||
                 materialization.runtimeArchiveState !=
                     VexLifeWindowsRuntimeMaterialization.FileState.VERIFIED ||
                 materialization.runtimeImageState !=
@@ -393,10 +382,7 @@ internal object VexLifeProdWindowsSetup {
                 )
             }
 
-            val state =
-                VexLifeProdEntryFamily.SetupRequired(
-                    desiredSourceSha = desiredSourceSha,
-                )
+            val state = VexLifeProdEntryFamily.SetupRequired(desiredSourceSha = desiredSourceSha)
             return observation(
                 state = state,
                 location = location,
@@ -424,9 +410,7 @@ internal object VexLifeProdWindowsSetup {
         )
     }
 
-    fun formHome(
-        productHome: Path,
-    ): VexLifeProdHomeFiles.Result {
+    fun formHome(productHome: Path): VexLifeProdHomeFiles.Result {
         require(productHome.isAbsolute) {
             "Windows Home formation requires one absolute selected Vex Home"
         }
@@ -439,7 +423,7 @@ internal object VexLifeProdWindowsSetup {
                         "selected Vex Home is preserved and cannot be formed: " +
                             location.disposition.wireValue +
                             " — " +
-                            location.detail,
+                            location.detail
                     )
                 is VexLifeProdHomeFiles.Location.Formable -> Unit
             }
@@ -447,7 +431,7 @@ internal object VexLifeProdWindowsSetup {
             val host =
                 requireNotNull(
                     VexLifeWindowsHostObservation.current()
-                        as? VexLifeWindowsHostObservation.Result.Resolved,
+                        as? VexLifeWindowsHostObservation.Result.Resolved
                 ) {
                     "Windows Home formation requires one resolved Windows host"
                 }
@@ -456,30 +440,21 @@ internal object VexLifeProdWindowsSetup {
             }
 
             val plan =
-                VexLifeProdHome.plan(
+                VexLifeProdHome.planForTarget(
                     personRef = VexLifeProdHome.DefaultPersonRef,
                     familyRef = VexLifeProdHome.DefaultFamilyRef,
                     deviceName =
-                        System.getenv("COMPUTERNAME")
-                            ?.takeIf(String::isNotBlank)
+                        System.getenv("COMPUTERNAME")?.takeIf(String::isNotBlank)
                             ?: "Windows computer",
-                    platform = "windows",
-                    architecture = host.nativeArchitecture.name.lowercase(),
+                    target = host.target,
                     ids = VexLifeProdHomeFiles.newInstallationIds(),
                     createdAt = OffsetDateTime.now().toString(),
                 )
-            VexLifeProdHomeFiles.bootstrap(
-                productHome = home,
-                plan = plan,
-            )
+            VexLifeProdHomeFiles.bootstrap(productHome = home, plan = plan)
         }
     }
 
-    fun persistSelections(
-        productHome: Path,
-        language: String,
-        model: HereticModelCatalog.Entry,
-    ) {
+    fun persistSelections(productHome: Path, language: String, model: HereticModelCatalog.Entry) {
         require(productHome.isAbsolute) {
             "Windows setup selection persistence requires one absolute Vex Home"
         }
@@ -504,18 +479,10 @@ internal object VexLifeProdWindowsSetup {
             "Windows setup start requires one exact desired Product source SHA"
         }
         val home = productHome.normalize()
-        persistSelections(
-            productHome = home,
-            language = language,
-            model = model,
-        )
+        persistSelections(productHome = home, language = language, model = model)
         // Runtime convergence can fail before the Product service exists. Bind the canonical Home
         // chronology first so recovery/start/qualification failures remain inspectable.
-        VexLogger.bind(
-            processRole = "setup",
-            sourceSha = desiredSourceSha,
-            chronologyHome = home,
-        )
+        VexLogger.bind(processRole = "setup", sourceSha = desiredSourceSha, chronologyHome = home)
         val session =
             VexLifeProdRuntimeSessionFactory.establishCurrent(
                 productHome = home,
@@ -569,20 +536,16 @@ internal object VexLifeProdWindowsSetup {
             freeStorageBytes = freeStorageBytes,
         )
 
-    private fun servicePortAvailable(): Boolean =
-        runCatching {
-                ServerSocket().use { socket ->
-                    socket.reuseAddress = false
-                    socket.bind(
-                        InetSocketAddress(
-                            VexLifeProdServiceContract.Host,
-                            VexLifeProdServiceContract.Port,
-                        ),
-                    )
-                }
-                true
-            }
-            .getOrDefault(false)
+    private fun servicePortAvailable(): Boolean = runCatching {
+        ServerSocket().use { socket ->
+            socket.reuseAddress = false
+            socket.bind(
+                InetSocketAddress(VexLifeProdServiceContract.Host, VexLifeProdServiceContract.Port)
+            )
+        }
+        true
+    }
+        .getOrDefault(false)
 }
 
 // [VXG RealForever]
