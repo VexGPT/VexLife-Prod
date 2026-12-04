@@ -16,7 +16,7 @@ Current owner-local tests are generally strong. Repetition appears mainly in hig
 scratch canonical Home
 -> serving-runtime prerequisite
 -> provider-stage transport
--> DirectCompanionTurn hooks / attempt identity
+-> DirectCompanionTurn hooks / Send identity
 -> scenario-specific owner
 -> cleanup
 ```
@@ -79,7 +79,7 @@ consumed by the two shadow proofs:
 - `TestRuntimeEvidence.syntheticServing(...)` — exact Product realization -> assumed serving
   prerequisite for an upper-layer deterministic test;
 - `ScriptedCompanionTransport` — provider-stage counting + valid assistant response formation;
-- `DirectTurnTestFixture` — canonical Home + portable runtime foundation + attempt index + cleanup.
+- `DirectTurnTestFixture` — canonical Home + portable runtime foundation + cleanup.
 
 Do not split these into more fixture files until repeated consumers make separate addresses useful.
 
@@ -98,7 +98,6 @@ Keep ordinary Kotlin visible:
 ```kotlin
 val result =
     fixture.performTurn(
-        ordinal = 1,
         human = "Check whether README.md says ready.",
         hooks = hooks,
     )
