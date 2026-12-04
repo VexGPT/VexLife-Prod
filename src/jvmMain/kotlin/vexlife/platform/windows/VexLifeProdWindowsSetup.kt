@@ -463,8 +463,7 @@ internal object VexLifeProdWindowsSetup {
                         System.getenv("COMPUTERNAME")
                             ?.takeIf(String::isNotBlank)
                             ?: "Windows computer",
-                    platform = "windows",
-                    architecture = host.nativeArchitecture.name.lowercase(),
+                    target = host.target,
                     ids = VexLifeProdHomeFiles.newInstallationIds(),
                     createdAt = OffsetDateTime.now().toString(),
                 )

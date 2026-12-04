@@ -3,6 +3,7 @@ package vexlife.home
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import vexlife.platform.VexLifePlatformRealization
 
 /** Test-only exact current VexLife Home bytes used to prove Kotlin compatibility. */
 object CanonicalVexLifeHomeFixture {
@@ -103,6 +104,51 @@ object CanonicalVexLifeHomeFixture {
             manifest = observed.manifest,
             installation = observed.installation,
             canonicalModelConfigurationBytes = modelJson,
+        )
+    }
+
+    /**
+     * Form one deterministic canonical Home for an explicit Product target.
+     *
+     * Target metadata is formed through the Product Home owner. This is not physical-host proof and
+     * does not claim runtime or capability support for the target.
+     */
+    fun formForTarget(
+        home: Path,
+        target: VexLifePlatformRealization.Target,
+        deviceName: String,
+        deviceSuffix: String = "00000000-0000-0000-0000-000000000001",
+        lineageSuffix: String = "00000000-0000-0000-0000-000000000002",
+    ): Formed {
+        val root = home.toAbsolutePath().normalize()
+        val plan =
+            VexLifeProdHome.plan(
+                personRef = VexLifeProdHome.DefaultPersonRef,
+                familyRef = VexLifeProdHome.DefaultFamilyRef,
+                deviceName = deviceName,
+                target = target,
+                ids =
+                    VexLifeProdHome.InstallationIds(
+                        deviceRef = "device.vexlife.$deviceSuffix",
+                        companionLineageRef = "companion-lineage.vexlife.$lineageSuffix",
+                    ),
+                createdAt = "2026-11-04T17:30:00-08:00",
+            )
+        val formed =
+            VexLifeProdHomeFiles.bootstrap(
+                productHome = root,
+                plan = plan,
+            )
+
+        return Formed(
+            home = root,
+            manifest = formed.manifest,
+            installation = formed.installation,
+            canonicalModelConfigurationBytes =
+                Files.readString(
+                    root.resolve(VexLifeProdHome.CanonicalModelConfigurationRelativePath),
+                    StandardCharsets.UTF_8,
+                ),
         )
     }
 }

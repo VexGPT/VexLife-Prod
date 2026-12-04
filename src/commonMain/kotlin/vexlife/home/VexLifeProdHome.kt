@@ -2,6 +2,7 @@ package vexlife.home
 
 import kotlinx.serialization.Serializable
 import vexlife.continuity.VexLifeContinuity
+import vexlife.platform.VexLifePlatformRealization
 
 /**
  * Portable compatibility contract for the canonical lived VexLife Home.
@@ -199,6 +200,56 @@ object VexLifeProdHome {
         val directories: List<String>,
         val writes: List<String>,
     )
+
+    /**
+     * Form one canonical Home plan from Product-owned platform target truth.
+     *
+     * This maps only canonical Home installation wire coordinates. It does not claim that the
+     * target has a runtime realization, capability availability or physical-host proof.
+     */
+    fun plan(
+        personRef: String,
+        familyRef: String,
+        deviceName: String,
+        target: VexLifePlatformRealization.Target,
+        ids: InstallationIds,
+        createdAt: String,
+    ): BootstrapPlan {
+        val platform =
+            when (target.platform) {
+                VexLifePlatformRealization.PlatformFamily.MACOS ->
+                    "darwin"
+
+                VexLifePlatformRealization.PlatformFamily.WINDOWS ->
+                    "windows"
+
+                VexLifePlatformRealization.PlatformFamily.ANDROID,
+                VexLifePlatformRealization.PlatformFamily.IOS_IPADOS,
+                ->
+                    error(
+                        "canonical VexLife Home installation wire coordinates are not defined for " +
+                            target.platform.name,
+                    )
+            }
+        val architecture =
+            when (target.architecture) {
+                VexLifePlatformRealization.Architecture.ARM64 ->
+                    "arm64"
+
+                VexLifePlatformRealization.Architecture.X86_64 ->
+                    "x86_64"
+            }
+
+        return plan(
+            personRef = personRef,
+            familyRef = familyRef,
+            deviceName = deviceName,
+            platform = platform,
+            architecture = architecture,
+            ids = ids,
+            createdAt = createdAt,
+        )
+    }
 
     fun plan(
         personRef: String,

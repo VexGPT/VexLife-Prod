@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import vexlife.platform.VexLifePlatformRealization
 
 class VexLifeProdHomeTest {
     private val plan =
@@ -22,6 +23,52 @@ class VexLifeProdHomeTest {
                 ),
             createdAt = "2026-11-04T17:30:00-08:00",
         )
+
+    @Test
+    fun targetAwarePlanOwnsCurrentDesktopHomeWireCoordinates() {
+        val ids =
+            VexLifeProdHome.InstallationIds(
+                deviceRef = "device.vexlife.00000000-0000-0000-0000-000000000011",
+                companionLineageRef =
+                    "companion-lineage.vexlife.00000000-0000-0000-0000-000000000012",
+            )
+        val mac =
+            VexLifeProdHome.plan(
+                personRef = VexLifeProdHome.DefaultPersonRef,
+                familyRef = VexLifeProdHome.DefaultFamilyRef,
+                deviceName = "Test Mac",
+                target =
+                    VexLifePlatformRealization.Target(
+                        platform = VexLifePlatformRealization.PlatformFamily.MACOS,
+                        architecture = VexLifePlatformRealization.Architecture.ARM64,
+                    ),
+                ids = ids,
+                createdAt = "2026-12-03T20:00:00-08:00",
+            )
+        val windows =
+            VexLifeProdHome.plan(
+                personRef = VexLifeProdHome.DefaultPersonRef,
+                familyRef = VexLifeProdHome.DefaultFamilyRef,
+                deviceName = "Test Windows",
+                target =
+                    VexLifePlatformRealization.Target(
+                        platform = VexLifePlatformRealization.PlatformFamily.WINDOWS,
+                        architecture = VexLifePlatformRealization.Architecture.X86_64,
+                    ),
+                ids =
+                    VexLifeProdHome.InstallationIds(
+                        deviceRef = "device.vexlife.00000000-0000-0000-0000-000000000021",
+                        companionLineageRef =
+                            "companion-lineage.vexlife.00000000-0000-0000-0000-000000000022",
+                    ),
+                createdAt = "2026-12-03T20:00:00-08:00",
+            )
+
+        assertEquals("darwin", mac.installation.platform)
+        assertEquals("arm64", mac.installation.architecture)
+        assertEquals("windows", windows.installation.platform)
+        assertEquals("x86_64", windows.installation.architecture)
+    }
 
     @Test
     fun newImplementationPreservesCanonicalVexLifeHomeAndLineageIdentity() {
