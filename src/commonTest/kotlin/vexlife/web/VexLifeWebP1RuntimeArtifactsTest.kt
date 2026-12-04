@@ -2046,7 +2046,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun stateFlowTurnObservationRecoversMissingTerminalPresentationWithoutPolling() {
+    fun stateFlowTurnObservationImmediatelyReconcilesMissingTerminalPresentationWithoutPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -2059,14 +2059,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const loadAttachmentDraft = async",
                 )
-        val periodic =
-            javascript
-                .substringAfter(
-                    "setInterval(() => {\n                void loadAttachmentDraft().catch(() => {});",
+        val periodicIntervals =
+            Regex(
+                pattern =
+                    """setInterval\(\(\) => \{[\s\S]*?\},\s*\d+\);""",
+            )
+                .findAll(
+                    javascript,
                 )
-                .substringBefore(
-                    "}, 2500);",
-                )
+                .map {
+                    it.value
+                }
+                .toList()
 
         assertTrue(
             javascript.contains(
@@ -2082,24 +2086,39 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
-                "const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;",
+                "const projectSendPresentationConvergence =",
             ) &&
                 javascript.contains(
-                    "TURN_STATE_READY_TERMINAL_NOT_OBSERVED",
+                    "sendPresentationConvergence.reconcileExact",
                 ) &&
                 javascript.contains(
-                    "state.sendOwnerReadyRecoveryTimer",
+                    "!state.sendTerminalObserved",
+                ) &&
+                javascript.contains(
+                    "TURN_OWNER_TERMINAL_SEND_TERMINAL_NOT_OBSERVED",
                 ) &&
                 javascript.contains(
                     "transport.abort();",
                 ),
-            "owner READY may bound one missing terminal presentation without sampling owner State",
+            "owner terminal + unresolved exact Send must immediately enter exact reconciliation",
         )
         assertFalse(
-            periodic.contains(
-                "loadConversationTurn()",
-            ),
-            "ConversationTurn State must never be polled from the 2.5-second presentation refresh loop",
+            javascript.contains(
+                "CONVERSATION_OWNER_READY_RECOVERY_MS",
+            ) ||
+                javascript.contains(
+                    "sendOwnerReadyRecoveryTimer",
+                ),
+            "ConversationTurn/Send convergence must not encode elapsed-time State",
+        )
+        assertTrue(
+            periodicIntervals.none {
+                interval ->
+                interval.contains(
+                    "loadConversationTurn()",
+                )
+            },
+            "ConversationTurn State must never be polled by any presentation interval",
         )
         assertFalse(
             javascript.contains(
