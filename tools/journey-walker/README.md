@@ -95,6 +95,23 @@ HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION
 
 That is not a Product failure and is not converted into a fake PASS. Rare deterministic transport/race branches remain the job of the existing pressure harness / future `DETERMINISTIC_PRESSURE_WALK` consumer.
 
+## Real Product write boundary
+
+`REAL_PRODUCT_WALK` is intentionally not a no-effect inspection.
+
+The PR767 patient-zero route:
+- uses the selected Vex Home and selected real model;
+- creates fresh run-owned Conversations and real Send/Stop effects;
+- may contribute ordinary provider/model cost and runtime logs;
+- retires only the exact Conversations it created when cleanup is enabled;
+- does **not** claim that retirement erases every durable provenance/history fact the Product lawfully keeps.
+
+This is lived Product pressure, not a synthetic fixture. Future journeys must declare their Product
+write boundary just as explicitly before reuse. A journey that can use an isolated Home or provider
+without weakening the claim should prefer that smaller blast radius, but the test layer must not
+silently substitute isolation when the admitted human outcome is specifically about the person's
+real Product state.
+
 ## Evidence
 
 Material steps capture `AFTER_RESULT`; read-position pressure also captures `BEFORE_ACTION`; failures capture `ON_FAILURE`; held gates capture `ON_HUMAN_GATE`.
