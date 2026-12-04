@@ -1349,6 +1349,39 @@ async function runFull(cdp, session) {
     `document.querySelector('#jump-latest')?.hidden === false`,
     'jump latest becomes available after leaving tail'
   );
+  // forceScrollTop can schedule one bounded older-residency shift on requestAnimationFrame.
+  // A synthetic CDP click can otherwise outrun that frame; the pending restoreTimelineAnchor then
+  // truthfully returns the browser to reading mode and makes Jump Latest visible again. A person
+  // cannot click between the scroll event and that next paint. Require the visible reading
+  // coordinate to remain stable across consecutive browser frames before exercising the control.
+  await waitFor(
+    cdp,
+    session,
+    `(async () => {
+      const signature = () => {
+        const timeline = document.querySelector('#timeline');
+        const messages = Array.from(
+          timeline?.querySelectorAll('.message[data-event-ref]') || []
+        );
+        return JSON.stringify({
+          first:messages[0]?.dataset.eventRef || null,
+          last:messages.at(-1)?.dataset.eventRef || null,
+          scrollTop:timeline?.scrollTop ?? null,
+          jumpHidden:document.querySelector('#jump-latest')?.hidden ?? true
+        });
+      };
+      const first = signature();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const second = signature();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const third = signature();
+      return first === second &&
+        second === third &&
+        document.querySelector('#jump-latest')?.hidden === false;
+    })()`,
+    'older residency settles before Jump Latest',
+    10_000
+  );
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
   await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true`, 'jump latest after natural downward traversal');
   snap = await timelineSnapshot(cdp, session);
