@@ -155,12 +155,13 @@ VexLifeProdHomeFiles.bootstrap(...)
 
 ### Other platforms
 
-`DirectTurnTestFixture.existingHome(...)` is the reusable DirectTurn entry after a truthful
-target-specific canonical Home has already been formed.
+A001 does not expose a target-generic Home fixture yet. Add that entry only when a real non-Mac
+consumer exists, and form its Home through Product-owned target truth rather than adapting the Mac
+fixture.
 
 Do not pair a Windows runtime with a Mac-shaped Home and call it Windows parity.
 
-Also keep these claims distinct:
+Keep these claims distinct:
 
 1. portable Product semantics;
 2. platform runtime realization;
