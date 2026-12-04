@@ -4614,9 +4614,20 @@ ${projectionConvergenceRuntime}
 
               const applyPrivateProjection = (projection) => {
                 const wasPrivate = isPrivate();
+                const previousPrivateExchangeCount =
+                  Number(state.privateMode?.exchanges?.length ?? 0);
                 state.privateMode = projection;
+                const privateNow = isPrivate();
+                const privateExchangeCount =
+                  Number(state.privateMode?.exchanges?.length ?? 0);
                 renderPrivate();
-                if (wasPrivate !== isPrivate()) renderTimeline();
+                if (
+                  wasPrivate !== privateNow ||
+                  previousPrivateExchangeCount !== privateExchangeCount
+                ) {
+                  renderTimeline();
+                }
+                if (wasPrivate !== privateNow) renderComposer();
                 if (state.app === apps.archives) renderArchives();
                 return projection;
               };
