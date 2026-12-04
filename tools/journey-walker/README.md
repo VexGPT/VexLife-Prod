@@ -449,6 +449,36 @@ chrome.log
 
 No screenshot proves hidden state. The walk also checks Product canonical Conversation head movement and exact selected Conversation identity where those are the claims.
 
+## Terminal patient-zero result
+
+PR767 is now merged. The first patient-zero route reached:
+
+~~~text
+ordinary real Send                         PASS
+read-position ownership                    PASS
+Jump Latest                                PASS
+real Stop/cancellation                     PASS
+A -> B no stopped leakage                  PASS
+B -> A stopped presentation restored       PASS
+fresh Send after Stop                      PASS
+old stopped presentation consumed          PASS
+Diagnostics ZIP                            PASS
+Context Profile export                     PASS
+original selection restored                PASS
+zero run-owned Conversation residue        PASS
+~~~
+
+This is the reusable proof example for a whole-feature real-surface journey. It does not make PR767
+history a new owner and does not imply every future journey needs all of these steps.
+
+For a fresh feature:
+1. name the human route;
+2. descend to the exact semantic owners / Experience Graph edges;
+3. reuse only the Walker mechanics that answer the same mechanical question;
+4. add the smallest new target-specific realization for the new route;
+5. return visual + semantic + download/network evidence;
+6. prove cleanup of exact run-owned effects.
+
 ## What is intentionally not here yet
 
 - universal journey DSL;
@@ -460,4 +490,4 @@ No screenshot proves hidden state. The walk also checks Product canonical Conver
 
 Extract a shared mechanic only after this patient zero and at least one additional real consumer prove the repeated question.
 
-<!-- [VXG RealForever][VEXLIFE-PROD][JOURNEY-WALKER][PR767-PATIENT-ZERO] -->
+<!-- [VXG RealForever][VEXLIFE-PROD][JOURNEY-WALKER][PR767-PATIENT-ZERO][TERMINAL] -->
