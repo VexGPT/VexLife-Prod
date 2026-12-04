@@ -85,3 +85,20 @@ test('settled Conversation does not require Send enabled when the draft is empty
   assert.match(expression, /send\.hidden === false/u);
   assert.doesNotMatch(expression, /send\.disabled === false/u);
 });
+
+
+test('Conversation navigation waits for Product control readiness, not selected option alone', async () => {
+  let expression = '';
+  const driver = {
+    wait: async (value, options) => {
+      expression = value;
+      assert.equal(options.label, 'Conversation navigation ready');
+      return true;
+    },
+  };
+  const ui = new VexLifeUi(driver);
+  await ui.waitConversationNavigationReady(30_000);
+  assert.match(expression, /select\.disabled === false/u);
+  assert.match(expression, /aria-busy/u);
+  assert.match(expression, /!== 'true'/u);
+});
