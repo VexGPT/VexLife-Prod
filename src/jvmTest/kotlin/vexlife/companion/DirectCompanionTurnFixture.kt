@@ -113,9 +113,11 @@ internal class ScriptedCompanionTransport(
  * DOES NOT OWN runtime qualification/currentness proof, capability grants/effects, scenario
  * expectations, Conversation/Memory meaning, provider response meaning or platform support.
  *
- * PLATFORM A001 is explicitly Mac because both earned consumers are Mac-only and
- * [CanonicalVexLifeHomeFixture] currently forms a darwin/arm64 installation. Add a target-generic
- * entry only when a real non-Mac consumer earns it.
+ * PLATFORM [macCanonical] is explicitly Mac because both earned DirectTurn consumers are Mac-only
+ * and it intentionally uses [CanonicalVexLifeHomeFixture.form], the predecessor-compatible
+ * Mac-shaped Home witness. [CanonicalVexLifeHomeFixture.formForTarget] exists separately for fresh
+ * target-shaped Home construction; that does not make DirectTurn platform-generic. Add a non-Mac
+ * DirectTurn entry only when a real consumer earns it.
  */
 internal class DirectCompanionTurnFixture
 private constructor(
