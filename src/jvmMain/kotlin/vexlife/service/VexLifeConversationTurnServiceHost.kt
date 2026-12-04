@@ -113,12 +113,32 @@ internal class VexLifeConversationTurnServiceHost(
             )
     }
 
-    fun projection():
-        VexLifeProdServiceContract.ConversationTurnProjection {
-        val state =
-            state()
+    fun projection(
+        state: VexLifeConversationTurnFamily.State =
+            state(),
+    ): VexLifeProdServiceContract.ConversationTurnProjection {
+        val activeAttempt =
+            when (
+                state
+            ) {
+                is VexLifeConversationTurnFamily.Active ->
+                    state.attempt
+
+                is VexLifeConversationTurnFamily.Cancelling ->
+                    state.attempt
+
+                VexLifeConversationTurnFamily.Ready ->
+                    null
+            }
         val active =
             activeTurn.get()
+                ?.takeIf {
+                    it.attempt ==
+                        activeAttempt
+                }
+        val turnActive =
+            activeAttempt !=
+                null
         return VexLifeProdServiceContract.ConversationTurnProjection(
             schemaVersion =
                 VexLifeProdServiceContract.ConversationTurnProjectionSchema,
@@ -139,8 +159,7 @@ internal class VexLifeConversationTurnServiceHost(
                     true,
             followUpReadiness =
                 followUpReadiness(
-                    active !=
-                        null,
+                    turnActive,
                 ),
         )
     }
