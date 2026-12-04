@@ -23,8 +23,15 @@ class VexLifeAttachmentDraftRuntimeTest {
 
     @Test
     fun stagingProgressMayBeCancelledAndThenLeavesNoDraftResource() {
+        var observedChanges =
+            0
         val runtime =
-            VexLifeAttachmentDraftRuntime()
+            VexLifeAttachmentDraftRuntime(
+                onChanged = {
+                    observedChanges +=
+                        1
+                },
+            )
 
         runtime.beginStage(
             draftRef = "draft.attachment.runtime.001",
@@ -61,6 +68,11 @@ class VexLifeAttachmentDraftRuntimeTest {
                 "draft.attachment.runtime.001",
             ),
         )
+        assertEquals(
+            2,
+            observedChanges,
+            "cancellation request is internal transport state and must not invent a draft projection change",
+        )
         assertTrue(
             runtime.cancellationRequested(
                 "draft.attachment.runtime.001",
@@ -70,6 +82,11 @@ class VexLifeAttachmentDraftRuntimeTest {
             runtime.cancelled(
                 "draft.attachment.runtime.001",
             ),
+        )
+        assertEquals(
+            3,
+            observedChanges,
+            "begin, progress and realized cancellation must each publish the changed draft projection",
         )
         assertTrue(
             runtime.state()
