@@ -85,6 +85,7 @@ class VexLifeModels(
     private val windowsArtifactTransport: DirectHttpsArtifactDelivery.Transport =
         DirectHttpsArtifactDelivery.JdkTransport,
     private val now: () -> Instant = { Instant.now() },
+    private val onChanged: () -> Unit = {},
 ) : AutoCloseable {
     private val home: Path = productHome.toAbsolutePath().normalize()
 
@@ -477,6 +478,7 @@ class VexLifeModels(
         stagedInferenceTarget.set(
             target,
         )
+        onChanged()
         return target
     }
 
@@ -566,6 +568,7 @@ class VexLifeModels(
                     message = VexLifeText("workspace.status.model-import-ready"),
                 ),
             )
+            onChanged()
             projection()
         } catch (error: Exception) {
             checkedImportCandidate.set(null)
@@ -580,6 +583,7 @@ class VexLifeModels(
                         ),
                 ),
             )
+            onChanged()
             projection()
         }
     }
@@ -617,6 +621,7 @@ class VexLifeModels(
                     ),
             ),
         )
+        onChanged()
         return projection()
             .copy(effectsPerformed = result.writePerformed)
     }
@@ -971,6 +976,7 @@ class VexLifeModels(
                             startedAt = startedAt,
                         ),
                     )
+                    onChanged()
                 }
                 require(
                     servingModelRef() ==
@@ -1010,6 +1016,7 @@ class VexLifeModels(
                 switching.set(
                     null,
                 )
+                onChanged()
             }
         }
     }
@@ -1075,6 +1082,7 @@ class VexLifeModels(
                                 startedAt = startedAt,
                             ),
                         )
+                        onChanged()
                     }
 
                 when (
@@ -1151,6 +1159,7 @@ class VexLifeModels(
                 switching.set(
                     null,
                 )
+                onChanged()
             }
         }
         return initial
@@ -1213,6 +1222,7 @@ class VexLifeModels(
             return
         }
         downloadedBytes.set(0)
+        onChanged()
         VexLogger.record(
             VexLogger.Fact.ModelDownloadStarted,
             mapOf("model" to entry.handle, "replace" to replace.toString()),
@@ -1240,6 +1250,7 @@ class VexLifeModels(
                                 downloadedBytes.set(
                                     bytes,
                                 )
+                                onChanged()
                             },
                         windowsTransport = windowsArtifactTransport,
                         onProgress = {
@@ -1247,6 +1258,7 @@ class VexLifeModels(
                             downloadedBytes.set(
                                 bytes,
                             )
+                            onChanged()
                         },
                     )
                 }
@@ -1277,6 +1289,7 @@ class VexLifeModels(
                 )
             } finally {
                 download.set(null)
+                onChanged()
             }
         }
     }
@@ -1310,6 +1323,7 @@ class VexLifeModels(
                 at = now().toString(),
             ),
         )
+        onChanged()
     }
 
     private fun artifactView(
