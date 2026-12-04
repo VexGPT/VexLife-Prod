@@ -31,6 +31,67 @@ internal class VexLifeConversationServiceRoutes(
             120L
     }
 
+    fun handleConversationEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                host.conversationChanges.collect {
+                    change ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            change,
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Canonical
+            // Conversation truth remains durable and the next subscriber receives current meaning.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
+    }
+
     fun handleNavigationEvents(
         exchange: HttpExchange,
     ) {

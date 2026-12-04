@@ -992,14 +992,25 @@ class VexLifeWebP1Test {
                 ),
             "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
         )
+        val navigationEventObserver =
+            javascript
+                .substringAfter(
+                    "const observeConversationNavigationEvents = async () => {",
+                )
+                .substringBefore(
+                    "const observeConversationNavigation = async",
+                )
         assertTrue(
-            javascript.contains(
-                ".then((navigationObservation) =>",
+            navigationEventObserver.contains(
+                "applyConversationNavigationProjection(",
             ) &&
-                javascript.contains(
-                    "navigationObservation.changedDimensions.includes('selection') &&",
+                navigationEventObserver.contains(
+                    "observation.changedDimensions.includes('selection') &&",
+                ) &&
+                navigationEventObserver.contains(
+                    "void refreshSelectedConversation().catch(() => {});",
                 ),
-            "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
+            "owner-event transcript refresh must consume the Relay's selected-coordinate dimension instead of relying on timer rediscovery",
         )
         assertTrue(
             javascript.contains(

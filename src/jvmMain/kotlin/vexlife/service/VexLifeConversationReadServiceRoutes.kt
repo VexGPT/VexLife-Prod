@@ -1,10 +1,7 @@
 package vexlife.service
 
 import com.sun.net.httpserver.HttpExchange
-import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.runBlocking
 import vexlife.companion.DirectTurnContextStore
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationSelection
@@ -22,70 +19,7 @@ internal class VexLifeConversationReadServiceRoutes(
     private val selectedAddress: () -> VexLifeConversationSelection.Address?,
     private val navigationProjection:
         () -> VexLifeProdServiceContract.ConversationNavigationProjection,
-    private val conversationChanges:
-        StateFlow<VexLifeProdServiceContract.ConversationChangeProjection>,
 ) {
-    fun handleConversationEvents(
-        exchange: HttpExchange,
-    ) {
-        httpBoundary.requireMethod(
-            exchange,
-            "GET",
-        )
-        exchange.responseHeaders.set(
-            "content-type",
-            "text/event-stream; charset=utf-8",
-        )
-        exchange.responseHeaders.set(
-            "cache-control",
-            "no-store",
-        )
-        exchange.responseHeaders.set(
-            "x-accel-buffering",
-            "no",
-        )
-        exchange.sendResponseHeaders(
-            200,
-            0,
-        )
-
-        try {
-            runBlocking {
-                conversationChanges.collect {
-                    change ->
-                    val payload =
-                        httpBoundary.jsonCodec.encodeToString(
-                            change,
-                        )
-                    exchange.responseBody.write(
-                        (
-                            "data: " +
-                                payload +
-                                "\n\n"
-                        )
-                            .toByteArray(
-                                StandardCharsets.UTF_8,
-                            ),
-                    )
-                    exchange.responseBody.flush()
-                }
-            }
-        } catch (
-            interrupted: InterruptedException,
-        ) {
-            Thread.currentThread().interrupt()
-        } catch (
-            _: Throwable,
-        ) {
-            // A disconnected browser ends only this change subscription. Canonical Conversation
-            // remains durable and the next subscriber immediately receives its current address/head coordinate.
-        } finally {
-            runCatching {
-                exchange.responseBody.close()
-            }
-        }
-    }
-
     fun handleConversation(
         exchange: HttpExchange,
     ) {

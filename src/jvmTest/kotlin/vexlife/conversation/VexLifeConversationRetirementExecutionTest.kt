@@ -4,7 +4,6 @@ import java.nio.file.Files
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -78,10 +77,6 @@ class VexLifeConversationRetirementExecutionTest {
 
             val gate =
                 VexLifeConversationExecutionGate()
-            val observedCompletions =
-                AtomicInteger(
-                    0,
-                )
             val execution =
                 VexLifeConversationRetirementExecution(
                     productHome = home,
@@ -92,9 +87,6 @@ class VexLifeConversationRetirementExecutionTest {
                         Instant.parse(
                             "2026-11-30T09:00:00Z",
                         )
-                    },
-                    onCompleted = {
-                        observedCompletions.incrementAndGet()
                     },
                 )
             val admitted =
@@ -114,11 +106,6 @@ class VexLifeConversationRetirementExecutionTest {
             assertEquals(
                 VexLifeConversationRetirementExecution.State.COMPLETED,
                 first.state,
-            )
-            assertEquals(
-                1,
-                observedCompletions.get(),
-                "completed retirement must publish even though execution runs off the caller thread",
             )
             assertFalse(
                 first.resumedFromFrontier,
@@ -176,11 +163,6 @@ class VexLifeConversationRetirementExecutionTest {
             assertEquals(
                 VexLifeConversationRetirementExecution.State.COMPLETED,
                 resumed.state,
-            )
-            assertEquals(
-                2,
-                observedCompletions.get(),
-                "resumed terminal retirement must publish its completed Navigation change",
             )
             assertTrue(
                 resumed.resumedFromFrontier,

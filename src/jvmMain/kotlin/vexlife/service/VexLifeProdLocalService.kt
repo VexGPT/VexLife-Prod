@@ -452,8 +452,6 @@ class VexLifeProdLocalService private constructor(
                 conversationServiceHost::selectedAddressOrNull,
             navigationProjection =
                 conversationServiceHost::navigationProjection,
-            conversationChanges =
-                conversationServiceHost.conversationChanges,
         )
 
     private val conversationTurnResponseProjection =
@@ -2221,7 +2219,7 @@ class VexLifeProdLocalService private constructor(
                     )
 
                 VexLifeProdServiceContract.ConversationEventsPath ->
-                    conversationReadServiceRoutes.handleConversationEvents(
+                    conversationServiceRoutes.handleConversationEvents(
                         exchange,
                     )
 
