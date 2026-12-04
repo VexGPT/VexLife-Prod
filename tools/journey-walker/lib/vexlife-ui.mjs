@@ -92,9 +92,15 @@ export class VexLifeUi {
   async waitConversationNavigationReady(timeoutMs = 30_000) {
     return this.driver.wait(`(() => {
       const select = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))});
+      const navigation = document.querySelector('#conversation-navigation');
+      const selected = select?.selectedOptions?.[0] ?? null;
       return Boolean(select) &&
+        Boolean(navigation) &&
+        navigation.hidden === false &&
         select.disabled === false &&
-        select.getAttribute('aria-busy') !== 'true';
+        select.getAttribute('aria-busy') !== 'true' &&
+        Boolean(selected?.dataset.threadRef) &&
+        Boolean(selected?.dataset.channelRef);
     })()`, { label:'Conversation navigation ready', timeoutMs });
   }
 
