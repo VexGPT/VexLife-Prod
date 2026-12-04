@@ -2062,7 +2062,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
         val periodic =
             javascript
                 .substringAfter(
-                    "setInterval(() => {",
+                    "setInterval(() => {\n                void loadAttachmentDraft().catch(() => {});",
                 )
                 .substringBefore(
                     "}, 2500);",
@@ -2305,11 +2305,19 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ),
             "reactive READY starts one bounded missing-terminal recovery deadline",
         )
+        val admittedStream =
+            sendBlock
+                .substringAfter(
+                    "state.sendTransportAdmitted =",
+                )
+                .substringBefore(
+                    "let result = null;",
+                )
         assertFalse(
-            sendBlock.contains(
+            admittedStream.contains(
                 "loadConversationTurn()",
             ),
-            "Send must not sample owner State after transport admission",
+            "Send transport admission must not sample ConversationTurn owner State before stream reading",
         )
         assertFalse(
             sendBlock.contains(

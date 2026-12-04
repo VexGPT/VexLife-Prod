@@ -10152,10 +10152,10 @@ ${projectionConvergenceRuntime}
                   );
                 }
 
+                clearSendOwnerReadyRecovery();
                 state.pending = null;
                 clearLiveProcessState();
                 state.sendInFlight = false;
-                state.sendStreamProgressSequence = 0;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 recycleConversationDom(captureTimelineAnchor());
