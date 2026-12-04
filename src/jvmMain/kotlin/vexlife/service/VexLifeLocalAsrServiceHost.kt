@@ -1,6 +1,10 @@
 package vexlife.service
 
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import vexlife.localasr.VexLifeLocalAsrComposerOutputStore
 import vexlife.localasr.VexLifeLocalAsrModels
 import vexlife.localasr.VexLifeLocalAsrProvider
@@ -23,6 +27,24 @@ import vexlife.localasr.VexLifeLocalAsrSpokenLanguageStore
 internal class VexLifeLocalAsrServiceHost(
     private val productHome: Path,
 ) {
+    private val observationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val mutableObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    val observationRevision: StateFlow<Long> =
+        mutableObservationRevision.asStateFlow()
+
+    fun publishObservation() {
+        mutableObservationRevision.value =
+            observationCounter.incrementAndGet()
+    }
+
     val selectionStore =
         VexLifeLocalAsrSelectionStore(
             productHome,
@@ -42,6 +64,7 @@ internal class VexLifeLocalAsrServiceHost(
         VexLifeLocalAsrModels(
             productHome = productHome,
             selectionStore = selectionStore,
+            onChanged = ::publishObservation,
         )
 
     private val runtime =
