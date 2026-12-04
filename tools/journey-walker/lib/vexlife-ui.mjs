@@ -128,6 +128,47 @@ export class VexLifeUi {
     if (!submitted) throw new Error('COMPOSE_FORM_MISSING');
   }
 
+  async sendLifecycleSnapshot() {
+    return this.driver.evaluate(`(() => {
+      const send = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Send))});
+      const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
+      const waiting = document.querySelector('#timeline .message.waiting');
+      const pendingHuman = Array.from(
+        document.querySelectorAll('#timeline .message-human[data-event-ref^="presentation.pending."]')
+      ).at(-1);
+      const visible = (node) => {
+        if (!node) return false;
+        const style = getComputedStyle(node);
+        return !node.hidden && style.display !== 'none' && style.visibility !== 'hidden';
+      };
+      return {
+        waiting: Boolean(waiting),
+        pendingAttemptEventRef: pendingHuman?.dataset.eventRef || null,
+        sendVisible: visible(send),
+        sendEnabled: Boolean(send) && !send.disabled && send.getAttribute('aria-disabled') !== 'true',
+        stopVisible: visible(stop),
+        stopEnabled: Boolean(stop) && !stop.disabled && stop.getAttribute('aria-disabled') !== 'true',
+      };
+    })()`);
+  }
+
+  async retryPendingSend(expectedPendingEventRef = null) {
+    const snapshot = await this.sendLifecycleSnapshot();
+    if (
+      !snapshot?.pendingAttemptEventRef ||
+      (expectedPendingEventRef && snapshot.pendingAttemptEventRef !== expectedPendingEventRef) ||
+      !snapshot.sendVisible ||
+      !snapshot.sendEnabled ||
+      snapshot.stopVisible
+    ) {
+      throw new Error(
+        `PENDING_SEND_NOT_RETRYABLE:${JSON.stringify({expectedPendingEventRef,snapshot})}`
+      );
+    }
+    await this.click(ProductRefs.Send);
+    return snapshot.pendingAttemptEventRef;
+  }
+
   async waitActive(timeoutMs = 30_000) {
     return this.driver.wait(`(() => {
       const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
