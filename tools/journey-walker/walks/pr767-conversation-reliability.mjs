@@ -296,11 +296,11 @@ async function tryCancellation({ ui, origin, attempts = 3 }) {
 
 export async function runPr767ConversationReliability({ run, driver, origin, cleanup = true }) {
   const ui = new VexLifeUi(driver);
-  await ui.ensureRef(ProductRefs.AppSelector);
-  await ui.ensureRef(ProductRefs.ConversationSelection);
-  await ui.ensureRef(ProductRefs.ConversationStartNew);
-  await ui.ensureRef(ProductRefs.Send);
-  await ui.ensureRef(ProductRefs.Stop);
+  await ui.waitForRef(ProductRefs.AppSelector, 30_000);
+  await ui.waitForRef(ProductRefs.ConversationSelection, 30_000);
+  await ui.waitForRef(ProductRefs.ConversationStartNew, 30_000);
+  await ui.waitForRef(ProductRefs.Send, 30_000);
+  await ui.waitForRef(ProductRefs.Stop, 30_000);
 
   const original = await ui.conversationAddress();
   const created = [];
