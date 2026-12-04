@@ -252,6 +252,29 @@ is the separately formed `RETURN-...--sha256-<digest>.zip`.
 When the RETURN already exists, the human's only remaining action is to hand that ZIP back for
 consumption. Future instances should not ask the human to browse carrier internals or repeat the run.
 
+### Nested Walker RETURN != second human handoff
+
+A host carrier may execute a Journey Walker that forms its own canonical inner RETURN. That nested
+artifact remains valid evidence, but the human boundary should still present **one** return choice.
+
+```text
+Walker forms inner RETURN
+-> host carrier verifies exact inner bytes
+-> host carrier embeds inner RETURN unchanged in outer evidence
+-> outer carrier RETURN becomes the one human-facing handoff
+```
+
+The standalone inner RETURN may remain temporarily on disk for recovery, but the carrier should not
+reveal both inner and outer ZIPs as if the person must choose between them. Once the inner bytes are
+verified and retained unchanged inside the outer RETURN, only the outer RETURN is surfaced in Finder.
+
+If both are nevertheless visible, they are not competing truths:
+- inner = Journey Walker business evidence;
+- outer = host-carriage result that contains the exact inner artifact and its digest.
+
+The person should hand back the outer RETURN unless a recovery instruction explicitly asks for the
+inner artifact because the outer could not be formed.
+
 ## Run
 
 With the exact candidate already installed/running on the Mac:
