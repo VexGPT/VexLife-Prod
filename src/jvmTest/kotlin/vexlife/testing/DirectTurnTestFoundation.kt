@@ -78,39 +78,6 @@ internal object TestRefs {
 }
 
 /**
- * Forms synthetic serving evidence from one exact Product runtime realization for an upper-layer
- * deterministic test.
- *
- * This does NOT approve/certify a model or decide which models may be tested. The current production
- * prerequisite type is named `QualifiedRuntimeEvidence`; here the caller is intentionally assuming
- * that lower prerequisite so it can exercise the owner above it.
- *
- * Do not use this when runtime health, currentness, qualification, model exposure or realization
- * matching is the test subject. Test that runtime/platform owner directly.
- */
-internal object TestRuntimeEvidence {
-    fun syntheticServing(
-        realization: HereticRuntimeRealization.Value,
-        scenario: String,
-    ): HereticModelConfiguration.QualifiedRuntimeEvidence =
-        HereticModelConfiguration.QualifiedRuntimeEvidence(
-            runtimeReceiptRef = TestRefs.runtimeReceipt(scenario),
-            runtimeState = HereticRuntimeState.Qualified,
-            modelRef = realization.modelRef,
-            realizationRef = realization.realizationRef,
-            modelProfileRef = realization.modelProfileRef,
-            artifactRef = realization.artifact.artifactRef,
-            artifactContentSetSha256 = realization.artifact.contentSetSha256,
-            runtimeAdapterRef = realization.runtime.runtimeAdapterRef,
-            runtimeClass = realization.runtime.runtimeClass,
-            endpoint = realization.runtime.endpoint,
-            requestModel = realization.runtime.requestModel,
-            qualification = HereticRuntimeQualification.qualified(),
-            contextWindowTokens = realization.runtime.livedLaunchProfile?.contextTokens,
-        )
-}
-
-/**
  * Deterministic provider-stage transport for tests that care about the real DirectCompanionTurn
  * request/result loop but do not need a live model process.
  *
@@ -176,14 +143,13 @@ internal class ScriptedCompanionTransport(
  *   Conversation/Memory meaning, provider response meaning or platform support.
  *
  * PLATFORM
- *   [macCanonical] is deliberately named Mac because [CanonicalVexLifeHomeFixture] currently forms a
- *   darwin/arm64 installation. Windows tests must form a truthful Windows Home through Product-owned
- *   Home formation and then enter through [existingHome]. A Windows runtime beside a Mac-shaped Home
- *   is not Windows parity.
+ *   A001 is explicitly Mac because both earned consumers are Mac-only and
+ *   [CanonicalVexLifeHomeFixture] currently forms a darwin/arm64 installation. Add a target-generic
+ *   entry only when a real non-Mac consumer earns it.
  */
 internal class DirectTurnTestFixture private constructor(
     private val scenario: String,
-    val foundation: VexLifeProdRuntimeSession.Foundation,
+    private val foundation: VexLifeProdRuntimeSession.Foundation,
     private val ownedRoot: Path?,
 ) : AutoCloseable {
     companion object {
@@ -210,7 +176,7 @@ internal class DirectTurnTestFixture private constructor(
                 "DirectTurn test fixture requires one existing canonical VexLife Home"
             }
             val runtimeEvidence =
-                TestRuntimeEvidence.syntheticServing(
+                syntheticServing(
                     realization = realization,
                     scenario = scenario,
                 )
@@ -226,6 +192,30 @@ internal class DirectTurnTestFixture private constructor(
                 ownedRoot = parent,
             )
         }
+
+        /**
+         * Assume this exact Product realization is serving so the upper-layer DirectTurn claim can
+         * be tested. This is not model certification/admission and stays private to this fixture.
+         */
+        private fun syntheticServing(
+            realization: HereticRuntimeRealization.Value,
+            scenario: String,
+        ): HereticModelConfiguration.QualifiedRuntimeEvidence =
+            HereticModelConfiguration.QualifiedRuntimeEvidence(
+                runtimeReceiptRef = TestRefs.runtimeReceipt(scenario),
+                runtimeState = HereticRuntimeState.Qualified,
+                modelRef = realization.modelRef,
+                realizationRef = realization.realizationRef,
+                modelProfileRef = realization.modelProfileRef,
+                artifactRef = realization.artifact.artifactRef,
+                artifactContentSetSha256 = realization.artifact.contentSetSha256,
+                runtimeAdapterRef = realization.runtime.runtimeAdapterRef,
+                runtimeClass = realization.runtime.runtimeClass,
+                endpoint = realization.runtime.endpoint,
+                requestModel = realization.runtime.requestModel,
+                qualification = HereticRuntimeQualification.qualified(),
+                contextWindowTokens = realization.runtime.livedLaunchProfile?.contextTokens,
+            )
 
         private fun scenarioSlug(value: String): String =
             value
