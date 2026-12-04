@@ -1,7 +1,10 @@
 package vexlife.service
 
 import com.sun.net.httpserver.HttpExchange
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectPromptContext
 import vexlife.continuity.VexLifePrivateConversation
@@ -33,6 +36,7 @@ internal class VexLifePrivateServiceRoutes(
     private val memoryReader: (Path) -> VexLifeMemoryContract.Context,
     private val replyLanguage: () -> String,
     private val completion: VexLifePrivateConversation.Completion,
+    private val observationRevision: StateFlow<Long>,
 ) {
     private fun observePrivate(): VexLifeProdServiceContract.PrivateProjection {
         val state = privateConversation.state()
@@ -59,6 +63,37 @@ internal class VexLifePrivateServiceRoutes(
                 },
             effectsPerformed = false,
         )
+    }
+
+    fun handlePrivateEvents(exchange: HttpExchange) {
+        httpBoundary.requireMethod(exchange, "GET")
+        exchange.responseHeaders.set("content-type", "text/event-stream; charset=utf-8")
+        exchange.responseHeaders.set("cache-control", "no-store")
+        exchange.responseHeaders.set("x-accel-buffering", "no")
+        exchange.sendResponseHeaders(200, 0)
+
+        try {
+            runBlocking {
+                observationRevision.collect {
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            observePrivate(),
+                        )
+                    exchange.responseBody.write(
+                        ("data: " + payload + "\n\n")
+                            .toByteArray(StandardCharsets.UTF_8),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (_: Throwable) {
+            // A browser disconnect ends only this presentation subscription. Private meaning and
+            // transcript custody remain with their existing owners.
+        } finally {
+            runCatching { exchange.responseBody.close() }
+        }
     }
 
     fun handlePrivate(exchange: HttpExchange) {
