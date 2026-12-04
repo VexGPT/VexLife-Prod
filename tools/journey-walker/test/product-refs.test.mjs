@@ -102,3 +102,22 @@ test('Conversation navigation waits for Product control readiness, not selected 
   assert.match(expression, /aria-busy/u);
   assert.match(expression, /!== 'true'/u);
 });
+
+
+test('Conversation navigation readiness requires one projected selected address', async () => {
+  let expression = '';
+  const driver = {
+    wait: async (value, options) => {
+      expression = value;
+      assert.equal(options.label, 'Conversation navigation ready');
+      return true;
+    },
+  };
+  const ui = new VexLifeUi(driver);
+  await ui.waitConversationNavigationReady(30_000);
+  assert.match(expression, /navigation\.hidden === false/u);
+  assert.match(expression, /selected\?\.dataset\.threadRef/u);
+  assert.match(expression, /selected\?\.dataset\.channelRef/u);
+  assert.match(expression, /select\.disabled === false/u);
+  assert.match(expression, /aria-busy/u);
+});
