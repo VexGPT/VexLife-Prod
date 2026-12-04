@@ -423,6 +423,7 @@ object VexLifeProdServiceContract {
     const val SettingsSchema = "vexlife-prod.local-service-settings/v2"
 
     const val PrivatePath = "/api/v1/private"
+    const val PrivateEventsPath = "/api/v1/private/events"
     const val PrivateControlPath = "/api/v1/private/control"
     const val PrivateSendPath = "/api/v1/private/send"
     const val PrivateNoteProposePath = "/api/v1/private/note/propose"
@@ -468,6 +469,9 @@ object VexLifeProdServiceContract {
 
     const val AttachmentDraftPath =
         "/api/v1/attachments/draft"
+
+    const val AttachmentDraftEventsPath =
+        "/api/v1/attachments/draft/events"
 
     const val AttachmentStagePath =
         "/api/v1/attachments/draft/stage"
