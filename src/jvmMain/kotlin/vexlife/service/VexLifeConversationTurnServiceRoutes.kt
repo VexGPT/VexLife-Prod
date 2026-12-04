@@ -568,6 +568,7 @@ internal class VexLifeConversationTurnServiceRoutes(
                     partnerTextTurn ==
                     null,
                 executor = streaming,
+                executionLease = executionLease,
             )
             return
         }
@@ -710,6 +711,7 @@ internal class VexLifeConversationTurnServiceRoutes(
         begin: VexLifeConversationTurnFamily.BeginTurn,
         localTurn: Boolean,
         executor: StreamingTurnExecutor,
+        executionLease: VexLifeConversationExecutionGate.Lease,
     ) {
         require(
             intent.idempotencyKey ==
@@ -743,6 +745,11 @@ internal class VexLifeConversationTurnServiceRoutes(
 
         fun retireActiveTurn() {
             streamingSession.retire()
+            // Execution custody ends with the canonical turn, not with browser presentation
+            // carriage. The terminal SSE may still be draining after ConversationTurn is READY.
+            // Release this exact Send lease at the same boundary so exact-idempotency recovery (or
+            // a later lawful Send) cannot be blocked by an abandoned presentation socket.
+            executionLease.close()
         }
 
         try {
