@@ -56,6 +56,16 @@ REAL PRODUCT WALK != DETERMINISTIC PRESSURE WALK
 
 The walker refuses to start unless `/api/v1/source-currentness` reports the exact expected Product source SHA. PR767's patient-zero runner defaults to `6cd152aa2acb3b8dc00733b1f24453a93d5f2773`.
 
+## Repository-native proof
+
+Before a real Product walk, run the walker's bounded source/mechanics proof:
+
+```bash
+node tools/journey-walker/prove.mjs
+```
+
+This checks JavaScript syntax plus the current focused evidence/semantic-ref tests. It does not claim a real Product walk occurred.
+
 ## Run
 
 With the exact candidate already installed/running on the Mac:
