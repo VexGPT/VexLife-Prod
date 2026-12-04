@@ -389,13 +389,11 @@ async function selectThread(cdp, session, threadRef, expectedMaxSequence, expect
 }
 
 
-function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning) {
+function installSendPresentationFixtureInPage(mode) {
   if (!window.__l6NativeFetch) window.__l6NativeFetch = window.fetch.bind(window);
   const nativeFetch = window.__l6NativeFetch;
   const fixture = {
     mode,
-    delayMs:Number(delayMs || 0),
-    stallAfterReasoning:Boolean(stallAfterReasoning),
     streamRequests:0,
     reconcileRequests:0,
     cancelRequests:0,
@@ -522,6 +520,8 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
     const encoder = new TextEncoder();
     let buffer = '';
     let sourceDone = false;
+    let currentStreamSawReasoning = false;
+    let currentStreamSawCompleted = false;
 
     const nextFrame = async () => {
       for (;;) {
@@ -554,8 +554,7 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
           try {
             if (
               fixture.mode === 'STALL_AFTER_REASONING' &&
-              fixture.stallAfterReasoning &&
-              fixture.sawReasoning
+              currentStreamSawReasoning
             ) {
               fixture.stallEntered = true;
               await waitOrAbort(20_000, signal);
@@ -563,21 +562,20 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
             }
             if (
               fixture.mode === 'LINGER_AFTER_COMPLETED' &&
-              fixture.sawCompleted
+              currentStreamSawCompleted
             ) {
               fixture.lingerEntered = true;
               await waitOrAbort(20_000, signal);
               throw new Error('COMPLETED_PRESENTATION_WAITED_FOR_TRANSPORT_EOF');
             }
-            const delayed =
-              fixture.delayMs > 0 &&
-              (
-                fixture.mode === 'SLOW_PROGRESS' ||
-                fixture.mode === 'LINGER_AFTER_COMPLETED' ||
-                (fixture.mode === 'SLOW_SECOND_STREAM' && fixture.streamRequests >= 2)
-              );
-            if (delayed) {
-              await waitOrAbort(fixture.delayMs, signal);
+            if (
+              fixture.mode === 'STALL_SECOND_STREAM_AFTER_REASONING' &&
+              fixture.streamRequests >= 2 &&
+              currentStreamSawReasoning
+            ) {
+              fixture.stallEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('SECOND_PRESENTATION_STALL_WAS_NOT_ABORTED');
             }
 
             const frame = await nextFrame();
@@ -599,8 +597,14 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
                 const event = JSON.parse(data);
                 const type = String(event?.type ?? 'UNKNOWN');
                 fixture.deliveredTypes.push(type);
-                if (type === 'REASONING_DELTA') fixture.sawReasoning = true;
-                if (type === 'COMPLETED') fixture.sawCompleted = true;
+                if (type === 'REASONING_DELTA') {
+                  fixture.sawReasoning = true;
+                  currentStreamSawReasoning = true;
+                }
+                if (type === 'COMPLETED') {
+                  fixture.sawCompleted = true;
+                  currentStreamSawCompleted = true;
+                }
               } catch {
                 fixture.deliveredTypes.push('INVALID');
               }
@@ -643,19 +647,13 @@ function readSendPresentationFixtureInPage(restore) {
 async function installSendPresentationFixture(
   cdp,
   session,
-  mode,
-  delayMs = 0,
-  stallAfterReasoning = false
+  mode
 ) {
   const expression =
     '(' +
     installSendPresentationFixtureInPage.toString() +
     ')(' +
     JSON.stringify(mode) +
-    ',' +
-    Number(delayMs) +
-    ',' +
-    JSON.stringify(Boolean(stallAfterReasoning)) +
     ')';
   return evalJs(cdp, session, expression);
 }
@@ -1441,13 +1439,16 @@ async function runFull(cdp, session) {
     return {eventRef:item.dataset.eventRef, sequence:Number(item.dataset.sequence), offsetTop:window.__l6ReadAnchorOffset, scrollTop:t.scrollTop};
   })()`);
   record('pre_send_read_anchor_present', Boolean(readBeforeSend?.eventRef), readBeforeSend);
-  await evalJs(cdp, session, `(() => {
-    const draft=document.querySelector('#draft');
-    draft.value='L6 live stream while reading older history';
-    draft.dispatchEvent(new Event('input',{bubbles:true}));
-    document.querySelector('#compose-form').requestSubmit();
-    return true;
-  })()`);
+  await installSendPresentationFixture(cdp, session, 'PASS_THROUGH');
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_live_send_while_reading_older_history',
+    await submitConversationText(
+      cdp,
+      session,
+      'L6 live stream while reading older history'
+    ) === true
+  );
   await waitFor(cdp, session, `Boolean(document.querySelector('#timeline .message.waiting .thinking-now')) && document.querySelector('#stop')?.hidden === false`, 'live streaming node appears', 15_000);
   const tagged = await evalJs(cdp, session, `(() => {
     window.__l6WaitingNode=document.querySelector('#timeline .message.waiting');
@@ -1467,8 +1468,18 @@ async function runFull(cdp, session) {
   })()`);
   record('live_nodes_tagged', tagged.waiting && tagged.thought, tagged);
   record('send_does_not_take_read_ownership', tagged.jumpHidden === false, tagged);
-  record('send_start_preserves_read_anchor_identity', tagged.anchorRef === readBeforeSend.eventRef, { before:readBeforeSend, after:tagged });
-  record('send_start_preserves_read_anchor_offset', Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5, { before:readBeforeSend, after:tagged });
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_identity',
+    tagged.anchorRef === readBeforeSend.eventRef,
+    { before:readBeforeSend, after:tagged }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_offset',
+    Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5,
+    { before:readBeforeSend, after:tagged }
+  );
 
   // Pressure residency during live reasoning/content.
   await forceScrollTop(cdp, session);
@@ -1490,13 +1501,71 @@ async function runFull(cdp, session) {
       contentText:String(document.querySelector('#timeline .message.waiting .bubble .text-presentation')?.innerText || '').length,
     };
   })()`);
-  record('live_waiting_node_identity_survives_residency_move', liveStable.waitingSame && liveStable.waitingConnected, liveStable);
-  record('live_thought_node_identity_survives_residency_move', liveStable.thoughtSame && liveStable.thoughtConnected, liveStable);
-  record('live_read_anchor_survives_residency_move', liveStable.anchorConnected, liveStable);
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_waiting_node_identity_survives_residency_move',
+    liveStable.waitingSame && liveStable.waitingConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_thought_node_identity_survives_residency_move',
+    liveStable.thoughtSame && liveStable.thoughtConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_read_anchor_survives_residency_move',
+    liveStable.anchorConnected,
+    liveStable
+  );
   record('live_stream_has_progress', liveStable.thoughtText > 0 || liveStable.contentText > 0, liveStable);
 
-  await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && document.querySelector('#stop')?.hidden === true`, 'first streamed send completes', 25_000);
+  await waitFor(
+    cdp,
+    session,
+    `!document.querySelector('#timeline .message.waiting') && document.querySelector('#send')?.hidden === false && document.querySelector('#stop')?.hidden === true`,
+    'first streamed send completes',
+    25_000
+  );
   const postSend = await timelineSnapshot(cdp, session);
+  const postSendSource = await fetchWindow();
+  validateWindow(postSendSource.value, 'post_send_source');
+  const postSendSourceMessages = postSendSource.value.messages ?? [];
+  const postSendCanonicalTail = postSendSourceMessages.at(-1) ?? null;
+  const ordinarySendFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  recordExperienceEdge(
+    'active-completes',
+    'experience_live_send_completes',
+    Number(postSendCanonicalTail?.sequence) === expectedATurns * 2 + 1,
+    {
+      canonicalTail: postSendCanonicalTail,
+      currentConversationHeadSha256: postSendSource.value.currentConversationHeadSha256,
+      timeline: postSend
+    }
+  );
+  recordExperienceEdge(
+    'draining-settles',
+    'experience_live_terminal_presentation_settles',
+    postSend.waiting === false &&
+      postSend.jumpHidden === false &&
+      ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.sawCompleted === true &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    {
+      timeline: postSend,
+      fixture: ordinarySendFixture
+    }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'stale_pre_send_ready_does_not_abort_or_reconcile_new_send',
+    ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    ordinarySendFixture
+  );
   record('new_tail_arrival_preserves_older_read_mode', postSend.jumpHidden === false, postSend);
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
   await waitFor(cdp, session, `document.querySelector('#jump-latest')?.hidden === true && Array.from(document.querySelectorAll('#timeline .message-vex .text-presentation')).some(n => n.innerText.includes('L6 final answer'))`, 'jump latest reveals completed first send', 10_000);
@@ -1509,75 +1578,11 @@ async function runFull(cdp, session) {
   const afterRefs = stableOlderAfter.value.messages.map(m => m.eventRef);
   record('old_boundary_stable_after_new_tail_append', JSON.stringify(beforeRefs) === JSON.stringify(afterRefs), { before:firstLast(beforeRefs), after:firstLast(afterRefs) });
 
-  // PR767 browser-native proof: canonical owner completion may precede browser presentation.
-  // Slow one SSE event at a time so owner READY is observed while browser progress is still moving.
-  const beforeDraining = await timelineSnapshot(cdp, session);
-  await installSendPresentationFixture(cdp, session, 'LINGER_AFTER_COMPLETED', 250, false);
-  recordExperienceEdge(
-    'ready-send-new-message',
-    'presentation_draining_send_submitted',
-    await submitConversationText(cdp, session, 'L6 presentation draining settles route') === true
-  );
-  await waitFor(
-    cdp,
-    session,
-    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#stop")?.hidden === false',
-    'presentation draining Send starts',
-    10_000
-  );
-  await waitFor(
-    cdp,
-    session,
-    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true',
-    'StateFlow READY reaches controls while browser presentation drains',
-    12_000
-  );
-  const drainingReady = await sendPresentationFixtureSnapshot(cdp, session);
-  recordExperienceEdge(
-    'active-completes',
-    'reactive_ready_is_not_browser_terminal',
-    drainingReady?.streamRequests === 1 &&
-      drainingReady?.deliveredEvents >= 1 &&
-      drainingReady?.abortObserved === false &&
-      drainingReady?.reconcileRequests === 0,
-    drainingReady
-  );
-  await waitFor(
-    cdp,
-    session,
-    '!document.querySelector("#timeline .message.waiting") && document.querySelector("#send")?.hidden === false && document.querySelector("#stop")?.hidden === true',
-    'presentation draining settles to one fresh Send',
-    35_000
-  );
-  const afterDraining = await timelineSnapshot(cdp, session);
-  const drainingFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
-  recordExperienceEdge(
-    'draining-settles',
-    'draining_settles_without_reconciliation',
-    afterDraining.maxSequence === Number(beforeDraining.maxSequence) + 2 &&
-      drainingFixture?.streamRequests === 1 &&
-      drainingFixture?.reconcileRequests === 0 &&
-      drainingFixture?.abortObserved === false &&
-      drainingFixture?.sawCompleted === true &&
-      drainingFixture?.cancelled === true &&
-      drainingFixture?.lingerEntered === false,
-    { before:beforeDraining, after:afterDraining, fixture:drainingFixture }
-  );
-  record(
-    'completed_event_settles_without_transport_eof',
-    drainingFixture?.sawCompleted === true &&
-      drainingFixture?.cancelled === true &&
-      drainingFixture?.lingerEntered === false &&
-      drainingFixture?.abortObserved === false &&
-      drainingFixture?.reconcileRequests === 0,
-    drainingFixture
-  );
-
-  // Stall only the Send presentation after it has shown real reasoning. The service continues to
-  // canonical completion. StateFlow READY reaches the browser independently, starts one bounded
-  // recovery deadline, then only the stale Send transport is aborted and exactly reconciled.
+  // Withhold only the terminal Send presentation after visible reasoning. The service continues to
+  // canonical completion. When ConversationTurn reaches terminal READY first, the browser immediately
+  // abandons only that unresolved presentation stream and reconciles the exact same Send identity.
   const beforeStall = await timelineSnapshot(cdp, session);
-  await installSendPresentationFixture(cdp, session, 'STALL_AFTER_REASONING', 0, true);
+  await installSendPresentationFixture(cdp, session, 'STALL_AFTER_REASONING');
   recordExperienceEdge(
     'ready-send-new-message',
     'presentation_stall_send_submitted',
@@ -1603,24 +1608,8 @@ async function runFull(cdp, session) {
   await waitFor(
     cdp,
     session,
-    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true && window.__l6SendPresentationFixture?.abortObserved === false',
-    'StateFlow READY arrives while Send presentation is stalled',
-    12_000
-  );
-  const firstStallReady = await sendPresentationFixtureSnapshot(cdp, session);
-  recordExperienceEdge(
-    'active-completes',
-    'reactive_ready_reaches_stalled_browser_independently',
-    firstStallReady?.sawReasoning === true &&
-      firstStallReady?.abortObserved === false &&
-      firstStallReady?.reconcileRequests === 0,
-    firstStallReady
-  );
-  await waitFor(
-    cdp,
-    session,
     'window.__l6SendPresentationFixture?.abortObserved === true && window.__l6SendPresentationFixture?.reconcileRequests >= 1',
-    'StateFlow READY deadline aborts stale Send stream and reconciles',
+    'StateFlow READY immediately aborts unresolved Send presentation and reconciles',
     12_000
   );
   await waitFor(
@@ -1688,7 +1677,14 @@ async function runFull(cdp, session) {
   // session-only stopped presentation remains scoped to Conversation A.
   const beforeStopWindow = await fetchWindow();
   validateWindow(beforeStopWindow.value, 'before_stop_window');
-  await installSendPresentationFixture(cdp, session, 'SLOW_SECOND_STREAM', 2200, false);
+  const beforeStopCanonicalTailSequence =
+    Number(beforeStopWindow.value.messages?.at(-1)?.sequence ?? NaN);
+  record(
+    'before_stop_canonical_tail_sequence_present',
+    Number.isFinite(beforeStopCanonicalTailSequence),
+    beforeStopCanonicalTailSequence
+  );
+  await installSendPresentationFixture(cdp, session, 'STALL_SECOND_STREAM_AFTER_REASONING');
   record(
     'stop_route_send_submitted',
     await submitConversationText(cdp, session, 'L6 Stop exact active attempt route') === true
@@ -1832,21 +1828,25 @@ async function runFull(cdp, session) {
   recordExperienceEdge(
     'active-completes',
     'experience_post_stop_new_send_becomes_canonical',
-    finalSnap.maxSequence === expectedATurns * 2 + 7,
-    { timeline:finalSnap, fixture:postStopFinalFixture }
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline:finalSnap,
+      fixture:postStopFinalFixture
+    }
   );
   recordExperienceEdge(
     'draining-stalls',
-    'experience_post_stop_progressing_drain_recovers_from_reactive_ready',
+    'experience_post_stop_missing_terminal_reconciles_from_reactive_ready',
     finalSnap.jumpHidden === true &&
       postStopFinalFixture?.abortObserved === true &&
       postStopFinalFixture?.reconcileRequests === 1 &&
-      Number(postStopFinalFixture?.abortAtDeliveredEvents ?? 0) >= 2,
+      Number(postStopFinalFixture?.abortAtDeliveredEvents ?? 0) >= 1,
     { timeline:finalSnap, fixture:postStopFinalFixture }
   );
   recordExperienceEdge(
     'reconcile-exact-turn',
-    'experience_post_stop_slow_drain_reconciles_exact_send',
+    'experience_post_stop_exact_reconciliation_reuses_send',
     postStopFinalFixture?.streamRequests === 2 &&
       postStopFinalFixture?.reconcileRequests === 1 &&
       Boolean(postStopFinalFixture?.streamKeys?.[1]) &&
@@ -1860,7 +1860,15 @@ async function runFull(cdp, session) {
     await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
     finalSnap
   );
-  record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 7 && finalSnap.jumpHidden === true, finalSnap);
+  record(
+    'continued_send_after_jump_latest',
+    finalSnap.maxSequence === beforeStopCanonicalTailSequence + 2 &&
+      finalSnap.jumpHidden === true,
+    {
+      beforeStopCanonicalTailSequence,
+      timeline: finalSnap
+    }
+  );
   evidence.metrics.finalTimeline = finalSnap;
   await cdp.send('HeapProfiler.collectGarbage', {}, session).catch(() => ({}));
   evidence.metrics.finalPerformance = await performanceMetrics(cdp, session);

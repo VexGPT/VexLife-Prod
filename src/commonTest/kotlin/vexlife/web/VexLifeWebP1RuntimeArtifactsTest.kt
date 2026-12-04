@@ -1372,6 +1372,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
     @Test
     fun vexTextPresentationMapsRepliesAndThinkingWithoutTakingTruthOrScrollOwnership() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
@@ -1804,6 +1809,29 @@ class VexLifeWebP1RuntimeArtifactsTest {
             ),
             "older history traversal must retain human scroll ownership",
         )
+        val timelineRenderer =
+            javascript
+                .substringAfter(
+                    "const renderTimeline = ({ restoreViewport = true } = {}) => {",
+                )
+                .substringBefore(
+                    "const updateLiveTurn = () =>",
+                )
+        assertTrue(
+            timelineRenderer.contains(
+                "const readAnchor =",
+            ) &&
+                timelineRenderer.contains(
+                    "!state.timelineFollowTail",
+                ) &&
+                timelineRenderer.contains(
+                    "captureTimelineAnchor()",
+                ) &&
+                timelineRenderer.contains(
+                    "restoreTimelineAnchor(readAnchor);",
+                ),
+            "rebuilding the canonical timeline for Send must preserve the exact visible reading anchor instead of restoring only raw scrollTop",
+        )
         assertTrue(
             javascript.contains(
                 "ui.timeline.scrollTop <= threshold",
@@ -2046,7 +2074,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun stateFlowTurnObservationRecoversMissingTerminalPresentationWithoutPolling() {
+    fun turnObservationRequiresExactTerminalAttemptBeforeReconciliationWithoutPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -2059,13 +2087,33 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const loadAttachmentDraft = async",
                 )
-        val periodic =
+        val periodicIntervals =
+            Regex(
+                pattern =
+                    """setInterval\(\(\) => \{[\s\S]*?\},\s*\d+\);""",
+            )
+                .findAll(
+                    javascript,
+                )
+                .map {
+                    it.value
+                }
+                .toList()
+        val sendBlock =
             javascript
                 .substringAfter(
-                    "setInterval(() => {\n                void loadAttachmentDraft().catch(() => {});",
+                    "const send = async",
                 )
                 .substringBefore(
-                    "}, 2500);",
+                    "const sizeDraft =",
+                )
+        val admittedStream =
+            sendBlock
+                .substringAfter(
+                    "state.sendTransportAdmitted =",
+                )
+                .substringBefore(
+                    "let result = null;",
                 )
 
         assertTrue(
@@ -2082,24 +2130,48 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(
             javascript.contains(
-                "const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;",
+                "const projectSendPresentationConvergence =",
             ) &&
                 javascript.contains(
-                    "TURN_STATE_READY_TERMINAL_NOT_OBSERVED",
+                    "const pendingAttemptRef =",
                 ) &&
                 javascript.contains(
-                    "state.sendOwnerReadyRecoveryTimer",
+                    "const terminalAttemptRef =",
+                ) &&
+                javascript.contains(
+                    "terminalAttemptRef === pendingAttemptRef",
+                ) &&
+                javascript.contains(
+                    "sendPresentationConvergence.reconcileExact",
+                ) &&
+                javascript.contains(
+                    "!state.sendTerminalObserved",
+                ) &&
+                javascript.contains(
+                    "TURN_OWNER_TERMINAL_SEND_TERMINAL_NOT_OBSERVED",
                 ) &&
                 javascript.contains(
                     "transport.abort();",
                 ),
-            "owner READY may bound one missing terminal presentation without sampling owner State",
+            "only terminal READY bound to this exact pending Send may enter immediate reconciliation; stale pre-Send READY must remain observing",
         )
         assertFalse(
-            periodic.contains(
-                "loadConversationTurn()",
-            ),
-            "ConversationTurn State must never be polled from the 2.5-second presentation refresh loop",
+            javascript.contains(
+                "CONVERSATION_OWNER_READY_RECOVERY_MS",
+            ) ||
+                javascript.contains(
+                    "sendOwnerReadyRecoveryTimer",
+                ),
+            "ConversationTurn/Send convergence must not encode elapsed-time State",
+        )
+        assertTrue(
+            periodicIntervals.none {
+                interval ->
+                interval.contains(
+                    "loadConversationTurn()",
+                )
+            },
+            "ConversationTurn State must never be polled by any presentation interval",
         )
         assertFalse(
             javascript.contains(
@@ -2112,6 +2184,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "sendStreamProgressSequence",
             ),
             "model/content cadence must not become control-state currentness",
+        )
+        assertTrue(
+            admittedStream.contains(
+                "applySendPresentationConvergence();",
+            ),
+            "Send admission should re-evaluate the exact-attempt relationship immediately",
+        )
+        assertFalse(
+            admittedStream.contains(
+                "loadConversationTurn()",
+            ),
+            "Send transport admission must not sample ConversationTurn owner State before stream reading",
         )
         assertTrue(
             javascript.contains(
@@ -2354,68 +2438,6 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "return true;",
                 ),
             "COMPLETED must settle the exact browser Send as soon as the Product terminal projection arrives",
-        )
-    }
-
-    @DirectPersonalCompanionExperienceRef(
-        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
-        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
-        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
-    )
-    @Test
-    fun ownerReadyRecoveryIsOneShotFromReactiveStateAndNotResetByModelProgress() {
-        val javascript =
-            VexLifeWebP1RuntimeArtifacts
-                .generate()
-                .javascript
-        val projection =
-            javascript
-                .substringAfter(
-                    "const applyConversationTurnProjection = (projection) => {",
-                )
-                .substringBefore(
-                    "const loadConversationTurn = async",
-                )
-        val sendBlock =
-            javascript
-                .substringAfter(
-                    "const send = async",
-                )
-                .substringBefore(
-                    "const sizeDraft =",
-                )
-
-        assertTrue(
-            projection.contains(
-                "state.sendOwnerReadyRecoveryTimer == null",
-            ) &&
-                projection.contains(
-                    "window.setTimeout(() => {",
-                ) &&
-                projection.contains(
-                    "CONVERSATION_OWNER_READY_RECOVERY_MS",
-                ),
-            "reactive READY starts one bounded missing-terminal recovery deadline",
-        )
-        val admittedStream =
-            sendBlock
-                .substringAfter(
-                    "state.sendTransportAdmitted =",
-                )
-                .substringBefore(
-                    "let result = null;",
-                )
-        assertFalse(
-            admittedStream.contains(
-                "loadConversationTurn()",
-            ),
-            "Send transport admission must not sample ConversationTurn owner State before stream reading",
-        )
-        assertFalse(
-            sendBlock.contains(
-                "sendStreamProgressSequence",
-            ),
-            "reasoning/content progress must not reset owner-state recovery",
         )
     }
 

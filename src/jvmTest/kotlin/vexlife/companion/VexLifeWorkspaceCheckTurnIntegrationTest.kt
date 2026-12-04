@@ -1,7 +1,5 @@
 package vexlife.companion
 
-import java.nio.file.Files
-import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,215 +12,96 @@ import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceTextCheck
-import vexlife.home.CanonicalVexLifeHomeFixture
-import vexlife.local.VexLifeProdLocalSetup
-import vexlife.model.heretic.HereticModelConfiguration
 import vexlife.model.heretic.HereticProductIdentity
-import vexlife.model.heretic.HereticRuntimeQualification
-import vexlife.model.heretic.HereticRuntimeState
+import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceChecksFamily
 
+/**
+ * Fixture-backed Workspace Check integration proof.
+ *
+ * Capability-specific grant/path/receipt meaning stays explicit; repeated
+ * Home/runtime/turn/provider mechanics live in `DirectCompanionTurnFixture.kt`.
+ */
 class VexLifeWorkspaceCheckTurnIntegrationTest {
-    private fun productHome(): Path {
-        val parent =
-            Files.createTempDirectory(
-                "vexlife-prod-workspace-check-turn-",
-            )
-                .toAbsolutePath()
-        val home =
-            parent.resolve(
-                "VexLife-Prod",
-            )
-        CanonicalVexLifeHomeFixture.form(
-            home = home,
-            deviceSuffix = "check-turn-device",
-            lineageSuffix = "check-turn-lineage",
-        )
-        return home
-    }
-
-    private fun setup(
-        home: Path,
-    ) =
-        VexLifeProdLocalSetup.Result(
-            state = "LOCAL_HERETIC_FOUNDATION_READY",
-            productHome = home.toString(),
-            homeDisposition = "EXISTING_HOME_PRESERVED",
-            modelSelectionDisposition = "BOUND",
-            managedPythonDisposition = "REUSED_VERIFIED",
-            artifactDisposition = "REUSED_VERIFIED",
-            environmentDisposition = "REUSED_VERIFIED",
-            runtimeDisposition = "REUSED_EXACT_OWNED_MLX_RUNTIME",
-            modelBindingDisposition = "BOUND_CURRENT",
-            modelConfigurationState = HereticModelConfiguration.State.BoundProductModel,
-            qualifiedRuntimeEvidence =
-                HereticModelConfiguration.QualifiedRuntimeEvidence(
-                    runtimeReceiptRef = "receipt.vexlife-prod.heretic.workspace-check",
-                    runtimeState = HereticRuntimeState.Qualified,
-                    modelRef = HereticProductIdentity.ModelRef,
-                    modelProfileRef = HereticProductIdentity.ModelProfileRef,
-                    artifactRef = HereticProductIdentity.ArtifactSetRef,
-                    artifactContentSetSha256 = HereticProductIdentity.ArtifactContentSetSha256,
-                    runtimeAdapterRef = HereticProductIdentity.RuntimeAdapterRef,
-                    runtimeClass = HereticProductIdentity.RuntimeClass,
-                    endpoint = HereticProductIdentity.Endpoint,
-                    requestModel = HereticProductIdentity.RequestModel,
-                    qualification = HereticRuntimeQualification.qualified(),
-                ),
-            endpoint = HereticProductIdentity.Endpoint,
-            requestModel = HereticProductIdentity.RequestModel,
-        )
-
-    private fun reply(
-        content: String,
-    ) =
-        DirectCompanionConnection.HttpResult(
-            status = 200,
-            body =
-                """{"model":"default_model","choices":[{"message":{"role":"assistant","content":""" +
-                    Json.encodeToString(
-                        kotlinx.serialization.json.JsonPrimitive.serializer(),
-                        kotlinx.serialization.json.JsonPrimitive(
-                            content,
-                        ),
-                    ) +
-                    """}}]}""",
+    private val macRealization =
+        HereticRuntimeRealization.require(
+            modelRef = HereticProductIdentity.ModelRef,
+            target = HereticRuntimeRealization.MacArm64,
         )
 
     @Test
     fun grantedWorkspaceCheckReturnsTypedFailureEvidenceAndContinuesTheSameTurn() {
-        val home =
-            productHome()
-        try {
-            val sourceRef =
-                VexLifeLocalSourcesFamily.sourceRefForSha256(
-                    "a".repeat(
-                        64,
-                    ),
-                )
-            val grant =
-                VexLifeWorkspaceChecksFamily.Grant(
-                    grantRef =
-                        VexLifeWorkspaceChecksFamily.GrantRefPrefix +
-                            "b".repeat(
-                                64,
-                            ),
-                    sourceRef =
-                        sourceRef,
-                    sourceGrantedAt =
-                        "2026-11-25T04:00:00Z",
-                    grantedAt =
-                        "2026-11-25T04:01:00Z",
-                )
-            val checkRuntimeRef =
-                "image.vexlife-prod.private-service." +
-                    "c".repeat(
-                        32,
+        val scenario = "workspace-check-returned-failure"
+
+        DirectCompanionTurnFixture.macCanonical(scenario = scenario, realization = macRealization)
+            .use { fixture ->
+                val sourceRef =
+                    VexLifeLocalSourcesFamily.sourceRefForSha256(
+                        DirectCompanionTestRefs.sha256("$scenario-source")
                     )
-            var calls =
-                0
-            val transport =
-                DirectCompanionConnection.Transport {
-                    call ->
-                    calls += 1
-                    when (calls) {
-                        1 -> {
-                            val request =
-                                Json.parseToJsonElement(
-                                    call.body,
-                                )
-                                    .jsonObject
-                            val available =
-                                request
-                                    .getValue(
-                                        "messages",
+                val grant =
+                    VexLifeWorkspaceChecksFamily.Grant(
+                        grantRef =
+                            VexLifeWorkspaceChecksFamily.GrantRefPrefix +
+                                DirectCompanionTestRefs.sha256("$scenario-grant"),
+                        sourceRef = sourceRef,
+                        sourceGrantedAt = "2026-11-25T04:00:00Z",
+                        grantedAt = "2026-11-25T04:01:00Z",
+                    )
+                val checkRuntimeRef =
+                    "image.vexlife-prod.private-service." +
+                        DirectCompanionTestRefs.sha256("$scenario-runtime").take(32)
+
+                val transport =
+                    ScriptedCompanionTransport(
+                        stages =
+                            listOf(
+                                { call ->
+                                    val request = Json.parseToJsonElement(call.body).jsonObject
+                                    val available =
+                                        request
+                                            .getValue("messages")
+                                            .jsonArray
+                                            .mapNotNull {
+                                                it.jsonObject["content"]?.jsonPrimitive?.content
+                                            }
+                                            .any {
+                                                it.contains(VexLifeWorkspaceCheckDefinitions.Handle)
+                                            }
+                                    assertTrue(available)
+                                    ScriptedCompanionTransport.assistantText(
+                                        VexLifeCapabilityRequest.RequestHeader +
+                                            "\n" +
+                                            """{"capability":"${VexLifeWorkspaceCheckDefinitions.Handle}","action":"check","arguments":{"source":"$sourceRef","path":"README.md","required":["ready"]}}"""
                                     )
-                                    .jsonArray
-                                    .mapNotNull {
-                                        it.jsonObject["content"]
-                                            ?.jsonPrimitive
-                                            ?.content
-                                    }
-                                    .any {
-                                        it.contains(
-                                            VexLifeWorkspaceCheckDefinitions.Handle,
+                                },
+                                { call ->
+                                    assertTrue(
+                                        call.body.contains(
+                                            VexLifeWorkspaceTextCheck.DispositionCheckFailed
                                         )
-                                    }
-                            assertTrue(
-                                available,
+                                    )
+                                    assertFalse(call.body.contains("PRIVATE-WORKSPACE-BODY"))
+                                    ScriptedCompanionTransport.assistantText(
+                                        "The check ran and the required text was missing."
+                                    )
+                                },
                             )
-                            reply(
-                                VexLifeCapabilityRequest.RequestHeader +
-                                    "\n" +
-                                    """{"capability":"workspace-check","action":"check","arguments":{"source":"$sourceRef","path":"README.md","required":["ready"]}}""",
-                            )
-                        }
+                    )
 
-                        2 -> {
-                            assertTrue(
-                                call.body.contains(
-                                    VexLifeWorkspaceTextCheck.DispositionCheckFailed,
-                                ),
-                            )
-                            assertFalse(
-                                call.body.contains(
-                                    "PRIVATE-WORKSPACE-BODY",
-                                ),
-                            )
-                            reply(
-                                "The check ran and the required text was missing.",
-                            )
-                        }
-
-                        else ->
-                            error(
-                                "unexpected provider stage",
-                            )
-                    }
-                }
-
-            val result =
-                DirectCompanionTurn.performWithHooks(
-                    setup =
-                        setup(
-                            home,
-                        ),
-                    intent =
-                        DirectCompanionTurn.Intent(
-                            idempotencyKey =
-                                "send.workspace-check.same-turn.001",
-                            content =
-                                "Check whether README.md says ready.",
-                        ),
-                    hooks =
-                        DirectCompanionTurn.Hooks(
-                            transport =
-                                transport,
-                            currentWorkspaceCheckGrants = {
-                                listOf(
-                                    grant,
-                                )
-                            },
-                            currentWorkspaceCheckRuntimeRef = {
-                                checkRuntimeRef
-                            },
+                val hooks =
+                    fixture
+                        .hooks(transport)
+                        .copy(
+                            currentWorkspaceCheckGrants = { listOf(grant) },
+                            currentWorkspaceCheckRuntimeRef = { checkRuntimeRef },
                             capabilityOwners =
                                 VexLifeCapabilityBridge.OwnerBindings(
-                                    checkWorkspace = {
-                                        _,
-                                        operationRef,
-                                        observedSourceRef,
-                                        request,
+                                    checkWorkspace = { _, operationRef, observedSourceRef, request
                                         ->
-                                        assertEquals(
-                                            sourceRef,
-                                            observedSourceRef,
-                                        )
-                                        assertEquals(
-                                            "README.md",
-                                            request.relativePath,
-                                        )
+                                        assertEquals(sourceRef, observedSourceRef)
+                                        assertEquals("README.md", request.relativePath)
                                         VexLifeWorkspaceTextCheck.Outcome.Completed(
                                             VexLifeWorkspaceTextCheck.Receipt(
                                                 schemaVersion =
@@ -231,82 +110,65 @@ class VexLifeWorkspaceCheckTurnIntegrationTest {
                                                     VexLifeWorkspaceCheckDefinitions.ProcessRef,
                                                 commandRef =
                                                     VexLifeWorkspaceCheckDefinitions.CommandRef,
-                                                operationRef =
-                                                    operationRef,
-                                                workingScopeRef =
-                                                    sourceRef,
+                                                operationRef = operationRef,
+                                                workingScopeRef = sourceRef,
                                                 resourceLeaseRef =
-                                                    VexLifeWorkspaceTextCheck.ResourceLeaseRefPrefix +
-                                                        "d".repeat(
-                                                            64,
+                                                    VexLifeWorkspaceTextCheck
+                                                        .ResourceLeaseRefPrefix +
+                                                        DirectCompanionTestRefs.sha256(
+                                                            "$scenario-lease"
                                                         ),
-                                                checkGrantRef =
-                                                    grant.grantRef,
-                                                runtimeRef =
-                                                    checkRuntimeRef,
-                                                relativePath =
-                                                    request.relativePath,
+                                                checkGrantRef = grant.grantRef,
+                                                runtimeRef = checkRuntimeRef,
+                                                relativePath = request.relativePath,
                                                 disposition =
-                                                    VexLifeWorkspaceTextCheck.DispositionCheckFailed,
-                                                exitCode =
-                                                    0,
-                                                timedOut =
-                                                    false,
-                                                stdout =
-                                                    "",
-                                                stderr =
-                                                    "",
-                                                stdoutTruncated =
-                                                    false,
-                                                stderrTruncated =
-                                                    false,
+                                                    VexLifeWorkspaceTextCheck
+                                                        .DispositionCheckFailed,
+                                                exitCode = 0,
+                                                timedOut = false,
+                                                stdout = "",
+                                                stderr = "",
+                                                stdoutTruncated = false,
+                                                stderrTruncated = false,
                                                 observedSha256 =
-                                                    "e".repeat(
-                                                        64,
+                                                    DirectCompanionTestRefs.sha256(
+                                                        "$scenario-observed"
                                                     ),
-                                                bytes =
-                                                    12,
+                                                bytes = 12,
                                                 failures =
                                                     listOf(
                                                         VexLifeWorkspaceTextCheck.Failure(
-                                                            VexLifeWorkspaceTextCheck.FailureRequiredMissing,
+                                                            VexLifeWorkspaceTextCheck
+                                                                .FailureRequiredMissing,
                                                             0,
-                                                        ),
+                                                        )
                                                     ),
-                                                externalEffectsExecuted =
-                                                    true,
-                                                effectAuthorityGranted =
-                                                    true,
-                                                currentEffectAuthority =
-                                                    true,
-                                            ),
+                                                externalEffectsExecuted = true,
+                                                effectAuthorityGranted = true,
+                                                currentEffectAuthority = true,
+                                            )
                                         )
-                                    },
+                                    }
                                 ),
-                        ),
-                )
+                        )
 
-            assertEquals(
-                2,
-                calls,
-            )
-            assertEquals(
-                "The check ran and the required text was missing.",
-                result.content,
-            )
-            assertEquals(
-                VexLifeCapabilityBridge.ResultState.RETURNED,
-                result.capabilityUses.single().state,
-            )
-            assertEquals(
-                VexLifeWorkspaceCheckDefinitions.Handle,
-                result.capabilityUses.single().handle,
-            )
-        } finally {
-            home.parent
-                .toFile()
-                .deleteRecursively()
-        }
+                val result =
+                    fixture.performTurn(
+                        human = "Check whether README.md says ready.",
+                        hooks = hooks,
+                    )
+
+                transport.requireFullyConsumed()
+                assertEquals("The check ran and the required text was missing.", result.content)
+                assertEquals(
+                    VexLifeCapabilityBridge.ResultState.RETURNED,
+                    result.capabilityUses.single().state,
+                )
+                assertEquals(
+                    VexLifeWorkspaceCheckDefinitions.Handle,
+                    result.capabilityUses.single().handle,
+                )
+            }
     }
 }
 
