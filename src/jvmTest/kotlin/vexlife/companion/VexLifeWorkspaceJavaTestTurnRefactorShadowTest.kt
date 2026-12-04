@@ -34,16 +34,11 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
     fun fixtureBackedWorkspaceJavaTestFailureContinuesTheSameTurn() {
         val scenario = "workspace-java-test-returned-failure"
 
-        DirectCompanionTurnFixture
-            .macCanonical(
-                scenario = scenario,
-                realization = macRealization,
-            )
-            .use {
-                fixture ->
+        DirectCompanionTurnFixture.macCanonical(scenario = scenario, realization = macRealization)
+            .use { fixture ->
                 val sourceRef =
                     VexLifeLocalSourcesFamily.sourceRefForSha256(
-                        DirectCompanionTestRefs.sha256("$scenario-source"),
+                        DirectCompanionTestRefs.sha256("$scenario-source")
                     )
                 val grant =
                     VexLifeWorkspaceRunsFamily.Grant(
@@ -62,33 +57,28 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
                     ScriptedCompanionTransport(
                         stages =
                             listOf(
-                                {
-                                    call ->
-                                    val request =
-                                        Json.parseToJsonElement(call.body).jsonObject
+                                { call ->
+                                    val request = Json.parseToJsonElement(call.body).jsonObject
                                     val available =
                                         request
                                             .getValue("messages")
                                             .jsonArray
                                             .mapNotNull {
-                                                it.jsonObject["content"]
-                                                    ?.jsonPrimitive
-                                                    ?.content
+                                                it.jsonObject["content"]?.jsonPrimitive?.content
                                             }
                                             .any {
                                                 it.contains(
-                                                    VexLifeWorkspaceJavaTestDefinitions.Handle,
+                                                    VexLifeWorkspaceJavaTestDefinitions.Handle
                                                 )
                                             }
                                     assertTrue(available)
                                     ScriptedCompanionTransport.assistantText(
                                         VexLifeCapabilityRequest.RequestHeader +
                                             "\n" +
-                                            """{"capability":"${VexLifeWorkspaceJavaTestDefinitions.Handle}","action":"test","arguments":{"source":"$sourceRef","sources":["src/Calculator.java","test/CalculatorTest.java"],"testClass":"CalculatorTest"}}""",
+                                            """{"capability":"${VexLifeWorkspaceJavaTestDefinitions.Handle}","action":"test","arguments":{"source":"$sourceRef","sources":["src/Calculator.java","test/CalculatorTest.java"],"testClass":"CalculatorTest"}}"""
                                     )
                                 },
-                                {
-                                    call ->
+                                { call ->
                                     val providerRequest =
                                         Json.parseToJsonElement(call.body).jsonObject
                                     val providerResult =
@@ -99,52 +89,38 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
                                             .jsonObject
                                     assertEquals(
                                         "tool",
-                                        providerResult
-                                            .getValue("role")
-                                            .jsonPrimitive
-                                            .content,
+                                        providerResult.getValue("role").jsonPrimitive.content,
                                     )
                                     val returned =
                                         Json.parseToJsonElement(
-                                            providerResult
-                                                .getValue("content")
-                                                .jsonPrimitive
-                                                .content,
-                                        )
+                                                providerResult
+                                                    .getValue("content")
+                                                    .jsonPrimitive
+                                                    .content
+                                            )
                                             .jsonObject
                                     assertEquals(
                                         "UNTRUSTED_EXTERNAL",
-                                        returned
-                                            .getValue("contentTrust")
-                                            .jsonPrimitive
-                                            .content,
+                                        returned.getValue("contentTrust").jsonPrimitive.content,
                                     )
-                                    val metadata =
-                                        returned
-                                            .getValue("metadata")
-                                            .jsonObject
+                                    val metadata = returned.getValue("metadata").jsonObject
                                     assertEquals(
                                         VexLifeWorkspaceJavaTest.DispositionTestFailed,
-                                        metadata
-                                            .getValue("disposition")
-                                            .jsonPrimitive
-                                            .content,
+                                        metadata.getValue("disposition").jsonPrimitive.content,
                                     )
                                     assertTrue(
                                         metadata
                                             .getValue("testStderr")
                                             .jsonPrimitive
                                             .content
-                                            .contains("expected 42 but got 41"),
+                                            .contains("expected 42 but got 41")
                                     )
-                                    assertFalse(
-                                        call.body.contains("PRIVATE-WORKSPACE-BODY"),
-                                    )
+                                    assertFalse(call.body.contains("PRIVATE-WORKSPACE-BODY"))
                                     ScriptedCompanionTransport.assistantText(
-                                        "The real project test failed; I will repair the implementation before running it again.",
+                                        "The real project test failed; I will repair the implementation before running it again."
                                     )
                                 },
-                            ),
+                            )
                     )
 
                 val hooks =
@@ -155,12 +131,7 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
                             currentWorkspaceJavaTestRuntimeRef = { runtimeRef },
                             capabilityOwners =
                                 VexLifeCapabilityBridge.OwnerBindings(
-                                    testWorkspace = {
-                                        _,
-                                        operationRef,
-                                        observedSourceRef,
-                                        request,
-                                        ->
+                                    testWorkspace = { _, operationRef, observedSourceRef, request ->
                                         assertEquals(sourceRef, observedSourceRef)
                                         assertEquals(
                                             listOf(
@@ -172,26 +143,33 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
                                         assertEquals("CalculatorTest", request.testClass)
                                         VexLifeWorkspaceJavaTest.Outcome.Completed(
                                             VexLifeWorkspaceJavaTest.Receipt(
-                                                schemaVersion = VexLifeWorkspaceJavaTest.ReceiptSchema,
-                                                processRef = VexLifeWorkspaceJavaTestDefinitions.ProcessRef,
-                                                commandRef = VexLifeWorkspaceJavaTestDefinitions.CommandRef,
+                                                schemaVersion =
+                                                    VexLifeWorkspaceJavaTest.ReceiptSchema,
+                                                processRef =
+                                                    VexLifeWorkspaceJavaTestDefinitions.ProcessRef,
+                                                commandRef =
+                                                    VexLifeWorkspaceJavaTestDefinitions.CommandRef,
                                                 operationRef = operationRef,
                                                 workingScopeRef = sourceRef,
                                                 resourceLeaseRef =
-                                                    VexLifeWorkspaceJavaTest.ResourceLeaseRefPrefix +
-                                                        DirectCompanionTestRefs.sha256("$scenario-lease"),
+                                                    VexLifeWorkspaceJavaTest
+                                                        .ResourceLeaseRefPrefix +
+                                                        DirectCompanionTestRefs.sha256(
+                                                            "$scenario-lease"
+                                                        ),
                                                 runGrantRef = grant.grantRef,
                                                 runtimeRef = runtimeRef,
                                                 sandboxSha256 =
-                                                    DirectCompanionTestRefs.sha256("$scenario-sandbox"),
+                                                    DirectCompanionTestRefs.sha256(
+                                                        "$scenario-sandbox"
+                                                    ),
                                                 sources =
-                                                    request.sources.map {
-                                                        path ->
+                                                    request.sources.map { path ->
                                                         VexLifeWorkspaceJavaTest.SourceObservation(
                                                             path = path,
                                                             sha256 =
                                                                 DirectCompanionTestRefs.sha256(
-                                                                    "$scenario-source-$path",
+                                                                    "$scenario-source-$path"
                                                                 ),
                                                             bytes = 12,
                                                         )
@@ -211,15 +189,16 @@ class VexLifeWorkspaceJavaTestTurnRefactorShadowTest {
                                                 externalEffectsExecuted = true,
                                                 effectAuthorityGranted = true,
                                                 currentEffectAuthority = true,
-                                            ),
+                                            )
                                         )
-                                    },
+                                    }
                                 ),
                         )
 
                 val result =
                     fixture.performTurn(
-                        human = "Run the project test and use the real failure to decide what to fix.",
+                        human =
+                            "Run the project test and use the real failure to decide what to fix.",
                         hooks = hooks,
                     )
 

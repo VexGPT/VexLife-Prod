@@ -34,16 +34,11 @@ class VexLifeWorkspaceCheckTurnRefactorShadowTest {
     fun fixtureBackedWorkspaceCheckFailureContinuesTheSameTurn() {
         val scenario = "workspace-check-returned-failure"
 
-        DirectCompanionTurnFixture
-            .macCanonical(
-                scenario = scenario,
-                realization = macRealization,
-            )
-            .use {
-                fixture ->
+        DirectCompanionTurnFixture.macCanonical(scenario = scenario, realization = macRealization)
+            .use { fixture ->
                 val sourceRef =
                     VexLifeLocalSourcesFamily.sourceRefForSha256(
-                        DirectCompanionTestRefs.sha256("$scenario-source"),
+                        DirectCompanionTestRefs.sha256("$scenario-source")
                     )
                 val grant =
                     VexLifeWorkspaceChecksFamily.Grant(
@@ -62,46 +57,37 @@ class VexLifeWorkspaceCheckTurnRefactorShadowTest {
                     ScriptedCompanionTransport(
                         stages =
                             listOf(
-                                {
-                                    call ->
-                                    val request =
-                                        Json.parseToJsonElement(call.body).jsonObject
+                                { call ->
+                                    val request = Json.parseToJsonElement(call.body).jsonObject
                                     val available =
                                         request
                                             .getValue("messages")
                                             .jsonArray
                                             .mapNotNull {
-                                                it.jsonObject["content"]
-                                                    ?.jsonPrimitive
-                                                    ?.content
+                                                it.jsonObject["content"]?.jsonPrimitive?.content
                                             }
                                             .any {
-                                                it.contains(
-                                                    VexLifeWorkspaceCheckDefinitions.Handle,
-                                                )
+                                                it.contains(VexLifeWorkspaceCheckDefinitions.Handle)
                                             }
                                     assertTrue(available)
                                     ScriptedCompanionTransport.assistantText(
                                         VexLifeCapabilityRequest.RequestHeader +
                                             "\n" +
-                                            """{"capability":"${VexLifeWorkspaceCheckDefinitions.Handle}","action":"check","arguments":{"source":"$sourceRef","path":"README.md","required":["ready"]}}""",
+                                            """{"capability":"${VexLifeWorkspaceCheckDefinitions.Handle}","action":"check","arguments":{"source":"$sourceRef","path":"README.md","required":["ready"]}}"""
                                     )
                                 },
-                                {
-                                    call ->
+                                { call ->
                                     assertTrue(
                                         call.body.contains(
-                                            VexLifeWorkspaceTextCheck.DispositionCheckFailed,
-                                        ),
+                                            VexLifeWorkspaceTextCheck.DispositionCheckFailed
+                                        )
                                     )
-                                    assertFalse(
-                                        call.body.contains("PRIVATE-WORKSPACE-BODY"),
-                                    )
+                                    assertFalse(call.body.contains("PRIVATE-WORKSPACE-BODY"))
                                     ScriptedCompanionTransport.assistantText(
-                                        "The check ran and the required text was missing.",
+                                        "The check ran and the required text was missing."
                                     )
                                 },
-                            ),
+                            )
                     )
 
                 val hooks =
@@ -112,29 +98,32 @@ class VexLifeWorkspaceCheckTurnRefactorShadowTest {
                             currentWorkspaceCheckRuntimeRef = { checkRuntimeRef },
                             capabilityOwners =
                                 VexLifeCapabilityBridge.OwnerBindings(
-                                    checkWorkspace = {
-                                        _,
-                                        operationRef,
-                                        observedSourceRef,
-                                        request,
+                                    checkWorkspace = { _, operationRef, observedSourceRef, request
                                         ->
                                         assertEquals(sourceRef, observedSourceRef)
                                         assertEquals("README.md", request.relativePath)
                                         VexLifeWorkspaceTextCheck.Outcome.Completed(
                                             VexLifeWorkspaceTextCheck.Receipt(
-                                                schemaVersion = VexLifeWorkspaceTextCheck.ReceiptSchema,
-                                                processRef = VexLifeWorkspaceCheckDefinitions.ProcessRef,
-                                                commandRef = VexLifeWorkspaceCheckDefinitions.CommandRef,
+                                                schemaVersion =
+                                                    VexLifeWorkspaceTextCheck.ReceiptSchema,
+                                                processRef =
+                                                    VexLifeWorkspaceCheckDefinitions.ProcessRef,
+                                                commandRef =
+                                                    VexLifeWorkspaceCheckDefinitions.CommandRef,
                                                 operationRef = operationRef,
                                                 workingScopeRef = sourceRef,
                                                 resourceLeaseRef =
-                                                    VexLifeWorkspaceTextCheck.ResourceLeaseRefPrefix +
-                                                        DirectCompanionTestRefs.sha256("$scenario-lease"),
+                                                    VexLifeWorkspaceTextCheck
+                                                        .ResourceLeaseRefPrefix +
+                                                        DirectCompanionTestRefs.sha256(
+                                                            "$scenario-lease"
+                                                        ),
                                                 checkGrantRef = grant.grantRef,
                                                 runtimeRef = checkRuntimeRef,
                                                 relativePath = request.relativePath,
                                                 disposition =
-                                                    VexLifeWorkspaceTextCheck.DispositionCheckFailed,
+                                                    VexLifeWorkspaceTextCheck
+                                                        .DispositionCheckFailed,
                                                 exitCode = 0,
                                                 timedOut = false,
                                                 stdout = "",
@@ -142,21 +131,24 @@ class VexLifeWorkspaceCheckTurnRefactorShadowTest {
                                                 stdoutTruncated = false,
                                                 stderrTruncated = false,
                                                 observedSha256 =
-                                                    DirectCompanionTestRefs.sha256("$scenario-observed"),
+                                                    DirectCompanionTestRefs.sha256(
+                                                        "$scenario-observed"
+                                                    ),
                                                 bytes = 12,
                                                 failures =
                                                     listOf(
                                                         VexLifeWorkspaceTextCheck.Failure(
-                                                            VexLifeWorkspaceTextCheck.FailureRequiredMissing,
+                                                            VexLifeWorkspaceTextCheck
+                                                                .FailureRequiredMissing,
                                                             0,
-                                                        ),
+                                                        )
                                                     ),
                                                 externalEffectsExecuted = true,
                                                 effectAuthorityGranted = true,
                                                 currentEffectAuthority = true,
-                                            ),
+                                            )
                                         )
-                                    },
+                                    }
                                 ),
                         )
 
@@ -167,10 +159,7 @@ class VexLifeWorkspaceCheckTurnRefactorShadowTest {
                     )
 
                 transport.requireFullyConsumed()
-                assertEquals(
-                    "The check ran and the required text was missing.",
-                    result.content,
-                )
+                assertEquals("The check ran and the required text was missing.", result.content)
                 assertEquals(
                     VexLifeCapabilityBridge.ResultState.RETURNED,
                     result.capabilityUses.single().state,
