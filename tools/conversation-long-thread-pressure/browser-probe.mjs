@@ -1439,6 +1439,7 @@ async function runFull(cdp, session) {
     return {eventRef:item.dataset.eventRef, sequence:Number(item.dataset.sequence), offsetTop:window.__l6ReadAnchorOffset, scrollTop:t.scrollTop};
   })()`);
   record('pre_send_read_anchor_present', Boolean(readBeforeSend?.eventRef), readBeforeSend);
+  await installSendPresentationFixture(cdp, session, 'PASS_THROUGH');
   recordExperienceEdge(
     'ready-send-new-message',
     'experience_live_send_while_reading_older_history',
@@ -1520,19 +1521,50 @@ async function runFull(cdp, session) {
   );
   record('live_stream_has_progress', liveStable.thoughtText > 0 || liveStable.contentText > 0, liveStable);
 
-  await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && document.querySelector('#stop')?.hidden === true`, 'first streamed send completes', 25_000);
+  await waitFor(
+    cdp,
+    session,
+    `!document.querySelector('#timeline .message.waiting') && document.querySelector('#send')?.hidden === false && document.querySelector('#stop')?.hidden === true`,
+    'first streamed send completes',
+    25_000
+  );
   const postSend = await timelineSnapshot(cdp, session);
+  const postSendSource = await fetchWindow();
+  validateWindow(postSendSource.value, 'post_send_source');
+  const postSendSourceMessages = postSendSource.value.messages ?? [];
+  const postSendCanonicalTail = postSendSourceMessages.at(-1) ?? null;
+  const ordinarySendFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
   recordExperienceEdge(
     'active-completes',
     'experience_live_send_completes',
-    postSend.maxSequence === expectedATurns * 2 + 1,
-    postSend
+    Number(postSendCanonicalTail?.sequence) === expectedATurns * 2 + 1,
+    {
+      canonicalTail: postSendCanonicalTail,
+      currentConversationHeadSha256: postSendSource.value.currentConversationHeadSha256,
+      timeline: postSend
+    }
   );
   recordExperienceEdge(
     'draining-settles',
     'experience_live_terminal_presentation_settles',
-    postSend.maxSequence === expectedATurns * 2 + 1,
-    postSend
+    postSend.waiting === false &&
+      postSend.jumpHidden === false &&
+      ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.sawCompleted === true &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    {
+      timeline: postSend,
+      fixture: ordinarySendFixture
+    }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'stale_pre_send_ready_does_not_abort_or_reconcile_new_send',
+    ordinarySendFixture?.streamRequests === 1 &&
+      ordinarySendFixture?.abortObserved === false &&
+      ordinarySendFixture?.reconcileRequests === 0,
+    ordinarySendFixture
   );
   record('new_tail_arrival_preserves_older_read_mode', postSend.jumpHidden === false, postSend);
   await evalJs(cdp, session, `document.querySelector('#jump-latest')?.click()`);
