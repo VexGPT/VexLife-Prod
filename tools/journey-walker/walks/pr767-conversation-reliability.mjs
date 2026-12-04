@@ -126,7 +126,7 @@ async function waitSendAdmission({
       exactRetries,
     };
     const encoded = JSON.stringify(observation);
-    if (JSON.stringify(last) !== encoded) {
+    if (last !== encoded) {
       observations.push(observation);
       if (observations.length > 24) observations.shift();
       last = encoded;
