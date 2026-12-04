@@ -75,15 +75,13 @@ class VexLifeReleaseAlertsCarrierTest {
 
     @Test
     fun releaseObservationDoesNotBlockStartupOrBecomeHighFrequencyPolling() {
-        // The ConversationTurn projection is re-observed every tick (Stop needs it while a Send is
-        // pending); the Conversation read itself still waits for the pending Send.
         val pollingStart =
             bundle.javascript.indexOf(
-                "if (!state.pending) void loadConversation().catch(() => {});",
+                "// Vision still crosses a native/OS boundary",
             )
         assertTrue(
             pollingStart >= 0,
-            "the high-frequency Conversation/Vision polling loop must remain present",
+            "the remaining timed observation must stay explicit at the held Vision boundary",
         )
         val polling =
             bundle.javascript
@@ -93,9 +91,15 @@ class VexLifeReleaseAlertsCarrierTest {
                 .substringBefore(
                     "}, 2500);",
                 )
+        assertTrue(
+            polling.contains("loadVision()"),
+            "Vision remains the one timed observation while its native/OS push boundary is held",
+        )
         assertFalse(
-            polling.contains("loadReleaseAlerts"),
-            "release alerts must not join the high-frequency Conversation/Vision polling loop",
+            polling.contains("loadConversation()") ||
+                polling.contains("loadConversationNavigation()") ||
+                polling.contains("loadReleaseAlerts"),
+            "Conversation, Navigation and Release Alerts must not join the held Vision polling loop",
         )
 
         val startup =

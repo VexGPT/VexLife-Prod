@@ -41,6 +41,9 @@ object VexLifeProdServiceContract {
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
 
+    const val ConversationChangeProjectionSchema =
+        "vexlife-prod.local-service-conversation-change/v2"
+
     const val ConversationWindowProjectionSchema =
         "vexlife-prod.local-service-conversation-window/v1"
 
@@ -252,6 +255,9 @@ object VexLifeProdServiceContract {
     const val ConversationPath =
         "/api/v1/conversation"
 
+    const val ConversationEventsPath =
+        "/api/v1/conversation/events"
+
     const val ConversationWindowPath =
         "/api/v1/conversation/window"
 
@@ -272,6 +278,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
+
+    const val ConversationNavigationEventsPath =
+        "/api/v1/conversation-navigation/events"
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
@@ -1469,6 +1478,67 @@ object VexLifeProdServiceContract {
                     )
             ) {
                 "Conversation navigation Control result is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationChangeProjection(
+        val schemaVersion: String,
+        val threadRef: String,
+        val channelRef: String,
+        val currentConversationHeadSha256: String?,
+        val priorConversationHeadSha256: String?,
+        val currentConversationSequence: Long?,
+    ) {
+        init {
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            currentConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "currentConversationHeadSha256",
+                    )
+                }
+            priorConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "priorConversationHeadSha256",
+                    )
+                }
+            require(
+                schemaVersion ==
+                    ConversationChangeProjectionSchema &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null
+                    ) ==
+                    (
+                        currentConversationSequence !=
+                            null
+                    ) &&
+                    (
+                        currentConversationSequence ==
+                            null ||
+                            currentConversationSequence >=
+                            0
+                    ) &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null ||
+                            priorConversationHeadSha256 ==
+                            null
+                    ),
+            ) {
+                "Conversation change projection is invalid"
             }
         }
     }

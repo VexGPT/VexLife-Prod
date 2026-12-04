@@ -2424,6 +2424,116 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun conversationAndNavigationObserveChangesInsteadOfPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val conversationObserver =
+            javascript
+                .substringAfter(
+                    "const observeConversationChanges = async () => {",
+                )
+                .substringBefore(
+                    "const captureTimelineAnchor = () => {",
+                )
+        val navigationProjectionApply =
+            javascript
+                .substringAfter(
+                    "const applyConversationNavigationProjection = (",
+                )
+                .substringBefore(
+                    "const observeConversationNavigationEvents = async () => {",
+                )
+        val navigationObserver =
+            javascript
+                .substringAfter(
+                    "const observeConversationNavigationEvents = async () => {",
+                )
+                .substringBefore(
+                    "const observeConversationNavigation = async",
+                )
+        val periodic =
+            javascript
+                .substringAfter(
+                    "// Vision still crosses a native/OS boundary",
+                )
+                .substringBefore(
+                    "}, 2500);",
+                )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ConversationEventsPath,
+            ) &&
+                conversationObserver.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                conversationObserver.contains(
+                    "change?.currentConversationHeadSha256",
+                ) &&
+                conversationObserver.contains(
+                    "change?.threadRef",
+                ) &&
+                conversationObserver.contains(
+                    "change?.channelRef",
+                ) &&
+                conversationObserver.contains(
+                    "observedHead !== presentedHead",
+                ) &&
+                conversationObserver.contains(
+                    "void loadConversation().catch",
+                ) &&
+                javascript.contains(
+                    "void observeConversationChanges();",
+                ),
+            "Conversation currentness must carry exact address/head meaning and reuse the bounded window loader only when that meaning changed",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ConversationNavigationEventsPath,
+            ) &&
+                navigationObserver.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                navigationProjectionApply.contains(
+                    "conversationNavigationConvergenceRelay.acceptCurrent",
+                ) &&
+                navigationProjectionApply.contains(
+                    "state.conversationRetirementPending = null",
+                ) &&
+                navigationProjectionApply.contains(
+                    "workspace.status.conversation-deleted",
+                ) &&
+                navigationObserver.contains(
+                    "applyConversationNavigationProjection",
+                ) &&
+                navigationObserver.contains(
+                    "refreshSelectedConversation()",
+                ) &&
+                javascript.contains(
+                    "void observeConversationNavigationEvents();",
+                ),
+            "Navigation projection changes must flow reactively through the existing Convergence Relay",
+        )
+        assertFalse(
+            periodic.contains(
+                "loadConversation()",
+            ) ||
+                periodic.contains(
+                    "loadConversationNavigation()",
+                ),
+            "Conversation and Navigation must not be sampled from the remaining 2.5-second loop",
+        )
+        assertTrue(
+            periodic.contains(
+                "loadVision()",
+            ),
+            "Vision remains explicitly held until its native/OS observation boundary is established",
+        )
+    }
+
+    @Test
     fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
