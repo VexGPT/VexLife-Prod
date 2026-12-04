@@ -4,46 +4,42 @@
 
 ## Human question
 
-How can a fresh human or AI worker find the rightful VexLife-Prod proof, author a new test from
-scratch, and reuse expensive test mechanics without learning a hidden test language or accidentally
-creating a second Product inside the test suite?
+How can a fresh human or AI worker choose the rightful VexLife-Prod proof and reuse repeated test
+mechanics without learning a hidden test language or rebuilding a second Product inside the suite?
 
-## Why this foundation exists
+## Why this exists
 
-The current suite already contains strong owner-local proofs. The repeated burden is mostly above
-those owners: several Companion/integration/lived tests rebuild the same mechanical environment
-before the actual scenario becomes visible.
+Current owner-local tests are generally strong. Repetition appears mainly in higher
+`DirectCompanionTurn` integration tests, where several scenarios independently form:
 
-Observed current examples include:
+```text
+scratch canonical Home
+-> serving-runtime prerequisite
+-> provider-stage transport
+-> DirectCompanionTurn hooks / attempt identity
+-> scenario-specific owner
+-> cleanup
+```
+
+The first proven duplicate pair is:
 
 - `VexLifeWorkspaceCheckTurnIntegrationTest`;
-- `VexLifeWorkspaceJavaTestTurnIntegrationTest`;
-- the five-turn Public Trust relationship simulation in PR #745;
-- `FamilyBBuilderCanary`.
+- `VexLifeWorkspaceJavaTestTurnIntegrationTest`.
 
-The first two independently form a scratch Home, serving runtime evidence, provider-stage transport,
-`DirectCompanionTurn` hooks/identity and cleanup. PR #745 expresses its five human turns compactly,
-but still carries a larger runtime/evidence shell. Family-B already had to invent a local
-`send(phase, text)` helper inside its large harness.
-
-This is enough repeated proof burden to source-place a **small test-mechanics foundation**. It is not
-permission to redesign every test.
+A001 extracts only the mechanics those two tests already repeat. Larger consumers such as PR #745's
+five-turn relationship simulation and `FamilyBBuilderCanary` may pressure later reuse, but they do
+not pre-author A001 abstractions.
 
 ## Governing law
 
 ```text
 TEST THE TRANSFORMATION AT ITS RIGHTFUL OWNER
-HIDE UNIVERSAL MECHANICS
+HIDE REPEATED MECHANICS
 KEEP SCENARIO MEANING VISIBLE
-PROOF MAY COMPOSE OWNERS; TEST INFRASTRUCTURE MUST NOT RE-OWN THEM
+TEST FIXTURE != PRODUCT OWNER
 ```
 
-The strongest existing Product precedent is `ContinuityTurnFixture`: it hides canonical Home /
-Conversation commit mechanics while its caller still says which human/Vex lines exist and when.
-
-## Proof vocabulary
-
-Use the smallest proof surface that owns the claim:
+Before using the DirectTurn fixture, ask whether a cheaper proof owns the claim.
 
 ```text
 Family / Contract
@@ -56,24 +52,18 @@ Process
   Inputs + dependencies -> ordered effects -> result
 
 Owner / Store
-  durable before + command -> durable after / current head / receipt
+  durable before + command -> durable after / receipt / current head
 
 Composition / Service
   boundary input -> rightful owner interactions -> boundary output
 
-Journey
-  human path across owners -> observable coordinates / outcomes
-
-Harness / lived proof
-  one of the above realized on a real browser / Mac / Windows / model / provider / host
+Journey / lived proof
+  human path across owners -> observable real-substrate outcome
 ```
 
-`TEST` and `HARNESS` are not synonyms. A harness may realize a proof on a real substrate without
-becoming a semantic owner.
+Do not form a whole Companion turn merely because another test did.
 
-## Current reusable DirectTurn seed
-
-The first admitted reusable source is deliberately concentrated in one obvious entry file:
+## Current reusable entry
 
 ```text
 src/jvmTest/kotlin/vexlife/testing/
@@ -82,113 +72,75 @@ src/jvmTest/kotlin/vexlife/testing/
   WorkspaceJavaTestTurnShadowTest.kt
 ```
 
-`DirectTurnTestFoundation.kt` contains the small reusable mechanics: deterministic refs, synthetic
-serving evidence for upper-layer deterministic tests, scripted provider transport, the DirectTurn
-fixture and the sequential Conversation test host. Keep these together until repeated consumers earn
-a reason to split them.
+`DirectTurnTestFoundation.kt` is the one entry point for A001. It currently contains only mechanics
+consumed by the two shadow proofs:
 
-### `DirectTurnTestFixture`
+- `TestRefs` — deterministic fake identities where identity is not the claim;
+- `TestRuntimeEvidence.syntheticServing(...)` — exact Product realization -> assumed serving
+  prerequisite for an upper-layer deterministic test;
+- `ScriptedCompanionTransport` — provider-stage counting + valid assistant response formation;
+- `DirectTurnTestFixture` — canonical Home + portable runtime foundation + attempt index + cleanup.
 
-Provides only the repeated Direct Companion test substrate:
+Do not split these into more fixture files until repeated consumers make separate addresses useful.
 
-```text
-canonical Home
-+ exact Product runtime realization identity
--> VexLifeProdRuntimeSession.Foundation
-+ DirectConversationAttemptIndex
-+ baseline DirectCompanionTurn Hooks
-```
+## No hidden scenario DSL
 
-It does **not** grant capabilities, decide provider behavior, choose scenario expectations, own
-Conversation/Memory meaning or prove a Journey.
+A fresh worker should be able to read the test without learning chaining grammar.
 
-### `ScriptedCompanionTransport`
-
-Lets a deterministic test provide ordinary Kotlin provider stages. Each stage can inspect the exact
-outgoing request and return a valid assistant response. It must not be used when provider-wire bytes
-or live model quality are the claim.
-
-### `ConversationTestHost`
-
-Owns only:
+Avoid:
 
 ```text
-phase + human text
--> deterministic send identity
--> DirectCompanionTurn
--> TurnRecord
+scenario().given(...).then(...).withCapability(...).until(...)
 ```
 
-Use ordinary Kotlin loops and branches around `send(...)`. Do not add a fluent scenario grammar.
-Family-B-style adaptive loops belong in the scenario that owns them.
-
-## No fluent test DSL
-
-Do not require a fresh worker to learn grammar such as:
+Keep ordinary Kotlin visible:
 
 ```kotlin
-scenario()
-    .given(...)
-    .then(...)
-    .withCapability(...)
-    .until(...)
-```
-
-Prefer plain Kotlin data/control flow:
-
-```kotlin
-val turns =
-    listOf(
-        ConversationTurn("GRIEF", "..."),
-        ConversationTurn("BETRAYAL", "..."),
-        ConversationTurn("CONTINUATION", "..."),
+val result =
+    fixture.performTurn(
+        ordinal = 1,
+        human = "Check whether README.md says ready.",
+        hooks = hooks,
     )
-
-turns.forEach { turn ->
-    val result = host.send(turn.phase, turn.human)
-    // Scenario-owned observation/assertion remains here.
-}
 ```
 
-If a scenario needs a restart, bounded loop, context pressure or a human correction, write that
-plainly in the test. The fixture should not learn those semantics.
+If a later scenario needs loops, restart, context pressure or corrections, keep those branches and
+loops in that scenario. A reusable multi-turn host is not part of A001; PR #745/A027 or another real
+consumer must earn that shape first.
 
-## Runtime evidence is not model admission authority
+## Runtime evidence is not model admission
 
-Current production composition uses `HereticModelConfiguration.QualifiedRuntimeEvidence` to state
-that one exact serving runtime relationship is usable/current enough for Product consumption.
+Current production composition uses
+`HereticModelConfiguration.QualifiedRuntimeEvidence` for an exact serving-runtime relationship.
 
-That type must not become a test gate saying only previously approved models may participate.
-
-The test helper therefore names its operation `syntheticServing(...)` and means only:
+In this test foundation:
 
 ```text
-deterministic upper-layer test
--> assume the exact runtime prerequisite described by this Product realization
--> exercise the owner above it
+syntheticServing(realization)
+==
+assume the lower runtime prerequisite
+so an upper-layer owner can be tested
 ```
 
 It does **not** mean:
 
 ```text
-Vex certified this model
--> therefore the model is allowed to be tested
+this model was approved/certified by Vex
+therefore it may be tested
 ```
 
-A new/arbitrary model may enter an experiment directly through the lowest truthful seam. The
-experiment can then produce evidence for runtime, capability or quality claims.
+Any model may enter a test at the lowest truthful seam. If runtime health, process currentness,
+qualification, model exposure or realization matching is the claim, test that runtime/platform owner
+directly instead of manufacturing the prerequisite.
 
-When runtime identity, health, process currentness, model exposure, qualification or realization
-matching is itself the claim, do not use synthetic runtime evidence. Test the runtime/platform owner.
+Optional model/provider representation evidence must not become Product capability admission
+authority.
 
-Optional provider-native tool or model-specific representation evidence must not hide baseline
-VexLife Reach. Product capability owners/grants/resources still decide actual availability.
+## Platform meaning
 
-## Platform relationship
+Test infrastructure consumes Product platform truth. It does not create a second platform catalog.
 
-Test infrastructure consumes production platform truth; it does not create another platform model.
-
-Prefer:
+Prefer production coordinates such as:
 
 ```text
 VexLifePlatformRealization.Target
@@ -198,40 +150,30 @@ VexLifeProdHome.plan(...)
 VexLifeProdHomeFiles.bootstrap(...)
 ```
 
-### Mac convenience is explicit
+### Mac convenience
 
-`DirectTurnTestFixture.macCanonical(...)` uses the pre-existing
-`CanonicalVexLifeHomeFixture`, whose installation is `darwin/arm64`. The method name deliberately
-makes that constraint visible.
+`DirectTurnTestFixture.macCanonical(...)` is explicitly Mac because the existing
+`CanonicalVexLifeHomeFixture` forms a `darwin/arm64` installation.
 
-### Windows parity
+### Other platforms
 
-Do not pair a Windows runtime realization with a Mac-shaped Home and call that Windows parity.
+`DirectTurnTestFixture.existingHome(...)` is the reusable DirectTurn entry after a truthful
+target-specific canonical Home has already been formed.
 
-A truthful Windows deterministic test should:
+Do not pair a Windows runtime with a Mac-shaped Home and call it Windows parity.
 
-```text
-VexLifeProdHome.plan(platform=windows, architecture=x86_64)
--> VexLifeProdHomeFiles.bootstrap(...)
--> DirectTurnTestFixture.existingHome(... Windows realization ...)
-```
+Also keep these claims distinct:
 
-when the test actually needs a Windows-shaped Home.
+1. portable Product semantics;
+2. platform runtime realization;
+3. capability availability on that platform.
 
-Three parity claims remain separate:
+Current Workspace Check / Java Test definitions advertise Mac only. This foundation does not invent
+Windows capability support.
 
-1. portable semantic parity — shared Product meaning behaves the same;
-2. runtime realization parity — platform-specific process/artifact/currentness works;
-3. capability availability parity — the capability is actually source-admitted on that platform.
+## What remains explicit in each test
 
-Current Workspace Check and Workspace Java Test definitions advertise Mac only. Test infrastructure
-must not fabricate Windows availability before Product source earns it.
-
-## IDs, strings and types
-
-### Reuse production constants
-
-When an identity belongs to a Product owner, use that owner's source constant/type:
+Reuse owner constants/types where the Product owns identity:
 
 ```text
 VexLifeWorkspaceJavaTestDefinitions.Handle
@@ -240,123 +182,90 @@ VexLifeWorkspaceCheckDefinitions.Handle
 HereticRuntimeRealization.Value
 ```
 
-Do not duplicate those strings merely because a test needs them.
-
-### Generate mechanical test identities
-
-`TestRefs` may form deterministic fake send IDs, receipt refs and SHA-shaped placeholders when the
-identity itself is not the claim. This removes repeated `"a".repeat(64)` noise without creating a new
-semantic owner.
-
-### Keep scenario data visible
-
-Do not wrap human/project inputs just to eliminate strings:
+Keep scenario inputs visible when they are the point of the test:
 
 ```text
 README.md
 src/Calculator.java
 human conversation text
+expected owner result
 ```
 
-Those values are often the actual test input and should remain obvious.
+Keep raw wire syntax visible in parser/codec tests where the wire itself is the claim.
 
-When raw wire syntax is the subject of a parser/codec test, keep the wire string visible too.
+Capability grants and owner bindings should remain explicit through ordinary
+`fixture.hooks(transport).copy(...)`. The fixture must never silently enable a capability.
 
-## Comment and locatability contract
+## Comment / locatability rule
 
-Every reusable fixture must explain itself before a reader opens its implementation.
-
-Its KDoc should answer:
+Reusable test source should make these answers easy to find:
 
 ```text
-WHY / PURPOSE
-  What repeated test burden caused this fixture to exist?
+WHY
+  What repeated burden caused this helper to exist?
 
 OWNS
   Which test-only mechanics are centralized?
 
 DOES NOT OWN
-  Which Product semantics remain explicit in the caller?
+  Which Product semantics remain with the caller?
 
-USE WHEN
-  What kind of proof should consume it?
-
-DO NOT USE WHEN
-  Which lower/rightful owner must be tested directly?
+USE / DO NOT USE
+  Which proof layer should consume or bypass it?
 
 PLATFORM
-  Portable, target-specific, or lived-host only?
-
-ENTRY
-  Point back to this foundation.
+  Portable or target-specific?
 ```
 
-The goal is that a fresh AI can understand how to reuse a fixture from source comments without first
-reading the historical PR that created it.
+Comments should expose boundaries and reasons, not narrate implementation line by line.
 
 ## How to author a new deterministic Companion test
 
-Start from the claim, not from a neighboring test file.
+1. Name the claim and rightful owner.
+2. Stay at a lower Family/Plan/Owner/runtime proof if that is sufficient.
+3. If DirectTurn is required, choose the exact Product realization.
+4. Use `macCanonical(...)` only for a Mac-shaped proof; otherwise form a truthful Home first.
+5. Script only provider stages needed by the claim.
+6. Keep grants, capability owner behavior, human input and assertions in the test.
+7. Call `fixture.performTurn(...)`.
+8. Assert the owner-visible outcome, not fixture internals.
 
-1. **Name the rightful owner/relationship.** If the claim is Family/Plan/Owner/runtime-specific,
-   stay at that lower proof surface instead of forming a whole Companion turn.
-2. **Choose the truthful platform/runtime realization.** Use Product source, not a test-owned enum.
-3. **Form the fixture.** Use `macCanonical(...)` only for a Mac-shaped proof. Use `existingHome(...)`
-   when a target-aware Home was formed elsewhere.
-4. **Script only provider behavior the claim requires.** Keep capability choice/result assertions in
-   the test; the transport owns only stage mechanics.
-5. **Add grants/owner bindings visibly through `fixture.hooks(transport).copy(...)`.** A fixture must
-   never silently enable a capability.
-6. **Use `ConversationTestHost` only when sequential turn identity helps.** Ordinary single-owner
-   tests should remain simpler.
-7. **Assert the owner-visible result.** Do not assert hidden fixture internals just because they are
-   available.
-8. **If this is a migration, keep the old proof.** New fixture-backed proof must pass beside the old
-   one before removal is considered.
+A good refactor should make the test's human input, owner interaction and resulting Vex behavior
+obvious **without opening the fixture implementation**.
 
 ## Migration rule: shadow before replace
 
-For every refactor:
-
 ```text
 old proof remains
--> new fixture-backed proof is added beside it
--> both prove the same owned claim
--> compile / deterministic proof passes
--> review confirms no semantic assertion disappeared
--> only then may a later change remove duplicated old mechanics
+-> new fixture-backed shadow proof passes beside it
+-> compare the exact owned claim
+-> confirm the new test is easier to perceive
+-> only then may a later change remove duplicated mechanics
 ```
 
-Do not replace a test because the new one mentions the same Experience Graph edge. Edge
-participation is addressability; it is not proof equivalence.
+Same Experience Graph edge participation does not prove test equivalence.
 
-The first shadow pair is intentionally the two workspace capability-turn integration tests. Their
-capability-specific grants, paths and typed owner receipts remain visible while Home/runtime/provider
-turn mechanics become reusable.
+A001 therefore leaves the two original workspace integration tests untouched.
 
-## Relationship to PR #767 Experience Graph / Journey work
+## Relationship to PR #767
 
-PR #767 is the live Product pressure specimen for Direct Personal Companion Experience Graph and
-browser Journey refinement.
+PR #767 owns the active Direct Personal Companion Experience Graph + browser Journey pressure.
 
-This foundation sits **below** that work:
+This foundation sits below that work and edits none of its current Companion/Web/Journey paths.
 
 ```text
-Experience Graph / Journey
+Journey / lived proof
         ↑
 Composition / Service
         ↑
-focused deterministic owner proofs
+focused deterministic owner proof
         ↑
-reusable test mechanics (this foundation)
+reusable test mechanics
 ```
 
-A001 must not create a second Journey engine or copy #767 topology. Once #767 settles, its surviving
-Journey shape can consume these focused proofs rather than being replaced by them.
+Do not build a second Journey engine here.
 
 ## What not to build
-
-Do not add:
 
 ```text
 VexLifeTestWorld
@@ -365,10 +274,8 @@ universal scenario DSL
 generic Builder test owner
 test-owned platform catalog
 test-owned capability semantics
-manual giant proof manifest
 ```
 
-Add a new reusable type only when repeated reading/execution burden demonstrates a consumer and the
-new type can centralize mechanics without hiding scenario meaning.
+Add another reusable abstraction only after a real consumer demonstrates recurring burden.
 
 <!-- [VXG RealForever][VEXLIFE-PROD][TEST-PROOF-FOUNDATION][A001] -->
