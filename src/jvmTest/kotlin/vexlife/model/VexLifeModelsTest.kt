@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1574,19 +1575,21 @@ class VexLifeModelsTest {
 
     @Test
     fun aDownloadThatCannotFinishSaysSoAndLeavesNothingRunning() = withHome { home, _ ->
-        var observedChanges = 0
+        val observedChanges =
+            AtomicInteger(
+                0,
+            )
         models(
             home = home,
             onChanged = {
-                observedChanges +=
-                    1
+                observedChanges.incrementAndGet()
             },
         ).use { owner ->
             owner.control(VexLifeModelsFamily.ControlDownload, "heretic-4b")
             owner.awaitIdle()
             val after = owner.projection()
             assertTrue(
-                observedChanges >=
+                observedChanges.get() >=
                     3,
                 "download start, terminal outcome and retirement must publish owner-known changes",
             )
