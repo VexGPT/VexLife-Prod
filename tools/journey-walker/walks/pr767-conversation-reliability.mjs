@@ -55,6 +55,65 @@ async function currentModels(origin, timeoutMs = 180_000) {
   }, timeoutMs);
 }
 
+async function currentConversationNavigation(origin) {
+  return fetchJson(`${origin}/api/v1/conversation-navigation`, {
+    headers: {
+      accept: 'application/json',
+    },
+  });
+}
+
+export function classifyCleanupProjection({ projection, original, created }) {
+  const conversations = Array.isArray(projection?.conversations) ? projection.conversations : [];
+  const selectedExact =
+    projection?.selectedThreadRef === original?.threadRef &&
+    projection?.selectedChannelRef === original?.channelRef;
+  const remainingRunOwned = (created ?? []).filter((address) =>
+    conversations.some(
+      (entry) =>
+        entry?.threadRef === address?.threadRef &&
+        entry?.channelRef === address?.channelRef,
+    ),
+  );
+  return {
+    selectedExact,
+    remainingRunOwned,
+    pass: selectedExact && remainingRunOwned.length === 0,
+  };
+}
+
+async function waitCleanupProjection({
+  origin,
+  original,
+  created,
+  timeoutMs = 30_000,
+}) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    const projection = await currentConversationNavigation(origin);
+    const classified = classifyCleanupProjection({
+      projection,
+      original,
+      created,
+    });
+    last = {
+      projection,
+      ...classified,
+    };
+    if (classified.pass) return last;
+    await new Promise((resolve) => setTimeout(resolve, 125));
+  }
+  throw new Error(
+    `CLEANUP_DID_NOT_CONVERGE:${JSON.stringify({
+      selectedThreadRef: last?.projection?.selectedThreadRef ?? null,
+      selectedChannelRef: last?.projection?.selectedChannelRef ?? null,
+      expectedOriginal: original ?? null,
+      remainingRunOwned: last?.remainingRunOwned ?? created ?? [],
+    })}`,
+  );
+}
+
 export function classifySendAdmissionState({ lifecycle, models, canonicalAdvanced = false }) {
   if (canonicalAdvanced) return 'COMPLETED';
   if (lifecycle?.waiting && lifecycle?.stopVisible && lifecycle?.stopEnabled) return 'ACTIVE';
@@ -525,16 +584,98 @@ export async function runPr767ConversationReliability({ run, driver, origin, cle
     };
   } finally {
     if (cleanup && original?.threadRef) {
+      let cleanupFailure = null;
+      let cleanupProjection = null;
       try {
         await ui.closeSettings();
         await ui.selectApp(AppKeys.SourceTemplate);
-        await ui.selectConversation(original);
-        for (const address of [...created].reverse()) {
-          if (!address?.threadRef || address.threadRef === original.threadRef) continue;
-          try { await ui.retireConversation(address); } catch {}
+
+        const current = await ui.conversationAddress();
+        if (
+          current?.threadRef !== original.threadRef ||
+          current?.channelRef !== original.channelRef
+        ) {
+          await ui.selectConversation(original);
         }
-        try { await ui.selectApp(AppKeys.SourceTemplate); } catch {}
-      } catch {}
+
+        for (const address of [...created].reverse()) {
+          if (
+            !address?.threadRef ||
+            !address?.channelRef ||
+            (
+              address.threadRef === original.threadRef &&
+              address.channelRef === original.channelRef
+            )
+          ) {
+            continue;
+          }
+          const navigation = await currentConversationNavigation(origin);
+          const present = (navigation.conversations ?? []).some(
+            (entry) =>
+              entry?.threadRef === address.threadRef &&
+              entry?.channelRef === address.channelRef,
+          );
+          if (!present) continue;
+          await ui.retireConversation(address);
+        }
+
+        cleanupProjection = await waitCleanupProjection({
+          origin,
+          original,
+          created,
+        });
+        await ui.selectApp(AppKeys.SourceTemplate);
+      } catch (error) {
+        cleanupFailure = error;
+      }
+
+      if (cleanupFailure) {
+        let visual = null;
+        try {
+          visual = await run.evidence.capture(driver, {
+            stepRef:'cleanup.restore-and-retire',
+            phase:'ON_FAILURE',
+            edgeRefs:[],
+            details:{
+              code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+              message:cleanupFailure.message ?? String(cleanupFailure),
+            },
+          });
+        } catch {}
+        run.evidence.record('cleanup.restore-and-retire', 'FAIL', {
+          edgeRefs:[],
+          phase:'ON_FAILURE',
+          details:{
+            code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+            message:cleanupFailure.message ?? String(cleanupFailure),
+            original,
+            created,
+          },
+          visual,
+        });
+        run.evidence.checkpoint('cleanup.restore-and-retire', 'FAIL', {
+          code:cleanupFailure.code ?? cleanupFailure.name ?? null,
+          message:cleanupFailure.message ?? String(cleanupFailure),
+        });
+      } else {
+        run.evidence.record('cleanup.restore-and-retire', 'PASS', {
+          edgeRefs:[],
+          phase:'AFTER_RESULT',
+          details:{
+            original,
+            created,
+            selectedThreadRef: cleanupProjection?.projection?.selectedThreadRef ?? null,
+            selectedChannelRef: cleanupProjection?.projection?.selectedChannelRef ?? null,
+            remainingRunOwned: cleanupProjection?.remainingRunOwned ?? [],
+          },
+          visual:null,
+        });
+        run.evidence.checkpoint('cleanup.restore-and-retire', 'PASS', {
+          selectedThreadRef: cleanupProjection?.projection?.selectedThreadRef ?? null,
+          selectedChannelRef: cleanupProjection?.projection?.selectedChannelRef ?? null,
+          remainingRunOwned: cleanupProjection?.remainingRunOwned ?? [],
+        });
+      }
     }
   }
 }
