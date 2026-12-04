@@ -370,6 +370,289 @@ async function selectThread(cdp, session, threadRef, expectedMaxSequence, expect
   return performance.now() - start;
 }
 
+
+function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning) {
+  if (!window.__l6NativeFetch) window.__l6NativeFetch = window.fetch.bind(window);
+  const nativeFetch = window.__l6NativeFetch;
+  const fixture = {
+    mode,
+    delayMs:Number(delayMs || 0),
+    stallAfterReasoning:Boolean(stallAfterReasoning),
+    streamRequests:0,
+    reconcileRequests:0,
+    streamKeys:[],
+    reconcileKeys:[],
+    deliveredFrames:0,
+    deliveredEvents:0,
+    deliveredTypes:[],
+    sawReasoning:false,
+    streamActive:false,
+    stallEntered:false,
+    abortObserved:false,
+    abortAtDeliveredEvents:null,
+    ownerReadyObservations:[],
+    streamError:null,
+    cancelled:false
+  };
+  window.__l6SendPresentationFixture = fixture;
+
+  const abortReason = (signal) =>
+    signal?.reason || new DOMException('The operation was aborted.', 'AbortError');
+
+  const waitOrAbort = (ms, signal) =>
+    new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(abortReason(signal));
+        return;
+      }
+      const timer = window.setTimeout(done, ms);
+      const onAbort = () => {
+        window.clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+        reject(abortReason(signal));
+      };
+      function done() {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }
+      signal?.addEventListener('abort', onAbort, { once:true });
+    });
+
+  const pendingKey = (init) => {
+    try {
+      const value = JSON.parse(String(init?.body ?? ''));
+      return String(value?.idempotencyKey ?? '');
+    } catch {
+      return '';
+    }
+  };
+
+  window.fetch = async (input, init = {}) => {
+    const inputUrl =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : String(input?.url ?? input ?? '');
+    const url = new URL(inputUrl, window.location.href);
+    const method =
+      String(init?.method ?? (input instanceof Request ? input.method : 'GET'))
+        .toUpperCase();
+    const headers =
+      new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    const accept = String(headers.get('accept') ?? '').toLowerCase();
+    const isSend = url.pathname === '/api/v1/conversation/send';
+    const isTurn = url.pathname === '/api/v1/conversation/turn';
+    const key = isSend ? pendingKey(init) : '';
+
+    if (isSend && method === 'POST' && accept.includes('application/json')) {
+      fixture.reconcileRequests += 1;
+      fixture.reconcileKeys.push(key);
+    }
+    if (isSend && method === 'POST' && accept.includes('text/event-stream')) {
+      fixture.streamRequests += 1;
+      fixture.streamKeys.push(key);
+    }
+
+    const response = await nativeFetch(input, init);
+
+    if (isTurn && method === 'GET' && fixture.streamActive) {
+      try {
+        const value = await response.clone().json();
+        const display = value?.display ?? null;
+        if (
+          display &&
+          display.active === false &&
+          display.cancelling === false &&
+          display.primaryControlRef
+        ) {
+          fixture.ownerReadyObservations.push({
+            at:performance.now(),
+            deliveredEvents:fixture.deliveredEvents,
+            abortObserved:fixture.abortObserved
+          });
+        }
+      } catch {}
+    }
+
+    if (
+      !isSend ||
+      method !== 'POST' ||
+      !accept.includes('text/event-stream') ||
+      !response.ok ||
+      !response.body
+    ) {
+      return response;
+    }
+
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+    fixture.streamActive = true;
+    if (signal) {
+      if (signal.aborted) {
+        fixture.abortObserved = true;
+        fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+      } else {
+        signal.addEventListener(
+          'abort',
+          () => {
+            fixture.abortObserved = true;
+            fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+          },
+          { once:true }
+        );
+      }
+    }
+
+    const sourceReader = response.body.getReader();
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    let buffer = '';
+    let sourceDone = false;
+
+    const nextFrame = async () => {
+      for (;;) {
+        const match = buffer.match(/\r?\n\r?\n/u);
+        if (match && match.index !== undefined) {
+          const end = match.index + match[0].length;
+          const frame = buffer.slice(0, end);
+          buffer = buffer.slice(end);
+          return frame;
+        }
+        if (sourceDone) {
+          if (!buffer.length) return null;
+          const tail = buffer;
+          buffer = '';
+          return tail;
+        }
+        const next = await sourceReader.read();
+        if (next.done) {
+          buffer += decoder.decode();
+          sourceDone = true;
+          continue;
+        }
+        buffer += decoder.decode(next.value, { stream:true });
+      }
+    };
+
+    const stream =
+      new ReadableStream({
+        async pull(controller) {
+          try {
+            if (
+              fixture.mode === 'STALL_AFTER_REASONING' &&
+              fixture.stallAfterReasoning &&
+              fixture.sawReasoning
+            ) {
+              fixture.stallEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('PRESENTATION_STALL_WAS_NOT_ABORTED');
+            }
+            if (fixture.mode === 'SLOW_PROGRESS' && fixture.delayMs > 0) {
+              await waitOrAbort(fixture.delayMs, signal);
+            }
+
+            const frame = await nextFrame();
+            if (frame === null) {
+              fixture.streamActive = false;
+              controller.close();
+              return;
+            }
+
+            fixture.deliveredFrames += 1;
+            const dataLine =
+              frame
+                .split(/\r?\n/u)
+                .find((line) => line.startsWith('data:'));
+            const data = String(dataLine ?? '').slice(5).trimStart();
+            if (data && data !== '[DONE]') {
+              fixture.deliveredEvents += 1;
+              try {
+                const event = JSON.parse(data);
+                const type = String(event?.type ?? 'UNKNOWN');
+                fixture.deliveredTypes.push(type);
+                if (type === 'REASONING_DELTA') fixture.sawReasoning = true;
+              } catch {
+                fixture.deliveredTypes.push('INVALID');
+              }
+            }
+            controller.enqueue(encoder.encode(frame));
+          } catch (error) {
+            fixture.streamActive = false;
+            fixture.streamError =
+              error instanceof Error
+                ? error.name + ': ' + error.message
+                : String(error);
+            try { controller.error(error); } catch {}
+            try { await sourceReader.cancel(error); } catch {}
+          }
+        },
+        async cancel(reason) {
+          fixture.cancelled = true;
+          fixture.streamActive = false;
+          try { await sourceReader.cancel(reason); } catch {}
+        }
+      });
+
+    return new Response(stream, {
+      status:response.status,
+      statusText:response.statusText,
+      headers:response.headers
+    });
+  };
+
+  return { mode:fixture.mode };
+}
+
+function readSendPresentationFixtureInPage(restore) {
+  const fixture = window.__l6SendPresentationFixture ?? null;
+  const snapshot = fixture ? JSON.parse(JSON.stringify(fixture)) : null;
+  if (restore && window.__l6NativeFetch) window.fetch = window.__l6NativeFetch;
+  return snapshot;
+}
+
+async function installSendPresentationFixture(
+  cdp,
+  session,
+  mode,
+  delayMs = 0,
+  stallAfterReasoning = false
+) {
+  const expression =
+    '(' +
+    installSendPresentationFixtureInPage.toString() +
+    ')(' +
+    JSON.stringify(mode) +
+    ',' +
+    Number(delayMs) +
+    ',' +
+    JSON.stringify(Boolean(stallAfterReasoning)) +
+    ')';
+  return evalJs(cdp, session, expression);
+}
+
+async function sendPresentationFixtureSnapshot(cdp, session, restore = false) {
+  const expression =
+    '(' +
+    readSendPresentationFixtureInPage.toString() +
+    ')(' +
+    JSON.stringify(Boolean(restore)) +
+    ')';
+  return evalJs(cdp, session, expression);
+}
+
+async function submitConversationText(cdp, session, content) {
+  const expression =
+    '(() => {' +
+    'const draft=document.querySelector("#draft");' +
+    'if(!draft)return false;' +
+    'draft.value=' + JSON.stringify(content) + ';' +
+    'draft.dispatchEvent(new Event("input",{bubbles:true}));' +
+    'document.querySelector("#compose-form")?.requestSubmit();' +
+    'return true;' +
+    '})()';
+  return evalJs(cdp, session, expression);
+}
+
 async function runRestartOnly(cdp, session) {
   const navStart = performance.now();
   await cdp.send('Page.navigate', { url: origin }, session);
@@ -1078,6 +1361,166 @@ async function runFull(cdp, session) {
   const afterRefs = stableOlderAfter.value.messages.map(m => m.eventRef);
   record('old_boundary_stable_after_new_tail_append', JSON.stringify(beforeRefs) === JSON.stringify(afterRefs), { before:firstLast(beforeRefs), after:firstLast(afterRefs) });
 
+  // PR767 browser-native proof: canonical owner completion may precede browser presentation.
+  // Slow one SSE event at a time so owner READY is observed while browser progress is still moving.
+  const beforeDraining = await timelineSnapshot(cdp, session);
+  await installSendPresentationFixture(cdp, session, 'SLOW_PROGRESS', 500, false);
+  record(
+    'presentation_draining_send_submitted',
+    await submitConversationText(cdp, session, 'L6 presentation draining settles route') === true
+  );
+  await waitFor(
+    cdp,
+    session,
+    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#stop")?.hidden === false',
+    'presentation draining Send starts',
+    10_000
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.ownerReadyObservations?.length >= 1 && Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true',
+    'owner READY while browser presentation drains',
+    12_000
+  );
+  const drainingReady = await sendPresentationFixtureSnapshot(cdp, session);
+  const firstDrainingReadyEvents =
+    Number(drainingReady?.ownerReadyObservations?.[0]?.deliveredEvents ?? -1);
+  record(
+    'draining_owner_ready_is_not_browser_ready',
+    drainingReady?.streamRequests === 1 &&
+      firstDrainingReadyEvents >= 1 &&
+      drainingReady?.abortObserved === false &&
+      drainingReady?.reconcileRequests === 0,
+    drainingReady
+  );
+  await waitFor(
+    cdp,
+    session,
+    '(() => { const f=window.__l6SendPresentationFixture; if(!f || f.abortObserved || f.reconcileRequests !== 0 || f.ownerReadyObservations.length < 2)return false; return Number(f.ownerReadyObservations.at(-1)?.deliveredEvents ?? -1) > Number(f.ownerReadyObservations[0]?.deliveredEvents ?? -1); })()',
+    'advancing presentation remains owned after owner READY',
+    12_000
+  );
+  const drainingAdvanced = await sendPresentationFixtureSnapshot(cdp, session);
+  record(
+    'draining_progress_prevents_stale_abort',
+    drainingAdvanced?.abortObserved === false &&
+      drainingAdvanced?.reconcileRequests === 0 &&
+      Number(drainingAdvanced?.ownerReadyObservations?.at(-1)?.deliveredEvents ?? -1) >
+        firstDrainingReadyEvents,
+    drainingAdvanced
+  );
+  await waitFor(
+    cdp,
+    session,
+    '!document.querySelector("#timeline .message.waiting") && document.querySelector("#send")?.hidden === false && document.querySelector("#stop")?.hidden === true',
+    'presentation draining settles to one fresh Send',
+    35_000
+  );
+  const afterDraining = await timelineSnapshot(cdp, session);
+  const drainingFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  record(
+    'draining_settles_without_reconciliation',
+    afterDraining.maxSequence === Number(beforeDraining.maxSequence) + 2 &&
+      drainingFixture?.streamRequests === 1 &&
+      drainingFixture?.reconcileRequests === 0 &&
+      drainingFixture?.abortObserved === false,
+    { before:beforeDraining, after:afterDraining, fixture:drainingFixture }
+  );
+
+  // Stall only the browser observer after it has shown real reasoning. The service continues to
+  // canonical completion. Two unchanged owner-READY observations must abort only this stale SSE leg,
+  // then the Product must reconcile the exact same idempotency key without another model turn.
+  const beforeStall = await timelineSnapshot(cdp, session);
+  await installSendPresentationFixture(cdp, session, 'STALL_AFTER_REASONING', 0, true);
+  record(
+    'presentation_stall_send_submitted',
+    await submitConversationText(cdp, session, 'L6 presentation stall exact reconciliation route') === true
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.stallEntered === true && window.__l6SendPresentationFixture?.sawReasoning === true && Boolean(document.querySelector("#timeline .message.waiting"))',
+    'presentation stalls after visible reasoning',
+    10_000
+  );
+  const stalledProcessText = await evalJs(
+    cdp,
+    session,
+    'String(document.querySelector("#timeline .message.waiting .thinking-now")?.innerText || document.querySelector("#timeline .message.waiting .live-process-history")?.innerText || "")'
+  );
+  record(
+    'presentation_stall_preserves_visible_process_before_recovery',
+    String(stalledProcessText).includes('L6 reasoning chunk 01'),
+    stalledProcessText
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.ownerReadyObservations?.length >= 1 && window.__l6SendPresentationFixture?.abortObserved === false',
+    'first unchanged owner READY does not abort',
+    12_000
+  );
+  const firstStallReady = await sendPresentationFixtureSnapshot(cdp, session);
+  record(
+    'first_stalled_ready_observation_keeps_transport',
+    firstStallReady?.ownerReadyObservations?.length >= 1 &&
+      firstStallReady?.abortObserved === false &&
+      firstStallReady?.reconcileRequests === 0,
+    firstStallReady
+  );
+  await waitFor(
+    cdp,
+    session,
+    'window.__l6SendPresentationFixture?.abortObserved === true && window.__l6SendPresentationFixture?.reconcileRequests >= 1',
+    'second unchanged owner READY aborts stale stream and reconciles',
+    12_000
+  );
+  await waitFor(
+    cdp,
+    session,
+    '!document.querySelector("#timeline .message.waiting") && document.querySelector("#send")?.hidden === false && document.querySelector("#stop")?.hidden === true',
+    'exact-turn reconciliation settles to one fresh Send',
+    15_000
+  );
+  const afterStall = await timelineSnapshot(cdp, session);
+  const stallFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
+  const firstStallEvents =
+    Number(stallFixture?.ownerReadyObservations?.[0]?.deliveredEvents ?? -1);
+  const secondStallEvents =
+    Number(stallFixture?.ownerReadyObservations?.[1]?.deliveredEvents ?? -2);
+  record(
+    'stalled_stream_requires_two_unchanged_ready_observations',
+    stallFixture?.ownerReadyObservations?.length >= 2 &&
+      firstStallEvents >= 1 &&
+      secondStallEvents === firstStallEvents &&
+      stallFixture?.abortAtDeliveredEvents === firstStallEvents,
+    stallFixture
+  );
+  record(
+    'reconcile_exact_turn_reuses_one_send_identity',
+    stallFixture?.streamRequests === 1 &&
+      stallFixture?.reconcileRequests === 1 &&
+      Boolean(stallFixture?.streamKeys?.[0]) &&
+      stallFixture?.streamKeys?.[0] === stallFixture?.reconcileKeys?.[0],
+    stallFixture
+  );
+  const preservedAfterReconcile = await evalJs(
+    cdp,
+    session,
+    'String(document.querySelector("#timeline")?.innerText || "")'
+  );
+  record(
+    'reconcile_exact_turn_preserves_seen_process',
+    String(preservedAfterReconcile).includes('L6 reasoning chunk 01'),
+    String(preservedAfterReconcile).slice(-1200)
+  );
+  record(
+    'reconcile_exact_turn_projects_one_canonical_completion',
+    afterStall.maxSequence === Number(beforeStall.maxSequence) + 2,
+    { before:beforeStall, after:afterStall }
+  );
+
   // Continued Send after deep traversal + Jump Latest.
   await evalJs(cdp, session, `(() => {
     const draft=document.querySelector('#draft');
@@ -1089,7 +1532,7 @@ async function runFull(cdp, session) {
   await waitFor(cdp, session, `Boolean(document.querySelector('#timeline .message.waiting'))`, 'second send starts', 10_000);
   await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && Array.from(document.querySelectorAll('#timeline .message-vex .text-presentation')).some(n => n.innerText.includes('L6 second answer'))`, 'second send completes', 20_000);
   const finalSnap = await timelineSnapshot(cdp, session);
-  record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 3 && finalSnap.jumpHidden === true, finalSnap);
+  record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 7 && finalSnap.jumpHidden === true, finalSnap);
   evidence.metrics.finalTimeline = finalSnap;
   await cdp.send('HeapProfiler.collectGarbage', {}, session).catch(() => ({}));
   evidence.metrics.finalPerformance = await performanceMetrics(cdp, session);
