@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,12 @@ import {
   surfaceReturnArtifact,
   validateReturnArtifact,
 } from '../lib/host-handoff.mjs';
-import { sha256File } from '../lib/evidence.mjs';
+function sha256File(filePath) {
+  return crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(filePath))
+    .digest('hex');
+}
 
 function fixture() {
   const root =
