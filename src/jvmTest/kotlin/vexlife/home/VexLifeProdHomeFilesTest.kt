@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import vexlife.platform.VexLifePlatformRealization
 
 class VexLifeProdHomeFilesTest {
     @Test
@@ -46,6 +47,36 @@ class VexLifeProdHomeFilesTest {
                 Files.readString(home.resolve("devices/${fixture.installation.deviceRef}.json")),
             )
             assertEquals(modelBefore, Files.readString(home.resolve("config/model.json")))
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun targetAwareFixtureNeverReinterpretsAnEstablishedHome() {
+        val parent = Files.createTempDirectory("vexlife-target-home-existing-").toAbsolutePath()
+        val home = parent.resolve(".vexlife")
+
+        try {
+            CanonicalVexLifeHomeFixture.form(home)
+
+            val error =
+                assertFailsWith<IllegalArgumentException> {
+                    CanonicalVexLifeHomeFixture.formForTarget(
+                        home = home,
+                        target =
+                            VexLifePlatformRealization.Target(
+                                platform = VexLifePlatformRealization.PlatformFamily.WINDOWS,
+                                architecture = VexLifePlatformRealization.Architecture.X86_64,
+                            ),
+                        deviceName = "Test Windows",
+                    )
+                }
+
+            assertTrue(error.message.orEmpty().contains("fresh formable Home coordinate"))
+            val preserved = requireNotNull(VexLifeProdHomeFiles.observeExisting(home))
+            assertEquals("darwin", preserved.installation.platform)
+            assertEquals("arm64", preserved.installation.architecture)
         } finally {
             parent.toFile().deleteRecursively()
         }

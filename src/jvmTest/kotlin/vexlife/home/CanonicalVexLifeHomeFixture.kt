@@ -113,6 +113,11 @@ object CanonicalVexLifeHomeFixture {
         lineageSuffix: String = "00000000-0000-0000-0000-000000000002",
     ): Formed {
         val root = home.toAbsolutePath().normalize()
+        val location = VexLifeProdHomeFiles.observeLocation(root)
+        require(location is VexLifeProdHomeFiles.Location.Formable) {
+            "target-aware Home fixture requires one fresh formable Home coordinate; observed " +
+                location.disposition.wireValue
+        }
         val plan =
             VexLifeProdHome.planForTarget(
                 personRef = VexLifeProdHome.DefaultPersonRef,

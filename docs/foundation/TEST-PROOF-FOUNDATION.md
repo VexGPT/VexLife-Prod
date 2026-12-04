@@ -43,9 +43,8 @@ TEST FIXTURE != PRODUCT OWNER
 ## VexArchitecture alignment
 
 Test environments do not receive a parallel architecture. They consume the same rightful-owner
-questions as Product source.
-
-See `docs/foundation/TEST-ENVIRONMENT-VEXARCHITECTURE.md`.
+questions as Product source. This foundation owns that reusable test/proof relationship; Culture and
+VexArchitecture remain the governing architecture sources.
 
 The stable rule is:
 
@@ -103,6 +102,8 @@ Need capability availability?
 Owner-adjacent source prevents a generic test-helper bucket from becoming a second architecture.
 Canonical documentation prevents reusable foundations from becoming invisible and being rebuilt.
 
+A target-aware Home fixture is truthful only at a fresh/formable Home coordinate. An established
+Home remains an existing-Home relationship and must not be silently reinterpreted as another target.
 
 Before using the DirectTurn fixture, ask whether a cheaper proof owns the claim.
 
@@ -218,16 +219,20 @@ VexLifeProdHome.plan(...)
 VexLifeProdHomeFiles.bootstrap(...)
 ```
 
-### Mac convenience
+### Mac DirectTurn convenience
 
-`DirectCompanionTurnFixture.macCanonical(...)` is explicitly Mac because the existing
-`CanonicalVexLifeHomeFixture` forms a `darwin/arm64` installation.
+`DirectCompanionTurnFixture.macCanonical(...)` remains explicitly Mac. Its construction may use the
+predecessor-compatible `CanonicalVexLifeHomeFixture.form(...)`; the existence of
+`formForTarget(...)` does not make DirectTurn platform-generic.
 
-### Other platforms
+### Target-aware Home construction
 
-A001 does not expose a target-generic Home fixture yet. Add that entry only when a real non-Mac
-consumer exists, and form its Home through Product-owned target truth rather than adapting the Mac
-fixture.
+`CanonicalVexLifeHomeFixture.formForTarget(...)` is now earned by the Windows setup consumer. It
+forms only a fresh canonical Home through Product-owned target truth. It does not establish runtime,
+capability, DirectTurn or physical-host support for that target.
+
+For a non-Mac DirectTurn proof, first earn that relationship from a real consumer and the exact
+runtime/capability owners.
 
 Do not pair a Windows runtime with a Mac-shaped Home and call it Windows parity.
 
@@ -293,8 +298,9 @@ Comments should expose boundaries and reasons, not narrate implementation line b
 1. Name the claim and rightful owner.
 2. Stay at a lower Family/Plan/Owner/runtime proof if that is sufficient.
 3. If DirectTurn is required, choose the exact Product realization.
-4. A001's fixture is Mac-only. For a non-Mac proof, do not adapt this fixture silently; first earn a
-   target-aware entry from the real consumer and Product Home/runtime owners.
+4. `DirectCompanionTurnFixture` remains Mac-only. Target-aware Home construction does not make
+   DirectTurn generic. For a non-Mac DirectTurn proof, first earn that relationship from a real
+   consumer and the exact runtime/capability owners.
 5. Script only provider stages needed by the claim.
 6. Keep grants, capability owner behavior, human input and assertions in the test.
 7. Call `fixture.performTurn(...)`.
