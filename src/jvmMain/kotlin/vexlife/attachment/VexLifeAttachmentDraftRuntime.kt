@@ -238,7 +238,7 @@ class VexLifeAttachmentDraftRuntime(
             ) {
                 "attachment progress moved backward"
             }
-            entry.item =
+            val next =
                 entry.item.copy(
                     completedBytes = completedBytes,
                     totalBytesOrNull =
@@ -252,7 +252,14 @@ class VexLifeAttachmentDraftRuntime(
                                     0
                             },
                 )
-            onChanged()
+            if (
+                next !=
+                    entry.item
+            ) {
+                entry.item =
+                    next
+                onChanged()
+            }
         }
     }
 
