@@ -424,17 +424,10 @@ class VexLifeProdLocalService private constructor(
             followUpReadiness = ::followUpReadinessProjection,
         )
 
-    private val conversationNavigationServiceProjection =
-        VexLifeConversationNavigationServiceProjection(
-            conversationServiceHost,
-        )
-
     private val conversationServiceRoutes =
         VexLifeConversationServiceRoutes(
             httpBoundary = httpBoundary,
             host = conversationServiceHost,
-            navigationProjection =
-                conversationNavigationServiceProjection,
             executionGate = conversationExecutionGate,
             afterNavigationRealized = {
                 runCatching {
@@ -458,7 +451,7 @@ class VexLifeProdLocalService private constructor(
             selectedAddress =
                 conversationServiceHost::selectedAddressOrNull,
             navigationProjection =
-                conversationNavigationServiceProjection::project,
+                conversationServiceHost::navigationProjection,
             conversationChanges =
                 conversationServiceHost.conversationChanges,
         )

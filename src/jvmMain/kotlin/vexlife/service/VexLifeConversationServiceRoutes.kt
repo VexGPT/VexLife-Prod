@@ -23,7 +23,6 @@ import vexlife.conversation.VexLifeConversationTitleFamily
 internal class VexLifeConversationServiceRoutes(
     private val httpBoundary: VexLifeProdHttpBoundary,
     private val host: VexLifeConversationServiceHost,
-    private val navigationProjection: VexLifeConversationNavigationServiceProjection,
     private val executionGate: VexLifeConversationExecutionGate,
     private val afterNavigationRealized: () -> Unit,
 ) {
@@ -100,7 +99,7 @@ internal class VexLifeConversationServiceRoutes(
         httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
-            value = navigationProjection.project(),
+            value = host.navigationProjection(),
         )
     }
 
@@ -164,7 +163,7 @@ internal class VexLifeConversationServiceRoutes(
                         controlRef = request.controlRef,
                         sourceMutationPerformed = result.sourceMutationPerformed,
                         selectionMutationPerformed = result.selectionMutationPerformed,
-                        navigation = navigationProjection.project(),
+                        navigation = host.navigationProjection(),
                     ),
             )
         } finally {
@@ -227,7 +226,7 @@ internal class VexLifeConversationServiceRoutes(
                     threadRef = request.threadRef,
                     title = after.titleOrNull,
                     titleMutationPerformed = titleMutationPerformed,
-                    navigation = navigationProjection.project(),
+                    navigation = host.navigationProjection(),
                 ),
         )
     }
@@ -344,7 +343,7 @@ internal class VexLifeConversationServiceRoutes(
                             retirementRef = request.retirementRef,
                             state =
                                 VexLifeProdServiceContract.ConversationRetirementStateInProgress,
-                            navigation = navigationProjection.project(),
+                            navigation = host.navigationProjection(),
                         ),
                 )
                 return
@@ -463,7 +462,7 @@ internal class VexLifeConversationServiceRoutes(
                     controlRef = request.controlRef,
                     threadRef = reading.threadRef,
                     allowed = reading.allowed,
-                    navigation = navigationProjection.project(),
+                    navigation = host.navigationProjection(),
                 ),
         )
     }
@@ -500,7 +499,7 @@ internal class VexLifeConversationServiceRoutes(
                     totalNanos = result.timing.totalNanos,
                 ),
             effectsPerformedNow = result.effectsPerformedNow,
-            navigation = navigationProjection.project(),
+            navigation = host.navigationProjection(),
         )
     }
 }
