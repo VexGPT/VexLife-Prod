@@ -323,6 +323,49 @@ leakage.
 
 A014 is the regression specimen for this distinction.
 
+### A015 whole-feature route checkpoint — behavioral route PASS, cleanup proof tightened
+
+A015 is the first patient-zero run where the entire admitted feature route returned PASS:
+
+```text
+ordinary Send                       PASS
+read-position ownership             PASS
+Jump Latest                         PASS
+real Stop/cancellation              PASS
+A stopped presentation              PASS
+A -> B no stopped leakage           PASS
+B -> A stopped presentation restored PASS
+fresh Send after Stop               PASS
+old stopped presentation consumed   PASS
+Diagnostics ZIP                     PASS
+Context Profile export              PASS
+```
+
+The exact real downloads are evidence-bound by filename, bytes, and SHA-256.
+
+A015 also restored the original selected Conversation before cleanup. Its network trace shows one
+run-owned retirement response captured as HTTP 200 and a second retirement request started before the
+browser closed. Because the old cleanup swallowed failures and did not re-observe Navigation truth,
+the run could report PASS without explicitly proving zero run-owned residue.
+
+That is a proof-hygiene gap, not a feature-route contradiction.
+
+Current cleanup law:
+
+```text
+restore original selected Conversation
+-> retire each exact run-owned Conversation if still present
+-> re-observe Product Conversation Navigation
+-> require original selected exactly
+-> require zero run-owned addresses remain
+-> record cleanup PASS / FAIL into journey evidence
+```
+
+A route may no longer report overall PASS while cleanup verification is missing or failed.
+
+A015 is the golden behavioral specimen; the next bounded continuation verifies/reconciles only its
+exact cleanup residue and closes self-cleaning proof without replaying the real feature route.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
