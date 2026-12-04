@@ -33,6 +33,7 @@ run(
     '--test',
     path.join(root, 'test/evidence.test.mjs'),
     path.join(root, 'test/product-refs.test.mjs'),
+    path.join(root, 'test/send-admission.test.mjs'),
   ],
   'JOURNEY_WALKER_NODE_TESTS',
 );
