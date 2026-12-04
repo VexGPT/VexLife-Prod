@@ -275,6 +275,7 @@ export class VexLifeUi {
 
   async selectArchiveConversation(address) {
     await this.selectApp(AppKeys.Archives);
+    await this.waitConversationNavigationReady();
     const clicked = await this.driver.evaluate(`(() => {
       const button = Array.from(document.querySelectorAll('#archives-threads .archives-thread-select')).find((node)=>node.dataset.threadRef === ${JSON.stringify(address.threadRef)} && node.dataset.channelRef === ${JSON.stringify(address.channelRef)});
       if (!button || button.disabled) return false;
@@ -286,6 +287,7 @@ export class VexLifeUi {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return selected?.dataset.threadRef === ${JSON.stringify(address.threadRef)} && selected?.dataset.channelRef === ${JSON.stringify(address.channelRef)};
     })()`, { label:`Archives select ${address.threadRef}`, timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
   }
 
   async openSettings() {
