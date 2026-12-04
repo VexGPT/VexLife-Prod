@@ -306,6 +306,9 @@ object VexLifeProdServiceContract {
     const val ConversationTurnPath =
         "/api/v1/conversation/turn"
 
+    const val ConversationTurnEventsPath =
+        "/api/v1/conversation/turn/events"
+
     const val ContextPath =
         "/api/v1/context"
 

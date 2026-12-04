@@ -7,6 +7,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.runBlocking
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactStore
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
@@ -157,6 +158,66 @@ internal class VexLifeConversationTurnServiceRoutes(
             status = 200,
             value = conversationTurnProjection(),
         )
+    }
+
+    fun handleConversationTurnEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                conversationServiceHost.turnHost.stateFlow.collect {
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            conversationTurnProjection(),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\\n\\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Turn truth remains
+            // in StateFlow and the next subscriber immediately receives the current value.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
     }
 
 

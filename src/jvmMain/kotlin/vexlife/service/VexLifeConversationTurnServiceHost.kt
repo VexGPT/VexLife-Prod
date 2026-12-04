@@ -2,6 +2,9 @@ package vexlife.service
 
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import vexlife.companion.DirectCompanionCancellation
 import vexlife.companion.VexLifePromptPreparation
 import vexlife.conversation.VexLifeConversationTurnFamily
@@ -65,6 +68,20 @@ internal class VexLifeConversationTurnServiceHost(
             null,
         )
 
+    private val mutableState =
+        MutableStateFlow<VexLifeConversationTurnFamily.State>(
+            VexLifeConversationTurnFamily.Ready,
+        )
+
+    /**
+     * Read-only observable realization of the ConversationTurn Family.
+     *
+     * The Family remains semantic authority. This flow carries only current service-lifetime turn
+     * observation so presentation subscribers react to owner changes instead of sampling them.
+     */
+    val stateFlow: StateFlow<VexLifeConversationTurnFamily.State> =
+        mutableState.asStateFlow()
+
     /**
      * One-way presentation history only. Prompt Preparation may re-arm for future local Sessions;
      * this bit never re-arms, so a later model switch cannot masquerade as first startup.
@@ -76,20 +93,24 @@ internal class VexLifeConversationTurnServiceHost(
         )
 
     fun state():
-        VexLifeConversationTurnFamily.State {
-        val active =
-            activeTurn.get()
-        return VexLifeConversationTurnFamily.observe(
-            activeAttemptRef =
-                active
-                    ?.attempt
-                    ?.ref,
-            cancellationRequested =
-                active
-                    ?.cancellation
-                    ?.cancellationRequested
-                    ?: false,
-        )
+        VexLifeConversationTurnFamily.State =
+        stateFlow.value
+
+    private fun publishObservedState(
+        active: Active?,
+    ) {
+        mutableState.value =
+            VexLifeConversationTurnFamily.observe(
+                activeAttemptRef =
+                    active
+                        ?.attempt
+                        ?.ref,
+                cancellationRequested =
+                    active
+                        ?.cancellation
+                        ?.cancellationRequested
+                        ?: false,
+            )
     }
 
     fun projection():
@@ -194,6 +215,10 @@ internal class VexLifeConversationTurnServiceHost(
             consumeInitialLocalStartPresentation()
         }
 
+        publishObservedState(
+            active,
+        )
+
         check(
             state() ==
                 VexLifeConversationTurnFamily.Active(
@@ -209,10 +234,16 @@ internal class VexLifeConversationTurnServiceHost(
     fun retire(
         active: Active,
     ) {
-        activeTurn.compareAndSet(
-            active,
-            null,
-        )
+        if (
+            activeTurn.compareAndSet(
+                active,
+                null,
+            )
+        ) {
+            publishObservedState(
+                null,
+            )
+        }
     }
 
     fun requestCancel(
@@ -233,11 +264,25 @@ internal class VexLifeConversationTurnServiceHost(
 
         val active =
             activeTurn.get()
-        return active !=
-            null &&
-            active.attempt ==
-            effect.attempt &&
-            active.cancellation.request()
+        if (
+            active ==
+                null ||
+            active.attempt !=
+                effect.attempt ||
+            !active.cancellation.request()
+        ) {
+            return false
+        }
+
+        if (
+            activeTurn.get() ==
+                active
+        ) {
+            publishObservedState(
+                active,
+            )
+        }
+        return true
     }
 }
 

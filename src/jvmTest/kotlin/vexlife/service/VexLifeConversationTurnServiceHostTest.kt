@@ -23,6 +23,10 @@ class VexLifeConversationTurnServiceHostTest {
             ready.state,
         )
         assertEquals(
+            VexLifeConversationTurnFamily.Ready,
+            host.stateFlow.value,
+        )
+        assertEquals(
             VexLifeConversationTurnFamily.ControlSend,
             ready.display.primaryControlRef,
         )
@@ -54,6 +58,12 @@ class VexLifeConversationTurnServiceHostTest {
             activeProjection.display.primaryControlRef,
         )
         assertEquals(
+            VexLifeConversationTurnFamily.Active(
+                attempt,
+            ),
+            host.stateFlow.value,
+        )
+        assertEquals(
             attempt.ref,
             activeProjection.display.targetAttemptRef,
         )
@@ -82,6 +92,12 @@ class VexLifeConversationTurnServiceHostTest {
             VexLifeConversationTurnFamily.StateCancelling,
             host.state().stateRef,
         )
+        assertEquals(
+            VexLifeConversationTurnFamily.Cancelling(
+                attempt,
+            ),
+            host.stateFlow.value,
+        )
 
         host.retire(
             active,
@@ -89,6 +105,10 @@ class VexLifeConversationTurnServiceHostTest {
         assertEquals(
             VexLifeConversationTurnFamily.StateReady,
             host.state().stateRef,
+        )
+        assertEquals(
+            VexLifeConversationTurnFamily.Ready,
+            host.stateFlow.value,
         )
     }
 

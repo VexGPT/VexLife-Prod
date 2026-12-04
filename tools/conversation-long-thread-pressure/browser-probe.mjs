@@ -413,7 +413,6 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
     abortObserved:false,
     abortAtDeliveredEvents:null,
     abortAtPerformanceMs:null,
-    ownerReadyObservations:[],
     streamError:null,
     cancelled:false
   };
@@ -466,7 +465,6 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
     const accept = String(headers.get('accept') ?? '').toLowerCase();
     const isSend = url.pathname === '/api/v1/conversation/send';
     const isCancel = url.pathname === '/api/v1/conversation/cancel';
-    const isTurn = url.pathname === '/api/v1/conversation/turn';
     const key = isSend ? pendingKey(init) : '';
 
     if (isSend && method === 'POST' && accept.includes('application/json')) {
@@ -489,27 +487,7 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
 
     const response = await nativeFetch(input, init);
 
-    if (isTurn && method === 'GET' && fixture.streamActive) {
-      try {
-        const value = await response.clone().json();
-        const display = value?.display ?? null;
-        if (
-          display &&
-          display.active === false &&
-          display.cancelling === false &&
-          display.primaryControlRef
-        ) {
-          fixture.ownerReadyObservations.push({
-            at:performance.now(),
-            streamRequest:fixture.streamRequests,
-            deliveredEvents:fixture.deliveredEvents,
-            abortObserved:fixture.abortObserved
-          });
-        }
-      } catch {}
-    }
-
-    if (
+     if (
       !isSend ||
       method !== 'POST' ||
       !accept.includes('text/event-stream') ||
@@ -1550,37 +1528,19 @@ async function runFull(cdp, session) {
   await waitFor(
     cdp,
     session,
-    'window.__l6SendPresentationFixture?.ownerReadyObservations?.length >= 1 && Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true',
-    'owner READY while browser presentation drains',
+    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true',
+    'StateFlow READY reaches controls while browser presentation drains',
     12_000
   );
   const drainingReady = await sendPresentationFixtureSnapshot(cdp, session);
-  const firstDrainingReadyEvents =
-    Number(drainingReady?.ownerReadyObservations?.[0]?.deliveredEvents ?? -1);
   recordExperienceEdge(
     'active-completes',
-    'draining_owner_ready_is_not_browser_ready',
+    'reactive_ready_is_not_browser_terminal',
     drainingReady?.streamRequests === 1 &&
-      firstDrainingReadyEvents >= 1 &&
+      drainingReady?.deliveredEvents >= 1 &&
       drainingReady?.abortObserved === false &&
       drainingReady?.reconcileRequests === 0,
     drainingReady
-  );
-  await waitFor(
-    cdp,
-    session,
-    '(() => { const f=window.__l6SendPresentationFixture; if(!f || f.abortObserved || f.reconcileRequests !== 0 || f.ownerReadyObservations.length < 2)return false; return Number(f.ownerReadyObservations.at(-1)?.deliveredEvents ?? -1) > Number(f.ownerReadyObservations[0]?.deliveredEvents ?? -1); })()',
-    'advancing presentation remains owned briefly after owner READY',
-    12_000
-  );
-  const drainingAdvanced = await sendPresentationFixtureSnapshot(cdp, session);
-  record(
-    'draining_progress_gets_bounded_grace',
-    drainingAdvanced?.abortObserved === false &&
-      drainingAdvanced?.reconcileRequests === 0 &&
-      Number(drainingAdvanced?.ownerReadyObservations?.at(-1)?.deliveredEvents ?? -1) >
-        firstDrainingReadyEvents,
-    drainingAdvanced
   );
   await waitFor(
     cdp,
@@ -1613,9 +1573,9 @@ async function runFull(cdp, session) {
     drainingFixture
   );
 
-  // Stall only the browser observer after it has shown real reasoning. The service continues to
-  // canonical completion. Two unchanged owner-READY observations must abort only this stale SSE leg,
-  // then the Product must reconcile the exact same idempotency key without another model turn.
+  // Stall only the Send presentation after it has shown real reasoning. The service continues to
+  // canonical completion. StateFlow READY reaches the browser independently, starts one bounded
+  // recovery deadline, then only the stale Send transport is aborted and exactly reconciled.
   const beforeStall = await timelineSnapshot(cdp, session);
   await installSendPresentationFixture(cdp, session, 'STALL_AFTER_REASONING', 0, true);
   recordExperienceEdge(
@@ -1643,15 +1603,15 @@ async function runFull(cdp, session) {
   await waitFor(
     cdp,
     session,
-    'window.__l6SendPresentationFixture?.ownerReadyObservations?.length >= 1 && window.__l6SendPresentationFixture?.abortObserved === false',
-    'first unchanged owner READY does not abort',
+    'Boolean(document.querySelector("#timeline .message.waiting")) && document.querySelector("#send")?.hidden === true && document.querySelector("#stop")?.hidden === true && window.__l6SendPresentationFixture?.abortObserved === false',
+    'StateFlow READY arrives while Send presentation is stalled',
     12_000
   );
   const firstStallReady = await sendPresentationFixtureSnapshot(cdp, session);
   recordExperienceEdge(
     'active-completes',
-    'first_stalled_ready_observation_keeps_transport',
-    firstStallReady?.ownerReadyObservations?.length >= 1 &&
+    'reactive_ready_reaches_stalled_browser_independently',
+    firstStallReady?.sawReasoning === true &&
       firstStallReady?.abortObserved === false &&
       firstStallReady?.reconcileRequests === 0,
     firstStallReady
@@ -1660,7 +1620,7 @@ async function runFull(cdp, session) {
     cdp,
     session,
     'window.__l6SendPresentationFixture?.abortObserved === true && window.__l6SendPresentationFixture?.reconcileRequests >= 1',
-    'second unchanged owner READY aborts stale stream and reconciles',
+    'StateFlow READY deadline aborts stale Send stream and reconciles',
     12_000
   );
   await waitFor(
@@ -1672,17 +1632,12 @@ async function runFull(cdp, session) {
   );
   const afterStall = await timelineSnapshot(cdp, session);
   const stallFixture = await sendPresentationFixtureSnapshot(cdp, session, true);
-  const firstStallEvents =
-    Number(stallFixture?.ownerReadyObservations?.[0]?.deliveredEvents ?? -1);
-  const secondStallEvents =
-    Number(stallFixture?.ownerReadyObservations?.[1]?.deliveredEvents ?? -2);
   recordExperienceEdge(
     'draining-stalls',
-    'stalled_stream_requires_two_unchanged_ready_observations',
-    stallFixture?.ownerReadyObservations?.length >= 2 &&
-      firstStallEvents >= 1 &&
-      secondStallEvents === firstStallEvents &&
-      stallFixture?.abortAtDeliveredEvents === firstStallEvents,
+    'stalled_stream_recovers_from_reactive_ready_without_polling',
+    stallFixture?.sawReasoning === true &&
+      stallFixture?.abortObserved === true &&
+      stallFixture?.reconcileRequests === 1,
     stallFixture
   );
   recordExperienceEdge(
@@ -1880,37 +1835,14 @@ async function runFull(cdp, session) {
     finalSnap.maxSequence === expectedATurns * 2 + 7,
     { timeline:finalSnap, fixture:postStopFinalFixture }
   );
-  const postStopReady =
-    (postStopFinalFixture?.ownerReadyObservations ?? [])
-      .filter((row) => Number(row?.streamRequest ?? 0) === 2);
-  const postStopProgressedAcrossReady =
-    postStopReady.length >= 3 &&
-    postStopReady.some(
-      (row, index) =>
-        index > 0 &&
-        Number(row?.deliveredEvents ?? -1) >
-          Number(postStopReady[index - 1]?.deliveredEvents ?? -1)
-    );
-  const postStopOwnerReadyElapsedMs =
-    postStopReady.length >= 2
-      ? Number(postStopFinalFixture?.abortAtPerformanceMs ?? 0) -
-        Number(postStopReady[0]?.at ?? 0)
-      : null;
   recordExperienceEdge(
     'draining-stalls',
-    'experience_post_stop_progressing_drain_exceeds_bounded_grace',
+    'experience_post_stop_progressing_drain_recovers_from_reactive_ready',
     finalSnap.jumpHidden === true &&
-      postStopProgressedAcrossReady &&
       postStopFinalFixture?.abortObserved === true &&
       postStopFinalFixture?.reconcileRequests === 1 &&
-      Number.isFinite(postStopOwnerReadyElapsedMs) &&
-      postStopOwnerReadyElapsedMs >= 7_000 &&
-      postStopOwnerReadyElapsedMs <= 12_500,
-    {
-      timeline:finalSnap,
-      ownerReadyElapsedMs:postStopOwnerReadyElapsedMs,
-      fixture:postStopFinalFixture
-    }
+      Number(postStopFinalFixture?.abortAtDeliveredEvents ?? 0) >= 2,
+    { timeline:finalSnap, fixture:postStopFinalFixture }
   );
   recordExperienceEdge(
     'reconcile-exact-turn',

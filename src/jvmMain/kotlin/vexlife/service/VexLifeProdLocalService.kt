@@ -2136,6 +2136,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.ConversationTurnEventsPath ->
+                    conversationTurnServiceRoutes.handleConversationTurnEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.ConversationPath ->
                     conversationReadServiceRoutes.handleConversation(
                         exchange,

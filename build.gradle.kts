@@ -36,6 +36,9 @@ kotlin {
         // localization/strings/source/<scope>.json -> classpath /strings/source/<scope>.json.
         jvmMain {
             resources.srcDir("localization")
+            dependencies {
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+            }
         }
     }
 }

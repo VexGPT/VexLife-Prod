@@ -390,6 +390,7 @@ ${projectionConvergenceRuntime}
                 conversationResourceSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceSequenceHeader)},
                 conversationResourceRefHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceRefHeader)},
                 conversationTurnPath: ${jsString(VexLifeProdServiceContract.ConversationTurnPath)},
+                conversationTurnEventsPath: ${jsString(VexLifeProdServiceContract.ConversationTurnEventsPath)},
                 attachmentDraftPath: ${jsString(VexLifeProdServiceContract.AttachmentDraftPath)},
                 attachmentStagePath: ${jsString(VexLifeProdServiceContract.AttachmentStagePath)},
                 attachmentControlPath: ${jsString(VexLifeProdServiceContract.AttachmentControlPath)},
@@ -942,10 +943,7 @@ ${projectionConvergenceRuntime}
                 //   never creates a second model turn.
                 sendTransportAbortController: null,
                 sendTransportAdmitted: false,
-                sendStreamObservationStarted: false,
-                sendStreamProgressSequence: 0,
-                sendOwnerReadyProgressSequence: null,
-                sendOwnerReadyObservedAtMs: null,
+                sendOwnerReadyRecoveryTimer: null,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -2071,7 +2069,7 @@ ${projectionConvergenceRuntime}
                 }
               };
 
-              const CONVERSATION_OWNER_READY_DRAIN_GRACE_MS = 7500;
+              const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;
 
               const readEventStream = async (response, onEvent) => {
                 if (!response.ok) return readJson(response);
@@ -8778,67 +8776,93 @@ ${projectionConvergenceRuntime}
                 ].join(':');
               };
 
+              const clearSendOwnerReadyRecovery = () => {
+                if (state.sendOwnerReadyRecoveryTimer != null) {
+                  window.clearTimeout(state.sendOwnerReadyRecoveryTimer);
+                  state.sendOwnerReadyRecoveryTimer = null;
+                }
+              };
+
+              const applyConversationTurnProjection = (projection) => {
+                state.conversationTurn = projection;
+                const ownerReady =
+                  projection?.display?.primaryControlRef ===
+                    conversationTurn.control.send &&
+                  projection?.display?.active === false &&
+                  projection?.display?.cancelling === false;
+
+                if (
+                  ownerReady &&
+                  state.sendInFlight &&
+                  state.pending &&
+                  state.sendTransportAdmitted
+                ) {
+                  if (state.sendOwnerReadyRecoveryTimer == null) {
+                    state.sendOwnerReadyRecoveryTimer =
+                      window.setTimeout(() => {
+                        state.sendOwnerReadyRecoveryTimer = null;
+                        const transport = state.sendTransportAbortController;
+                        const stillOwnerReady =
+                          state.conversationTurn?.display?.primaryControlRef ===
+                            conversationTurn.control.send &&
+                          state.conversationTurn?.display?.active === false &&
+                          state.conversationTurn?.display?.cancelling === false;
+                        if (
+                          stillOwnerReady &&
+                          state.sendInFlight &&
+                          state.pending &&
+                          transport &&
+                          !transport.signal.aborted
+                        ) {
+                          reportFact('SEND_PRESENTATION_RECOVERY_REQUESTED', {
+                            reason: 'TURN_STATE_READY_TERMINAL_NOT_OBSERVED'
+                          });
+                          transport.abort();
+                        }
+                      }, CONVERSATION_OWNER_READY_RECOVERY_MS);
+                  }
+                } else {
+                  clearSendOwnerReadyRecovery();
+                }
+
+                renderComposer();
+                return projection;
+              };
+
               const loadConversationTurn = async () => {
                 const response = await productFetch(service.conversationTurnPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.conversationTurn = await readJson(response);
+                return applyConversationTurnProjection(
+                  await readJson(response)
+                );
+              };
 
-                const ownerReady =
-                  state.conversationTurn?.display?.primaryControlRef ===
-                    conversationTurn.control.send &&
-                  state.conversationTurn?.display?.active === false &&
-                  state.conversationTurn?.display?.cancelling === false;
-                if (
-                  ownerReady &&
-                  state.sendInFlight &&
-                  state.pending &&
-                  state.sendTransportAdmitted &&
-                  state.sendStreamObservationStarted
-                ) {
-                  const progressSequence = state.sendStreamProgressSequence;
-                  const transport = state.sendTransportAbortController;
-                  const ownerReadyNow = performance.now();
-                  if (state.sendOwnerReadyObservedAtMs == null) {
-                    state.sendOwnerReadyObservedAtMs = ownerReadyNow;
-                  }
-                  const ownerReadyElapsedMs =
-                    Math.max(0, ownerReadyNow - state.sendOwnerReadyObservedAtMs);
-                  const progressStalled =
-                    state.sendOwnerReadyProgressSequence === progressSequence;
-                  const drainGraceExceeded =
-                    ownerReadyElapsedMs >= CONVERSATION_OWNER_READY_DRAIN_GRACE_MS;
-                  if (
-                    (progressStalled || drainGraceExceeded) &&
-                    transport &&
-                    !transport.signal.aborted
-                  ) {
-                    // Canonical execution is terminal. Recover quickly when presentation stops
-                    // moving, but also cap a slow trickle so queued browser transport cannot hide
-                    // Send indefinitely after the human-visible response is effectively complete.
-                    reportFact('SEND_PRESENTATION_RECOVERY_REQUESTED', {
-                      reason: drainGraceExceeded
-                        ? 'OWNER_READY_DRAIN_GRACE_EXCEEDED'
-                        : 'OWNER_READY_NO_PROGRESS',
-                      ownerReadyElapsedMs: String(Math.round(ownerReadyElapsedMs)),
-                      progressSequence: String(progressSequence)
+              const observeConversationTurn = async () => {
+                for (;;) {
+                  try {
+                    const response =
+                      await productFetch(service.conversationTurnEventsPath, {
+                        headers: { accept: 'text/event-stream' },
+                        cache: 'no-store'
+                      });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(
+                        workspaceText('workspace.status.local-service-not-ready')
+                      );
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyConversationTurnProjection(projection);
+                      return false;
                     });
-                    transport.abort();
-                  } else {
-                    state.sendOwnerReadyProgressSequence = progressSequence;
+                  } catch {
+                    // StateFlow retains current owner truth. Reconnect only the presentation
+                    // subscriber; the next subscription immediately receives the latest State.
                   }
-                } else if (
-                  !ownerReady ||
-                  !state.sendInFlight ||
-                  !state.pending
-                ) {
-                  state.sendOwnerReadyProgressSequence = null;
-                  state.sendOwnerReadyObservedAtMs = null;
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
                 }
-
-                renderComposer();
-                return state.conversationTurn;
               };
 
               const loadAttachmentDraft = async (renderNow = true) => {
@@ -10035,9 +10059,7 @@ ${projectionConvergenceRuntime}
                 // reconciliation.
                 state.sendTransportAbortController = null;
                 state.sendTransportAdmitted = false;
-                state.sendStreamObservationStarted = false;
-                state.sendOwnerReadyProgressSequence = null;
-                state.sendOwnerReadyObservedAtMs = null;
+                clearSendOwnerReadyRecovery();
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
@@ -10239,10 +10261,7 @@ ${projectionConvergenceRuntime}
                 const transportAbortController = new AbortController();
                 state.sendTransportAbortController = transportAbortController;
                 state.sendTransportAdmitted = false;
-                state.sendStreamObservationStarted = false;
-                state.sendStreamProgressSequence = 0;
-                state.sendOwnerReadyProgressSequence = null;
-                state.sendOwnerReadyObservedAtMs = null;
+                clearSendOwnerReadyRecovery();
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10290,18 +10309,10 @@ ${projectionConvergenceRuntime}
                     response.ok &&
                     responseContentType.includes('text/event-stream');
 
-                  // The service registers the exact Family BeginTurn before it emits SSE headers.
-                  // Re-observe that outside execution truth before offering Stop. If provider work
-                  // already became terminal before this observation, owner READY will abort only the
-                  // stale browser SSE leg and the catch path will reconcile this exact pending Send.
-                  await loadConversationTurn();
-                  // The initial owner observation exists to learn whether Stop is lawful. It must
-                  // never classify this just-admitted stream as stale before its first read.
-                  state.sendStreamObservationStarted = true;
+                  // ConversationTurn State is observed through the service StateFlow subscription.
+                  // This Send stream owns only progress + terminal result presentation.
                   let result = null;
                   await readEventStream(response, (event) => {
-                    state.sendStreamProgressSequence += 1;
-                    state.sendOwnerReadyProgressSequence = null;
                     if (event?.type === 'PHASE') {
                       state.streamPhase = String(event.phase ?? '');
                       if (state.streamPhase === 'CheckingRuntime') {
@@ -10357,6 +10368,7 @@ ${projectionConvergenceRuntime}
                       return;
                     }
                     if (event?.type === 'FAILED') {
+                      clearSendOwnerReadyRecovery();
                       const failure = event.error ?? {};
                       const error = new Error(String(failure.message ?? workspaceText('workspace.status.conversation-turn-failed')));
                       error.vexStatus = 409;
@@ -10364,6 +10376,7 @@ ${projectionConvergenceRuntime}
                       throw error;
                     }
                     if (event?.type === 'COMPLETED') {
+                      clearSendOwnerReadyRecovery();
                       result = event.response ?? null;
                       // COMPLETED is the terminal Product projection. Do not keep browser Send
                       // custody waiting for a later [DONE] frame or socket EOF.
@@ -10407,9 +10420,7 @@ ${projectionConvergenceRuntime}
                   state.sendInFlight = false;
                   state.sendTransportAbortController = null;
                   state.sendTransportAdmitted = false;
-                  state.sendStreamObservationStarted = false;
-                  state.sendOwnerReadyProgressSequence = null;
-                  state.sendOwnerReadyObservedAtMs = null;
+                  clearSendOwnerReadyRecovery();
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),
@@ -11525,6 +11536,7 @@ ${projectionConvergenceRuntime}
                         : workspaceText('workspace.status.context-unavailable-build')
                     );
                   });
+                  void observeConversationTurn();
                   void loadContextProfiles().catch(() => {});
                   void loadVexLabs().catch((error) => {
                     state.vexLabs = null;
@@ -11557,7 +11569,6 @@ ${projectionConvergenceRuntime}
                 });
 
               setInterval(() => {
-                void loadConversationTurn().catch(() => {});
                 void loadAttachmentDraft().catch(() => {});
                 if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});

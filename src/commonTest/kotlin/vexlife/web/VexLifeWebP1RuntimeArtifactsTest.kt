@@ -2026,7 +2026,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "only the canonical composer projects the ConversationTurn Family",
         )
         assertTrue(bundle.javascript.contains("ui.stop.hidden = !(turnActive || turnCancelling)"))
-        assertTrue(bundle.javascript.contains("await loadConversationTurn();"))
+        assertTrue(bundle.javascript.contains(VexLifeProdServiceContract.ConversationTurnEventsPath))
+        assertTrue(bundle.javascript.contains("void observeConversationTurn();"))
         assertTrue(bundle.javascript.contains("workspace.button.conversation-send"))
         assertTrue(bundle.javascript.contains("workspace.button.conversation-stop"))
         assertFalse(
@@ -2045,111 +2046,81 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun ownerReadyConvergesStaleBrowserSendTransportThroughExactReconciliation() {
+    fun stateFlowTurnObservationRecoversMissingTerminalPresentationWithoutPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
                 .javascript
-        val loadTurn =
+        val turnObserver =
             javascript
                 .substringAfter(
-                    "const loadConversationTurn = async () => {",
+                    "const observeConversationTurn = async () => {",
                 )
                 .substringBefore(
                     "const loadAttachmentDraft = async",
                 )
-        val sendBlock =
+        val periodic =
             javascript
                 .substringAfter(
-                    "const send = async",
+                    "setInterval(() => {",
                 )
                 .substringBefore(
-                    "const sizeDraft =",
+                    "}, 2500);",
                 )
 
         assertTrue(
             javascript.contains(
-                "sendTransportAbortController: null",
+                VexLifeProdServiceContract.ConversationTurnEventsPath,
             ) &&
-                javascript.contains(
-                    "sendTransportAdmitted: false",
+                turnObserver.contains(
+                    "accept: 'text/event-stream'",
                 ) &&
-                javascript.contains(
-                    "sendStreamObservationStarted: false",
-                ) &&
-                javascript.contains(
-                    "sendStreamProgressSequence: 0",
-                ) &&
-                javascript.contains(
-                    "sendOwnerReadyObservedAtMs: null",
-                ) &&
-                javascript.contains(
-                    "const CONVERSATION_OWNER_READY_DRAIN_GRACE_MS = 7500;",
+                turnObserver.contains(
+                    "applyConversationTurnProjection(projection);",
                 ),
-            "browser transport recovery must remain explicit session-only presentation state",
+            "ConversationTurn owner State must reach VexWeb through the reactive turn-state stream",
         )
         assertTrue(
-            loadTurn.contains(
-                "const ownerReady =",
+            javascript.contains(
+                "const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;",
             ) &&
-                loadTurn.contains(
-                    "conversationTurn.control.send",
+                javascript.contains(
+                    "TURN_STATE_READY_TERMINAL_NOT_OBSERVED",
                 ) &&
-                loadTurn.contains(
-                    "state.sendInFlight",
+                javascript.contains(
+                    "state.sendOwnerReadyRecoveryTimer",
                 ) &&
-                loadTurn.contains(
-                    "state.pending",
-                ) &&
-                loadTurn.contains(
-                    "state.sendTransportAdmitted",
-                ) &&
-                loadTurn.contains(
-                    "state.sendStreamObservationStarted",
-                ) &&
-                loadTurn.contains(
-                    "state.sendOwnerReadyProgressSequence === progressSequence",
-                ) &&
-                loadTurn.contains(
-                    "state.sendOwnerReadyObservedAtMs",
-                ) &&
-                loadTurn.contains(
-                    "drainGraceExceeded",
-                ) &&
-                loadTurn.contains(
-                    "OWNER_READY_DRAIN_GRACE_EXCEEDED",
-                ) &&
-                loadTurn.contains(
+                javascript.contains(
                     "transport.abort();",
                 ),
-            "ConversationTurn READY must be able to retire one stale SSE observation instead of leaving browser transport to veto every Family Control",
+            "owner READY may bound one missing terminal presentation without sampling owner State",
         )
         assertFalse(
-            loadTurn.contains(
-                "state.sendInFlight = false",
+            periodic.contains(
+                "loadConversationTurn()",
             ),
-            "owner observation must not manufacture transport completion; abort must route through exact Send reconciliation",
+            "ConversationTurn State must never be polled from the 2.5-second presentation refresh loop",
+        )
+        assertFalse(
+            javascript.contains(
+                "sendOwnerReadyProgressSequence",
+            ),
+            "stream progress sampling must not arbitrate ConversationTurn owner State",
+        )
+        assertFalse(
+            javascript.contains(
+                "sendStreamProgressSequence",
+            ),
+            "model/content cadence must not become control-state currentness",
         )
         assertTrue(
-            sendBlock.contains(
-                "const transportAbortController = new AbortController();",
-            ) &&
-                sendBlock.contains(
-                    "signal: transportAbortController.signal",
-                ) &&
-                sendBlock.contains(
-                    "state.sendTransportAdmitted =",
-                ),
-            "only an admitted SSE observation may be abandoned from owner-current READY",
-        )
-        assertTrue(
-            sendBlock.contains(
+            javascript.contains(
                 "const reconciled = await reconcileSendOutcome(pending);",
             ) &&
-                sendBlock.contains(
+                javascript.contains(
                     "sendConversationKey",
                 ),
-            "stale presentation transport must converge through the existing exact-idempotency Send owner with the admitting Conversation identity",
+            "reactive owner recovery still converges through the exact-idempotency Send",
         )
     }
 
@@ -2300,18 +2271,18 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun ownerReadyAllowsAdvancingPresentationOnlyWithinBoundedGrace() {
+    fun ownerReadyRecoveryIsOneShotFromReactiveStateAndNotResetByModelProgress() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
                 .javascript
-        val loadTurn =
+        val projection =
             javascript
                 .substringAfter(
-                    "const loadConversationTurn = async () => {",
+                    "const applyConversationTurnProjection = (projection) => {",
                 )
                 .substringBefore(
-                    "const loadAttachmentDraft = async",
+                    "const loadConversationTurn = async",
                 )
         val sendBlock =
             javascript
@@ -2321,60 +2292,30 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const sizeDraft =",
                 )
-        val streamObserver =
-            sendBlock
-                .substringAfter(
-                    "await readEventStream(response, (event) => {",
-                )
-                .substringBefore(
-                    "});",
-                )
 
         assertTrue(
-            loadTurn.contains(
-                "const progressStalled =",
+            projection.contains(
+                "state.sendOwnerReadyRecoveryTimer == null",
             ) &&
-                loadTurn.contains(
-                    "const drainGraceExceeded =",
+                projection.contains(
+                    "window.setTimeout(() => {",
                 ) &&
-                loadTurn.contains(
-                    "ownerReadyElapsedMs >= CONVERSATION_OWNER_READY_DRAIN_GRACE_MS",
-                ) &&
-                loadTurn.contains(
-                    "(progressStalled || drainGraceExceeded)",
+                projection.contains(
+                    "CONVERSATION_OWNER_READY_RECOVERY_MS",
                 ),
-            "owner READY must recover both a hard stall and a stream that keeps trickling past the bounded completion grace",
+            "reactive READY starts one bounded missing-terminal recovery deadline",
         )
-
-        val initialOwnerObservation =
-            sendBlock.indexOf(
-                "await loadConversationTurn();",
-            )
-        val streamObservationStarted =
-            sendBlock.indexOf(
-                "state.sendStreamObservationStarted = true;",
-            )
-        val streamRead =
-            sendBlock.indexOf(
-                "await readEventStream(response",
-            )
-        assertTrue(
-            initialOwnerObservation >= 0 &&
-                streamObservationStarted > initialOwnerObservation &&
-                streamRead > streamObservationStarted,
-            "the pre-stream owner observation must never abort reasoning/process carriage before the browser begins reading it",
+        assertFalse(
+            sendBlock.contains(
+                "loadConversationTurn()",
+            ),
+            "Send must not sample owner State after transport admission",
         )
-        assertTrue(
-            streamObserver.contains(
-                "state.sendStreamProgressSequence += 1;",
-            ) &&
-                streamObserver.contains(
-                    "state.sendOwnerReadyProgressSequence = null;",
-                ) &&
-                !streamObserver.contains(
-                    "state.sendOwnerReadyObservedAtMs = null;",
-                ),
-            "browser progress may reset no-progress suspicion but must not restart the bounded post-completion grace",
+        assertFalse(
+            sendBlock.contains(
+                "sendStreamProgressSequence",
+            ),
+            "reasoning/content progress must not reset owner-state recovery",
         )
     }
 
