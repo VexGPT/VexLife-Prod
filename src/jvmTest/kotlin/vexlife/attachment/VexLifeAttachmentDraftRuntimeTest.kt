@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.artifact.VexLifeLocalArtifact
@@ -23,15 +24,8 @@ class VexLifeAttachmentDraftRuntimeTest {
 
     @Test
     fun stagingProgressMayBeCancelledAndThenLeavesNoDraftResource() {
-        var observedChanges =
-            0
         val runtime =
-            VexLifeAttachmentDraftRuntime(
-                onChanged = {
-                    observedChanges +=
-                        1
-                },
-            )
+            VexLifeAttachmentDraftRuntime()
 
         runtime.beginStage(
             draftRef = "draft.attachment.runtime.001",
@@ -63,15 +57,17 @@ class VexLifeAttachmentDraftRuntimeTest {
             runtime.sendLeased(),
         )
 
+        val projectedBeforeCancellationRequest =
+            runtime.states.value
         assertTrue(
             runtime.cancelStage(
                 "draft.attachment.runtime.001",
             ),
         )
         assertEquals(
-            2,
-            observedChanges,
-            "cancellation request is internal transport state and must not invent a draft projection change",
+            projectedBeforeCancellationRequest,
+            runtime.states.value,
+            "cancellation request is internal transport state and must not invent a draft-State change",
         )
         assertTrue(
             runtime.cancellationRequested(
@@ -83,10 +79,9 @@ class VexLifeAttachmentDraftRuntimeTest {
                 "draft.attachment.runtime.001",
             ),
         )
-        assertEquals(
-            3,
-            observedChanges,
-            "begin, progress and realized cancellation must each publish the changed draft projection",
+        assertIs<VexLifeAttachmentDraftFamily.Empty>(
+            runtime.states.value,
+            "realized cancellation must publish the resulting Family State",
         )
         assertTrue(
             runtime.state()

@@ -12,7 +12,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,28 +157,12 @@ class VexLifeProdLocalService private constructor(
         ) -> VexLifeReleaseUpdates.ControlResult,
     privateCompletionOverride: VexLifePrivateConversation.Completion? = null,
 ) : AutoCloseable {
-    private val privateObservationCounter =
-        AtomicLong(
-            0,
-        )
-
-    private val privateObservationRevision =
-        MutableStateFlow(
-            0L,
-        )
-
-    private fun publishPrivateObservation() {
-        privateObservationRevision.value =
-            privateObservationCounter.incrementAndGet()
-    }
-
     private val privateConversation =
         VexLifePrivateConversation(
             productHome =
                 Path.of(
                     startupSetup.productHome,
                 ),
-            onChanged = ::publishPrivateObservation,
         )
 
     private val httpBoundary =
@@ -318,25 +301,8 @@ class VexLifeProdLocalService private constructor(
             ),
         )
 
-    private val attachmentDraftObservationCounter =
-        AtomicLong(
-            0,
-        )
-
-    private val attachmentDraftObservationRevision =
-        MutableStateFlow(
-            0L,
-        )
-
-    private fun publishAttachmentDraftObservation() {
-        attachmentDraftObservationRevision.value =
-            attachmentDraftObservationCounter.incrementAndGet()
-    }
-
     private val attachmentDraft =
-        VexLifeAttachmentDraftRuntime(
-            onChanged = ::publishAttachmentDraftObservation,
-        )
+        VexLifeAttachmentDraftRuntime()
 
     private val localSources =
         VexLifeLocalSourceStore(
@@ -784,7 +750,6 @@ class VexLifeProdLocalService private constructor(
                 personSettings.read().replyLanguage
             },
             completion = privateCompletion,
-            observationRevision = privateObservationRevision,
         )
 
     companion object {
@@ -3132,7 +3097,6 @@ class VexLifeProdLocalService private constructor(
             localArtifactStore = localArtifactStore,
             draftMutableNow = ::attachmentDraftMutableNow,
             currentVisualInputEvidence = ::currentVisualInputEvidenceOrNull,
-            observationRevision = attachmentDraftObservationRevision,
         )
 
     private fun currentVisualInputEvidenceOrNull(): VexLifeVisualInputQualification.QualifiedRuntimeEvidence? =
