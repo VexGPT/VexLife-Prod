@@ -192,6 +192,35 @@ deterministic proof participation reference across Product source/tests. That co
 edge is connected and exercised; it does **not** promote deterministic source proof into
 browser-native or lived human acceptance.
 
+### ConversationTurn / Send presentation convergence
+
+The live turn has two independently complete observations and one explicit relationship answer:
+
+~~~text
+ConversationTurnFamily StateFlow
+    Active / Cancelling / Ready
+            |
+            | exact emitted State
+            v
+VexWeb Send / Stop projection
+
+request-scoped Send SSE
+    progress + optional exact terminal result
+            |
+            v
+Send presentation observation
+
+relationship:
+- exact terminal Send arrives first -> settle the presentation normally
+- ConversationTurn is terminal READY first while the exact Send is still unresolved
+  -> abandon only that stale presentation stream
+  -> reconcile the same idempotency key immediately
+~~~
+
+No elapsed duration participates in that relationship. `DRAINING_STALLS` is the Experience Graph
+edge for **owner terminal + exact terminal Send not observed**, not for "a timer expired." The graph
+remains a human-journey/topology source and does not become runtime State ownership.
+
 ### Canonical Conversation experience graph
 
 <!-- BEGIN GENERATED DIRECT PERSONAL COMPANION EXPERIENCE -->
