@@ -6903,6 +6903,194 @@ class VexLifeProdLocalServiceTest {
         }
     }
 
+    @Test
+    fun productObservationCarriageMultiplexesOwnersWithoutBlockingOrdinaryRequests() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-observation-carriage-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "b".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "observation carriage test must not run a turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    Socket().use {
+                        socket ->
+                        socket.soTimeout =
+                            5_000
+                        socket.connect(
+                            InetSocketAddress(
+                                "127.0.0.1",
+                                service.port,
+                            ),
+                        )
+                        val request =
+                            "GET " +
+                                VexLifeProdServiceContract.ProductObservationEventsPath +
+                                " HTTP/1.1\r\n" +
+                                "Host: 127.0.0.1:" +
+                                service.port +
+                                "\r\n" +
+                                "Accept: text/event-stream\r\n" +
+                                "Connection: close\r\n" +
+                                "\r\n"
+                        socket.getOutputStream()
+                            .write(
+                                request.toByteArray(
+                                    StandardCharsets.US_ASCII,
+                                ),
+                            )
+                        socket.getOutputStream()
+                            .flush()
+
+                        val input =
+                            socket.getInputStream()
+                        assertTrue(
+                            readCrlfLine(
+                                input,
+                            )
+                                .contains(
+                                    " 200 ",
+                                ),
+                        )
+                        var header =
+                            readCrlfLine(
+                                input,
+                            )
+                        while (
+                            header.isNotEmpty()
+                        ) {
+                            header =
+                                readCrlfLine(
+                                    input,
+                                )
+                        }
+
+                        val expected =
+                            setOf(
+                                VexLifeProdServiceContract.ConversationTurnEventsPath,
+                                VexLifeProdServiceContract.ConversationEventsPath,
+                                VexLifeProdServiceContract.ConversationNavigationEventsPath,
+                                VexLifeProdServiceContract.AttachmentDraftEventsPath,
+                                VexLifeProdServiceContract.PrivateEventsPath,
+                                VexLifeProdServiceContract.ModelsEventsPath,
+                            )
+                        val observed =
+                            mutableSetOf<String>()
+
+                        while (
+                            observed.size <
+                                expected.size
+                        ) {
+                            val chunkSize =
+                                readCrlfLine(
+                                    input,
+                                )
+                                    .substringBefore(
+                                        ';',
+                                    )
+                                    .trim()
+                                    .toInt(
+                                        16,
+                                    )
+                            assertTrue(
+                                chunkSize >
+                                    0,
+                            )
+                            val payloadBytes =
+                                input.readNBytes(
+                                    chunkSize,
+                                )
+                            assertEquals(
+                                chunkSize,
+                                payloadBytes.size,
+                            )
+                            assertEquals(
+                                "",
+                                readCrlfLine(
+                                    input,
+                                ),
+                            )
+                            val frame =
+                                String(
+                                    payloadBytes,
+                                    StandardCharsets.UTF_8,
+                                )
+                            val eventPath =
+                                frame
+                                    .lineSequence()
+                                    .firstOrNull {
+                                        it.startsWith(
+                                            "event: ",
+                                        )
+                                    }
+                                    ?.removePrefix(
+                                        "event: ",
+                                    )
+                            if (
+                                eventPath !=
+                                    null
+                            ) {
+                                assertTrue(
+                                    frame.contains(
+                                        "\ndata: {",
+                                    ),
+                                )
+                                observed +=
+                                    eventPath
+                            }
+                        }
+
+                        assertEquals(
+                            expected,
+                            observed,
+                        )
+                        assertEquals(
+                            200,
+                            get(
+                                service.origin,
+                                VexLifeProdServiceContract.CurrentStatePath,
+                            )
+                                .statusCode(),
+                            "one long-lived observation carriage must leave ordinary Product requests available",
+                        )
+                    }
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+
     private fun sha256(
         value: String,
     ): String =
