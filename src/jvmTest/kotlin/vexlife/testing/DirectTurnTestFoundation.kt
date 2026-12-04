@@ -185,6 +185,7 @@ internal class ScriptedCompanionTransport(
  *   is not Windows parity.
  */
 internal class DirectTurnTestFixture private constructor(
+    private val scenario: String,
     val home: Path,
     val foundation: VexLifeProdRuntimeSession.Foundation,
     val attemptIndex: DirectConversationAttemptIndex,
@@ -249,6 +250,7 @@ internal class DirectTurnTestFixture private constructor(
                     scenario = scenario,
                 )
             return DirectTurnTestFixture(
+                scenario = scenario,
                 home = canonicalHome,
                 foundation =
                     VexLifeProdRuntimeSession.Foundation(
@@ -292,57 +294,29 @@ internal class DirectTurnTestFixture private constructor(
             conversationAttemptIndex = attemptIndex,
         )
 
+    /**
+     * Perform one deterministic human turn.
+     *
+     * Ordinal forms stable Send identity only. Multi-turn phase semantics stay in the caller until
+     * A027 or another real multi-turn consumer earns a reusable shape.
+     */
+    fun performTurn(
+        ordinal: Int,
+        human: String,
+        hooks: DirectCompanionTurn.Hooks,
+    ): DirectCompanionTurn.Result =
+        DirectCompanionTurn.performWithHooks(
+            setup = foundation,
+            intent =
+                DirectCompanionTurn.Intent(
+                    idempotencyKey = TestRefs.send(scenario, ordinal),
+                    content = human,
+                ),
+            hooks = hooks,
+        )
+
     override fun close() {
         ownedRoot?.toFile()?.deleteRecursively()
-    }
-}
-
-/**
- * Small sequential-turn wrapper over an already-formed [DirectTurnTestFixture] + explicit Hooks.
- *
- * Owns only ordinal/idempotency/TurnRecord mechanics. Scenario control flow, expectations,
- * capabilities, service restarts, workspace meaning, Safety meaning and Journey semantics remain in
- * the caller. Use ordinary Kotlin loops/branches around [send].
- */
-internal class ConversationTestHost(
-    private val scenario: String,
-    private val fixture: DirectTurnTestFixture,
-    private val hooks: DirectCompanionTurn.Hooks,
-) {
-    data class TurnRecord(
-        val phase: String,
-        val ordinal: Int,
-        val human: String,
-        val result: DirectCompanionTurn.Result,
-    )
-
-    private var ordinal = 0
-
-    val turns: MutableList<TurnRecord> = mutableListOf()
-
-    fun send(
-        phase: String,
-        human: String,
-    ): DirectCompanionTurn.Result {
-        ordinal += 1
-        val result =
-            DirectCompanionTurn.performWithHooks(
-                setup = fixture.foundation,
-                intent =
-                    DirectCompanionTurn.Intent(
-                        idempotencyKey = TestRefs.send(scenario, ordinal),
-                        content = human,
-                    ),
-                hooks = hooks,
-            )
-        turns +=
-            TurnRecord(
-                phase = phase,
-                ordinal = ordinal,
-                human = human,
-                result = result,
-            )
-        return result
     }
 }
 
