@@ -280,6 +280,49 @@ Select.
 
 A013 is the regression specimen for this distinction.
 
+### A014 Stop/scoping checkpoint — Archives selected address is not settled presentation
+
+A014 crossed every earlier patient-zero boundary and reached the Stop/scoping claim:
+
+```text
+ordinary Send             PASS
+return to A               PASS
+read-position ownership   PASS
+Jump Latest               PASS
+real Stop/cancellation    PASS
+A stopped presentation    PASS
+```
+
+It then selected B through Archives and immediately counted one stopped card, producing:
+
+```text
+B_LEAKED_A_STOPPED_PRESENTATION:1
+```
+
+The returned failure screenshot is critical: the header still says **Switching conversation...** while
+the Conversation selector has already moved to B and the right-hand timeline still shows A's stopped
+presentation. Therefore the assertion happened during the Product-owned navigation transition, not
+after B's presentation had settled.
+
+The old `selectArchiveConversation()` waited only for the selected option to match the target.
+That repeats the same ownership mistake A012 exposed on the primary selector.
+
+Current Archives-selection law:
+
+```text
+Archives app active
+-> wait Conversation navigation ready
+-> click exact Archives conversation
+-> observe selected target address
+-> wait Conversation navigation ready again
+-> only then inspect target presentation/scoping
+```
+
+A stopped-card count observed before that final readiness point cannot establish cross-Conversation
+leakage.
+
+A014 is the regression specimen for this distinction.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
