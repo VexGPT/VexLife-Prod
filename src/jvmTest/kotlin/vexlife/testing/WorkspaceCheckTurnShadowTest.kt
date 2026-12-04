@@ -160,20 +160,14 @@ class WorkspaceCheckTurnShadowTest {
                                 ),
                         )
 
-                val host =
-                    ConversationTestHost(
-                        scenario = scenario,
-                        fixture = fixture,
-                        hooks = hooks,
-                    )
                 val result =
-                    host.send(
-                        phase = "CHECK_FAILURE",
+                    fixture.performTurn(
+                        ordinal = 1,
                         human = "Check whether README.md says ready.",
+                        hooks = hooks,
                     )
 
                 transport.requireFullyConsumed()
-                assertEquals(1, host.turns.size)
                 assertEquals(
                     "The check ran and the required text was missing.",
                     result.content,
