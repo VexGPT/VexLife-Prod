@@ -186,16 +186,19 @@ internal class VexLifeConversationTurnServiceRoutes(
 
         try {
             runBlocking {
-                conversationServiceHost.turnHost.stateFlow.collect {
+                conversationServiceHost.turnHost.observations.collect {
+                    observation ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            conversationTurnProjection(),
+                            conversationServiceHost.turnHost.projection(
+                                observation,
+                            ),
                         )
                     exchange.responseBody.write(
                         (
                             "data: " +
                                 payload +
-                                "\\n\\n"
+                                "\n\n"
                         )
                             .toByteArray(
                                 StandardCharsets.UTF_8,
@@ -984,7 +987,10 @@ internal class VexLifeConversationTurnServiceRoutes(
             }
             draftCompleted =
                 true
-            retireActiveTurn()
+            // Canonical completion already exists. Offer its terminal presentation projection to
+            // the bounded local queue before releasing ConversationTurn custody. This does not wait
+            // on browser IO; it only makes the normal causal order explicit:
+            // durable completion -> terminal projection offered -> Family READY.
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.completed(
                     sendResponse(
@@ -992,22 +998,23 @@ internal class VexLifeConversationTurnServiceRoutes(
                     ),
                 ),
             )
+            retireActiveTurn()
         } catch (
             error: DirectCompanionTurn.TurnException,
         ) {
-            retireActiveTurn()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.failed(
                     error,
                 ),
             )
+            retireActiveTurn()
         } catch (
             _: Throwable,
         ) {
-            retireActiveTurn()
             offerTerminal(
                 VexLifeConversationTurnStreamProjection.serviceFailure(),
             )
+            retireActiveTurn()
         } finally {
             producerDone.set(
                 true,

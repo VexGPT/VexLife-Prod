@@ -6,6 +6,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -2421,6 +2422,147 @@ class VexLifeProdLocalServiceTest {
                 }
         } finally {
             root.parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun replyLanguageChangeRepublishesLocalAsrProjectionToExistingSubscriber() {
+        val root =
+            Files.createTempDirectory(
+                "vexlife-prod-service-local-asr-reply-language-events-",
+            )
+                .toAbsolutePath()
+                .resolve(
+                    "VexLife-Prod",
+                )
+        try {
+            bootstrapHome(
+                root,
+            )
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "a".repeat(
+                            40,
+                        ),
+                    setup =
+                        setup(
+                            root,
+                        ),
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "no turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    Socket().use {
+                        socket ->
+                        socket.connect(
+                            InetSocketAddress(
+                                "127.0.0.1",
+                                service.port,
+                            ),
+                        )
+                        socket.soTimeout =
+                            5_000
+                        val request =
+                            "GET " +
+                                VexLifeProdServiceContract.LocalAsrEventsPath +
+                                " HTTP/1.1\r\n" +
+                                "Host: 127.0.0.1:" +
+                                service.port +
+                                "\r\n" +
+                                "Accept: text/event-stream\r\n" +
+                                "Connection: close\r\n" +
+                                "\r\n"
+                        socket.getOutputStream()
+                            .write(
+                                request.toByteArray(
+                                    StandardCharsets.US_ASCII,
+                                ),
+                            )
+                        socket.getOutputStream()
+                            .flush()
+                        val reader =
+                            socket.getInputStream()
+                                .bufferedReader(
+                                    StandardCharsets.UTF_8,
+                                )
+                        while (
+                            true
+                        ) {
+                            val line =
+                                requireNotNull(
+                                    reader.readLine(),
+                                ) {
+                                    "Local ASR event stream closed before headers completed"
+                                }
+                            if (
+                                line.isEmpty()
+                            ) {
+                                break
+                            }
+                        }
+
+                        fun nextProjection():
+                            VexLifeProdServiceContract.LocalAsrProjection {
+                            while (
+                                true
+                            ) {
+                                val line =
+                                    requireNotNull(
+                                        reader.readLine(),
+                                    ) {
+                                        "Local ASR event stream closed before the next projection"
+                                    }
+                                if (
+                                    line.startsWith(
+                                        "data: ",
+                                    )
+                                ) {
+                                    return json.decodeFromString(
+                                        line.removePrefix(
+                                            "data: ",
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        val initial =
+                            nextProjection()
+                        assertEquals(
+                            "en",
+                            initial.resolvedSpokenLanguageCode,
+                        )
+
+                        assertEquals(
+                            200,
+                            postJson(
+                                service.origin,
+                                VexLifeProdServiceContract.SettingsPath,
+                                """{"replyLanguage":"ja"}""",
+                            ).statusCode(),
+                        )
+
+                        val updated =
+                            nextProjection()
+                        assertEquals(
+                            "ja",
+                            updated.resolvedSpokenLanguageCode,
+                        )
+                    }
+                }
+        } finally {
+            root.parent
+                .toFile()
+                .deleteRecursively()
         }
     }
 
@@ -5046,6 +5188,226 @@ class VexLifeProdLocalServiceTest {
         }
     }
 
+
+    @Test
+    fun conversationTurnEventsUseRealSseFrameDelimiters() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-service-turn-events-",
+            )
+                .toAbsolutePath()
+        val root =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        fun readCrlfLine(
+            input: java.io.InputStream,
+        ): String {
+            val bytes =
+                ByteArrayOutputStream()
+            while (
+                true
+            ) {
+                val value =
+                    input.read()
+                require(
+                    value >=
+                        0,
+                ) {
+                    "unexpected EOF while reading HTTP line"
+                }
+                if (
+                    value ==
+                        '\r'.code
+                ) {
+                    require(
+                        input.read() ==
+                            '\n'.code,
+                    ) {
+                        "HTTP line must end with CRLF"
+                    }
+                    return bytes.toString(
+                        StandardCharsets.UTF_8,
+                    )
+                }
+                bytes.write(
+                    value,
+                )
+            }
+        }
+
+        try {
+            bootstrapHome(
+                root,
+            )
+            val currentSetup =
+                setup(
+                    root,
+                )
+
+            VexLifeProdLocalService
+                .startForTest(
+                    sourceSha =
+                        "7".repeat(
+                            40,
+                        ),
+                    setup =
+                        currentSetup,
+                    turnExecutor =
+                        VexLifeProdLocalService.TurnExecutor {
+                            _,
+                            _,
+                            ->
+                            error(
+                                "turn-events framing test must not run a turn",
+                            )
+                        },
+                )
+                .use {
+                    service ->
+                    val origin =
+                        URI(
+                            service.origin,
+                        )
+                    Socket().use {
+                        socket ->
+                        socket.soTimeout =
+                            2_000
+                        socket.connect(
+                            InetSocketAddress(
+                                "127.0.0.1",
+                                origin.port,
+                            ),
+                        )
+                        val request =
+                            "GET " +
+                                VexLifeProdServiceContract.ConversationTurnEventsPath +
+                                " HTTP/1.1\r\n" +
+                                "Host: 127.0.0.1:" +
+                                origin.port +
+                                "\r\n" +
+                                "Accept: text/event-stream\r\n" +
+                                "Connection: close\r\n" +
+                                "\r\n"
+                        socket.getOutputStream()
+                            .write(
+                                request.toByteArray(
+                                    StandardCharsets.US_ASCII,
+                                ),
+                            )
+                        socket.getOutputStream()
+                            .flush()
+
+                        val input =
+                            socket.getInputStream()
+                        val status =
+                            readCrlfLine(
+                                input,
+                            )
+                        assertTrue(
+                            status.contains(
+                                " 200 ",
+                            ),
+                        )
+
+                        var header =
+                            readCrlfLine(
+                                input,
+                            )
+                        while (
+                            header.isNotEmpty()
+                        ) {
+                            header =
+                                readCrlfLine(
+                                    input,
+                                )
+                        }
+
+                        val chunkSizeLine =
+                            readCrlfLine(
+                                input,
+                            )
+                        val chunkSize =
+                            chunkSizeLine
+                                .substringBefore(
+                                    ';',
+                                )
+                                .trim()
+                                .toInt(
+                                    16,
+                                )
+                        assertTrue(
+                            chunkSize >
+                                0,
+                        )
+                        val payloadBytes =
+                            input.readNBytes(
+                                chunkSize,
+                            )
+                        assertEquals(
+                            chunkSize,
+                            payloadBytes.size,
+                        )
+                        assertEquals(
+                            "",
+                            readCrlfLine(
+                                input,
+                            ),
+                            "HTTP chunk must close with CRLF",
+                        )
+
+                        val frame =
+                            String(
+                                payloadBytes,
+                                StandardCharsets.UTF_8,
+                            )
+                        assertTrue(
+                            frame.startsWith(
+                                "data: ",
+                            ),
+                        )
+                        assertTrue(
+                            frame.endsWith(
+                                "\n\n",
+                            ),
+                            "turn-state SSE must end with a real blank-line event delimiter",
+                        )
+                        assertFalse(
+                            frame.endsWith(
+                                "\\n\\n",
+                            ),
+                            "turn-state SSE must not serialize literal backslash-n text",
+                        )
+
+                        val projection =
+                            json.decodeFromString<
+                                VexLifeProdServiceContract.ConversationTurnProjection
+                            >(
+                                frame
+                                    .removePrefix(
+                                        "data: ",
+                                    )
+                                    .trimEnd(
+                                        '\n',
+                                    ),
+                            )
+                        assertEquals(
+                            VexLifeConversationTurnFamily.StateReady,
+                            projection.state,
+                        )
+                        assertEquals(
+                            VexLifeConversationTurnFamily.ControlSend,
+                            projection.display.primaryControlRef,
+                        )
+                    }
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
 
     @Test
     fun streamingSendProjectsLivePhasesReasoningAndAnswerBeforeCompletedEvent() {

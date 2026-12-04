@@ -70,7 +70,7 @@ internal class VexLifeLocalAsrServiceHost(
             projection()
     }
 
-    private fun projection(): VexLifeProdServiceContract.LocalAsrProjection {
+    fun projection(): VexLifeProdServiceContract.LocalAsrProjection {
         val selected =
             selectionStore.read()
         val selectedOption =
