@@ -123,6 +123,32 @@ Send requests returned 409 while the Product visibly remained in `reconnecting V
 `Starting Vex locally`. The prior Walker incorrectly waited 45 seconds only for an active
 Stop-enabled turn and called the still-progressing pre-admission state a failure.
 
+A010 exposed one deeper realization detail. The production Local model switch replaces the current
+runtime Session under a write lock. The Models projection asks for current qualified runtime evidence
+through the corresponding read lock, so a real `GET /api/v1/models` may remain pending while that
+switch is in progress.
+
+That relationship means:
+
+```text
+Models projection pending during exact local runtime switch
+!= Models failure
+!= Product failure
+!= permission to invent another readiness owner
+
+pending exact Send
+-> wait for the Models owner to return within the bounded host-run budget
+-> once it returns, classify switching/current/failed from the owner projection
+-> only then retry the same pending Send when lawful
+
+Models projection still pending at the host-run budget
+-> HELD_MODELS_PROJECTION_PENDING_AT_RUN_BUDGET
+-> not raw AbortError / FAIL
+```
+
+Do not impose a short generic HTTP timeout on that owner and then call elapsed time semantic
+readiness. A010's 10-second Models fetch did exactly that and is retained as the regression specimen.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
