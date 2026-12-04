@@ -2323,6 +2323,107 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun privateAndAttachmentDraftObserveOwnerChangesWithoutStaleSnapshotsOrPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.PrivateEventsPath,
+            ) &&
+                javascript.contains(
+                    "let privateStreamSequence = 0;",
+                ) &&
+                javascript.contains(
+                    "privateStreamSequence += 1;",
+                ) &&
+                javascript.contains(
+                    "applyPrivateSnapshot(value?.private ?? value, observedSequence);",
+                ) &&
+                javascript.contains(
+                    "void observePrivate();",
+                ),
+            "Private owner observations must drive VexWeb and beat older in-flight snapshots",
+        )
+        val privateProjectionApplication =
+            javascript
+                .substringAfter(
+                    "const applyPrivateProjection = (projection) => {",
+                )
+                .substringBefore(
+                    "const applyPrivateSnapshot = (projection, observedSequence) => {",
+                )
+        assertTrue(
+            privateProjectionApplication.contains(
+                "previousPrivateExchangeCount !== privateExchangeCount",
+            ) &&
+                privateProjectionApplication.contains(
+                    "renderTimeline();",
+                ) &&
+                privateProjectionApplication.contains(
+                    "if (wasPrivate !== privateNow) renderComposer();",
+                ),
+            "Private owner observations must refresh transcript and active composer consequences",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.AttachmentDraftEventsPath,
+            ) &&
+                javascript.contains(
+                    "let attachmentDraftStreamSequence = 0;",
+                ) &&
+                javascript.contains(
+                    "attachmentDraftStreamSequence += 1;",
+                ) &&
+                javascript.contains(
+                    "applyAttachmentDraftSnapshot(result.draft, observedSequence);",
+                ) &&
+                javascript.contains(
+                    "void observeAttachmentDraft();",
+                ),
+            "Attachment Draft owner observations must drive VexWeb and beat older in-flight snapshots",
+        )
+        assertFalse(
+            javascript.contains(
+                "state.privateMode = value?.private ?? value;",
+            ) ||
+                javascript.contains(
+                    "state.attachmentDraft = result.draft ?? state.attachmentDraft;",
+                ),
+            "effect responses must not blindly replace newer owner-stream projections",
+        )
+
+        val periodic =
+            javascript
+                .substringAfterLast(
+                    "setInterval(() => {",
+                )
+                .substringBefore(
+                    "}, 2500);",
+                )
+        assertFalse(
+            periodic.contains(
+                "loadPrivate()",
+            ) ||
+                periodic.contains(
+                    "loadAttachmentDraft()",
+                ),
+            "Private and Attachment Draft State must not be sampled by the 2.5-second refresh loop",
+        )
+        assertFalse(
+            javascript.contains(
+                "window.setTimeout(() => {\n                      void loadAttachmentDraft().catch(() => {});\n                    }, 75);",
+            ) ||
+                javascript.contains(
+                    "window.setTimeout(() => {\n                  void loadAttachmentDraft().catch(() => {});\n                }, 100);",
+                ),
+            "Attachment Draft convergence must not rely on delayed rediscovery",
+        )
+    }
+
+    @Test
     fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts

@@ -2535,6 +2535,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.PrivatePath -> privateServiceRoutes.handlePrivate(exchange)
 
+                VexLifeProdServiceContract.PrivateEventsPath ->
+                    privateServiceRoutes.handlePrivateEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.PrivateControlPath -> privateServiceRoutes.handlePrivateControl(exchange)
 
                 VexLifeProdServiceContract.PrivateSendPath -> privateServiceRoutes.handlePrivateSend(exchange)
@@ -2584,6 +2589,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.AttachmentDraftPath ->
                     attachmentDraftServiceRoutes.handleAttachmentDraft(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.AttachmentDraftEventsPath ->
+                    attachmentDraftServiceRoutes.handleAttachmentDraftEvents(
                         exchange,
                     )
 
