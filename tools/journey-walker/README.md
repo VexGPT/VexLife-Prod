@@ -190,6 +190,51 @@ retain exact evidence
 Use subshells (or an equivalent bounded-directory primitive) for disposable checkout commands so a
 failure or cleanup cannot strand later source acquisition inside a deleted working directory.
 
+### Expected nonzero business result != carrier failure
+
+Some Journey Walker outcomes are intentionally represented by a nonzero child-process exit **and**
+a valid canonical RETURN. The carrier must consume that RETURN before deciding whether the carrier
+itself failed.
+
+A007 exposed the concrete shell trap:
+
+```text
+Walker forms canonical FAIL RETURN
+-> Walker exits nonzero
+-> carrier intends to capture that status
+-> global Bash ERR trap fires on the pipeline first
+-> outer carrier mislabels the run as CARRIER_DEFECT
+```
+
+Do not rely on `set +e` alone when a global `ERR` trap / `pipefail` is active. Prefer an explicit
+status-capture shape in which the nonzero result is syntactically expected, for example:
+
+```bash
+if node "$WALKER/run-pr767.mjs" ... > >(tee "$LOG") 2>&1; then
+  walk_status=0
+else
+  walk_status=$?
+fi
+```
+
+or temporarily scope/disable the carrier-level ERR trap around the child invocation and restore it
+before subsequent carrier operations.
+
+After the child exits:
+
+```text
+canonical inner RETURN exists + digest verifies
+-> retain/consume inner RETURN
+-> classify business PASS / HELD / FAIL from that result
+-> child nonzero does not become carrier failure
+
+no valid inner RETURN
+-> carrier/walker carriage defect may be classified
+```
+
+This is the same recover-before-replay law at a nested boundary: a valid inner RETURN is durable
+evidence even when the child process exits nonzero.
+
 ### Input carrier != RETURN
 
 The extracted carrier folder contains the runnable input:
