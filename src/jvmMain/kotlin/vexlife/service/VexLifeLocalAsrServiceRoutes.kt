@@ -3,6 +3,7 @@ package vexlife.service
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets
 import java.time.Duration
+import kotlinx.coroutines.runBlocking
 import vexlife.localasr.VexLifeLocalAsrComposerOutput
 import vexlife.localasr.VexLifeLocalAsrModelsFamily
 import vexlife.localasr.VexLifeLocalAsrSelection
@@ -254,6 +255,66 @@ internal class VexLifeLocalAsrServiceRoutes(
         )
     }
 
+    fun handleLocalAsrEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                host.observationRevision.collect {
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            projection(),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Local ASR truth
+            // remains with its existing owners and the next subscriber receives current projection.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
+    }
+
     fun handleLocalAsr(
         exchange: HttpExchange,
     ) {
@@ -418,6 +479,7 @@ internal class VexLifeLocalAsrServiceRoutes(
         host.spokenLanguageStore.write(
             value,
         )
+        host.publishObservation()
         VexLogger.record(
             VexLogger.Fact.LocalAsrSpokenLanguageSaved,
             refs =
@@ -471,6 +533,7 @@ internal class VexLifeLocalAsrServiceRoutes(
         host.composerOutputStore.write(
             value,
         )
+        host.publishObservation()
         VexLogger.record(
             VexLogger.Fact.LocalAsrComposerOutputSaved,
             refs =
