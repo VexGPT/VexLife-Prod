@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AppKeys, ProductRefs } from '../lib/vexlife-ui.mjs';
+import { AppKeys, ProductRefs, VexLifeUi } from '../lib/vexlife-ui.mjs';
 
 test('patient-zero authored selectors are Product semantic refs, not visible copy', () => {
   for (const ref of Object.values(ProductRefs)) {
@@ -18,4 +18,28 @@ test('workspace app keys remain source-owned wire identities', () => {
     VexContext:'vex-context',
     Browser:'browser',
   });
+});
+
+
+test('workspace readiness waits for semantic Product identity after generic document load', async () => {
+  const calls = [];
+  const driver = {
+    wait: async (expression, options) => {
+      calls.push({ expression, options });
+      return true;
+    },
+    evaluate: async () => ({
+      found: true,
+      tag: 'SELECT',
+      id: 'app-selector',
+      ref: ProductRefs.AppSelector,
+    }),
+  };
+  const ui = new VexLifeUi(driver);
+  const result = await ui.waitForRef(ProductRefs.AppSelector, 30_000);
+  assert.equal(result.ref, ProductRefs.AppSelector);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].expression, /data-vex-ref/u);
+  assert.equal(calls[0].options.timeoutMs, 30_000);
+  assert.equal(calls[0].options.label, `Product ref ${ProductRefs.AppSelector}`);
 });
