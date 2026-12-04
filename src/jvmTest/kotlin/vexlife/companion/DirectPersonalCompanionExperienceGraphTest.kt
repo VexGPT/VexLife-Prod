@@ -84,6 +84,48 @@ class DirectPersonalCompanionExperienceGraphTest {
         )
     }
     @Test
+    fun browserPressureExperienceReceiptsReferenceCanonicalGraphEdges() {
+        val source =
+            Path.of(
+                "tools/conversation-long-thread-pressure/browser-probe.mjs",
+            )
+        assertTrue(
+            Files.isRegularFile(
+                source,
+            ),
+            "Conversation browser pressure probe is missing",
+        )
+        val refs =
+            Regex(
+                """recordExperienceEdge\(\s*['"]([^'"]+)['"]""",
+            )
+                .findAll(
+                    Files.readString(
+                        source,
+                    ),
+                )
+                .map {
+                    it.groupValues[1]
+                }
+                .toSet()
+        assertTrue(
+            refs.isNotEmpty(),
+            "browser pressure must publish Experience Graph edge receipts",
+        )
+        val canonical =
+            DirectPersonalCompanionExperienceEdge.entries
+                .map {
+                    it.ref
+                }
+                .toSet()
+        assertEquals(
+            emptySet(),
+            refs - canonical,
+            "browser pressure references a non-canonical Experience Graph edge",
+        )
+    }
+
+    @Test
     fun everyExperienceEdgeHasImplementationAndProofParticipation() {
         val implementation =
             participationUnder(
