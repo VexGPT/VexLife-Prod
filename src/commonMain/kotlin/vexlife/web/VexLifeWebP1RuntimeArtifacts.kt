@@ -10012,6 +10012,10 @@ ${projectionConvergenceRuntime}
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
                 const responseKey = String(result.responseMessageRef ?? '');
+                const preservedProcessWasVisible =
+                  Array.isArray(preservedProcess) &&
+                  preservedProcess.length > 0 &&
+                  state.liveProcessExpanded;
                 const completedProcess =
                   Array.isArray(preservedProcess)
                     ? preservedProcess
@@ -10020,7 +10024,13 @@ ${projectionConvergenceRuntime}
                       : [];
                 if (responseKey && completedProcess.length) {
                   state.processEntriesByResponse.set(responseKey, completedProcess);
-                  if (state.liveProcessManuallyToggled && state.liveProcessExpanded) {
+                  if (
+                    preservedProcessWasVisible ||
+                    (state.liveProcessManuallyToggled && state.liveProcessExpanded)
+                  ) {
+                    // Exact reconciliation must not hide process/reasoning the person was already
+                    // looking at merely because recovered durable truth cannot contain ephemeral raw
+                    // reasoning. Preserve the browser-visible expansion state across the rejoin.
                     state.expandedThoughts.add(responseKey);
                   }
                 } else if (responseKey) {
