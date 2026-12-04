@@ -733,10 +733,10 @@ async function selectArchiveThread(
     session,
     '(() => {' +
       'const selected=document.querySelector("#conversation-choice option:checked");' +
-      'const lastText=String(Array.from(document.querySelectorAll("#timeline .message .bubble")).at(-1)?.innerText || "");' +
+      'const canonicalVexText=String(Array.from(document.querySelectorAll("#timeline .message-vex:not(.failed-attempt) .bubble")).at(-1)?.innerText || "");' +
       'const failed=document.querySelectorAll("#timeline .failed-attempt").length;' +
       'return selected?.dataset.threadRef === ' + JSON.stringify(threadRef) +
-        ' && lastText.includes(' + JSON.stringify(expectedMarker) + ')' +
+        ' && canonicalVexText.includes(' + JSON.stringify(expectedMarker) + ')' +
         ' && failed === ' + Number(expectedFailedAttempts) + ';' +
     '})()',
     `Archives select ${threadRef}`,
