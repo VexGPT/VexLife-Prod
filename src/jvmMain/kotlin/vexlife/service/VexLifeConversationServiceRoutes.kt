@@ -1,7 +1,9 @@
 package vexlife.service
 
 import com.sun.net.httpserver.HttpExchange
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.ExecutionException
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import vexlife.conversation.VexLifeConversationExecutionGate
@@ -28,6 +30,66 @@ internal class VexLifeConversationServiceRoutes(
     companion object {
         private const val RetirementAwaitSeconds =
             120L
+    }
+
+    fun handleNavigationEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                host.navigationObservationRevision.collect {
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            navigationProjection.project(),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Navigation truth
+            // stays with its existing owners and replay sends current projection on reconnect.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
     }
 
     fun handleNavigation(
@@ -144,6 +206,14 @@ internal class VexLifeConversationServiceRoutes(
             }
         val after =
             host.titleStore.realize(control)
+        val titleMutationPerformed =
+            before.titleOrNull !=
+                after.titleOrNull
+        if (
+            titleMutationPerformed
+        ) {
+            host.publishNavigationObservation()
+        }
 
         httpBoundary.respondJson(
             exchange = exchange,
@@ -155,7 +225,7 @@ internal class VexLifeConversationServiceRoutes(
                     controlRef = request.controlRef,
                     threadRef = request.threadRef,
                     title = after.titleOrNull,
-                    titleMutationPerformed = before.titleOrNull != after.titleOrNull,
+                    titleMutationPerformed = titleMutationPerformed,
                     navigation = navigationProjection.project(),
                 ),
         )
@@ -369,8 +439,18 @@ internal class VexLifeConversationServiceRoutes(
                 else ->
                     error("unsupported historical Conversation reach Control")
             }
+        val before =
+            host.historicalReachStore.read(
+                request.threadRef,
+            )
         val reading =
             host.historicalReachStore.realize(control)
+        if (
+            before.allowed !=
+                reading.allowed
+        ) {
+            host.publishNavigationObservation()
+        }
 
         httpBoundary.respondJson(
             exchange = exchange,
