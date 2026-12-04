@@ -149,6 +149,56 @@ Models projection still pending at the host-run budget
 Do not impose a short generic HTTP timeout on that owner and then call elapsed time semantic
 readiness. A010's 10-second Models fetch did exactly that and is retained as the regression specimen.
 
+### A011 real-Send checkpoint — canonical success before presentation-settled assertion
+
+A011 is the first real-surface patient-zero run that crossed the complete first Send relationship:
+
+```text
+startup-race Send
+-> 409
+
+exact same-Send reconciliation
+-> 409
+
+local runtime becomes available
+-> exact pending Send retry
+-> 200 text/event-stream
+
+canonical Conversation advances
+-> real Heretic 4B response rendered
+-> Companion Ready
+-> Follow-up readiness visible
+```
+
+The run then failed only because the Walker's old `waitSettled()` required:
+
+```text
+Send visible + Send enabled + Stop hidden + no waiting message
+```
+
+The Product intentionally disables Send when the composer is empty:
+
+```text
+Ready Conversation
++ empty draft
+-> Send visible
+-> Send disabled
+```
+
+Therefore Send enablement is not a settled-Conversation predicate. The rightful presentation check is:
+
+```text
+Send control manifested
++ Stop hidden
++ no waiting message
+```
+
+Canonical Conversation advance has already been checked separately by its owner before this
+presentation predicate runs. This preserves the VexArchitecture distinction between canonical truth,
+turn State, and renderer affordance state.
+
+A011 evidence is the regression specimen for this relationship.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
