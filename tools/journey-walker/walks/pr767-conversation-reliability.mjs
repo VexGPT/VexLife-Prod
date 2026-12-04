@@ -333,8 +333,12 @@ export async function runPr767ConversationReliability({ run, driver, origin, cle
   await ui.waitForRef(ProductRefs.ConversationStartNew, 30_000);
   await ui.waitForRef(ProductRefs.Send, 30_000);
   await ui.waitForRef(ProductRefs.Stop, 30_000);
+  await ui.waitConversationNavigationReady(30_000);
 
   const original = await ui.conversationAddress();
+  if (!original?.threadRef || !original?.channelRef) {
+    throw new Error(`ORIGINAL_CONVERSATION_ADDRESS_MISSING:${JSON.stringify(original)}`);
+  }
   const created = [];
   let a = null;
   let b = null;
