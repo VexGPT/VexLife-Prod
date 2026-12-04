@@ -1,6 +1,10 @@
 package vexlife.service
 
 import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import vexlife.attachment.VexLifeAttachmentDraftRuntime
 import vexlife.companion.VexLifePromptPreparation
 import vexlife.conversation.DirectConversationAddressDirectory
@@ -35,6 +39,42 @@ internal class VexLifeConversationServiceHost(
     followUpReadiness:
         (active: Boolean) -> VexLifeProdServiceContract.FollowUpReadinessProjection,
 ) {
+    private val navigationObservationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val mutableNavigationObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    val navigationObservationRevision: StateFlow<Long> =
+        mutableNavigationObservationRevision.asStateFlow()
+
+    fun publishNavigationObservation() {
+        mutableNavigationObservationRevision.value =
+            navigationObservationCounter.incrementAndGet()
+    }
+
+    private val conversationObservationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val mutableConversationObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    val conversationObservationRevision: StateFlow<Long> =
+        mutableConversationObservationRevision.asStateFlow()
+
+    fun publishConversationObservation() {
+        mutableConversationObservationRevision.value =
+            conversationObservationCounter.incrementAndGet()
+    }
+
     val turnHost =
         VexLifeConversationTurnServiceHost(
             promptPreparation = promptPreparation,
@@ -46,6 +86,7 @@ internal class VexLifeConversationServiceHost(
             productHome = productHome,
             attachmentDraft = attachmentDraft,
             executionGate = executionGate,
+            onCompleted = ::publishNavigationObservation,
         )
 
     val titleStore =
@@ -66,11 +107,20 @@ internal class VexLifeConversationServiceHost(
 
     fun realizeNavigation(
         control: VexLifeConversationNavigationFamily.Control,
-    ): VexLifeConversationNavigationOwner.Result =
-        VexLifeConversationNavigationOwner.realize(
-            productHome = productHome,
-            control = control,
-        )
+    ): VexLifeConversationNavigationOwner.Result {
+        val result =
+            VexLifeConversationNavigationOwner.realize(
+                productHome = productHome,
+                control = control,
+            )
+        if (
+            result.sourceMutationPerformed ||
+            result.selectionMutationPerformed
+        ) {
+            publishNavigationObservation()
+        }
+        return result
+    }
 
     fun addresses():
         List<DirectConversationAddressDirectory.Binding> =
