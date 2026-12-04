@@ -5189,6 +5189,42 @@ class VexLifeProdLocalServiceTest {
     }
 
 
+    private fun readCrlfLine(
+        input: java.io.InputStream,
+    ): String {
+        val bytes =
+            ByteArrayOutputStream()
+        while (
+            true
+        ) {
+            val value =
+                input.read()
+            require(
+                value >=
+                    0,
+            ) {
+                "unexpected EOF while reading HTTP line"
+            }
+            if (
+                value ==
+                    '\r'.code
+            ) {
+                require(
+                    input.read() ==
+                        '\n'.code,
+                ) {
+                    "HTTP line must end with CRLF"
+                }
+                return bytes.toString(
+                    StandardCharsets.UTF_8,
+                )
+            }
+            bytes.write(
+                value,
+            )
+        }
+    }
+
     @Test
     fun conversationTurnEventsUseRealSseFrameDelimiters() {
         val parent =
@@ -5200,42 +5236,6 @@ class VexLifeProdLocalServiceTest {
             parent.resolve(
                 "VexLife-Prod",
             )
-
-        fun readCrlfLine(
-            input: java.io.InputStream,
-        ): String {
-            val bytes =
-                ByteArrayOutputStream()
-            while (
-                true
-            ) {
-                val value =
-                    input.read()
-                require(
-                    value >=
-                        0,
-                ) {
-                    "unexpected EOF while reading HTTP line"
-                }
-                if (
-                    value ==
-                        '\r'.code
-                ) {
-                    require(
-                        input.read() ==
-                            '\n'.code,
-                    ) {
-                        "HTTP line must end with CRLF"
-                    }
-                    return bytes.toString(
-                        StandardCharsets.UTF_8,
-                    )
-                }
-                bytes.write(
-                    value,
-                )
-            }
-        }
 
         try {
             bootstrapHome(
