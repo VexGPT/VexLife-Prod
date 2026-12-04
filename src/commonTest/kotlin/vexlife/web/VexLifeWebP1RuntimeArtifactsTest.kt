@@ -2139,6 +2139,48 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
+    @Test
+    fun exactReconciliationKeepsAlreadyVisibleProcessExpanded() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val completion =
+            javascript
+                .substringAfter(
+                    "const completeCanonicalSend = async",
+                )
+                .substringBefore(
+                    "const reconcileSendOutcome = async",
+                )
+
+        assertTrue(
+            completion.contains(
+                "const preservedProcessWasVisible =",
+            ) &&
+                completion.contains(
+                    "Array.isArray(preservedProcess)",
+                ) &&
+                completion.contains(
+                    "state.liveProcessExpanded",
+                ),
+            "exact reconciliation must remember whether the interrupted process was already visible to the person",
+        )
+        assertTrue(
+            completion.contains(
+                "preservedProcessWasVisible ||",
+            ) &&
+                completion.contains(
+                    "state.expandedThoughts.add(responseKey);",
+                ),
+            "recovered durable truth must not collapse process/reasoning the person had already seen",
+        )
+    }
+
+    @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
         DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
     )
