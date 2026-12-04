@@ -8994,6 +8994,21 @@ ${projectionConvergenceRuntime}
                 state.conversationNavigation = projection;
                 const observation =
                   conversationNavigationConvergenceRelay.acceptCurrent(sourceRef);
+                const pendingRetirement =
+                  state.conversationRetirementPending;
+                if (
+                  pendingRetirement &&
+                  !(projection?.conversations ?? []).some(
+                    (entry) =>
+                      String(entry?.threadRef ?? '') ===
+                        String(pendingRetirement.threadRef ?? '') &&
+                      String(entry?.channelRef ?? '') ===
+                        String(pendingRetirement.channelRef ?? '')
+                  )
+                ) {
+                  state.conversationRetirementPending = null;
+                  notify(workspaceText('workspace.status.conversation-deleted'));
+                }
                 if (renderNow) {
                   renderCompanionHead();
                   if (
