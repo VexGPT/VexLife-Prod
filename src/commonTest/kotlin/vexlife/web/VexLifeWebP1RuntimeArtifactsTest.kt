@@ -2216,6 +2216,84 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @Test
+    fun privateAndAttachmentDraftObserveOwnerChangesInsteadOfPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val observePrivate =
+            javascript
+                .substringAfter(
+                    "const observePrivate = async () => {",
+                )
+                .substringBefore(
+                    "const privatePost = async",
+                )
+        val observeAttachmentDraft =
+            javascript
+                .substringAfter(
+                    "const observeAttachmentDraft = async () => {",
+                )
+                .substringBefore(
+                    "const observeConversationNavigation = async",
+                )
+        val periodic =
+            javascript
+                .substringAfter(
+                    "setInterval(() => {\n                if (!state.pending) void loadConversation().catch(() => {});",
+                )
+                .substringBefore(
+                    "}, 2500);",
+                )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.PrivateEventsPath,
+            ) &&
+                observePrivate.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observePrivate();",
+                ),
+            "Private owner-known changes must reach VexWeb through the reactive service stream",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.AttachmentDraftEventsPath,
+            ) &&
+                observeAttachmentDraft.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeAttachmentDraft();",
+                ),
+            "attachment draft owner-known changes must reach VexWeb through the reactive service stream",
+        )
+        assertFalse(
+            periodic.contains(
+                "loadPrivate()",
+            ) ||
+                periodic.contains(
+                    "loadAttachmentDraft()",
+                ),
+            "Private and attachment draft State must not be sampled by the 2.5-second refresh loop",
+        )
+        assertFalse(
+            javascript.contains(
+                "}, 75);",
+            ) ||
+                javascript.contains(
+                    "}, 100);",
+                ) &&
+                javascript.contains(
+                    "loadAttachmentDraft().catch",
+                ),
+            "attachment draft convergence must not rely on delayed re-fetch timing",
+        )
+    }
+
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
