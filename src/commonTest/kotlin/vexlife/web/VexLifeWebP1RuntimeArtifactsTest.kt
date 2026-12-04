@@ -2079,6 +2079,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ) &&
                 javascript.contains(
                     "sendStreamProgressSequence: 0",
+                ) &&
+                javascript.contains(
+                    "sendOwnerReadyObservedAtMs: null",
+                ) &&
+                javascript.contains(
+                    "const CONVERSATION_OWNER_READY_DRAIN_GRACE_MS = 7500;",
                 ),
             "browser transport recovery must remain explicit session-only presentation state",
         )
@@ -2103,6 +2109,15 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 ) &&
                 loadTurn.contains(
                     "state.sendOwnerReadyProgressSequence === progressSequence",
+                ) &&
+                loadTurn.contains(
+                    "state.sendOwnerReadyObservedAtMs",
+                ) &&
+                loadTurn.contains(
+                    "drainGraceExceeded",
+                ) &&
+                loadTurn.contains(
+                    "OWNER_READY_DRAIN_GRACE_EXCEEDED",
                 ) &&
                 loadTurn.contains(
                     "transport.abort();",
@@ -2228,11 +2243,64 @@ class VexLifeWebP1RuntimeArtifactsTest {
 
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
+    @Test
+    fun completedStreamEventDoesNotWaitForTransportEof() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val reader =
+            javascript
+                .substringAfter(
+                    "const readEventStream = async",
+                )
+                .substringBefore(
+                    "const notify =",
+                )
+        val sendBlock =
+            javascript
+                .substringAfter(
+                    "const send = async",
+                )
+                .substringBefore(
+                    "const sizeDraft =",
+                )
+
+        assertTrue(
+            reader.contains(
+                "if (data === '[DONE]') return true;",
+            ) &&
+                reader.contains(
+                    "return onEvent(event) === true;",
+                ) &&
+                reader.contains(
+                    "await reader.cancel();",
+                ),
+            "terminal SSE evidence must end browser reading without waiting for transport EOF",
+        )
+        assertTrue(
+            sendBlock.contains(
+                "if (event?.type === 'COMPLETED') {",
+            ) &&
+                sendBlock.contains(
+                    "result = event.response ?? null;",
+                ) &&
+                sendBlock.contains(
+                    "return true;",
+                ),
+            "COMPLETED must settle the exact browser Send as soon as the Product terminal projection arrives",
+        )
+    }
+
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun ownerReadyPreservesAdvancingReasoningStreamBeforeStaleTransportRecovery() {
+    fun ownerReadyAllowsAdvancingPresentationOnlyWithinBoundedGrace() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -2253,18 +2321,29 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const sizeDraft =",
                 )
+        val streamObserver =
+            sendBlock
+                .substringAfter(
+                    "await readEventStream(response, (event) => {",
+                )
+                .substringBefore(
+                    "});",
+                )
 
         assertTrue(
             loadTurn.contains(
-                "state.sendStreamObservationStarted",
+                "const progressStalled =",
             ) &&
                 loadTurn.contains(
-                    "state.sendOwnerReadyProgressSequence === progressSequence",
+                    "const drainGraceExceeded =",
                 ) &&
                 loadTurn.contains(
-                    "state.sendOwnerReadyProgressSequence = progressSequence;",
+                    "ownerReadyElapsedMs >= CONVERSATION_OWNER_READY_DRAIN_GRACE_MS",
+                ) &&
+                loadTurn.contains(
+                    "(progressStalled || drainGraceExceeded)",
                 ),
-            "owner READY may recover only a started stream that made no progress across owner observations",
+            "owner READY must recover both a hard stall and a stream that keeps trickling past the bounded completion grace",
         )
 
         val initialOwnerObservation =
@@ -2286,13 +2365,16 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "the pre-stream owner observation must never abort reasoning/process carriage before the browser begins reading it",
         )
         assertTrue(
-            sendBlock.contains(
+            streamObserver.contains(
                 "state.sendStreamProgressSequence += 1;",
             ) &&
-                sendBlock.contains(
+                streamObserver.contains(
                     "state.sendOwnerReadyProgressSequence = null;",
+                ) &&
+                !streamObserver.contains(
+                    "state.sendOwnerReadyObservedAtMs = null;",
                 ),
-            "every observed stream event must reset stale-transport suspicion so live reasoning/process can continue",
+            "browser progress may reset no-progress suspicion but must not restart the bounded post-completion grace",
         )
     }
 

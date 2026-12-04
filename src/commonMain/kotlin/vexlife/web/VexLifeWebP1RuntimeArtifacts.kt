@@ -935,9 +935,9 @@ ${projectionConvergenceRuntime}
                 // - pending + sendInFlight keep one exact browser Send in custody until canonical
                 //   Conversation/Context refresh has completed and that pending identity is retired.
                 // - the SSE carries ephemeral human-visible reasoning/process chronology; owner READY
-                //   must not cut an admitted stream while that presentation is still advancing.
-                // - owner READY may abandon only a stream that has started and then made no progress
-                //   across consecutive owner observations.
+                //   gives an advancing admitted stream one bounded grace to finish naturally.
+                // - no-progress recovery remains fast, while trickling progress cannot hold the human
+                //   indefinitely after canonical completion; both recover the exact same Send.
                 // - every recovery reuses the same pending idempotency key; presentation transport
                 //   never creates a second model turn.
                 sendTransportAbortController: null,
@@ -945,6 +945,7 @@ ${projectionConvergenceRuntime}
                 sendStreamObservationStarted: false,
                 sendStreamProgressSequence: 0,
                 sendOwnerReadyProgressSequence: null,
+                sendOwnerReadyObservedAtMs: null,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -2070,6 +2071,8 @@ ${projectionConvergenceRuntime}
                 }
               };
 
+              const CONVERSATION_OWNER_READY_DRAIN_GRACE_MS = 7500;
+
               const readEventStream = async (response, onEvent) => {
                 if (!response.ok) return readJson(response);
                 if (!response.body) throw new Error(workspaceText('workspace.status.conversation-stream-body-unavailable'));
@@ -2083,27 +2086,38 @@ ${projectionConvergenceRuntime}
                     .filter((line) => line.startsWith('data:'))
                     .map((line) => line.slice(5).trimStart())
                     .join('\n');
-                  if (!data || data === '[DONE]') return;
+                  if (!data) return false;
+                  if (data === '[DONE]') return true;
                   let event;
                   try { event = JSON.parse(data); }
                   catch { throw new Error(workspaceText('workspace.status.conversation-stream-invalid-json')); }
-                  onEvent(event);
+                  return onEvent(event) === true;
                 };
 
-                for (;;) {
-                  const next = await reader.read();
-                  if (next.done) break;
-                  buffer += decoder.decode(next.value, { stream: true });
+                try {
                   for (;;) {
-                    const match = buffer.match(/\r?\n\r?\n/u);
-                    if (!match || match.index === undefined) break;
-                    const raw = buffer.slice(0, match.index);
-                    buffer = buffer.slice(match.index + match[0].length);
-                    consume(raw);
+                    const next = await reader.read();
+                    if (next.done) break;
+                    buffer += decoder.decode(next.value, { stream: true });
+                    for (;;) {
+                      const match = buffer.match(/\r?\n\r?\n/u);
+                      if (!match || match.index === undefined) break;
+                      const raw = buffer.slice(0, match.index);
+                      buffer = buffer.slice(match.index + match[0].length);
+                      if (consume(raw)) {
+                        try { await reader.cancel(); } catch {}
+                        return;
+                      }
+                    }
                   }
+                  buffer += decoder.decode();
+                  if (buffer.trim() && consume(buffer)) {
+                    try { await reader.cancel(); } catch {}
+                  }
+                } catch (error) {
+                  try { await reader.cancel(error); } catch {}
+                  throw error;
                 }
-                buffer += decoder.decode();
-                if (buffer.trim()) consume(buffer);
               };
 
               const notify = (message) => {
@@ -8785,19 +8799,33 @@ ${projectionConvergenceRuntime}
                 ) {
                   const progressSequence = state.sendStreamProgressSequence;
                   const transport = state.sendTransportAbortController;
+                  const ownerReadyNow = performance.now();
+                  if (state.sendOwnerReadyObservedAtMs == null) {
+                    state.sendOwnerReadyObservedAtMs = ownerReadyNow;
+                  }
+                  const ownerReadyElapsedMs =
+                    Math.max(0, ownerReadyNow - state.sendOwnerReadyObservedAtMs);
+                  const progressStalled =
+                    state.sendOwnerReadyProgressSequence === progressSequence;
+                  const drainGraceExceeded =
+                    ownerReadyElapsedMs >= CONVERSATION_OWNER_READY_DRAIN_GRACE_MS;
                   if (
-                    state.sendOwnerReadyProgressSequence === progressSequence &&
+                    (progressStalled || drainGraceExceeded) &&
                     transport &&
                     !transport.signal.aborted
                   ) {
-                    // The semantic owner is terminal and the admitted presentation stream made no
-                    // progress across consecutive owner observations. Only now is this an evidenced
-                    // stale observation leg. Abort it and reconcile the exact same pending Send.
+                    // Canonical execution is terminal. Recover quickly when presentation stops
+                    // moving, but also cap a slow trickle so queued browser transport cannot hide
+                    // Send indefinitely after the human-visible response is effectively complete.
+                    reportFact('SEND_PRESENTATION_RECOVERY_REQUESTED', {
+                      reason: drainGraceExceeded
+                        ? 'OWNER_READY_DRAIN_GRACE_EXCEEDED'
+                        : 'OWNER_READY_NO_PROGRESS',
+                      ownerReadyElapsedMs: String(Math.round(ownerReadyElapsedMs)),
+                      progressSequence: String(progressSequence)
+                    });
                     transport.abort();
                   } else {
-                    // READY alone is not proof that presentation transport is stale. Give the
-                    // already-admitted stream another observation interval to deliver queued
-                    // reasoning/process/content before considering recovery.
                     state.sendOwnerReadyProgressSequence = progressSequence;
                   }
                 } else if (
@@ -8806,6 +8834,7 @@ ${projectionConvergenceRuntime}
                   !state.pending
                 ) {
                   state.sendOwnerReadyProgressSequence = null;
+                  state.sendOwnerReadyObservedAtMs = null;
                 }
 
                 renderComposer();
@@ -10008,6 +10037,7 @@ ${projectionConvergenceRuntime}
                 state.sendTransportAdmitted = false;
                 state.sendStreamObservationStarted = false;
                 state.sendOwnerReadyProgressSequence = null;
+                state.sendOwnerReadyObservedAtMs = null;
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
@@ -10212,6 +10242,7 @@ ${projectionConvergenceRuntime}
                 state.sendStreamObservationStarted = false;
                 state.sendStreamProgressSequence = 0;
                 state.sendOwnerReadyProgressSequence = null;
+                state.sendOwnerReadyObservedAtMs = null;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10332,7 +10363,13 @@ ${projectionConvergenceRuntime}
                       error.vexResponse = failure;
                       throw error;
                     }
-                    if (event?.type === 'COMPLETED') result = event.response ?? null;
+                    if (event?.type === 'COMPLETED') {
+                      result = event.response ?? null;
+                      // COMPLETED is the terminal Product projection. Do not keep browser Send
+                      // custody waiting for a later [DONE] frame or socket EOF.
+                      return true;
+                    }
+                    return false;
                   });
                   if (!result) throw new Error(workspaceText('workspace.status.conversation-stream-ended'));
                   await completeCanonicalSend(result, true, null, sendConversationKey);
@@ -10372,6 +10409,7 @@ ${projectionConvergenceRuntime}
                   state.sendTransportAdmitted = false;
                   state.sendStreamObservationStarted = false;
                   state.sendOwnerReadyProgressSequence = null;
+                  state.sendOwnerReadyObservedAtMs = null;
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),

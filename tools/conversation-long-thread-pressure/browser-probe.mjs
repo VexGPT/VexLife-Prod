@@ -406,10 +406,13 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
     deliveredEvents:0,
     deliveredTypes:[],
     sawReasoning:false,
+    sawCompleted:false,
     streamActive:false,
     stallEntered:false,
+    lingerEntered:false,
     abortObserved:false,
     abortAtDeliveredEvents:null,
+    abortAtPerformanceMs:null,
     ownerReadyObservations:[],
     streamError:null,
     cancelled:false
@@ -498,6 +501,7 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
         ) {
           fixture.ownerReadyObservations.push({
             at:performance.now(),
+            streamRequest:fixture.streamRequests,
             deliveredEvents:fixture.deliveredEvents,
             abortObserved:fixture.abortObserved
           });
@@ -521,12 +525,14 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
       if (signal.aborted) {
         fixture.abortObserved = true;
         fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+        fixture.abortAtPerformanceMs = performance.now();
       } else {
         signal.addEventListener(
           'abort',
           () => {
             fixture.abortObserved = true;
             fixture.abortAtDeliveredEvents = fixture.deliveredEvents;
+            fixture.abortAtPerformanceMs = performance.now();
           },
           { once:true }
         );
@@ -577,7 +583,22 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
               await waitOrAbort(20_000, signal);
               throw new Error('PRESENTATION_STALL_WAS_NOT_ABORTED');
             }
-            if (fixture.mode === 'SLOW_PROGRESS' && fixture.delayMs > 0) {
+            if (
+              fixture.mode === 'LINGER_AFTER_COMPLETED' &&
+              fixture.sawCompleted
+            ) {
+              fixture.lingerEntered = true;
+              await waitOrAbort(20_000, signal);
+              throw new Error('COMPLETED_PRESENTATION_WAITED_FOR_TRANSPORT_EOF');
+            }
+            const delayed =
+              fixture.delayMs > 0 &&
+              (
+                fixture.mode === 'SLOW_PROGRESS' ||
+                fixture.mode === 'LINGER_AFTER_COMPLETED' ||
+                (fixture.mode === 'SLOW_SECOND_STREAM' && fixture.streamRequests >= 2)
+              );
+            if (delayed) {
               await waitOrAbort(fixture.delayMs, signal);
             }
 
@@ -601,6 +622,7 @@ function installSendPresentationFixtureInPage(mode, delayMs, stallAfterReasoning
                 const type = String(event?.type ?? 'UNKNOWN');
                 fixture.deliveredTypes.push(type);
                 if (type === 'REASONING_DELTA') fixture.sawReasoning = true;
+                if (type === 'COMPLETED') fixture.sawCompleted = true;
               } catch {
                 fixture.deliveredTypes.push('INVALID');
               }
@@ -1512,7 +1534,7 @@ async function runFull(cdp, session) {
   // PR767 browser-native proof: canonical owner completion may precede browser presentation.
   // Slow one SSE event at a time so owner READY is observed while browser progress is still moving.
   const beforeDraining = await timelineSnapshot(cdp, session);
-  await installSendPresentationFixture(cdp, session, 'SLOW_PROGRESS', 500, false);
+  await installSendPresentationFixture(cdp, session, 'LINGER_AFTER_COMPLETED', 500, false);
   recordExperienceEdge(
     'ready-send-new-message',
     'presentation_draining_send_submitted',
@@ -1548,12 +1570,12 @@ async function runFull(cdp, session) {
     cdp,
     session,
     '(() => { const f=window.__l6SendPresentationFixture; if(!f || f.abortObserved || f.reconcileRequests !== 0 || f.ownerReadyObservations.length < 2)return false; return Number(f.ownerReadyObservations.at(-1)?.deliveredEvents ?? -1) > Number(f.ownerReadyObservations[0]?.deliveredEvents ?? -1); })()',
-    'advancing presentation remains owned after owner READY',
+    'advancing presentation remains owned briefly after owner READY',
     12_000
   );
   const drainingAdvanced = await sendPresentationFixtureSnapshot(cdp, session);
   record(
-    'draining_progress_prevents_stale_abort',
+    'draining_progress_gets_bounded_grace',
     drainingAdvanced?.abortObserved === false &&
       drainingAdvanced?.reconcileRequests === 0 &&
       Number(drainingAdvanced?.ownerReadyObservations?.at(-1)?.deliveredEvents ?? -1) >
@@ -1575,8 +1597,20 @@ async function runFull(cdp, session) {
     afterDraining.maxSequence === Number(beforeDraining.maxSequence) + 2 &&
       drainingFixture?.streamRequests === 1 &&
       drainingFixture?.reconcileRequests === 0 &&
-      drainingFixture?.abortObserved === false,
+      drainingFixture?.abortObserved === false &&
+      drainingFixture?.sawCompleted === true &&
+      drainingFixture?.cancelled === true &&
+      drainingFixture?.lingerEntered === false,
     { before:beforeDraining, after:afterDraining, fixture:drainingFixture }
+  );
+  record(
+    'completed_event_settles_without_transport_eof',
+    drainingFixture?.sawCompleted === true &&
+      drainingFixture?.cancelled === true &&
+      drainingFixture?.lingerEntered === false &&
+      drainingFixture?.abortObserved === false &&
+      drainingFixture?.reconcileRequests === 0,
+    drainingFixture
   );
 
   // Stall only the browser observer after it has shown real reasoning. The service continues to
@@ -1699,7 +1733,7 @@ async function runFull(cdp, session) {
   // session-only stopped presentation remains scoped to Conversation A.
   const beforeStopWindow = await fetchWindow();
   validateWindow(beforeStopWindow.value, 'before_stop_window');
-  await installSendPresentationFixture(cdp, session, 'PASSTHROUGH', 0, false);
+  await installSendPresentationFixture(cdp, session, 'SLOW_SECOND_STREAM', 1600, false);
   record(
     'stop_route_send_submitted',
     await submitConversationText(cdp, session, 'L6 Stop exact active attempt route') === true
@@ -1846,14 +1880,53 @@ async function runFull(cdp, session) {
     finalSnap.maxSequence === expectedATurns * 2 + 7,
     { timeline:finalSnap, fixture:postStopFinalFixture }
   );
+  const postStopReady =
+    (postStopFinalFixture?.ownerReadyObservations ?? [])
+      .filter((row) => Number(row?.streamRequest ?? 0) === 2);
+  const postStopProgressedAcrossReady =
+    postStopReady.length >= 3 &&
+    postStopReady.some(
+      (row, index) =>
+        index > 0 &&
+        Number(row?.deliveredEvents ?? -1) >
+          Number(postStopReady[index - 1]?.deliveredEvents ?? -1)
+    );
+  const postStopOwnerReadyElapsedMs =
+    postStopReady.length >= 2
+      ? Number(postStopFinalFixture?.abortAtPerformanceMs ?? 0) -
+        Number(postStopReady[0]?.at ?? 0)
+      : null;
   recordExperienceEdge(
-    'draining-settles',
-    'experience_post_stop_new_send_settles_and_consumes_old_stopped_card',
+    'draining-stalls',
+    'experience_post_stop_progressing_drain_exceeds_bounded_grace',
     finalSnap.jumpHidden === true &&
-      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0 &&
-      postStopFinalFixture?.streamRequests === 2 &&
-      postStopFinalFixture?.reconcileRequests === 0,
+      postStopProgressedAcrossReady &&
+      postStopFinalFixture?.abortObserved === true &&
+      postStopFinalFixture?.reconcileRequests === 1 &&
+      Number.isFinite(postStopOwnerReadyElapsedMs) &&
+      postStopOwnerReadyElapsedMs >= 7_000 &&
+      postStopOwnerReadyElapsedMs <= 12_500,
+    {
+      timeline:finalSnap,
+      ownerReadyElapsedMs:postStopOwnerReadyElapsedMs,
+      fixture:postStopFinalFixture
+    }
+  );
+  recordExperienceEdge(
+    'reconcile-exact-turn',
+    'experience_post_stop_slow_drain_reconciles_exact_send',
+    postStopFinalFixture?.streamRequests === 2 &&
+      postStopFinalFixture?.reconcileRequests === 1 &&
+      Boolean(postStopFinalFixture?.streamKeys?.[1]) &&
+      postStopFinalFixture?.streamKeys?.[1] ===
+        postStopFinalFixture?.reconcileKeys?.[0] &&
+      await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
     { timeline:finalSnap, fixture:postStopFinalFixture }
+  );
+  record(
+    'post_stop_reconciliation_consumes_old_stopped_card',
+    await evalJs(cdp, session, 'document.querySelectorAll("#timeline .failed-attempt").length') === 0,
+    finalSnap
   );
   record('continued_send_after_jump_latest', finalSnap.maxSequence === expectedATurns * 2 + 7 && finalSnap.jumpHidden === true, finalSnap);
   evidence.metrics.finalTimeline = finalSnap;
