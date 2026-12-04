@@ -75,8 +75,8 @@ src/jvmTest/kotlin/vexlife/testing/
 consumed by the two shadow proofs:
 
 - `TestRefs` — deterministic fake identities where identity is not the claim;
-- `TestRuntimeEvidence.syntheticServing(...)` — exact Product realization -> assumed serving
-  prerequisite for an upper-layer deterministic test;
+- fixture-private synthetic serving evidence — exact Product realization -> assumed serving
+  prerequisite for the upper-layer DirectTurn proof;
 - `ScriptedCompanionTransport` — provider-stage counting + valid assistant response formation;
 - `DirectTurnTestFixture` — canonical Home + portable runtime foundation + cleanup.
 
@@ -223,7 +223,8 @@ Comments should expose boundaries and reasons, not narrate implementation line b
 1. Name the claim and rightful owner.
 2. Stay at a lower Family/Plan/Owner/runtime proof if that is sufficient.
 3. If DirectTurn is required, choose the exact Product realization.
-4. Use `macCanonical(...)` only for a Mac-shaped proof; otherwise form a truthful Home first.
+4. A001's fixture is Mac-only. For a non-Mac proof, do not adapt this fixture silently; first earn a
+   target-aware entry from the real consumer and Product Home/runtime owners.
 5. Script only provider stages needed by the claim.
 6. Keep grants, capability owner behavior, human input and assertions in the test.
 7. Call `fixture.performTurn(...)`.
