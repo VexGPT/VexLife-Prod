@@ -1,0 +1,119 @@
+# VexLife-Prod Journey Walker — PR767 patient zero
+
+`[VXG RealForever]`
+
+## Question
+
+Can an AI execute a human-readable VexLife journey through the **real Product browser surface**, using stable Product identities and real owner truth, while returning enough visual/state/download/log evidence that the human does not have to act as the mechanical QA operator?
+
+This directory is the first browser realization for the existing VexWork Project:
+
+```text
+project.vexlife-prod.end-to-end-tests
+work.vexlife-prod.end-to-end-tests.journey-walker-real-surface
+```
+
+PR767 is patient zero because its exact candidate has already reached SourceOwner PASS + Independent Assurance CLEAR and its remaining gate is the human-facing whole-route witness.
+
+## Read first
+
+- https://vgong24.github.io/Vextreme/pages/vexarchitecture-first-stable-body.html
+- https://vgong24.github.io/Vextreme/pages/vexarchitecture-live-demonstration.html
+- `docs/foundation/TEST-PROOF-FOUNDATION.md`
+- `docs/foundation/DIRECT-PERSONAL-COMPANION.md`
+- `src/commonMain/kotlin/vexlife/companion/DirectPersonalCompanionExperienceGraph.kt`
+- VexWork `projects/vexlife-prod-end-to-end-tests/README.md`
+
+Android provenance is a realization witness, not a class template:
+
+- `VexLife-Android/.../testing/journey/VexJourney.kt`
+- `VexLife-Android/docs/foundation/JOURNEY-INSTRUMENTATION.md`
+- `VexLife-Android/docs/foundation/SCREEN-CRAWLER-EVIDENCE.md`
+
+## Current shape
+
+```text
+human-readable PR767 journey
+-> stable Product `element.vexlife-workspace...` identities
+-> Chrome DevTools Protocol driver
+-> real VexLife-Prod browser + local service + selected model
+-> semantic waits / canonical Conversation observations
+-> per-step viewport screenshots + SHA-256
+-> download evidence + SHA-256
+-> bounded network summary
+-> one RETURN ZIP
+```
+
+Permanent boundaries:
+
+```text
+JOURNEY WALKER != PRODUCT TRUTH OWNER
+BROWSER DRIVER != EXPERIENCE GRAPH
+SCREENSHOT != SEMANTIC STATE
+AUTOMATED WALK PASS != AUTOMATIC HUMAN LIVED PASS
+REAL PRODUCT WALK != DETERMINISTIC PRESSURE WALK
+```
+
+The walker refuses to start unless `/api/v1/source-currentness` reports the exact expected Product source SHA. PR767's patient-zero runner defaults to `6cd152aa2acb3b8dc00733b1f24453a93d5f2773`.
+
+## Run
+
+With the exact candidate already installed/running on the Mac:
+
+```bash
+node tools/journey-walker/run-pr767.mjs
+```
+
+Optional:
+
+```bash
+node tools/journey-walker/run-pr767.mjs \
+  --chrome '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  --headed true \
+  --cleanup true
+```
+
+The run creates isolated fresh Conversations A/B, restores the original selected Conversation before cleanup, and deletes only the exact run-created Conversations when cleanup is enabled.
+
+### Real-route Stop pressure
+
+The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
+
+```text
+HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION
+```
+
+That is not a Product failure and is not converted into a fake PASS. Rare deterministic transport/race branches remain the job of the existing pressure harness / future `DETERMINISTIC_PRESSURE_WALK` consumer.
+
+## Evidence
+
+Material steps capture `AFTER_RESULT`; read-position pressure also captures `BEFORE_ACTION`; failures capture `ON_FAILURE`; held gates capture `ON_HUMAN_GATE`.
+
+The return contains:
+
+```text
+result.json
+walk-events.jsonl
+checkpoints.jsonl
+visual-manifest.jsonl
+screenshots/*.png
+downloads/*
+downloads.jsonl
+network-summary.json
+chrome.log
+```
+
+No screenshot proves hidden state. The walk also checks Product canonical Conversation head movement and exact selected Conversation identity where those are the claims.
+
+## What is intentionally not here yet
+
+- universal journey DSL;
+- autonomous crawler/planner;
+- locale/font/device matrix;
+- shared SDK package;
+- Product source mutation for test convenience;
+- blanket automatic human acceptance.
+
+Extract a shared mechanic only after this patient zero and at least one additional real consumer prove the repeated question.
+
+<!-- [VXG RealForever][VEXLIFE-PROD][JOURNEY-WALKER][PR767-PATIENT-ZERO] -->

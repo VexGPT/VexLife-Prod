@@ -1,0 +1,327 @@
+import { JourneyHeld } from '../lib/evidence.mjs';
+import { AppKeys, ProductRefs, VexLifeUi } from '../lib/vexlife-ui.mjs';
+
+const EDGES = Object.freeze({
+  fresh: ['ready-start-fresh-conversation', 'fresh-conversation-ready'],
+  send: ['ready-send-new-message', 'active-completes', 'draining-settles'],
+  stop: ['active-stop-requested', 'cancellation-wins'],
+  stoppedOpenArchives: ['stopped-open-archives'],
+  archivesSelect: ['archives-select-conversation'],
+  switchReady: ['switch-loads-ready-conversation'],
+  switchStopped: ['switch-loads-stopped-conversation'],
+  stoppedSend: ['stopped-send-new-message', 'active-completes', 'draining-settles'],
+});
+
+async function fetchJson(url, options = {}, timeoutMs = 10_000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`HTTP_${response.status}:${url}:${text.slice(0, 500)}`);
+    return text.trim() ? JSON.parse(text) : {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function currentWindow(origin) {
+  return fetchJson(`${origin}/api/v1/conversation/window`, {
+    headers: {
+      accept: 'application/json',
+      'x-vexlife-conversation-window-turn-limit': '32',
+    },
+  });
+}
+
+async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await currentWindow(origin);
+    const messages = last.messages ?? [];
+    if (last.currentConversationHeadSha256 && last.currentConversationHeadSha256 !== beforeHead && messages.at(-1)?.role === 'vex') return last;
+    await new Promise((resolve) => setTimeout(resolve, 125));
+  }
+  throw new Error(`CANONICAL_HEAD_DID_NOT_ADVANCE:${beforeHead ?? 'null'}:${last?.currentConversationHeadSha256 ?? 'null'}`);
+}
+
+async function settledSend({ ui, origin, text, activeTimeoutMs = 45_000, settleTimeoutMs = 180_000 }) {
+  const before = await currentWindow(origin);
+  await ui.submit(text);
+  await ui.waitActive(activeTimeoutMs);
+  const live = await ui.timelineSnapshot();
+  const canonical = await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, settleTimeoutMs);
+  await ui.waitSettled(settleTimeoutMs);
+  return {
+    beforeHead: before.currentConversationHeadSha256 ?? null,
+    afterHead: canonical.currentConversationHeadSha256,
+    live,
+    final: await ui.timelineSnapshot(),
+    canonicalTail: canonical.messages?.at(-1) ?? null,
+  };
+}
+
+async function ensureScrollable({ run, ui, origin }) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const snapshot = await ui.timelineSnapshot();
+    if (snapshot?.scrollHeight > snapshot?.clientHeight + 80) return snapshot;
+    await run.step({
+      ref: `read-ownership.seed-${attempt + 1}`,
+      edgeRefs: EDGES.send,
+      action: () => settledSend({
+        ui,
+        origin,
+        text: 'Journey Walker visual-depth seed. Reply with 40 short numbered lines, one sentence per line, so the current Conversation has enough visible history to test reading-position ownership.',
+      }),
+    });
+  }
+  throw new JourneyHeld('HELD_TIMELINE_NOT_SCROLLABLE', JSON.stringify(await ui.timelineSnapshot()));
+}
+
+async function tryCancellation({ ui, origin, attempts = 3 }) {
+  const outcomes = [];
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const before = await currentWindow(origin);
+    const failedBefore = await ui.failedAttemptCount();
+    await ui.submit(`Journey Walker Stop pressure attempt ${attempt}. Produce a long response of at least 200 numbered short lines. Begin immediately and continue without summarizing.`);
+    await ui.waitActive(45_000);
+    const live = await ui.timelineSnapshot();
+    const pendingHuman = await ui.driver.evaluate(`(() => Array.from(document.querySelectorAll('#timeline .message-human[data-event-ref^="presentation.pending."]')).at(-1)?.dataset.eventRef || null)()`);
+    let stopClicked = true;
+    try {
+      await ui.click(ProductRefs.Stop);
+    } catch (error) {
+      if (!String(error?.message ?? '').startsWith('PRODUCT_CONTROL_NOT_CLICKABLE:')) throw error;
+      stopClicked = false;
+    }
+    await ui.waitSettled(90_000);
+    const after = await currentWindow(origin);
+    const failedAfter = await ui.failedAttemptCount();
+    const failedKeys = await ui.failedAttemptKeys();
+    const cancellationWon = after.currentConversationHeadSha256 === before.currentConversationHeadSha256 && failedAfter === failedBefore + 1;
+    outcomes.push({
+      attempt,
+      beforeHead: before.currentConversationHeadSha256 ?? null,
+      afterHead: after.currentConversationHeadSha256 ?? null,
+      failedBefore,
+      failedAfter,
+      failedKeys,
+      pendingHuman,
+      live,
+      stopClicked,
+      cancellationWon,
+    });
+    if (cancellationWon) return { won: true, outcomes, stoppedAttemptKey: failedKeys.at(-1) ?? null };
+  }
+  return { won: false, outcomes, stoppedAttemptKey: null };
+}
+
+export async function runPr767ConversationReliability({ run, driver, origin, cleanup = true }) {
+  const ui = new VexLifeUi(driver);
+  await ui.ensureRef(ProductRefs.AppSelector);
+  await ui.ensureRef(ProductRefs.ConversationSelection);
+  await ui.ensureRef(ProductRefs.ConversationStartNew);
+  await ui.ensureRef(ProductRefs.Send);
+  await ui.ensureRef(ProductRefs.Stop);
+
+  const original = await ui.conversationAddress();
+  const created = [];
+  let a = null;
+  let b = null;
+  let stopWon = false;
+
+  try {
+    const freshA = await run.step({
+      ref: 'conversation-a.start-fresh',
+      edgeRefs: EDGES.fresh,
+      action: () => ui.startFreshConversation(),
+    });
+    a = freshA.actionResult;
+    created.push(a);
+
+    await run.step({
+      ref: 'conversation-a.ordinary-send',
+      edgeRefs: EDGES.send,
+      action: () => settledSend({
+        ui,
+        origin,
+        text: 'Journey Walker ordinary Send. Reply with 20 short numbered lines. Keep each line concise and do not include private or external information.',
+      }),
+    });
+
+    await ensureScrollable({ run, ui, origin });
+
+    const freshB = await run.step({
+      ref: 'conversation-b.start-fresh',
+      edgeRefs: EDGES.fresh,
+      action: () => ui.startFreshConversation(),
+    });
+    b = freshB.actionResult;
+    created.push(b);
+
+    await run.step({
+      ref: 'conversation-a.return',
+      edgeRefs: ['ready-select-conversation', 'switch-loads-ready-conversation'],
+      action: async () => {
+        await ui.selectConversation(a);
+        return { selected: await ui.conversationAddress() };
+      },
+    });
+
+    await run.step({
+      ref: 'conversation-a.read-ownership',
+      edgeRefs: EDGES.send,
+      before: true,
+      action: async () => {
+        const moved = await ui.scrollAwayFromTail();
+        if (!moved?.ok) throw new JourneyHeld('HELD_TIMELINE_NOT_SCROLLABLE', JSON.stringify(moved));
+        const beforeAnchor = moved.snapshot?.firstVisible;
+        if (!beforeAnchor?.eventRef) throw new Error(`READ_ANCHOR_MISSING:${JSON.stringify(moved)}`);
+        const before = await currentWindow(origin);
+        await ui.submit('Journey Walker read-ownership check. Reply with five short numbered lines.');
+        await ui.waitActive(45_000);
+        const during = await ui.timelineSnapshot();
+        const duringAnchor = during?.firstVisible;
+        const duringDelta = duringAnchor?.eventRef === beforeAnchor.eventRef ? Math.abs(Number(duringAnchor.offsetTop) - Number(beforeAnchor.offsetTop)) : Number.POSITIVE_INFINITY;
+        if (duringAnchor?.eventRef !== beforeAnchor.eventRef || duringDelta > 2.5) {
+          throw new Error(`READ_ANCHOR_MOVED_DURING_SEND:${JSON.stringify({beforeAnchor,duringAnchor,duringDelta})}`);
+        }
+        const canonical = await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, 180_000);
+        await ui.waitSettled(180_000);
+        const after = await ui.timelineSnapshot();
+        const afterAnchor = after?.firstVisible;
+        const afterDelta = afterAnchor?.eventRef === beforeAnchor.eventRef ? Math.abs(Number(afterAnchor.offsetTop) - Number(beforeAnchor.offsetTop)) : Number.POSITIVE_INFINITY;
+        if (afterAnchor?.eventRef !== beforeAnchor.eventRef || afterDelta > 2.5 || after?.jumpHidden !== false) {
+          throw new Error(`READ_ANCHOR_MOVED_AFTER_COMPLETION:${JSON.stringify({beforeAnchor,afterAnchor,afterDelta,after})}`);
+        }
+        return { beforeAnchor, duringAnchor, duringDelta, afterAnchor, afterDelta, canonicalHead: canonical.currentConversationHeadSha256 };
+      },
+    });
+
+    await run.step({
+      ref: 'conversation-a.jump-latest',
+      edgeRefs: [],
+      action: async () => {
+        await ui.jumpLatest();
+        return ui.timelineSnapshot();
+      },
+    });
+
+    const stopResult = await run.step({
+      ref: 'conversation-a.stop-active-turn',
+      edgeRefs: EDGES.stop,
+      action: async () => {
+        const result = await tryCancellation({ ui, origin, attempts: 3 });
+        if (!result.won) throw new JourneyHeld('HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION', JSON.stringify(result.outcomes));
+        return result;
+      },
+    });
+    stopWon = stopResult.status === 'PASS';
+
+    if (stopWon) {
+      await run.step({
+        ref: 'archives.a-stopped-open',
+        edgeRefs: EDGES.stoppedOpenArchives,
+        action: async () => {
+          await ui.selectApp(AppKeys.Archives);
+          const count = await ui.failedAttemptCount();
+          if (count !== 1) throw new Error(`A_STOPPED_CARD_COUNT:${count}`);
+          return { failedAttempts: count };
+        },
+      });
+
+      await run.step({
+        ref: 'archives.a-to-b',
+        edgeRefs: [...EDGES.archivesSelect, ...EDGES.switchReady],
+        action: async () => {
+          await ui.selectArchiveConversation(b);
+          const count = await ui.failedAttemptCount();
+          if (count !== 0) throw new Error(`B_LEAKED_A_STOPPED_PRESENTATION:${count}`);
+          return { selected: await ui.conversationAddress(), failedAttempts: count };
+        },
+      });
+
+      await run.step({
+        ref: 'archives.b-to-a',
+        edgeRefs: [...EDGES.archivesSelect, ...EDGES.switchStopped],
+        action: async () => {
+          await ui.selectArchiveConversation(a);
+          const count = await ui.failedAttemptCount();
+          if (count !== 1) throw new Error(`A_STOPPED_PRESENTATION_NOT_RESTORED:${count}`);
+          return { selected: await ui.conversationAddress(), failedAttempts: count };
+        },
+      });
+
+      await run.step({
+        ref: 'conversation-a.post-stop-new-send',
+        edgeRefs: EDGES.stoppedSend,
+        action: async () => {
+          await ui.selectApp(AppKeys.SourceTemplate);
+          const oldKey = (await ui.failedAttemptKeys()).at(-1) ?? null;
+          const result = await settledSend({
+            ui,
+            origin,
+            text: 'Journey Walker post-Stop continuation. Reply with one concise sentence confirming this is a fresh turn.',
+          });
+          const remaining = await ui.failedAttemptCount();
+          if (remaining !== 0) throw new Error(`STOPPED_PRESENTATION_NOT_CONSUMED:${remaining}`);
+          return { ...result, priorStoppedAttemptKey: oldKey, failedAttemptsAfter: remaining };
+        },
+      });
+    }
+
+    await run.step({
+      ref: 'settings.diagnostics-export',
+      edgeRefs: [],
+      action: async () => {
+        await ui.selectApp(AppKeys.SourceTemplate);
+        await ui.openSettings();
+        const downloadPromise = driver.waitForDownload({
+          predicate: (entry) => String(entry.suggestedFilename || '').endsWith('.zip'),
+          timeoutMs: 45_000,
+        });
+        await ui.click(ProductRefs.DiagnosticsExport);
+        const download = await downloadPromise;
+        return { download };
+      },
+      observe: ({ download }) => run.evidence.recordDownload('settings.diagnostics-export', download),
+    });
+
+    await run.step({
+      ref: 'vex-context.profile-export',
+      edgeRefs: [],
+      action: async () => {
+        await ui.closeSettings();
+        await ui.selectApp(AppKeys.VexContext);
+        const downloadPromise = driver.waitForDownload({
+          predicate: (entry) => String(entry.suggestedFilename || '').endsWith('.json'),
+          timeoutMs: 45_000,
+        });
+        await ui.click(ProductRefs.ContextProfilePortability);
+        const download = await downloadPromise;
+        return { download };
+      },
+      observe: ({ download }) => run.evidence.recordDownload('vex-context.profile-export', download),
+    });
+
+    return {
+      original,
+      created,
+      stopRoute: stopWon ? 'PASS' : 'HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION',
+    };
+  } finally {
+    if (cleanup && original?.threadRef) {
+      try {
+        await ui.closeSettings();
+        await ui.selectApp(AppKeys.SourceTemplate);
+        await ui.selectConversation(original);
+        for (const address of [...created].reverse()) {
+          if (!address?.threadRef || address.threadRef === original.threadRef) continue;
+          try { await ui.retireConversation(address); } catch {}
+        }
+        try { await ui.selectApp(AppKeys.SourceTemplate); } catch {}
+      } catch {}
+    }
+  }
+}
