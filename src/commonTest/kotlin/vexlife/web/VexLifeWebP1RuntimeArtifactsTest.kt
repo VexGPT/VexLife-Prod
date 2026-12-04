@@ -1372,6 +1372,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
     @Test
     fun vexTextPresentationMapsRepliesAndThinkingWithoutTakingTruthOrScrollOwnership() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
@@ -1804,6 +1809,29 @@ class VexLifeWebP1RuntimeArtifactsTest {
             ),
             "older history traversal must retain human scroll ownership",
         )
+        val timelineRenderer =
+            javascript
+                .substringAfter(
+                    "const renderTimeline = ({ restoreViewport = true } = {}) => {",
+                )
+                .substringBefore(
+                    "const updateLiveTurn = () =>",
+                )
+        assertTrue(
+            timelineRenderer.contains(
+                "const readAnchor =",
+            ) &&
+                timelineRenderer.contains(
+                    "!state.timelineFollowTail",
+                ) &&
+                timelineRenderer.contains(
+                    "captureTimelineAnchor()",
+                ) &&
+                timelineRenderer.contains(
+                    "restoreTimelineAnchor(readAnchor);",
+                ),
+            "rebuilding the canonical timeline for Send must preserve the exact visible reading anchor instead of restoring only raw scrollTop",
+        )
         assertTrue(
             javascript.contains(
                 "ui.timeline.scrollTop <= threshold",
@@ -2041,91 +2069,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
             )
         }
     }
-    @DirectPersonalCompanionExperienceRef(
-        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
-        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
-    )
     @Test
-    fun stateFlowTurnObservationRecoversMissingTerminalPresentationWithoutPolling() {
-        val javascript =
-            VexLifeWebP1RuntimeArtifacts
-                .generate()
-                .javascript
-        val turnObserver =
-            javascript
-                .substringAfter(
-                    "const observeConversationTurn = async () => {",
-                )
-                .substringBefore(
-                    "const loadAttachmentDraft = async",
-                )
-        val periodic =
-            javascript
-                .substringAfter(
-                    "setInterval(() => {\n                void loadAttachmentDraft().catch(() => {});",
-                )
-                .substringBefore(
-                    "}, 2500);",
-                )
-
-        assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.ConversationTurnEventsPath,
-            ) &&
-                turnObserver.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                turnObserver.contains(
-                    "applyConversationTurnProjection(projection);",
-                ),
-            "ConversationTurn owner State must reach VexWeb through the reactive turn-state stream",
-        )
-        assertTrue(
-            javascript.contains(
-                "const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;",
-            ) &&
-                javascript.contains(
-                    "TURN_STATE_READY_TERMINAL_NOT_OBSERVED",
-                ) &&
-                javascript.contains(
-                    "state.sendOwnerReadyRecoveryTimer",
-                ) &&
-                javascript.contains(
-                    "transport.abort();",
-                ),
-            "owner READY may bound one missing terminal presentation without sampling owner State",
-        )
-        assertFalse(
-            periodic.contains(
-                "loadConversationTurn()",
-            ),
-            "ConversationTurn State must never be polled from the 2.5-second presentation refresh loop",
-        )
-        assertFalse(
-            javascript.contains(
-                "sendOwnerReadyProgressSequence",
-            ),
-            "stream progress sampling must not arbitrate ConversationTurn owner State",
-        )
-        assertFalse(
-            javascript.contains(
-                "sendStreamProgressSequence",
-            ),
-            "model/content cadence must not become control-state currentness",
-        )
-        assertTrue(
-            javascript.contains(
-                "const reconciled = await reconcileSendOutcome(pending);",
-            ) &&
-                javascript.contains(
-                    "sendConversationKey",
-                ),
-            "reactive owner recovery still converges through the exact-idempotency Send",
-        )
-    }
-
-    @Test
-    fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
+    fun streamObservationsWinOverSnapshotsThatStartedEarlier() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -2146,6 +2091,14 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const checkModelImport = async",
                 )
+        val modelControl =
+            javascript
+                .substringAfter(
+                    "const modelControl = async",
+                )
+                .substringBefore(
+                    "const localAsrSelectionValue",
+                )
         val loadLocalAsr =
             javascript
                 .substringAfter(
@@ -2162,115 +2115,294 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .substringBefore(
                     "const selectLocalAsr = async",
                 )
+        val localAsrModelControl =
+            javascript
+                .substringAfter(
+                    "const localAsrModelControl = async",
+                )
+                .substringBefore(
+                    "const selectLocalAsrSpokenLanguage = async",
+                )
 
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.ModelsEventsPath,
-            ) &&
-                observeModels.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                javascript.contains(
-                    "void observeModels();",
-                ),
-            "Models owner-known changes must wake VexWeb through the reactive service stream",
-        )
-        assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.LocalAsrEventsPath,
-            ) &&
-                observeLocalAsr.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                javascript.contains(
-                    "void observeLocalAsr();",
-                ),
-            "Local ASR owner-known changes must wake VexWeb through the reactive service stream",
-        )
-        assertFalse(
             loadModels.contains(
-                "setTimeout",
-            ) ||
-                javascript.contains(
-                    "window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);",
+                "const observedSequence = modelsStreamSequence;",
+            ) &&
+                loadModels.contains(
+                    "applyModelsSnapshot(projection, observedSequence)",
+                ) &&
+                observeModels.contains(
+                    "modelsStreamSequence += 1;",
+                ) &&
+                modelControl.contains(
+                    "const observedSequence = modelsStreamSequence;",
+                ) &&
+                modelControl.contains(
+                    "applyModelsSnapshot(await readJson(response), observedSequence)",
                 ),
-            "Models download/switch currentness must not be rediscovered by one-second polling",
-        )
-        assertFalse(
-            loadLocalAsr.contains(
-                "setTimeout",
-            ) ||
-                javascript.contains(
-                    "void loadLocalAsr().catch(() => {});\n                  }, 1000);",
-                ),
-            "Local ASR download currentness must not be rediscovered by one-second polling",
+            "a Models snapshot that started before a newer owner stream observation must not overwrite it",
         )
         assertTrue(
-            observeModels.contains(
-                "window.setTimeout(resolve, 250)",
+            javascript.contains(
+                "let modelSourcesRequestSequence = 0;",
             ) &&
-                observeLocalAsr.contains(
-                    "window.setTimeout(resolve, 1000)",
+                loadModels.contains(
+                    "const sourceRequestSequence = ++modelSourcesRequestSequence;",
+                ) &&
+                modelControl.contains(
+                    "sourceAware ? ++modelSourcesRequestSequence : null",
                 ),
-            "subscription reconnect backoff remains a transport bound, not semantic-state polling",
+            "later Models-source requests must supersede older in-flight source projections",
+        )
+        assertTrue(
+            loadLocalAsr.contains(
+                "const observedSequence = localAsrStreamSequence;",
+            ) &&
+                loadLocalAsr.contains(
+                    "applyLocalAsrSnapshot(",
+                ) &&
+                observeLocalAsr.contains(
+                    "localAsrStreamSequence += 1;",
+                ) &&
+                localAsrModelControl.contains(
+                    "const observedSequence = localAsrStreamSequence;",
+                ) &&
+                localAsrModelControl.contains(
+                    "applyLocalAsrSnapshot(await readJson(response), observedSequence)",
+                ),
+            "a Local ASR snapshot that started before a newer owner stream observation must not overwrite it",
+        )
+        assertFalse(
+            javascript.contains(
+                "state.models = await readJson(response);",
+            ) ||
+                javascript.contains(
+                    "state.localAsr = await readJson(response);",
+                ),
+            "effect responses must pass through stream-aware snapshot ordering instead of blindly replacing current presentation state",
         )
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
     @Test
-    fun privateAndAttachmentDraftObserveOwnerChangesInsteadOfPolling() {
+    fun turnObservationRequiresExactTerminalAttemptBeforeReconciliationWithoutPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
                 .javascript
-        val observePrivate =
+        val turnObserver =
             javascript
                 .substringAfter(
-                    "const observePrivate = async () => {",
+                    "const observeConversationTurn = async () => {",
                 )
                 .substringBefore(
-                    "const privatePost = async",
+                    "const loadAttachmentDraft = async",
                 )
-        val observeAttachmentDraft =
+        val periodicIntervals =
+            Regex(
+                pattern =
+                    """setInterval\(\(\) => \{[\s\S]*?\},\s*\d+\);""",
+            )
+                .findAll(
+                    javascript,
+                )
+                .map {
+                    it.value
+                }
+                .toList()
+        val sendBlock =
             javascript
                 .substringAfter(
-                    "const observeAttachmentDraft = async () => {",
+                    "const send = async",
                 )
                 .substringBefore(
-                    "const observeConversationNavigation = async",
+                    "const sizeDraft =",
                 )
-        val periodic =
-            javascript
+        val admittedStream =
+            sendBlock
                 .substringAfter(
-                    "setInterval(() => {\n                if (!state.pending) void loadConversation().catch(() => {});",
+                    "state.sendTransportAdmitted =",
                 )
                 .substringBefore(
-                    "}, 2500);",
+                    "let result = null;",
                 )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ConversationTurnEventsPath,
+            ) &&
+                turnObserver.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                turnObserver.contains(
+                    "applyConversationTurnProjection(projection);",
+                ),
+            "ConversationTurn owner State must reach VexWeb through the reactive turn-state stream",
+        )
+        assertTrue(
+            javascript.contains(
+                "const projectSendPresentationConvergence =",
+            ) &&
+                javascript.contains(
+                    "const pendingAttemptRef =",
+                ) &&
+                javascript.contains(
+                    "const terminalAttemptRef =",
+                ) &&
+                javascript.contains(
+                    "terminalAttemptRef === pendingAttemptRef",
+                ) &&
+                javascript.contains(
+                    "sendPresentationConvergence.reconcileExact",
+                ) &&
+                javascript.contains(
+                    "!state.sendTerminalObserved",
+                ) &&
+                javascript.contains(
+                    "TURN_OWNER_TERMINAL_SEND_TERMINAL_NOT_OBSERVED",
+                ) &&
+                javascript.contains(
+                    "transport.abort();",
+                ),
+            "only terminal READY bound to this exact pending Send may enter immediate reconciliation; stale pre-Send READY must remain observing",
+        )
+        assertFalse(
+            javascript.contains(
+                "CONVERSATION_OWNER_READY_RECOVERY_MS",
+            ) ||
+                javascript.contains(
+                    "sendOwnerReadyRecoveryTimer",
+                ),
+            "ConversationTurn/Send convergence must not encode elapsed-time State",
+        )
+        assertTrue(
+            periodicIntervals.none {
+                interval ->
+                interval.contains(
+                    "loadConversationTurn()",
+                )
+            },
+            "ConversationTurn State must never be polled by any presentation interval",
+        )
+        assertFalse(
+            javascript.contains(
+                "sendOwnerReadyProgressSequence",
+            ),
+            "stream progress sampling must not arbitrate ConversationTurn owner State",
+        )
+        assertFalse(
+            javascript.contains(
+                "sendStreamProgressSequence",
+            ),
+            "model/content cadence must not become control-state currentness",
+        )
+        assertTrue(
+            admittedStream.contains(
+                "applySendPresentationConvergence();",
+            ),
+            "Send admission should re-evaluate the exact-attempt relationship immediately",
+        )
+        assertFalse(
+            admittedStream.contains(
+                "loadConversationTurn()",
+            ),
+            "Send transport admission must not sample ConversationTurn owner State before stream reading",
+        )
+        assertTrue(
+            javascript.contains(
+                "const reconciled = await reconcileSendOutcome(pending);",
+            ) &&
+                javascript.contains(
+                    "sendConversationKey",
+                ),
+            "reactive owner recovery still converges through the exact-idempotency Send",
+        )
+    }
+
+    @Test
+    fun privateAndAttachmentDraftObserveOwnerChangesWithoutStaleSnapshotsOrPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
 
         assertTrue(
             javascript.contains(
                 VexLifeProdServiceContract.PrivateEventsPath,
             ) &&
-                observePrivate.contains(
-                    "accept: 'text/event-stream'",
+                javascript.contains(
+                    "let privateStreamSequence = 0;",
+                ) &&
+                javascript.contains(
+                    "privateStreamSequence += 1;",
+                ) &&
+                javascript.contains(
+                    "applyPrivateSnapshot(value?.private ?? value, observedSequence);",
                 ) &&
                 javascript.contains(
                     "void observePrivate();",
                 ),
-            "Private owner-known changes must reach VexWeb through the reactive service stream",
+            "Private owner observations must drive VexWeb and beat older in-flight snapshots",
+        )
+        val privateProjectionApplication =
+            javascript
+                .substringAfter(
+                    "const applyPrivateProjection = (projection) => {",
+                )
+                .substringBefore(
+                    "const applyPrivateSnapshot = (projection, observedSequence) => {",
+                )
+        assertTrue(
+            privateProjectionApplication.contains(
+                "previousPrivateExchangeCount !== privateExchangeCount",
+            ) &&
+                privateProjectionApplication.contains(
+                    "renderTimeline();",
+                ) &&
+                privateProjectionApplication.contains(
+                    "if (wasPrivate !== privateNow) renderComposer();",
+                ),
+            "Private owner observations must refresh transcript and active composer consequences",
         )
         assertTrue(
             javascript.contains(
                 VexLifeProdServiceContract.AttachmentDraftEventsPath,
             ) &&
-                observeAttachmentDraft.contains(
-                    "accept: 'text/event-stream'",
+                javascript.contains(
+                    "let attachmentDraftStreamSequence = 0;",
+                ) &&
+                javascript.contains(
+                    "attachmentDraftStreamSequence += 1;",
+                ) &&
+                javascript.contains(
+                    "applyAttachmentDraftSnapshot(result.draft, observedSequence);",
                 ) &&
                 javascript.contains(
                     "void observeAttachmentDraft();",
                 ),
-            "attachment draft owner-known changes must reach VexWeb through the reactive service stream",
+            "Attachment Draft owner observations must drive VexWeb and beat older in-flight snapshots",
         )
+        assertFalse(
+            javascript.contains(
+                "state.privateMode = value?.private ?? value;",
+            ) ||
+                javascript.contains(
+                    "state.attachmentDraft = result.draft ?? state.attachmentDraft;",
+                ),
+            "effect responses must not blindly replace newer owner-stream projections",
+        )
+
+        val periodic =
+            javascript
+                .substringAfterLast(
+                    "setInterval(() => {",
+                )
+                .substringBefore(
+                    "}, 2500);",
+                )
         assertFalse(
             periodic.contains(
                 "loadPrivate()",
@@ -2278,19 +2410,16 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 periodic.contains(
                     "loadAttachmentDraft()",
                 ),
-            "Private and attachment draft State must not be sampled by the 2.5-second refresh loop",
+            "Private and Attachment Draft State must not be sampled by the 2.5-second refresh loop",
         )
         assertFalse(
             javascript.contains(
-                "}, 75);",
+                "window.setTimeout(() => {\n                      void loadAttachmentDraft().catch(() => {});\n                    }, 75);",
             ) ||
                 javascript.contains(
-                    "}, 100);",
-                ) &&
-                javascript.contains(
-                    "loadAttachmentDraft().catch",
+                    "window.setTimeout(() => {\n                  void loadAttachmentDraft().catch(() => {});\n                }, 100);",
                 ),
-            "attachment draft convergence must not rely on delayed re-fetch timing",
+            "Attachment Draft convergence must not rely on delayed rediscovery",
         )
     }
 
@@ -2401,6 +2530,98 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "loadVision()",
             ),
             "Vision remains explicitly held until its native/OS observation boundary is established",
+        )
+    }
+
+    @Test
+    fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadModels =
+            javascript
+                .substringAfter(
+                    "const loadModels = async () => {",
+                )
+                .substringBefore(
+                    "const observeModels = async () => {",
+                )
+        val observeModels =
+            javascript
+                .substringAfter(
+                    "const observeModels = async () => {",
+                )
+                .substringBefore(
+                    "const checkModelImport = async",
+                )
+        val loadLocalAsr =
+            javascript
+                .substringAfter(
+                    "const loadLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const observeLocalAsr = async () => {",
+                )
+        val observeLocalAsr =
+            javascript
+                .substringAfter(
+                    "const observeLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const selectLocalAsr = async",
+                )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ModelsEventsPath,
+            ) &&
+                observeModels.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeModels();",
+                ),
+            "Models owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.LocalAsrEventsPath,
+            ) &&
+                observeLocalAsr.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeLocalAsr();",
+                ),
+            "Local ASR owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertFalse(
+            loadModels.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);",
+                ),
+            "Models download/switch currentness must not be rediscovered by one-second polling",
+        )
+        assertFalse(
+            loadLocalAsr.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "void loadLocalAsr().catch(() => {});\n                  }, 1000);",
+                ),
+            "Local ASR download currentness must not be rediscovered by one-second polling",
+        )
+        assertTrue(
+            observeModels.contains(
+                "window.setTimeout(resolve, 250)",
+            ) &&
+                observeLocalAsr.contains(
+                    "window.setTimeout(resolve, 1000)",
+                ),
+            "subscription reconnect backoff remains a transport bound, not semantic-state polling",
         )
     }
 
@@ -2542,68 +2763,6 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "return true;",
                 ),
             "COMPLETED must settle the exact browser Send as soon as the Product terminal projection arrives",
-        )
-    }
-
-    @DirectPersonalCompanionExperienceRef(
-        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
-        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
-        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
-    )
-    @Test
-    fun ownerReadyRecoveryIsOneShotFromReactiveStateAndNotResetByModelProgress() {
-        val javascript =
-            VexLifeWebP1RuntimeArtifacts
-                .generate()
-                .javascript
-        val projection =
-            javascript
-                .substringAfter(
-                    "const applyConversationTurnProjection = (projection) => {",
-                )
-                .substringBefore(
-                    "const loadConversationTurn = async",
-                )
-        val sendBlock =
-            javascript
-                .substringAfter(
-                    "const send = async",
-                )
-                .substringBefore(
-                    "const sizeDraft =",
-                )
-
-        assertTrue(
-            projection.contains(
-                "state.sendOwnerReadyRecoveryTimer == null",
-            ) &&
-                projection.contains(
-                    "window.setTimeout(() => {",
-                ) &&
-                projection.contains(
-                    "CONVERSATION_OWNER_READY_RECOVERY_MS",
-                ),
-            "reactive READY starts one bounded missing-terminal recovery deadline",
-        )
-        val admittedStream =
-            sendBlock
-                .substringAfter(
-                    "state.sendTransportAdmitted =",
-                )
-                .substringBefore(
-                    "let result = null;",
-                )
-        assertFalse(
-            admittedStream.contains(
-                "loadConversationTurn()",
-            ),
-            "Send transport admission must not sample ConversationTurn owner State before stream reading",
-        )
-        assertFalse(
-            sendBlock.contains(
-                "sendStreamProgressSequence",
-            ),
-            "reasoning/content progress must not reset owner-state recovery",
         )
     }
 

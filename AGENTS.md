@@ -184,6 +184,32 @@ Under hosted-runner billing constraints, prefer the current VexRelay/local repos
 when the release owner admits it; GitHub Actions may be an optional executor, not a second release
 meaning.
 
+## Real-surface journey proof
+
+When the claim is a whole human-facing Product route, do not recreate a chat-authored click script or
+make Victor mechanically replay every edge.
+
+Enter through the existing Test / Proof foundation, then use the repository-owned Journey Walker:
+
+~~~text
+docs/foundation/TEST-PROOF-FOUNDATION.md
+-> tools/journey-walker/README.md
+-> human-readable feature route
+-> stable Product refs + rightful owner projections
+-> real browser / service / selected model
+-> screenshots + semantic/network/download evidence
+-> exact cleanup
+-> one canonical RETURN
+~~~
+
+The first terminal pressure specimen is PR767: ordinary Send, read-position ownership, Jump Latest,
+real Stop/cancellation, Conversation-scoped stopped presentation, fresh Send after Stop, Diagnostics
+ZIP and Context Profile export all passed on the real Product, followed by zero-residue cleanup.
+
+Do not copy PR767's nouns as a universal test architecture. Reuse the questions and shared mechanics
+only where another real journey earns them. REAL_PRODUCT_WALK != DETERMINISTIC_PRESSURE_WALK, and
+automated execution/evidence is not silently relabeled as human lived experience.
+
 ## Current route
 
 `docs/foundation/INDEX.md` owns current product-source state. VexWork

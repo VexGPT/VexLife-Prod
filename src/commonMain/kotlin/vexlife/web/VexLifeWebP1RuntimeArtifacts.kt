@@ -934,22 +934,21 @@ ${projectionConvergenceRuntime}
                 collapsed: 'none',
                 pending: null,
                 sendInFlight: false,
-                // Presentation transport is not ConversationTurn truth. This controller exists only
-                // so owner-current READY can abandon one stale SSE observation and fall back to the
-                // exact-idempotency reconciliation contract already owned by Send.
-                // Conversation Send presentation invariants:
+                // Presentation transport is not ConversationTurn truth.
+                // Conversation Send presentation relationship:
                 // - ConversationTurn owns whether Send/Stop is semantically lawful.
                 // - pending + sendInFlight keep one exact browser Send in custody until canonical
                 //   Conversation/Context refresh has completed and that pending identity is retired.
-                // - the SSE carries ephemeral human-visible reasoning/process chronology; owner READY
-                //   gives an advancing admitted stream one bounded grace to finish naturally.
-                // - no-progress recovery remains fast, while trickling progress cannot hold the human
-                //   indefinitely after canonical completion; both recover the exact same Send.
-                // - every recovery reuses the same pending idempotency key; presentation transport
-                //   never creates a second model turn.
+                // - the Send SSE carries ephemeral progress plus an optional exact terminal result.
+                // - if the exact terminal result arrives first, presentation settles normally.
+                // - if ConversationTurn reports terminal READY for this exact Send first while its
+                //   terminal presentation is still unresolved, presentation immediately abandons only
+                //   that stale stream and reconciles the same idempotency key.
+                // - initial/stale READY for another attempt is not evidence that this Send completed.
+                // Elapsed time never becomes relationship State.
                 sendTransportAbortController: null,
                 sendTransportAdmitted: false,
-                sendOwnerReadyRecoveryTimer: null,
+                sendTerminalObserved: false,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -1094,8 +1093,7 @@ ${projectionConvergenceRuntime}
                   .map((value) => value ? '1' : '0')
                   .join(':');
 
-              const selectedLocalAsrOption = () => {
-                const projection = state.localAsr;
+              const selectedLocalAsrOption = (projection = state.localAsr) => {
                 if (!projection) return null;
                 return (projection.options ?? []).find((option) =>
                   option.providerRef === projection.selectedProviderRef &&
@@ -2074,8 +2072,6 @@ ${projectionConvergenceRuntime}
                   window.setTimeout(() => URL.revokeObjectURL(url), 0);
                 }
               };
-
-              const CONVERSATION_OWNER_READY_RECOVERY_MS = 7500;
 
               const readEventStream = async (response, onEvent) => {
                 if (!response.ok) return readJson(response);
@@ -4446,6 +4442,12 @@ ${projectionConvergenceRuntime}
               const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
+                const readAnchor =
+                  restoreViewport &&
+                  surface.kind === 'canonical' &&
+                  !state.timelineFollowTail
+                    ? captureTimelineAnchor()
+                    : null;
                 ui.timeline.dataset.private = String(surface.kind === 'private');
                 ui.timeline.dataset.vexLabs = String(surface.kind === 'vex-labs');
                 pruneInactiveEphemeralReasoning(surface.reasoningPrefix);
@@ -4500,7 +4502,10 @@ ${projectionConvergenceRuntime}
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
                 measureConversationDomHeights();
-                if (restoreViewport) applyTimelineViewport();
+                if (restoreViewport) {
+                  if (readAnchor?.eventRef) restoreTimelineAnchor(readAnchor);
+                  else applyTimelineViewport();
+                }
                 markReading();
                 updateConversationDayJump();
               };
@@ -4606,22 +4611,43 @@ ${projectionConvergenceRuntime}
                 ui.privateDecline.disabled = state.privateInFlight;
               };
 
+              // Presentation-local ordering only. Private meaning remains in its Family/runtime.
+              let privateStreamSequence = 0;
+
               const applyPrivateProjection = (projection) => {
                 const wasPrivate = isPrivate();
+                const previousPrivateExchangeCount =
+                  Number(state.privateMode?.exchanges?.length ?? 0);
                 state.privateMode = projection;
+                const privateNow = isPrivate();
+                const privateExchangeCount =
+                  Number(state.privateMode?.exchanges?.length ?? 0);
                 renderPrivate();
-                if (wasPrivate !== isPrivate()) renderTimeline();
+                if (
+                  wasPrivate !== privateNow ||
+                  previousPrivateExchangeCount !== privateExchangeCount
+                ) {
+                  renderTimeline();
+                }
+                if (wasPrivate !== privateNow) renderComposer();
                 if (state.app === apps.archives) renderArchives();
                 return projection;
               };
 
+              const applyPrivateSnapshot = (projection, observedSequence) => {
+                if (privateStreamSequence !== observedSequence) return projection;
+                return applyPrivateProjection(projection);
+              };
+
               const loadPrivate = async () => {
+                const observedSequence = privateStreamSequence;
                 const response = await productFetch(service.privatePath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                return applyPrivateProjection(
-                  await readJson(response)
+                return applyPrivateSnapshot(
+                  await readJson(response),
+                  observedSequence
                 );
               };
 
@@ -4637,11 +4663,12 @@ ${projectionConvergenceRuntime}
                       throw new Error(workspaceText('workspace.status.private-change-failed'));
                     }
                     await readEventStream(response, (projection) => {
+                      privateStreamSequence += 1;
                       applyPrivateProjection(projection);
                       return false;
                     });
                   } catch {
-                    // Private owner state is retained by the service-local realization. Reconnect
+                    // Private owner State is retained by the service-local realization. Reconnect
                     // only this presentation subscriber instead of sampling Private on a timer.
                   }
                   await new Promise((resolve) => window.setTimeout(resolve, 250));
@@ -4651,6 +4678,7 @@ ${projectionConvergenceRuntime}
               const privatePost = async (path, body) => {
                 state.privateInFlight = true;
                 renderPrivate();
+                const observedSequence = privateStreamSequence;
                 try {
                   const response = await effectFetch(path, {
                     method: 'POST',
@@ -4658,7 +4686,7 @@ ${projectionConvergenceRuntime}
                     body: JSON.stringify(body ?? {})
                   });
                   const value = await readJson(response);
-                  state.privateMode = value?.private ?? value;
+                  applyPrivateSnapshot(value?.private ?? value, observedSequence);
                 } finally {
                   state.privateInFlight = false;
                 }
@@ -8241,6 +8269,11 @@ ${projectionConvergenceRuntime}
                 renderComposer();
               };
 
+              // Presentation-local ordering only. A stream observation that arrives after a
+              // snapshot starts must win over that older response; these counters are not State.
+              let modelsStreamSequence = 0;
+              let modelSourcesRequestSequence = 0;
+
               const applyModelsProjection = (projection) => {
                 const wasSwitching = Boolean(state.models?.switching);
                 state.models = projection;
@@ -8253,17 +8286,33 @@ ${projectionConvergenceRuntime}
                 return projection;
               };
 
+              const applyModelsSnapshot = (projection, observedSequence) => {
+                if (modelsStreamSequence !== observedSequence) return projection;
+                return applyModelsProjection(projection);
+              };
+
+              const applyModelSourcesSnapshot = (projection, requestSequence) => {
+                if (modelSourcesRequestSequence !== requestSequence) return projection;
+                state.modelSources = projection;
+                renderModels();
+                return projection;
+              };
+
               const loadModelSources = async () => {
+                const requestSequence = ++modelSourcesRequestSequence;
                 const response = await productFetch(service.modelsSourcesPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.modelSources = await readJson(response);
-                renderModels();
-                return state.modelSources;
+                return applyModelSourcesSnapshot(
+                  await readJson(response),
+                  requestSequence
+                );
               };
 
               const loadModels = async () => {
+                const observedSequence = modelsStreamSequence;
+                const sourceRequestSequence = ++modelSourcesRequestSequence;
                 const [localResponse, sourceResponse] = await Promise.all([
                   productFetch(service.modelsPath, {
                     headers: { accept: 'application/json' },
@@ -8275,8 +8324,11 @@ ${projectionConvergenceRuntime}
                   })
                 ]);
                 const projection = await readJson(localResponse);
-                state.modelSources = await readJson(sourceResponse);
-                return applyModelsProjection(projection);
+                applyModelSourcesSnapshot(
+                  await readJson(sourceResponse),
+                  sourceRequestSequence
+                );
+                return applyModelsSnapshot(projection, observedSequence);
               };
 
               const observeModels = async () => {
@@ -8291,6 +8343,7 @@ ${projectionConvergenceRuntime}
                       throw new Error(workspaceText('workspace.status.models-unavailable'));
                     }
                     await readEventStream(response, (projection) => {
+                      modelsStreamSequence += 1;
                       applyModelsProjection(projection);
                       return false;
                     });
@@ -8309,8 +8362,9 @@ ${projectionConvergenceRuntime}
                 state.modelImportInFlight = true;
                 renderModels();
                 try {
+                  const observedSequence = modelsStreamSequence;
                   const response = await effectFetch(service.modelsImportCheckPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sourceUrl }) });
-                  state.models = await readJson(response);
+                  applyModelsSnapshot(await readJson(response), observedSequence);
                 } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
                 finally { state.modelImportInFlight = false; renderModels(); }
               };
@@ -8322,8 +8376,9 @@ ${projectionConvergenceRuntime}
                 state.modelImportInFlight = true;
                 renderModels();
                 try {
+                  const observedSequence = modelsStreamSequence;
                   const response = await effectFetch(service.modelsImportAddPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ importRef }) });
-                  state.models = await readJson(response);
+                  applyModelsSnapshot(await readJson(response), observedSequence);
                   await loadModels();
                 } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
                 finally { state.modelImportInFlight = false; renderModels(); }
@@ -8341,6 +8396,9 @@ ${projectionConvergenceRuntime}
                   const sourceAware =
                     controlRef === ${jsString(VexLifeModelsFamily.ControlUse)} ||
                     controlRef === ${jsString(VexLifeModelsFamily.ControlSelect)};
+                  const observedSequence = modelsStreamSequence;
+                  const sourceRequestSequence =
+                    sourceAware ? ++modelSourcesRequestSequence : null;
                   const response = await effectFetch(
                     sourceAware
                       ? service.modelsSourcesControlPath
@@ -8352,10 +8410,13 @@ ${projectionConvergenceRuntime}
                     }
                   );
                   if (sourceAware) {
-                    state.modelSources = await readJson(response);
+                    applyModelSourcesSnapshot(
+                      await readJson(response),
+                      sourceRequestSequence
+                    );
                     await loadModels();
                   } else {
-                    state.models = await readJson(response);
+                    applyModelsSnapshot(await readJson(response), observedSequence);
                   }
                   if (
                     controlRef === ${jsString(VexLifeModelsFamily.ControlUse)} ||
@@ -8566,19 +8627,29 @@ ${projectionConvergenceRuntime}
                 renderVoiceInput();
               };
 
+              // Presentation-local ordering only; Local ASR meaning remains in its owners.
+              let localAsrStreamSequence = 0;
+
               const applyLocalAsrProjection = (projection) => {
                 state.localAsr = projection;
                 renderLocalAsr();
                 return projection;
               };
 
+              const applyLocalAsrSnapshot = (projection, observedSequence) => {
+                if (localAsrStreamSequence !== observedSequence) return projection;
+                return applyLocalAsrProjection(projection);
+              };
+
               const loadLocalAsr = async () => {
+                const observedSequence = localAsrStreamSequence;
                 const response = await productFetch(service.localAsrPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                return applyLocalAsrProjection(
-                  await readJson(response)
+                return applyLocalAsrSnapshot(
+                  await readJson(response),
+                  observedSequence
                 );
               };
 
@@ -8594,6 +8665,7 @@ ${projectionConvergenceRuntime}
                       throw new Error(workspaceText('workspace.status.local-asr-unavailable'));
                     }
                     await readEventStream(response, (projection) => {
+                      localAsrStreamSequence += 1;
                       applyLocalAsrProjection(projection);
                       return false;
                     });
@@ -8619,6 +8691,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrPath, {
                     method: 'POST',
                     headers: {
@@ -8627,8 +8700,9 @@ ${projectionConvergenceRuntime}
                     },
                     body: JSON.stringify({ providerRef, modelRef })
                   });
-                  state.localAsr = await readJson(response);
-                  const selected = selectedLocalAsrOption();
+                  const projection = await readJson(response);
+                  applyLocalAsrSnapshot(projection, observedSequence);
+                  const selected = selectedLocalAsrOption(projection);
                   notify(
                     selected
                       ? workspaceText('workspace.status.local-asr-selected')
@@ -8669,6 +8743,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrModelControlPath, {
                     method: 'POST',
                     headers: {
@@ -8680,7 +8755,7 @@ ${projectionConvergenceRuntime}
                       modelRef: String(modelRef)
                     })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -8708,6 +8783,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrSpokenLanguagePath, {
                     method: 'POST',
                     headers: {
@@ -8719,7 +8795,7 @@ ${projectionConvergenceRuntime}
                       languageCode: languageCode == null ? null : String(languageCode)
                     })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -8747,6 +8823,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrComposerOutputPath, {
                     method: 'POST',
                     headers: {
@@ -8755,7 +8832,7 @@ ${projectionConvergenceRuntime}
                     },
                     body: JSON.stringify({ mode: String(mode) })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -8857,55 +8934,70 @@ ${projectionConvergenceRuntime}
                 ].join(':');
               };
 
-              const clearSendOwnerReadyRecovery = () => {
-                if (state.sendOwnerReadyRecoveryTimer != null) {
-                  window.clearTimeout(state.sendOwnerReadyRecoveryTimer);
-                  state.sendOwnerReadyRecoveryTimer = null;
-                }
-              };
+              const sendPresentationConvergence = Object.freeze({
+                observing: 'OBSERVING',
+                reconcileExact: 'RECONCILE_EXACT'
+              });
 
-              const applyConversationTurnProjection = (projection) => {
-                state.conversationTurn = projection;
-                const ownerReady =
+              const projectSendPresentationConvergence = (
+                projection = state.conversationTurn
+              ) => {
+                const pendingAttemptRef =
+                  String(state.pending?.idempotencyKey ?? '');
+                const terminalAttemptRef =
+                  String(projection?.terminalAttemptRef ?? '');
+                const ownerTerminalForExactSend =
+                  Boolean(pendingAttemptRef) &&
+                  terminalAttemptRef === pendingAttemptRef &&
                   projection?.display?.primaryControlRef ===
                     conversationTurn.control.send &&
                   projection?.display?.active === false &&
                   projection?.display?.cancelling === false;
-
-                if (
-                  ownerReady &&
+                const exactSendUnresolved =
                   state.sendInFlight &&
-                  state.pending &&
-                  state.sendTransportAdmitted
-                ) {
-                  if (state.sendOwnerReadyRecoveryTimer == null) {
-                    state.sendOwnerReadyRecoveryTimer =
-                      window.setTimeout(() => {
-                        state.sendOwnerReadyRecoveryTimer = null;
-                        const transport = state.sendTransportAbortController;
-                        const stillOwnerReady =
-                          state.conversationTurn?.display?.primaryControlRef ===
-                            conversationTurn.control.send &&
-                          state.conversationTurn?.display?.active === false &&
-                          state.conversationTurn?.display?.cancelling === false;
-                        if (
-                          stillOwnerReady &&
-                          state.sendInFlight &&
-                          state.pending &&
-                          transport &&
-                          !transport.signal.aborted
-                        ) {
-                          reportFact('SEND_PRESENTATION_RECOVERY_REQUESTED', {
-                            reason: 'TURN_STATE_READY_TERMINAL_NOT_OBSERVED'
-                          });
-                          transport.abort();
-                        }
-                      }, CONVERSATION_OWNER_READY_RECOVERY_MS);
-                  }
-                } else {
-                  clearSendOwnerReadyRecovery();
-                }
+                  Boolean(state.pending) &&
+                  state.sendTransportAdmitted &&
+                  !state.sendTerminalObserved;
+                return ownerTerminalForExactSend && exactSendUnresolved
+                  ? sendPresentationConvergence.reconcileExact
+                  : sendPresentationConvergence.observing;
+              };
 
+              const applySendPresentationConvergence = (
+                projection = state.conversationTurn
+              ) => {
+                const relationship =
+                  projectSendPresentationConvergence(
+                    projection
+                  );
+                if (
+                  relationship ===
+                    sendPresentationConvergence.reconcileExact
+                ) {
+                  const transport =
+                    state.sendTransportAbortController;
+                  if (
+                    transport &&
+                    !transport.signal.aborted
+                  ) {
+                    reportFact(
+                      'SEND_PRESENTATION_RECONCILIATION_REQUESTED',
+                      {
+                        reason:
+                          'TURN_OWNER_TERMINAL_SEND_TERMINAL_NOT_OBSERVED'
+                      }
+                    );
+                    transport.abort();
+                  }
+                }
+                return relationship;
+              };
+
+              const applyConversationTurnProjection = (projection) => {
+                state.conversationTurn = projection;
+                applySendPresentationConvergence(
+                  projection
+                );
                 renderComposer();
                 return projection;
               };
@@ -8946,19 +9038,33 @@ ${projectionConvergenceRuntime}
                 }
               };
 
+              // Presentation-local ordering only. Attachment Draft meaning remains in its Family/runtime.
+              let attachmentDraftStreamSequence = 0;
+
               const applyAttachmentDraftProjection = (projection, renderNow = true) => {
                 state.attachmentDraft = projection;
                 if (renderNow) renderComposer();
                 return projection;
               };
 
+              const applyAttachmentDraftSnapshot = (
+                projection,
+                observedSequence,
+                renderNow = true
+              ) => {
+                if (attachmentDraftStreamSequence !== observedSequence) return projection;
+                return applyAttachmentDraftProjection(projection, renderNow);
+              };
+
               const loadAttachmentDraft = async (renderNow = true) => {
+                const observedSequence = attachmentDraftStreamSequence;
                 const response = await productFetch(service.attachmentDraftPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                return applyAttachmentDraftProjection(
+                return applyAttachmentDraftSnapshot(
                   await readJson(response),
+                  observedSequence,
                   renderNow
                 );
               };
@@ -8975,11 +9081,12 @@ ${projectionConvergenceRuntime}
                       throw new Error(workspaceText('workspace.status.attachment-refused'));
                     }
                     await readEventStream(response, (projection) => {
+                      attachmentDraftStreamSequence += 1;
                       applyAttachmentDraftProjection(projection);
                       return false;
                     });
                   } catch {
-                    // Draft state is owned by the Product runtime. Reconnect this presentation
+                    // Draft State is retained by the Product runtime. Reconnect this presentation
                     // subscriber rather than periodically rediscovering the draft.
                   }
                   await new Promise((resolve) => window.setTimeout(resolve, 250));
@@ -10290,7 +10397,7 @@ ${projectionConvergenceRuntime}
                 // reconciliation.
                 state.sendTransportAbortController = null;
                 state.sendTransportAdmitted = false;
-                clearSendOwnerReadyRecovery();
+                state.sendTerminalObserved = false;
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
@@ -10383,7 +10490,7 @@ ${projectionConvergenceRuntime}
                   );
                 }
 
-                clearSendOwnerReadyRecovery();
+                state.sendTerminalObserved = false;
                 state.pending = null;
                 clearLiveProcessState();
                 state.sendInFlight = false;
@@ -10492,7 +10599,7 @@ ${projectionConvergenceRuntime}
                 const transportAbortController = new AbortController();
                 state.sendTransportAbortController = transportAbortController;
                 state.sendTransportAdmitted = false;
-                clearSendOwnerReadyRecovery();
+                state.sendTerminalObserved = false;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10539,6 +10646,7 @@ ${projectionConvergenceRuntime}
                   state.sendTransportAdmitted =
                     response.ok &&
                     responseContentType.includes('text/event-stream');
+                  applySendPresentationConvergence();
 
                   // ConversationTurn State is observed through the service StateFlow subscription.
                   // This Send stream owns only progress + terminal result presentation.
@@ -10599,7 +10707,7 @@ ${projectionConvergenceRuntime}
                       return;
                     }
                     if (event?.type === 'FAILED') {
-                      clearSendOwnerReadyRecovery();
+                      state.sendTerminalObserved = true;
                       const failure = event.error ?? {};
                       const error = new Error(String(failure.message ?? workspaceText('workspace.status.conversation-turn-failed')));
                       error.vexStatus = 409;
@@ -10607,7 +10715,7 @@ ${projectionConvergenceRuntime}
                       throw error;
                     }
                     if (event?.type === 'COMPLETED') {
-                      clearSendOwnerReadyRecovery();
+                      state.sendTerminalObserved = true;
                       result = event.response ?? null;
                       // COMPLETED is the terminal Product projection. Do not keep browser Send
                       // custody waiting for a later [DONE] frame or socket EOF.
@@ -10651,7 +10759,7 @@ ${projectionConvergenceRuntime}
                   state.sendInFlight = false;
                   state.sendTransportAbortController = null;
                   state.sendTransportAdmitted = false;
-                  clearSendOwnerReadyRecovery();
+                  state.sendTerminalObserved = false;
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),
@@ -11264,6 +11372,7 @@ ${projectionConvergenceRuntime}
 
               const applyAttachmentControl = async (controlRef, draftRef) => {
                 if (!controlRef || !draftRef || state.sendInFlight || state.pending) return;
+                const observedSequence = attachmentDraftStreamSequence;
                 try {
                   const response = await effectFetch(service.attachmentControlPath, {
                     method: 'POST',
@@ -11271,7 +11380,9 @@ ${projectionConvergenceRuntime}
                     body: JSON.stringify({ controlRef, draftRef })
                   });
                   const result = await readJson(response);
-                  state.attachmentDraft = result.draft ?? state.attachmentDraft;
+                  if (result.draft) {
+                    applyAttachmentDraftSnapshot(result.draft, observedSequence);
+                  }
                   if (
                     result.outcome === attachmentDraft.controlOutcome.realized &&
                     controlRef === attachmentDraft.control.cancelStage
@@ -11289,6 +11400,7 @@ ${projectionConvergenceRuntime}
                 if (!file || state.sendInFlight || state.pending) return;
                 const draftRef = 'draft.attachment.' + crypto.randomUUID().toLowerCase();
                 const xhr = new XMLHttpRequest();
+                const observedSequence = attachmentDraftStreamSequence;
                 const upload = {
                   draftRef,
                   name: String(file.name || 'file'),
@@ -11331,7 +11443,7 @@ ${projectionConvergenceRuntime}
                       window.setTimeout(() => window.location.reload(), 2500);
                     }
                     if (xhr.status >= 200 && xhr.status < 300 && result?.draft) {
-                      state.attachmentDraft = result.draft;
+                      applyAttachmentDraftSnapshot(result.draft, observedSequence);
                       if (result.outcome === attachmentDraft.stageOutcome.held && result.message) {
                         notify(resolveText(result.message));
                       }

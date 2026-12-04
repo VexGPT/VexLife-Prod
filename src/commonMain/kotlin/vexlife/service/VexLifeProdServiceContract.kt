@@ -81,7 +81,7 @@ object VexLifeProdServiceContract {
         "workspace.status.sent-resource-review-failed"
 
     const val ConversationTurnProjectionSchema =
-        "vexlife-prod.local-service-conversation-turn-projection/v2"
+        "vexlife-prod.local-service-conversation-turn-projection/v3"
 
     const val FollowUpReadinessUnavailable = "UNAVAILABLE"
     const val FollowUpReadinessLowerMemory = "LOWER_MEMORY_REALIZATION"
@@ -3422,6 +3422,12 @@ object VexLifeProdServiceContract {
         val display: VexLifeConversationTurnFamily.DisplayState,
         val effectsPerformed: Boolean,
         /**
+         * Exact attempt whose service-lifetime turn custody retired into this READY observation.
+         * Null for initial READY and every non-READY observation. This is a bounded realization
+         * currentness coordinate, not durable Conversation history or a second semantic owner.
+         */
+        val terminalAttemptRef: String? = null,
+        /**
          * The existing Prompt Preparation owner says the next canonical Send still belongs to this
          * service's one initial local-start window. Presentation may explain it; it may not infer or
          * control provider/cache state from this flag.
@@ -3445,6 +3451,10 @@ object VexLifeProdServiceContract {
                     state in VexLifeConversationTurnFamily.StateRefs &&
                     !effectsPerformed &&
                     (
+                        terminalAttemptRef == null ||
+                            state == VexLifeConversationTurnFamily.StateReady
+                    ) &&
+                    (
                         !initialPromptPreparationForActiveTurn ||
                             state in
                             setOf(
@@ -3454,6 +3464,12 @@ object VexLifeProdServiceContract {
                     )
             ) {
                 "Conversation turn projection is invalid"
+            }
+            terminalAttemptRef?.let {
+                requirePortableRef(
+                    it,
+                    "terminalAttemptRef",
+                )
             }
         }
     }
