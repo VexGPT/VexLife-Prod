@@ -1467,8 +1467,18 @@ async function runFull(cdp, session) {
   })()`);
   record('live_nodes_tagged', tagged.waiting && tagged.thought, tagged);
   record('send_does_not_take_read_ownership', tagged.jumpHidden === false, tagged);
-  record('send_start_preserves_read_anchor_identity', tagged.anchorRef === readBeforeSend.eventRef, { before:readBeforeSend, after:tagged });
-  record('send_start_preserves_read_anchor_offset', Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5, { before:readBeforeSend, after:tagged });
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_identity',
+    tagged.anchorRef === readBeforeSend.eventRef,
+    { before:readBeforeSend, after:tagged }
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'experience_send_start_preserves_read_anchor_offset',
+    Math.abs(Number(tagged.anchorOffset ?? 9999) - Number(readBeforeSend.offsetTop ?? 0)) <= 2.5,
+    { before:readBeforeSend, after:tagged }
+  );
 
   // Pressure residency during live reasoning/content.
   await forceScrollTop(cdp, session);
