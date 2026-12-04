@@ -123,6 +123,31 @@ class DirectPersonalCompanionExperienceGraphTest {
             refs - canonical,
             "browser pressure references a non-canonical Experience Graph edge",
         )
+
+        val requiredRegressionMembrane =
+            setOf(
+                DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION.ref,
+                DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_READY_CONVERSATION.ref,
+                DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE.ref,
+                DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES.ref,
+                DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES.ref,
+                DirectPersonalCompanionExperienceEdge.DRAINING_STALLS.ref,
+                DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN.ref,
+                DirectPersonalCompanionExperienceEdge.READY_OPEN_ARCHIVES.ref,
+                DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_READY.ref,
+                DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED.ref,
+                DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS.ref,
+                DirectPersonalCompanionExperienceEdge.STOPPED_OPEN_ARCHIVES.ref,
+                DirectPersonalCompanionExperienceEdge.ARCHIVES_SELECT_CONVERSATION.ref,
+                DirectPersonalCompanionExperienceEdge.SWITCH_LOADS_STOPPED_CONVERSATION.ref,
+                DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_STOPPED.ref,
+                DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE.ref,
+            )
+        assertEquals(
+            emptySet(),
+            requiredRegressionMembrane - refs,
+            "browser pressure lost a required Conversation Experience Graph witness",
+        )
     }
 
     @Test
