@@ -157,7 +157,9 @@ internal class VexLifeConversationRetirementExecution(
                                 result.state ==
                                     State.COMPLETED
                             ) {
-                                onCompleted()
+                                runCatching {
+                                    onCompleted()
+                                }
                             }
                             completion.complete(
                                 result,
