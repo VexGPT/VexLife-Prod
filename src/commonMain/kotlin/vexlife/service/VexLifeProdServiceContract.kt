@@ -256,6 +256,15 @@ object VexLifeProdServiceContract {
     const val CurrentStatePath =
         "/api/v1/current-state"
 
+    /**
+     * Browser transport multiplex for existing owner projections.
+     *
+     * SSE event names are the existing owner event paths and data bytes are their unchanged typed
+     * JSON projections. This route owns no semantic State, revision, ordering ledger, or history.
+     */
+    const val ProductObservationEventsPath =
+        "/api/v1/observations/events"
+
     const val ConversationPath =
         "/api/v1/conversation"
 

@@ -15,6 +15,8 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
@@ -496,6 +498,137 @@ class VexLifeProdLocalService private constructor(
             conversationTurnResponseProjection =
                 conversationTurnResponseProjection,
         )
+
+
+    /**
+     * One browser-carriage stream for independently-owned reactive Product projections.
+     *
+     * This is transport multiplexing only: each producer remains its existing owner StateFlow,
+     * each data payload is the exact existing typed projection JSON, and the SSE event name is that
+     * owner's existing individual event path. No cross-owner ordering, revision, history, or
+     * replacement truth store is formed.
+     */
+    private data class ProductObservationFrame(
+        val sourcePath: String,
+        val payload: String,
+    )
+
+    private fun handleProductObservationEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                channelFlow {
+                    launch {
+                        conversationServiceHost.turnHost.observations.collect { observation ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.ConversationTurnEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(
+                                        conversationServiceHost.turnHost.projection(observation),
+                                    ),
+                                ),
+                            )
+                        }
+                    }
+                    launch {
+                        conversationServiceHost.conversationChanges.collect { projection ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.ConversationEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(projection),
+                                ),
+                            )
+                        }
+                    }
+                    launch {
+                        conversationServiceHost.navigationProjections.collect { projection ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.ConversationNavigationEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(projection),
+                                ),
+                            )
+                        }
+                    }
+                    launch {
+                        attachmentDraft.states.collect { state ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.AttachmentDraftEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(
+                                        attachmentDraftServiceRoutes.projection(state),
+                                    ),
+                                ),
+                            )
+                        }
+                    }
+                    launch {
+                        privateConversation.observations.collect { observation ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.PrivateEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(
+                                        privateServiceRoutes.projection(observation),
+                                    ),
+                                ),
+                            )
+                        }
+                    }
+                    launch {
+                        mutableModelsProjection.collect { projection ->
+                            send(
+                                ProductObservationFrame(
+                                    VexLifeProdServiceContract.ModelsEventsPath,
+                                    httpBoundary.jsonCodec.encodeToString(projection),
+                                ),
+                            )
+                        }
+                    }
+                }
+                    .collect { frame ->
+                        exchange.responseBody.write(
+                            (
+                                "event: " +
+                                    frame.sourcePath +
+                                    "\n" +
+                                    "data: " +
+                                    frame.payload +
+                                    "\n\n"
+                            ).toByteArray(StandardCharsets.UTF_8),
+                        )
+                        exchange.responseBody.flush()
+                    }
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (_: Throwable) {
+            // Disconnect ends only carriage. Existing owners retain current State.
+        } finally {
+            runCatching { exchange.responseBody.close() }
+        }
+    }
 
     private fun handleModelsEvents(
         exchange: HttpExchange,
@@ -2204,6 +2337,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.CurrentStatePath ->
                     handleCurrentState(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ProductObservationEventsPath ->
+                    handleProductObservationEvents(
                         exchange,
                     )
 
