@@ -278,7 +278,7 @@ object DirectPersonalCompanionExperienceGraph {
             id = DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
             from = DirectPersonalCompanionExperienceNode.TURN_PRESENTATION_DRAINING,
             graphLabel = "presentation stalls",
-            trigger = "the canonical turn owner is terminal but the browser does not receive the exact terminal Send result",
+            trigger = "the canonical turn owner reports terminal readiness for this exact Send identity but the browser does not receive that Send's exact terminal result",
             to = DirectPersonalCompanionExperienceNode.TURN_RECONCILING,
             expectation = "Vex enters explicit reconciliation without erasing reasoning already seen and without starting another turn",
         ),

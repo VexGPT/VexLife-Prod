@@ -1372,6 +1372,11 @@ class VexLifeWebP1RuntimeArtifactsTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
     @Test
     fun vexTextPresentationMapsRepliesAndThinkingWithoutTakingTruthOrScrollOwnership() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
@@ -2069,7 +2074,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun stateFlowTurnObservationImmediatelyReconcilesMissingTerminalPresentationWithoutPolling() {
+    fun turnObservationRequiresExactTerminalAttemptBeforeReconciliationWithoutPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
@@ -2112,6 +2117,15 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "const projectSendPresentationConvergence =",
             ) &&
                 javascript.contains(
+                    "const pendingAttemptRef =",
+                ) &&
+                javascript.contains(
+                    "const terminalAttemptRef =",
+                ) &&
+                javascript.contains(
+                    "terminalAttemptRef === pendingAttemptRef",
+                ) &&
+                javascript.contains(
                     "sendPresentationConvergence.reconcileExact",
                 ) &&
                 javascript.contains(
@@ -2123,7 +2137,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 javascript.contains(
                     "transport.abort();",
                 ),
-            "owner terminal + unresolved exact Send must immediately enter exact reconciliation",
+            "only terminal READY bound to this exact pending Send may enter immediate reconciliation; stale pre-Send READY must remain observing",
         )
         assertFalse(
             javascript.contains(

@@ -1500,9 +1500,24 @@ async function runFull(cdp, session) {
       contentText:String(document.querySelector('#timeline .message.waiting .bubble .text-presentation')?.innerText || '').length,
     };
   })()`);
-  record('live_waiting_node_identity_survives_residency_move', liveStable.waitingSame && liveStable.waitingConnected, liveStable);
-  record('live_thought_node_identity_survives_residency_move', liveStable.thoughtSame && liveStable.thoughtConnected, liveStable);
-  record('live_read_anchor_survives_residency_move', liveStable.anchorConnected, liveStable);
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_waiting_node_identity_survives_residency_move',
+    liveStable.waitingSame && liveStable.waitingConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_thought_node_identity_survives_residency_move',
+    liveStable.thoughtSame && liveStable.thoughtConnected,
+    liveStable
+  );
+  recordExperienceEdge(
+    'ready-send-new-message',
+    'live_read_anchor_survives_residency_move',
+    liveStable.anchorConnected,
+    liveStable
+  );
   record('live_stream_has_progress', liveStable.thoughtText > 0 || liveStable.contentText > 0, liveStable);
 
   await waitFor(cdp, session, `!document.querySelector('#timeline .message.waiting') && document.querySelector('#stop')?.hidden === true`, 'first streamed send completes', 25_000);

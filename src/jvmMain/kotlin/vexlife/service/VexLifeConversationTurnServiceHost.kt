@@ -33,6 +33,27 @@ internal class VexLifeConversationTurnServiceHost(
     )
 
     /**
+     * One exact service-lifetime turn observation.
+     *
+     * [state] remains Family-authored semantic meaning. [terminalAttemptRef] exists only when READY
+     * was reached by retiring that exact attempt, so a subscriber can distinguish initial/stale
+     * READY from terminal readiness even when StateFlow legitimately conflates intermediate State.
+     */
+    internal data class Observation(
+        val state: VexLifeConversationTurnFamily.State,
+        val terminalAttemptRef: String?,
+    ) {
+        init {
+            require(
+                terminalAttemptRef == null ||
+                    state == VexLifeConversationTurnFamily.Ready,
+            ) {
+                "ConversationTurn terminal attempt can only accompany READY observation"
+            }
+        }
+    }
+
+    /**
      * One admitted streaming turn bound to the exact thread currently realizing provider work.
      *
      * This is execution custody only. Closing the session releases the active-turn observation and
@@ -68,19 +89,23 @@ internal class VexLifeConversationTurnServiceHost(
             null,
         )
 
-    private val mutableState =
-        MutableStateFlow<VexLifeConversationTurnFamily.State>(
-            VexLifeConversationTurnFamily.Ready,
+    private val mutableObservations =
+        MutableStateFlow(
+            Observation(
+                state = VexLifeConversationTurnFamily.Ready,
+                terminalAttemptRef = null,
+            ),
         )
 
     /**
-     * Read-only observable realization of the ConversationTurn Family.
+     * Read-only observable realization of the ConversationTurn Family plus the exact terminal
+     * attempt coordinate owned by this service realization.
      *
-     * The Family remains semantic authority. This flow carries only current service-lifetime turn
-     * observation so presentation subscribers react to owner changes instead of sampling them.
+     * The Family remains semantic authority. This flow carries one coherent emitted observation so
+     * presentation subscribers react to owner changes instead of sampling or joining mutable facts.
      */
-    val stateFlow: StateFlow<VexLifeConversationTurnFamily.State> =
-        mutableState.asStateFlow()
+    val observations: StateFlow<Observation> =
+        mutableObservations.asStateFlow()
 
     /**
      * One-way presentation history only. Prompt Preparation may re-arm for future local Sessions;
@@ -94,12 +119,13 @@ internal class VexLifeConversationTurnServiceHost(
 
     fun state():
         VexLifeConversationTurnFamily.State =
-        stateFlow.value
+        observations.value.state
 
     private fun publishObservedState(
         active: Active?,
+        terminalAttemptRef: String? = null,
     ) {
-        mutableState.value =
+        val state =
             VexLifeConversationTurnFamily.observe(
                 activeAttemptRef =
                     active
@@ -111,12 +137,19 @@ internal class VexLifeConversationTurnServiceHost(
                         ?.cancellationRequested
                         ?: false,
             )
+        mutableObservations.value =
+            Observation(
+                state = state,
+                terminalAttemptRef = terminalAttemptRef,
+            )
     }
 
     fun projection(
-        state: VexLifeConversationTurnFamily.State =
-            state(),
+        observation: Observation =
+            observations.value,
     ): VexLifeProdServiceContract.ConversationTurnProjection {
+        val state =
+            observation.state
         val activeAttempt =
             when (
                 state
@@ -148,6 +181,8 @@ internal class VexLifeConversationTurnServiceHost(
                     state,
                 ),
             effectsPerformed = false,
+            terminalAttemptRef =
+                observation.terminalAttemptRef,
             initialPromptPreparationPendingForNextTurn =
                 initialLocalStartPresentationPending.get() &&
                     promptPreparation
@@ -260,7 +295,9 @@ internal class VexLifeConversationTurnServiceHost(
             )
         ) {
             publishObservedState(
-                null,
+                active = null,
+                terminalAttemptRef =
+                    active.attempt.ref,
             )
         }
     }

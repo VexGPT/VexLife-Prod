@@ -935,9 +935,11 @@ ${projectionConvergenceRuntime}
                 //   Conversation/Context refresh has completed and that pending identity is retired.
                 // - the Send SSE carries ephemeral progress plus an optional exact terminal result.
                 // - if the exact terminal result arrives first, presentation settles normally.
-                // - if ConversationTurn reaches terminal READY first while this exact Send is still
-                //   unresolved, presentation immediately abandons only that stale stream and
-                //   reconciles the same idempotency key. Elapsed time never becomes relationship State.
+                // - if ConversationTurn reports terminal READY for this exact Send first while its
+                //   terminal presentation is still unresolved, presentation immediately abandons only
+                //   that stale stream and reconciles the same idempotency key.
+                // - initial/stale READY for another attempt is not evidence that this Send completed.
+                // Elapsed time never becomes relationship State.
                 sendTransportAbortController: null,
                 sendTransportAdmitted: false,
                 sendTerminalObserved: false,
@@ -8788,7 +8790,13 @@ ${projectionConvergenceRuntime}
               const projectSendPresentationConvergence = (
                 projection = state.conversationTurn
               ) => {
-                const ownerTerminal =
+                const pendingAttemptRef =
+                  String(state.pending?.idempotencyKey ?? '');
+                const terminalAttemptRef =
+                  String(projection?.terminalAttemptRef ?? '');
+                const ownerTerminalForExactSend =
+                  Boolean(pendingAttemptRef) &&
+                  terminalAttemptRef === pendingAttemptRef &&
                   projection?.display?.primaryControlRef ===
                     conversationTurn.control.send &&
                   projection?.display?.active === false &&
@@ -8798,7 +8806,7 @@ ${projectionConvergenceRuntime}
                   Boolean(state.pending) &&
                   state.sendTransportAdmitted &&
                   !state.sendTerminalObserved;
-                return ownerTerminal && exactSendUnresolved
+                return ownerTerminalForExactSend && exactSendUnresolved
                   ? sendPresentationConvergence.reconcileExact
                   : sendPresentationConvergence.observing;
               };

@@ -24,7 +24,7 @@ class VexLifeConversationTurnServiceHostTest {
         )
         assertEquals(
             VexLifeConversationTurnFamily.Ready,
-            host.stateFlow.value,
+            host.observations.value.state,
         )
         assertEquals(
             VexLifeConversationTurnFamily.ControlSend,
@@ -32,6 +32,9 @@ class VexLifeConversationTurnServiceHostTest {
         )
         assertFalse(
             ready.effectsPerformed,
+        )
+        assertNull(
+            ready.terminalAttemptRef,
         )
 
         val attempt =
@@ -61,11 +64,14 @@ class VexLifeConversationTurnServiceHostTest {
             VexLifeConversationTurnFamily.Active(
                 attempt,
             ),
-            host.stateFlow.value,
+            host.observations.value.state,
         )
         assertEquals(
             attempt.ref,
             activeProjection.display.targetAttemptRef,
+        )
+        assertNull(
+            activeProjection.terminalAttemptRef,
         )
         val activeFollowUpReadiness =
             assertNotNull(
@@ -96,7 +102,7 @@ class VexLifeConversationTurnServiceHostTest {
             VexLifeConversationTurnFamily.Cancelling(
                 attempt,
             ),
-            host.stateFlow.value,
+            host.observations.value.state,
         )
 
         host.retire(
@@ -108,7 +114,16 @@ class VexLifeConversationTurnServiceHostTest {
         )
         assertEquals(
             VexLifeConversationTurnFamily.Ready,
-            host.stateFlow.value,
+            host.observations.value.state,
+        )
+        assertEquals(
+            attempt.ref,
+            host.observations.value.terminalAttemptRef,
+        )
+        assertEquals(
+            attempt.ref,
+            host.projection().terminalAttemptRef,
+            "READY observation must name the exact attempt whose custody retired",
         )
     }
 
@@ -129,15 +144,20 @@ class VexLifeConversationTurnServiceHostTest {
                 ),
             )
         val emittedActive =
-            host.stateFlow.value
+            host.observations.value
 
         host.retire(
             active,
         )
         assertEquals(
             VexLifeConversationTurnFamily.Ready,
-            host.stateFlow.value,
+            host.observations.value.state,
             "test pressure requires current owner State to have advanced after the emitted Active State",
+        )
+        assertEquals(
+            attempt.ref,
+            host.observations.value.terminalAttemptRef,
+            "terminal READY observation must remain distinguishable from initial READY even if ACTIVE is conflated",
         )
 
         val projected =
@@ -162,6 +182,10 @@ class VexLifeConversationTurnServiceHostTest {
             )
                 .state,
             "supporting follow-up projection must derive active-ness from the emitted Family State",
+        )
+        assertNull(
+            projected.terminalAttemptRef,
+            "projection of the earlier ACTIVE observation must not re-read the later terminal attempt coordinate",
         )
     }
 

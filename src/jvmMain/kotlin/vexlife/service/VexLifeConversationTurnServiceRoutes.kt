@@ -186,12 +186,12 @@ internal class VexLifeConversationTurnServiceRoutes(
 
         try {
             runBlocking {
-                conversationServiceHost.turnHost.stateFlow.collect {
-                    state ->
+                conversationServiceHost.turnHost.observations.collect {
+                    observation ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
                             conversationServiceHost.turnHost.projection(
-                                state,
+                                observation,
                             ),
                         )
                     exchange.responseBody.write(
