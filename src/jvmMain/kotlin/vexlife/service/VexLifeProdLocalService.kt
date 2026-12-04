@@ -12,8 +12,11 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -371,6 +374,21 @@ class VexLifeProdLocalService private constructor(
             diagnostics = diagnostics,
         )
 
+    private val modelsObservationCounter =
+        AtomicLong(
+            0,
+        )
+
+    private val modelsObservationRevision =
+        MutableStateFlow(
+            0L,
+        )
+
+    private fun publishModelsObservation() {
+        modelsObservationRevision.value =
+            modelsObservationCounter.incrementAndGet()
+    }
+
     /** Settings → Models projects the current serving Session; runtime effects stay outside it. */
     private val models =
         VexLifeModels(
@@ -389,6 +407,7 @@ class VexLifeProdLocalService private constructor(
                 ),
             modelSwitchRealization = modelSwitchRealization,
             partnerSwitchRealization = partnerSwitchRealization,
+            onChanged = ::publishModelsObservation,
         )
 
     private val inferenceControlLock =
@@ -481,6 +500,66 @@ class VexLifeProdLocalService private constructor(
             conversationTurnResponseProjection =
                 conversationTurnResponseProjection,
         )
+
+    private fun handleModelsEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                modelsObservationRevision.collect {
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            models.projection(),
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Models truth remains
+            // with its existing owner and the next subscriber receives the current projection.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
+    }
 
     private fun sourceAwareModelsProjection(): VexLifeInferenceCurrentState.Projection {
         val composition =
@@ -2302,6 +2381,11 @@ class VexLifeProdLocalService private constructor(
                         exchange,
                     )
 
+                VexLifeProdServiceContract.LocalAsrEventsPath ->
+                    localAsrServiceRoutes.handleLocalAsrEvents(
+                        exchange,
+                    )
+
                 VexLifeProdServiceContract.LocalAsrSpokenLanguagePath ->
                     localAsrServiceRoutes.handleSpokenLanguage(
                         exchange,
@@ -2334,6 +2418,11 @@ class VexLifeProdLocalService private constructor(
 
                 VexLifeProdServiceContract.DiagnosticsControlPath ->
                     diagnosticsServiceRoutes.handleDiagnosticsControl(
+                        exchange,
+                    )
+
+                VexLifeProdServiceContract.ModelsEventsPath ->
+                    handleModelsEvents(
                         exchange,
                     )
 
