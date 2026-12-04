@@ -1804,6 +1804,29 @@ class VexLifeWebP1RuntimeArtifactsTest {
             ),
             "older history traversal must retain human scroll ownership",
         )
+        val timelineRenderer =
+            javascript
+                .substringAfter(
+                    "const renderTimeline = ({ restoreViewport = true } = {}) => {",
+                )
+                .substringBefore(
+                    "const updateLiveTurn = () =>",
+                )
+        assertTrue(
+            timelineRenderer.contains(
+                "const readAnchor =",
+            ) &&
+                timelineRenderer.contains(
+                    "!state.timelineFollowTail",
+                ) &&
+                timelineRenderer.contains(
+                    "captureTimelineAnchor()",
+                ) &&
+                timelineRenderer.contains(
+                    "restoreTimelineAnchor(readAnchor);",
+                ),
+            "rebuilding the canonical timeline for Send must preserve the exact visible reading anchor instead of restoring only raw scrollTop",
+        )
         assertTrue(
             javascript.contains(
                 "ui.timeline.scrollTop <= threshold",
