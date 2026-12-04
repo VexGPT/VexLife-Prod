@@ -1,6 +1,13 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { sha256File } from './evidence.mjs';
+
+function sha256File(filePath) {
+  return crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(filePath))
+    .digest('hex');
+}
 
 export const VEX_RELAY_CONTRACT_REF = 'source.vexrelay.current-contract/v1';
 
