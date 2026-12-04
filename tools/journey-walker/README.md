@@ -140,6 +140,56 @@ This is the important recovery law exposed by PR767 Journey Walker A002. A valid
 failed to surface is not permission to replay the candidate build, Product entry, model turn, or
 browser journey.
 
+### Disposable checkout working-directory law
+
+A host carrier may create and delete temporary source checkouts, but the carrier process itself must
+not make a disposable checkout its durable working directory.
+
+```text
+carrier cwd
+-> stable carrier / run root outside disposable source
+
+build command
+-> enter disposable checkout in a bounded subshell
+-> return to stable carrier cwd automatically
+
+delete/reclone checkout
+-> only while carrier cwd remains outside that tree
+```
+
+Do not use this unsafe shape:
+
+```bash
+cd "$SOURCE"
+# build succeeds
+rm -rf "$SOURCE"
+gh repo clone ... "$SOURCE"   # current working directory no longer exists
+```
+
+A004 exposed the concrete failure:
+
+```text
+first clean build completed
+-> evidence retained outside checkout
+-> second fresh-build preparation deleted checkout while shell cwd was still inside it
+-> git: Unable to read current working directory
+```
+
+Recovery law:
+
+```text
+valid retained first-build evidence
+!= replay first build
+
+retain exact evidence
+-> recover exact prior source path when the comparison depends on path identity
+-> run only the missing second build
+-> compare
+```
+
+Use subshells (or an equivalent bounded-directory primitive) for disposable checkout commands so a
+failure or cleanup cannot strand later source acquisition inside a deleted working directory.
+
 ### Input carrier != RETURN
 
 The extracted carrier folder contains the runnable input:
