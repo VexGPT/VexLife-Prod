@@ -8,7 +8,9 @@ import vexlife.artifact.VexLifeLocalArtifact
  * Durable artifact bytes/projections live in [vexlife.artifact.VexLifeLocalArtifactStore]. This
  * runtime owns only the current Composer draft and in-flight staging cancellation/progress.
  */
-class VexLifeAttachmentDraftRuntime {
+class VexLifeAttachmentDraftRuntime(
+    private val onChanged: () -> Unit = {},
+) {
     data class StageAdmission(
         val draftRef: String,
         val displayName: String,
@@ -195,6 +197,7 @@ class VexLifeAttachmentDraftRuntime {
                             totalBytesOrNull = totalBytesOrNull,
                         ),
                 )
+            onChanged()
 
             StageAdmission(
                 draftRef = draftRef,
@@ -249,6 +252,7 @@ class VexLifeAttachmentDraftRuntime {
                                     0
                             },
                 )
+            onChanged()
         }
     }
 
@@ -318,6 +322,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.remove(
                 draftRef,
             )
+            onChanged()
             true
         }
 
@@ -355,6 +360,7 @@ class VexLifeAttachmentDraftRuntime {
                 )
             entry.item =
                 ready
+            onChanged()
             ready
         }
 
@@ -392,6 +398,7 @@ class VexLifeAttachmentDraftRuntime {
                 )
             entry.item =
                 held
+            onChanged()
             held
         }
 
@@ -421,6 +428,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.remove(
                 draftRef,
             )
+            onChanged()
             true
         }
 
@@ -469,6 +477,7 @@ class VexLifeAttachmentDraftRuntime {
             entries.clear()
             sendLeased =
                 false
+            onChanged()
             true
         }
 
