@@ -2069,6 +2069,120 @@ class VexLifeWebP1RuntimeArtifactsTest {
             )
         }
     }
+    @Test
+    fun streamObservationsWinOverSnapshotsThatStartedEarlier() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadModels =
+            javascript
+                .substringAfter(
+                    "const loadModels = async () => {",
+                )
+                .substringBefore(
+                    "const observeModels = async () => {",
+                )
+        val observeModels =
+            javascript
+                .substringAfter(
+                    "const observeModels = async () => {",
+                )
+                .substringBefore(
+                    "const checkModelImport = async",
+                )
+        val modelControl =
+            javascript
+                .substringAfter(
+                    "const modelControl = async",
+                )
+                .substringBefore(
+                    "const localAsrSelectionValue",
+                )
+        val loadLocalAsr =
+            javascript
+                .substringAfter(
+                    "const loadLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const observeLocalAsr = async () => {",
+                )
+        val observeLocalAsr =
+            javascript
+                .substringAfter(
+                    "const observeLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const selectLocalAsr = async",
+                )
+        val localAsrModelControl =
+            javascript
+                .substringAfter(
+                    "const localAsrModelControl = async",
+                )
+                .substringBefore(
+                    "const selectLocalAsrSpokenLanguage = async",
+                )
+
+        assertTrue(
+            loadModels.contains(
+                "const observedSequence = modelsStreamSequence;",
+            ) &&
+                loadModels.contains(
+                    "applyModelsSnapshot(projection, observedSequence)",
+                ) &&
+                observeModels.contains(
+                    "modelsStreamSequence += 1;",
+                ) &&
+                modelControl.contains(
+                    "const observedSequence = modelsStreamSequence;",
+                ) &&
+                modelControl.contains(
+                    "applyModelsSnapshot(await readJson(response), observedSequence)",
+                ),
+            "a Models snapshot that started before a newer owner stream observation must not overwrite it",
+        )
+        assertTrue(
+            javascript.contains(
+                "let modelSourcesRequestSequence = 0;",
+            ) &&
+                loadModels.contains(
+                    "const sourceRequestSequence = ++modelSourcesRequestSequence;",
+                ) &&
+                modelControl.contains(
+                    "sourceAware ? ++modelSourcesRequestSequence : null",
+                ),
+            "later Models-source requests must supersede older in-flight source projections",
+        )
+        assertTrue(
+            loadLocalAsr.contains(
+                "const observedSequence = localAsrStreamSequence;",
+            ) &&
+                loadLocalAsr.contains(
+                    "applyLocalAsrSnapshot(",
+                ) &&
+                observeLocalAsr.contains(
+                    "localAsrStreamSequence += 1;",
+                ) &&
+                localAsrModelControl.contains(
+                    "const observedSequence = localAsrStreamSequence;",
+                ) &&
+                localAsrModelControl.contains(
+                    "applyLocalAsrSnapshot(await readJson(response), observedSequence)",
+                ),
+            "a Local ASR snapshot that started before a newer owner stream observation must not overwrite it",
+        )
+        assertFalse(
+            javascript.contains(
+                "state.models = await readJson(response);",
+            ) ||
+                javascript.contains(
+                    "state.localAsr = await readJson(response);",
+                ),
+            "effect responses must pass through stream-aware snapshot ordering instead of blindly replacing current presentation state",
+        )
+    }
+
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
@@ -2205,6 +2319,98 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "sendConversationKey",
                 ),
             "reactive owner recovery still converges through the exact-idempotency Send",
+        )
+    }
+
+    @Test
+    fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+        val loadModels =
+            javascript
+                .substringAfter(
+                    "const loadModels = async () => {",
+                )
+                .substringBefore(
+                    "const observeModels = async () => {",
+                )
+        val observeModels =
+            javascript
+                .substringAfter(
+                    "const observeModels = async () => {",
+                )
+                .substringBefore(
+                    "const checkModelImport = async",
+                )
+        val loadLocalAsr =
+            javascript
+                .substringAfter(
+                    "const loadLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const observeLocalAsr = async () => {",
+                )
+        val observeLocalAsr =
+            javascript
+                .substringAfter(
+                    "const observeLocalAsr = async () => {",
+                )
+                .substringBefore(
+                    "const selectLocalAsr = async",
+                )
+
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.ModelsEventsPath,
+            ) &&
+                observeModels.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeModels();",
+                ),
+            "Models owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertTrue(
+            javascript.contains(
+                VexLifeProdServiceContract.LocalAsrEventsPath,
+            ) &&
+                observeLocalAsr.contains(
+                    "accept: 'text/event-stream'",
+                ) &&
+                javascript.contains(
+                    "void observeLocalAsr();",
+                ),
+            "Local ASR owner-known changes must wake VexWeb through the reactive service stream",
+        )
+        assertFalse(
+            loadModels.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);",
+                ),
+            "Models download/switch currentness must not be rediscovered by one-second polling",
+        )
+        assertFalse(
+            loadLocalAsr.contains(
+                "setTimeout",
+            ) ||
+                javascript.contains(
+                    "void loadLocalAsr().catch(() => {});\n                  }, 1000);",
+                ),
+            "Local ASR download currentness must not be rediscovered by one-second polling",
+        )
+        assertTrue(
+            observeModels.contains(
+                "window.setTimeout(resolve, 250)",
+            ) &&
+                observeLocalAsr.contains(
+                    "window.setTimeout(resolve, 1000)",
+                ),
+            "subscription reconnect backoff remains a transport bound, not semantic-state polling",
         )
     }
 

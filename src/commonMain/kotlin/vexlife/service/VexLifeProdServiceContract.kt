@@ -350,6 +350,9 @@ object VexLifeProdServiceContract {
     /** Settings + currentness for the person's selected local speech-to-text realization. */
     const val LocalAsrPath = "/api/v1/local-asr"
 
+    /** Reactive projection changes from Product-owned Local ASR state. */
+    const val LocalAsrEventsPath = "/api/v1/local-asr/events"
+
     /** Load the selected local recognizer before microphone capture enters Listening. */
     const val LocalAsrPreparePath = "/api/v1/local-asr/prepare"
 
@@ -388,6 +391,8 @@ object VexLifeProdServiceContract {
 
     /** Settings → Models: offered models as this Home holds them, and their Controls. */
     const val ModelsPath = "/api/v1/models"
+    /** Reactive projection changes from Models-owned download/switch/control state. */
+    const val ModelsEventsPath = "/api/v1/models/events"
     const val ModelsSourcesPath = "/api/v1/models/sources"
     const val ModelsSourcesControlPath = "/api/v1/models/sources/control"
     const val PartnerConnectionsPath = "/api/v1/partner-connections"

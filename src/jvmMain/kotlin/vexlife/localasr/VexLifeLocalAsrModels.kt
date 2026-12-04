@@ -13,6 +13,7 @@ import vexlife.logging.VexLogger
 internal class VexLifeLocalAsrModels(
     productHome: Path,
     private val selectionStore: VexLifeLocalAsrSelectionStore,
+    private val onChanged: () -> Unit = {},
 ) : AutoCloseable {
     data class Status(
         val artifactState: String,
@@ -196,6 +197,7 @@ internal class VexLifeLocalAsrModels(
                             option.modelRef,
                     ),
                 )
+                onChanged()
                 VexLogger.record(
                     VexLogger.Fact.LocalAsrSelectionSaved,
                     refs =
@@ -228,6 +230,7 @@ internal class VexLifeLocalAsrModels(
                                 observed.artifact,
                             )
                         }
+                onChanged()
                 VexLogger.record(
                     VexLogger.Fact.LocalAsrModelFilesRemoved,
                     refs =
@@ -261,6 +264,7 @@ internal class VexLifeLocalAsrModels(
         downloadedBytes.set(
             0,
         )
+        onChanged()
         VexLogger.record(
             VexLogger.Fact.LocalAsrModelDownloadStarted,
             refs =
@@ -295,6 +299,7 @@ internal class VexLifeLocalAsrModels(
                                 downloadedBytes.set(
                                     bytes,
                                 )
+                                onChanged()
                             },
                         )
                         modelComplete =
@@ -330,6 +335,7 @@ internal class VexLifeLocalAsrModels(
                 downloadedBytes.set(
                     0,
                 )
+                onChanged()
             }
         }
     }
@@ -362,6 +368,7 @@ internal class VexLifeLocalAsrModels(
                             true,
                     )
                 }
+            onChanged()
             VexLogger.record(
                 VexLogger.Fact.LocalAsrProviderDownloadCompleted,
                 refs =
@@ -417,6 +424,7 @@ internal class VexLifeLocalAsrModels(
                 productHome =
                     home,
             )
+            onChanged()
             VexLogger.record(
                 VexLogger.Fact.LocalAsrProviderDownloadCompleted,
                 refs =

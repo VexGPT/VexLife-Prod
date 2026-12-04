@@ -4,6 +4,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -69,6 +70,7 @@ class VexLifeModelsTest {
         modelSwitchRealization: VexLifeModels.ModelSwitchRealization? = null,
         partnerSwitchRealization: VexLifeModels.PartnerSwitchRealization? = null,
         failDownload: Boolean = true,
+        onChanged: () -> Unit = {},
         target: vexlife.platform.VexLifePlatformRealization.Target =
             HereticRuntimeRealization.MacArm64,
     ) =
@@ -91,6 +93,7 @@ class VexLifeModelsTest {
                     if (failDownload) error("network unavailable in test")
                 }
             },
+            onChanged = onChanged,
         )
 
     private fun qualifiedRuntimeEvidence(
@@ -1572,10 +1575,24 @@ class VexLifeModelsTest {
 
     @Test
     fun aDownloadThatCannotFinishSaysSoAndLeavesNothingRunning() = withHome { home, _ ->
-        models(home).use { owner ->
+        val observedChanges =
+            AtomicInteger(
+                0,
+            )
+        models(
+            home = home,
+            onChanged = {
+                observedChanges.incrementAndGet()
+            },
+        ).use { owner ->
             owner.control(VexLifeModelsFamily.ControlDownload, "heretic-4b")
             owner.awaitIdle()
             val after = owner.projection()
+            assertTrue(
+                observedChanges.get() >=
+                    3,
+                "download start, terminal outcome and retirement must publish owner-known changes",
+            )
             assertNull(after.downloading)
             assertEquals(VexLifeModels.OutcomeState.Failed.stateRef, after.lastOutcome?.state)
             // The model can be downloaded again; nothing about the failure is hidden.

@@ -420,6 +420,7 @@ ${projectionConvergenceRuntime}
                 releaseAlertsStringsPath: ${jsString(VexLifeProdServiceContract.ReleaseAlertsStringsPath)},
                 settingsPath: ${jsString(VexLifeProdServiceContract.SettingsPath)},
                 localAsrPath: ${jsString(VexLifeProdServiceContract.LocalAsrPath)},
+                localAsrEventsPath: ${jsString(VexLifeProdServiceContract.LocalAsrEventsPath)},
                 localAsrSpokenLanguagePath: ${jsString(VexLifeProdServiceContract.LocalAsrSpokenLanguagePath)},
                 localAsrComposerOutputPath: ${jsString(VexLifeProdServiceContract.LocalAsrComposerOutputPath)},
                 localAsrModelControlPath: ${jsString(VexLifeProdServiceContract.LocalAsrModelControlPath)},
@@ -437,6 +438,7 @@ ${projectionConvergenceRuntime}
                 diagnosticsControlPath: ${jsString(VexLifeProdServiceContract.DiagnosticsControlPath)},
                 diagnosticsExportPath: ${jsString(VexLifeProdServiceContract.DiagnosticsExportPath)},
                 modelsPath: ${jsString(VexLifeProdServiceContract.ModelsPath)},
+                modelsEventsPath: ${jsString(VexLifeProdServiceContract.ModelsEventsPath)},
                 modelsSourcesPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesPath)},
                 modelsSourcesControlPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesControlPath)},
                 partnerConnectionsPath: ${jsString(VexLifeProdServiceContract.PartnerConnectionsPath)},
@@ -1087,8 +1089,7 @@ ${projectionConvergenceRuntime}
                   .map((value) => value ? '1' : '0')
                   .join(':');
 
-              const selectedLocalAsrOption = () => {
-                const projection = state.localAsr;
+              const selectedLocalAsrOption = (projection = state.localAsr) => {
                 if (!projection) return null;
                 return (projection.options ?? []).find((option) =>
                   option.providerRef === projection.selectedProviderRef &&
@@ -8209,8 +8210,50 @@ ${projectionConvergenceRuntime}
                 renderComposer();
               };
 
-              const loadModels = async () => {
+              // Presentation-local ordering only. A stream observation that arrives after a
+              // snapshot starts must win over that older response; these counters are not State.
+              let modelsStreamSequence = 0;
+              let modelSourcesRequestSequence = 0;
+
+              const applyModelsProjection = (projection) => {
                 const wasSwitching = Boolean(state.models?.switching);
+                state.models = projection;
+                const switchingNow = Boolean(state.models?.switching);
+                renderModels();
+                if (wasSwitching && !switchingNow) {
+                  void loadConversationTurn().catch(() => {});
+                  void loadModelSources().catch(() => {});
+                }
+                return projection;
+              };
+
+              const applyModelsSnapshot = (projection, observedSequence) => {
+                if (modelsStreamSequence !== observedSequence) return projection;
+                return applyModelsProjection(projection);
+              };
+
+              const applyModelSourcesSnapshot = (projection, requestSequence) => {
+                if (modelSourcesRequestSequence !== requestSequence) return projection;
+                state.modelSources = projection;
+                renderModels();
+                return projection;
+              };
+
+              const loadModelSources = async () => {
+                const requestSequence = ++modelSourcesRequestSequence;
+                const response = await productFetch(service.modelsSourcesPath, {
+                  headers: { accept: 'application/json' },
+                  cache: 'no-store'
+                });
+                return applyModelSourcesSnapshot(
+                  await readJson(response),
+                  requestSequence
+                );
+              };
+
+              const loadModels = async () => {
+                const observedSequence = modelsStreamSequence;
+                const sourceRequestSequence = ++modelSourcesRequestSequence;
                 const [localResponse, sourceResponse] = await Promise.all([
                   productFetch(service.modelsPath, {
                     headers: { accept: 'application/json' },
@@ -8221,18 +8264,36 @@ ${projectionConvergenceRuntime}
                     cache: 'no-store'
                   })
                 ]);
-                state.models = await readJson(localResponse);
-                state.modelSources = await readJson(sourceResponse);
-                const switchingNow = Boolean(state.models?.switching);
-                renderModels();
-                if (wasSwitching && !switchingNow) {
-                  void loadConversationTurn().catch(() => {});
+                const projection = await readJson(localResponse);
+                applyModelSourcesSnapshot(
+                  await readJson(sourceResponse),
+                  sourceRequestSequence
+                );
+                return applyModelsSnapshot(projection, observedSequence);
+              };
+
+              const observeModels = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.modelsEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.models-unavailable'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      modelsStreamSequence += 1;
+                      applyModelsProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Owner-known Models changes are retained by service-lifetime observation.
+                    // Reconnect the presentation subscriber; do not sample Models on a timer.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
                 }
-                // Follow only active model work; nothing polls when the relationship is stable.
-                if (state.models?.downloading || state.models?.switching) {
-                  window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-                }
-                return state.models;
               };
 
               const checkModelImport = async () => {
@@ -8242,8 +8303,9 @@ ${projectionConvergenceRuntime}
                 state.modelImportInFlight = true;
                 renderModels();
                 try {
+                  const observedSequence = modelsStreamSequence;
                   const response = await effectFetch(service.modelsImportCheckPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ sourceUrl }) });
-                  state.models = await readJson(response);
+                  applyModelsSnapshot(await readJson(response), observedSequence);
                 } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
                 finally { state.modelImportInFlight = false; renderModels(); }
               };
@@ -8255,8 +8317,9 @@ ${projectionConvergenceRuntime}
                 state.modelImportInFlight = true;
                 renderModels();
                 try {
+                  const observedSequence = modelsStreamSequence;
                   const response = await effectFetch(service.modelsImportAddPath, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ importRef }) });
-                  state.models = await readJson(response);
+                  applyModelsSnapshot(await readJson(response), observedSequence);
                   await loadModels();
                 } catch { notify(workspaceText('workspace.status.model-import-unavailable')); }
                 finally { state.modelImportInFlight = false; renderModels(); }
@@ -8274,6 +8337,9 @@ ${projectionConvergenceRuntime}
                   const sourceAware =
                     controlRef === ${jsString(VexLifeModelsFamily.ControlUse)} ||
                     controlRef === ${jsString(VexLifeModelsFamily.ControlSelect)};
+                  const observedSequence = modelsStreamSequence;
+                  const sourceRequestSequence =
+                    sourceAware ? ++modelSourcesRequestSequence : null;
                   const response = await effectFetch(
                     sourceAware
                       ? service.modelsSourcesControlPath
@@ -8285,10 +8351,13 @@ ${projectionConvergenceRuntime}
                     }
                   );
                   if (sourceAware) {
-                    state.modelSources = await readJson(response);
+                    applyModelSourcesSnapshot(
+                      await readJson(response),
+                      sourceRequestSequence
+                    );
                     await loadModels();
                   } else {
-                    state.models = await readJson(response);
+                    applyModelsSnapshot(await readJson(response), observedSequence);
                   }
                   if (
                     controlRef === ${jsString(VexLifeModelsFamily.ControlUse)} ||
@@ -8305,9 +8374,6 @@ ${projectionConvergenceRuntime}
                 } finally {
                   state.modelsInFlight = false;
                   renderModels();
-                  if (state.models?.downloading || state.models?.switching) {
-                    window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);
-                  }
                 }
               };
 
@@ -8502,23 +8568,54 @@ ${projectionConvergenceRuntime}
                 renderVoiceInput();
               };
 
+              // Presentation-local ordering only; Local ASR meaning remains in its owners.
+              let localAsrStreamSequence = 0;
+
+              const applyLocalAsrProjection = (projection) => {
+                state.localAsr = projection;
+                renderLocalAsr();
+                return projection;
+              };
+
+              const applyLocalAsrSnapshot = (projection, observedSequence) => {
+                if (localAsrStreamSequence !== observedSequence) return projection;
+                return applyLocalAsrProjection(projection);
+              };
+
               const loadLocalAsr = async () => {
+                const observedSequence = localAsrStreamSequence;
                 const response = await productFetch(service.localAsrPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.localAsr = await readJson(response);
-                renderLocalAsr();
-                if (
-                  (state.localAsr?.options ?? []).some(
-                    (option) => option.downloadedBytes != null
-                  )
-                ) {
-                  window.setTimeout(() => {
-                    void loadLocalAsr().catch(() => {});
-                  }, 1000);
+                return applyLocalAsrSnapshot(
+                  await readJson(response),
+                  observedSequence
+                );
+              };
+
+              const observeLocalAsr = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.localAsrEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.local-asr-unavailable'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      localAsrStreamSequence += 1;
+                      applyLocalAsrProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // Local ASR owners retain current state. Reconnect this presentation
+                    // subscription rather than rediscovering download progress every second.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 1000));
                 }
-                return state.localAsr;
               };
 
               const selectLocalAsr = async (providerRef, modelRef) => {
@@ -8535,6 +8632,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrPath, {
                     method: 'POST',
                     headers: {
@@ -8543,8 +8641,9 @@ ${projectionConvergenceRuntime}
                     },
                     body: JSON.stringify({ providerRef, modelRef })
                   });
-                  state.localAsr = await readJson(response);
-                  const selected = selectedLocalAsrOption();
+                  const projection = await readJson(response);
+                  applyLocalAsrSnapshot(projection, observedSequence);
+                  const selected = selectedLocalAsrOption(projection);
                   notify(
                     selected
                       ? workspaceText('workspace.status.local-asr-selected')
@@ -8585,6 +8684,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrModelControlPath, {
                     method: 'POST',
                     headers: {
@@ -8596,7 +8696,7 @@ ${projectionConvergenceRuntime}
                       modelRef: String(modelRef)
                     })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -8607,15 +8707,6 @@ ${projectionConvergenceRuntime}
                 } finally {
                   state.localAsrInFlight = false;
                   renderLocalAsr();
-                  if (
-                    (state.localAsr?.options ?? []).some(
-                      (option) => option.downloadedBytes != null
-                    )
-                  ) {
-                    window.setTimeout(() => {
-                      void loadLocalAsr().catch(() => {});
-                    }, 1000);
-                  }
                 }
               };
 
@@ -8633,6 +8724,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrSpokenLanguagePath, {
                     method: 'POST',
                     headers: {
@@ -8644,7 +8736,7 @@ ${projectionConvergenceRuntime}
                       languageCode: languageCode == null ? null : String(languageCode)
                     })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -8672,6 +8764,7 @@ ${projectionConvergenceRuntime}
                 state.localAsrInFlight = true;
                 renderLocalAsr();
                 try {
+                  const observedSequence = localAsrStreamSequence;
                   const response = await effectFetch(service.localAsrComposerOutputPath, {
                     method: 'POST',
                     headers: {
@@ -8680,7 +8773,7 @@ ${projectionConvergenceRuntime}
                     },
                     body: JSON.stringify({ mode: String(mode) })
                   });
-                  state.localAsr = await readJson(response);
+                  applyLocalAsrSnapshot(await readJson(response), observedSequence);
                   observeVoiceInputCapability();
                 } catch (error) {
                   notify(
@@ -11463,15 +11556,8 @@ ${projectionConvergenceRuntime}
               observeVoiceInputCapability();
               renderVoiceInput();
               // Local ASR currentness is independent from Conversation/Context/Release startup.
-              // One bounded retry covers setup/service convergence without creating stable polling.
-              void loadLocalAsr().catch(() => {
-                window.setTimeout(() => {
-                  void loadLocalAsr().catch(() => {
-                    observeVoiceInputCapability();
-                    renderVoiceInput();
-                  });
-                }, 1000);
-              });
+              // StateFlow-backed SSE replays the current projection and future owner-known changes.
+              void observeLocalAsr();
 
               void loadWorkspaceStrings().catch(() => applyStaticText());
               ui.modelImportCheck?.addEventListener('click', () => { void checkModelImport(); });
@@ -11574,6 +11660,7 @@ ${projectionConvergenceRuntime}
                   void loadMemory().catch(() => {});
                   void loadDiagnostics().catch(() => renderDiagnostics());
                   void loadModels().catch(() => {});
+                  void observeModels();
                   void loadPartnerConnectionAvailability().catch(() => {
                     state.partnerConnectionAvailability = null;
                     renderPartnerApiConnection();
