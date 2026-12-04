@@ -89,30 +89,48 @@ export class VexLifeUi {
     })()`);
   }
 
+  async waitConversationNavigationReady(timeoutMs = 30_000) {
+    return this.driver.wait(`(() => {
+      const select = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))});
+      return Boolean(select) &&
+        select.disabled === false &&
+        select.getAttribute('aria-busy') !== 'true';
+    })()`, { label:'Conversation navigation ready', timeoutMs });
+  }
+
   async startFreshConversation() {
+    await this.waitConversationNavigationReady();
     const before = await this.conversationAddress();
     await this.click(ProductRefs.ConversationStartNew);
     await this.driver.wait(`(() => {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return Boolean(selected?.dataset.threadRef) && selected.value !== ${JSON.stringify(before?.key ?? '')};
     })()`, { label:'fresh Conversation selection', timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
     return this.conversationAddress();
   }
 
   async selectConversation(address) {
+    await this.waitConversationNavigationReady();
     const result = await this.driver.evaluate(`(() => {
       const select = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))});
       const option = Array.from(select?.options || []).find((item) => item.dataset.threadRef === ${JSON.stringify(address.threadRef)} && item.dataset.channelRef === ${JSON.stringify(address.channelRef)});
-      if (!select || !option) return {ok:false};
+      if (!select || !option) return {ok:false, reason:'missing'};
+      if (select.disabled || select.getAttribute('aria-busy') === 'true') {
+        return {ok:false, reason:'navigation-not-ready'};
+      }
       select.value = option.value;
       select.dispatchEvent(new Event('change', {bubbles:true}));
       return {ok:true, key:option.value};
     })()`);
-    if (!result?.ok) throw new Error(`CONVERSATION_OPTION_MISSING:${address.threadRef}`);
+    if (!result?.ok) {
+      throw new Error(`CONVERSATION_SELECTION_NOT_ADMITTED:${address.threadRef}:${result?.reason ?? 'unknown'}`);
+    }
     await this.driver.wait(`(() => {
       const selected = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ConversationSelection))} + ' option:checked');
       return selected?.dataset.threadRef === ${JSON.stringify(address.threadRef)} && selected?.dataset.channelRef === ${JSON.stringify(address.channelRef)};
     })()`, { label:`select Conversation ${address.threadRef}`, timeoutMs:20_000 });
+    await this.waitConversationNavigationReady();
   }
 
   async typeComposer(value) {
