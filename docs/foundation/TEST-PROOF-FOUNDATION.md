@@ -26,8 +26,10 @@ The first proven duplicate pair is:
 - `VexLifeWorkspaceCheckTurnIntegrationTest`;
 - `VexLifeWorkspaceJavaTestTurnIntegrationTest`.
 
-A001 extracts only the mechanics those two tests already repeat. Larger multi-turn/lived consumers
-may pressure later reuse, but they do not pre-author A001 abstractions.
+A001 extracted only the mechanics those two tests already repeated. After side-by-side proof and
+fresh Assurance, A002 migrated the two named original tests onto the proved fixture and removed the
+temporary shadow lineage. Larger multi-turn/lived consumers may pressure later reuse, but they do
+not pre-author new abstractions.
 
 ## Governing law
 
@@ -71,12 +73,12 @@ package rather than creating a generic test-helper bucket.
 ```text
 src/jvmTest/kotlin/vexlife/companion/
   DirectCompanionTurnFixture.kt
-  VexLifeWorkspaceCheckTurnRefactorShadowTest.kt
-  VexLifeWorkspaceJavaTestTurnRefactorShadowTest.kt
+  VexLifeWorkspaceCheckTurnIntegrationTest.kt
+  VexLifeWorkspaceJavaTestTurnIntegrationTest.kt
 ```
 
-`DirectCompanionTurnFixture.kt` is the one entry point for A001. It currently contains only mechanics
-consumed by the two shadow proofs:
+`DirectCompanionTurnFixture.kt` is the one reusable entry point for this slice. It contains only
+mechanics consumed by the two migrated integration proofs:
 
 - `TestRefs` — deterministic fake identities where identity is not the claim;
 - fixture-private synthetic serving evidence — exact Product realization -> assumed serving
@@ -241,15 +243,17 @@ obvious **without opening the fixture implementation**.
 
 ```text
 old proof remains
--> new fixture-backed shadow proof passes beside it
+-> fixture-backed shadow proof passes beside it
 -> compare the exact owned claim
--> confirm the new test is easier to perceive
--> only then may a later change remove duplicated mechanics
+-> confirm the fixture-backed proof is easier to perceive
+-> migrate the original named proof onto the proved fixture
+-> delete the temporary shadow lineage
 ```
 
 Same Experience Graph edge participation does not prove test equivalence.
 
-A001 therefore leaves the two original workspace integration tests untouched.
+A001 completed the shadow-first proof. A002 then preserved the original class/test identities while
+moving their bodies onto the proved fixture and deleting the temporary shadow files.
 
 ## Relationship to Journey / Experience Graph work
 
