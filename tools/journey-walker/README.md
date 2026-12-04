@@ -199,6 +199,46 @@ turn State, and renderer affordance state.
 
 A011 evidence is the regression specimen for this relationship.
 
+### A012 Conversation navigation checkpoint — selected option is not completed Control
+
+A012 proved ordinary Send PASS with the A011 settlement correction, then created fresh Conversation B.
+It failed only when immediately switching back to A.
+
+Returned network evidence contains:
+```text
+START_NEW_FRESH A -> POST navigation/control 200
+ordinary Send -> PASS
+START_NEW_FRESH B -> POST navigation/control 200
+switch B -> A -> no navigation/control POST at all
+```
+
+The Product navigation owner keeps `conversationNavigationInFlight` true while it finishes the
+downstream selected-Conversation refresh. During that interval the real selector is disabled and
+`aria-busy="true"`. A human cannot lawfully issue another navigation Control there.
+
+The old Walker observed that B had become the selected option and immediately changed the disabled
+select in JavaScript. The Product correctly rejected that synthetic timing by returning before any
+navigation Effect.
+
+Current Walker law:
+```text
+selected option changed
+!= navigation Control settled
+
+before Start New / Select
+-> wait Conversation selector enabled + aria-busy != true
+
+after selected address changes
+-> wait Conversation selector enabled + aria-busy != true
+
+only then may the next navigation action begin
+```
+
+Cleanup original custody follows the same rule. The Walker must not capture `original` until
+Conversation navigation is ready and the selected address is exact. A012 left its run-owned A/B
+Conversations because the old run could start before that original coordinate was grounded; the
+next host carrier recovers those exact run-owned artifacts before replay.
+
 ### Real-route Stop pressure
 
 The real selected model may finish before automation can make cancellation win. The runner retries that exact human race a bounded three times. If all three complete first, the route is recorded as:
