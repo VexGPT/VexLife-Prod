@@ -2358,6 +2358,12 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 navigationProjectionApply.contains(
                     "conversationNavigationConvergenceRelay.acceptCurrent",
                 ) &&
+                navigationProjectionApply.contains(
+                    "state.conversationRetirementPending = null",
+                ) &&
+                navigationProjectionApply.contains(
+                    "workspace.status.conversation-deleted",
+                ) &&
                 navigationObserver.contains(
                     "applyConversationNavigationProjection",
                 ) &&
