@@ -1,6 +1,8 @@
 package vexlife.conversation
 
 import kotlinx.serialization.Serializable
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.semantic.VexFamilyContract
 import vexlife.text.VexLifeText
 
@@ -14,6 +16,11 @@ import vexlife.text.VexLifeText
  * capability reach, failure-recovery receipts, or the persistent Heretic runtime. Those owners
  * realize Effects and return current active-turn truth through [observe].
  */
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+)
 object VexLifeConversationTurnFamily :
     VexFamilyContract<
         VexLifeConversationTurnFamily,

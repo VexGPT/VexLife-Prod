@@ -3,6 +3,8 @@ package vexlife.web
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.attachment.VexLifeAttachmentDraftFamily
 import vexlife.browser.VexLifeProdBrowserContract
+import vexlife.companion.DirectPersonalCompanionExperienceEdge
+import vexlife.companion.DirectPersonalCompanionExperienceRef
 import vexlife.context.VexLifeContextProfile
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.diagnostics.VexLifeDiagnosticsFamily
@@ -36,6 +38,32 @@ import vexlife.workspace.VexLifeWorkspaceApp
  * - browser Context inclusion is explicit;
  * - current Send idempotency / Memory / working-continuity / runtime owners remain untouched.
  */
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.OPEN_RESTORES_SELECTED_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_OPEN_ARCHIVES,
+    DirectPersonalCompanionExperienceEdge.STOPPED_OPEN_ARCHIVES,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_READY,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETURN_STOPPED,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SELECT_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_START_FRESH_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_REQUESTED,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_STOP_ARRIVES_AFTER_COMPLETION,
+    DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+    DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+    DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    DirectPersonalCompanionExperienceEdge.READY_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.STOPPED_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.ARCHIVES_RETIRE_CONVERSATION,
+    DirectPersonalCompanionExperienceEdge.RETIREMENT_CONVERGES,
+)
 object VexLifeWebP1RuntimeArtifacts {
     fun generate(
         presentationSourceSha: String? = null,
@@ -362,6 +390,7 @@ ${projectionConvergenceRuntime}
                 conversationResourceSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceSequenceHeader)},
                 conversationResourceRefHeader: ${jsString(VexLifeProdServiceContract.ConversationResourceRefHeader)},
                 conversationTurnPath: ${jsString(VexLifeProdServiceContract.ConversationTurnPath)},
+                conversationTurnEventsPath: ${jsString(VexLifeProdServiceContract.ConversationTurnEventsPath)},
                 attachmentDraftPath: ${jsString(VexLifeProdServiceContract.AttachmentDraftPath)},
                 attachmentStagePath: ${jsString(VexLifeProdServiceContract.AttachmentStagePath)},
                 attachmentControlPath: ${jsString(VexLifeProdServiceContract.AttachmentControlPath)},
@@ -406,6 +435,7 @@ ${projectionConvergenceRuntime}
                 visionControlPath: ${jsString(VexLifeProdServiceContract.VisionControlPath)},
                 diagnosticsPath: ${jsString(VexLifeProdServiceContract.DiagnosticsPath)},
                 diagnosticsControlPath: ${jsString(VexLifeProdServiceContract.DiagnosticsControlPath)},
+                diagnosticsExportPath: ${jsString(VexLifeProdServiceContract.DiagnosticsExportPath)},
                 modelsPath: ${jsString(VexLifeProdServiceContract.ModelsPath)},
                 modelsSourcesPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesPath)},
                 modelsSourcesControlPath: ${jsString(VexLifeProdServiceContract.ModelsSourcesControlPath)},
@@ -770,6 +800,7 @@ ${projectionConvergenceRuntime}
                 diagnosticsRecords: byId('diagnostics-records'),
                 diagnosticsEnhanced: byRef(${jsString(VexLifeWebP1.DiagnosticsEnhancedCapture.identity.ref)}),
                 diagnosticsClear: byRef(${jsString(VexLifeWebP1.DiagnosticsClearHistory.identity.ref)}),
+                diagnosticsExport: byRef(${jsString(VexLifeWebP1.DiagnosticsExport.identity.ref)}),
                 vexMemoryDetail: byId('vex-memory-detail'),
                 resourceNote: byId('resource-note'),
                 homeCurrentState: byId('home-current-state'),
@@ -897,6 +928,21 @@ ${projectionConvergenceRuntime}
                 collapsed: 'none',
                 pending: null,
                 sendInFlight: false,
+                // Presentation transport is not ConversationTurn truth.
+                // Conversation Send presentation relationship:
+                // - ConversationTurn owns whether Send/Stop is semantically lawful.
+                // - pending + sendInFlight keep one exact browser Send in custody until canonical
+                //   Conversation/Context refresh has completed and that pending identity is retired.
+                // - the Send SSE carries ephemeral progress plus an optional exact terminal result.
+                // - if the exact terminal result arrives first, presentation settles normally.
+                // - if ConversationTurn reports terminal READY for this exact Send first while its
+                //   terminal presentation is still unresolved, presentation immediately abandons only
+                //   that stale stream and reconciles the same idempotency key.
+                // - initial/stale READY for another attempt is not evidence that this Send completed.
+                // Elapsed time never becomes relationship State.
+                sendTransportAbortController: null,
+                sendTransportAdmitted: false,
+                sendTerminalObserved: false,
                 sendCancelInFlight: false,
                 sendCancelRequested: false,
                 streamPhase: null,
@@ -915,7 +961,10 @@ ${projectionConvergenceRuntime}
                 // Session-only presentation of terminal failed Sends. Conversation/recovery remains
                 // the semantic owner; this only preserves what the human already saw in this browser
                 // so terminal failure does not erase the process before the next lawful Control.
-                failedAttempts: [],
+                // Browser-session presentation keyed by exact Conversation address. A stopped or
+                // terminally failed attempt belongs only to the Conversation in which it occurred.
+                // Canonical Conversation remains the durable owner; this map is never persisted.
+                failedAttemptsByConversation: new Map(),
                 liveProcessExpanded: true,
                 liveProcessManuallyToggled: false,
                 // What Vex reached during the live turn (bridge uses: handle/action/target/state), and
@@ -1987,6 +2036,38 @@ ${projectionConvergenceRuntime}
 
               const effectFetch = productFetch;
 
+              const downloadProductArtifact = async (path, fallbackName) => {
+                const response = await productFetch(path, {
+                  headers: { accept: 'application/octet-stream, application/json' },
+                  cache: 'no-store'
+                });
+                if (!response.ok) {
+                  return readJson(response);
+                }
+
+                const disposition = String(response.headers.get('content-disposition') ?? '');
+                const filenameMatch =
+                  /filename="([^"]+)"/iu.exec(disposition) ??
+                  /filename=([^;]+)/iu.exec(disposition);
+                const filename =
+                  String(filenameMatch?.[1] ?? fallbackName)
+                    .trim()
+                    .replace(/^"|"$/gu, '');
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = filename || fallbackName;
+                link.hidden = true;
+                document.body.append(link);
+                try {
+                  link.click();
+                } finally {
+                  link.remove();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+                }
+              };
+
               const readEventStream = async (response, onEvent) => {
                 if (!response.ok) return readJson(response);
                 if (!response.body) throw new Error(workspaceText('workspace.status.conversation-stream-body-unavailable'));
@@ -2000,27 +2081,38 @@ ${projectionConvergenceRuntime}
                     .filter((line) => line.startsWith('data:'))
                     .map((line) => line.slice(5).trimStart())
                     .join('\n');
-                  if (!data || data === '[DONE]') return;
+                  if (!data) return false;
+                  if (data === '[DONE]') return true;
                   let event;
                   try { event = JSON.parse(data); }
                   catch { throw new Error(workspaceText('workspace.status.conversation-stream-invalid-json')); }
-                  onEvent(event);
+                  return onEvent(event) === true;
                 };
 
-                for (;;) {
-                  const next = await reader.read();
-                  if (next.done) break;
-                  buffer += decoder.decode(next.value, { stream: true });
+                try {
                   for (;;) {
-                    const match = buffer.match(/\r?\n\r?\n/u);
-                    if (!match || match.index === undefined) break;
-                    const raw = buffer.slice(0, match.index);
-                    buffer = buffer.slice(match.index + match[0].length);
-                    consume(raw);
+                    const next = await reader.read();
+                    if (next.done) break;
+                    buffer += decoder.decode(next.value, { stream: true });
+                    for (;;) {
+                      const match = buffer.match(/\r?\n\r?\n/u);
+                      if (!match || match.index === undefined) break;
+                      const raw = buffer.slice(0, match.index);
+                      buffer = buffer.slice(match.index + match[0].length);
+                      if (consume(raw)) {
+                        try { await reader.cancel(); } catch {}
+                        return;
+                      }
+                    }
                   }
+                  buffer += decoder.decode();
+                  if (buffer.trim() && consume(buffer)) {
+                    try { await reader.cancel(); } catch {}
+                  }
+                } catch (error) {
+                  try { await reader.cancel(error); } catch {}
+                  throw error;
                 }
-                buffer += decoder.decode();
-                if (buffer.trim()) consume(buffer);
               };
 
               const notify = (message) => {
@@ -4160,6 +4252,11 @@ ${projectionConvergenceRuntime}
                 };
               };
 
+              const currentFailedAttempts = () =>
+                state.failedAttemptsByConversation.get(
+                  selectedConversationAddressKey()
+                ) ?? [];
+
               const activeConversationSurface = () => {
                 if (isVexLabs()) {
                   return ephemeralConversationSurface({
@@ -4195,7 +4292,7 @@ ${projectionConvergenceRuntime}
                         eventRef: 'presentation.pending.' + state.pending.idempotencyKey
                       }
                     : null,
-                  failedAttempts: state.failedAttempts,
+                  failedAttempts: currentFailedAttempts(),
                   emptyHeading: workspaceText(
                     freshSelected
                       ? 'workspace.heading.conversation-fresh'
@@ -4327,7 +4424,7 @@ ${projectionConvergenceRuntime}
                 if (
                   state.sendInFlight ||
                   state.pending ||
-                  state.failedAttempts.length > 0
+                  currentFailedAttempts().length > 0
                 ) {
                   return false;
                 }
@@ -4340,6 +4437,12 @@ ${projectionConvergenceRuntime}
               const renderTimeline = ({ restoreViewport = true } = {}) => {
                 if (!ui.timeline) return;
                 const surface = activeConversationSurface();
+                const readAnchor =
+                  restoreViewport &&
+                  surface.kind === 'canonical' &&
+                  !state.timelineFollowTail
+                    ? captureTimelineAnchor()
+                    : null;
                 ui.timeline.dataset.private = String(surface.kind === 'private');
                 ui.timeline.dataset.vexLabs = String(surface.kind === 'vex-labs');
                 pruneInactiveEphemeralReasoning(surface.reasoningPrefix);
@@ -4394,7 +4497,10 @@ ${projectionConvergenceRuntime}
                 ui.timeline.replaceChildren(...nodes);
                 restoreReasoningViewports();
                 measureConversationDomHeights();
-                if (restoreViewport) applyTimelineViewport();
+                if (restoreViewport) {
+                  if (readAnchor?.eventRef) restoreTimelineAnchor(readAnchor);
+                  else applyTimelineViewport();
+                }
                 markReading();
                 updateConversationDayJump();
               };
@@ -6727,7 +6833,7 @@ ${projectionConvergenceRuntime}
                       ? workspaceText('workspace.description.composer-context-on-demand')
                       : state.pending && !state.sendInFlight
                         ? workspaceText('workspace.description.composer-send-unresolved')
-                        : state.failedAttempts.length
+                        : currentFailedAttempts().length
                           ? workspaceText('workspace.description.composer-send-failed-preserved')
                           : '';
                 // Family projection owns which Control is lawful. sendInFlight is only transport
@@ -8676,14 +8782,108 @@ ${projectionConvergenceRuntime}
                 ].join(':');
               };
 
+              const sendPresentationConvergence = Object.freeze({
+                observing: 'OBSERVING',
+                reconcileExact: 'RECONCILE_EXACT'
+              });
+
+              const projectSendPresentationConvergence = (
+                projection = state.conversationTurn
+              ) => {
+                const pendingAttemptRef =
+                  String(state.pending?.idempotencyKey ?? '');
+                const terminalAttemptRef =
+                  String(projection?.terminalAttemptRef ?? '');
+                const ownerTerminalForExactSend =
+                  Boolean(pendingAttemptRef) &&
+                  terminalAttemptRef === pendingAttemptRef &&
+                  projection?.display?.primaryControlRef ===
+                    conversationTurn.control.send &&
+                  projection?.display?.active === false &&
+                  projection?.display?.cancelling === false;
+                const exactSendUnresolved =
+                  state.sendInFlight &&
+                  Boolean(state.pending) &&
+                  state.sendTransportAdmitted &&
+                  !state.sendTerminalObserved;
+                return ownerTerminalForExactSend && exactSendUnresolved
+                  ? sendPresentationConvergence.reconcileExact
+                  : sendPresentationConvergence.observing;
+              };
+
+              const applySendPresentationConvergence = (
+                projection = state.conversationTurn
+              ) => {
+                const relationship =
+                  projectSendPresentationConvergence(
+                    projection
+                  );
+                if (
+                  relationship ===
+                    sendPresentationConvergence.reconcileExact
+                ) {
+                  const transport =
+                    state.sendTransportAbortController;
+                  if (
+                    transport &&
+                    !transport.signal.aborted
+                  ) {
+                    reportFact(
+                      'SEND_PRESENTATION_RECONCILIATION_REQUESTED',
+                      {
+                        reason:
+                          'TURN_OWNER_TERMINAL_SEND_TERMINAL_NOT_OBSERVED'
+                      }
+                    );
+                    transport.abort();
+                  }
+                }
+                return relationship;
+              };
+
+              const applyConversationTurnProjection = (projection) => {
+                state.conversationTurn = projection;
+                applySendPresentationConvergence(
+                  projection
+                );
+                renderComposer();
+                return projection;
+              };
+
               const loadConversationTurn = async () => {
                 const response = await productFetch(service.conversationTurnPath, {
                   headers: { accept: 'application/json' },
                   cache: 'no-store'
                 });
-                state.conversationTurn = await readJson(response);
-                renderComposer();
-                return state.conversationTurn;
+                return applyConversationTurnProjection(
+                  await readJson(response)
+                );
+              };
+
+              const observeConversationTurn = async () => {
+                for (;;) {
+                  try {
+                    const response =
+                      await productFetch(service.conversationTurnEventsPath, {
+                        headers: { accept: 'text/event-stream' },
+                        cache: 'no-store'
+                      });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(
+                        workspaceText('workspace.status.local-service-not-ready')
+                      );
+                    }
+                    await readEventStream(response, (projection) => {
+                      applyConversationTurnProjection(projection);
+                      return false;
+                    });
+                  } catch {
+                    // StateFlow retains current owner truth. Reconnect only the presentation
+                    // subscriber; the next subscription immediately receives the latest State.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
+                }
               };
 
               const loadAttachmentDraft = async (renderNow = true) => {
@@ -9867,15 +10067,28 @@ ${projectionConvergenceRuntime}
                 return state.context;
               };
 
-              const completeCanonicalSend = async (result, streamed, preservedProcess = null) => {
+              const completeCanonicalSend = async (
+                result,
+                streamed,
+                preservedProcess = null,
+                conversationKey = selectedConversationAddressKey()
+              ) => {
                 if (streamed) followStreamSpeech(true);
-                state.sendInFlight = false;
-                state.sendCancelInFlight = false;
-                state.sendCancelRequested = false;
+                // A terminal result is known, but browser Send custody is not released yet. Keep
+                // sendInFlight true until canonical projections are refreshed and the exact pending
+                // identity is retired; otherwise the composer can expose a second/retry Send during
+                // reconciliation.
+                state.sendTransportAbortController = null;
+                state.sendTransportAdmitted = false;
+                state.sendTerminalObserved = false;
                 root.dataset.vexLastContextPath = String(result.contextPath ?? '');
                 root.dataset.vexLastPromptReceiptRef = String(result.promptContext?.receiptRef ?? '');
                 root.dataset.vexLastBrowserContextRef = String(result.promptContext?.browserContextRef ?? '');
                 const responseKey = String(result.responseMessageRef ?? '');
+                const preservedProcessWasVisible =
+                  Array.isArray(preservedProcess) &&
+                  preservedProcess.length > 0 &&
+                  state.liveProcessExpanded;
                 const completedProcess =
                   Array.isArray(preservedProcess)
                     ? preservedProcess
@@ -9884,7 +10097,13 @@ ${projectionConvergenceRuntime}
                       : [];
                 if (responseKey && completedProcess.length) {
                   state.processEntriesByResponse.set(responseKey, completedProcess);
-                  if (state.liveProcessManuallyToggled && state.liveProcessExpanded) {
+                  if (
+                    preservedProcessWasVisible ||
+                    (state.liveProcessManuallyToggled && state.liveProcessExpanded)
+                  ) {
+                    // Exact reconciliation must not hide process/reasoning the person was already
+                    // looking at merely because recovered durable truth cannot contain ephemeral raw
+                    // reasoning. Preserve the browser-visible expansion state across the rejoin.
                     state.expandedThoughts.add(responseKey);
                   }
                 } else if (responseKey) {
@@ -9928,6 +10147,11 @@ ${projectionConvergenceRuntime}
                 }
                 state.liveReaches = [];
 
+                // A terminal failed/stopped Send is browser-session presentation only. Once a later
+                // canonical Send completes durably, that durable Conversation tail becomes current
+                // and the prior session-only failure card must not be appended after it again.
+                state.failedAttemptsByConversation.delete(conversationKey);
+
                 // Canonical Conversation/Context own completion. Streaming presentation is only a
                 // projection, so refresh from those durable owners before retiring the pending Send.
                 try {
@@ -9949,8 +10173,12 @@ ${projectionConvergenceRuntime}
                   );
                 }
 
+                state.sendTerminalObserved = false;
                 state.pending = null;
                 clearLiveProcessState();
+                state.sendInFlight = false;
+                state.sendCancelInFlight = false;
+                state.sendCancelRequested = false;
                 recycleConversationDom(captureTimelineAnchor());
                 setCompanionStatus(
                   'Ready',
@@ -10036,6 +10264,7 @@ ${projectionConvergenceRuntime}
                       : ui.draft.value.trim();
                 if (!content) return;
 
+                const sendConversationKey = selectedConversationAddressKey();
                 const pending =
                   newAttemptSeed
                     ? Object.freeze({
@@ -10050,6 +10279,10 @@ ${projectionConvergenceRuntime}
                       });
                 state.pending = pending;
                 state.sendInFlight = true;
+                const transportAbortController = new AbortController();
+                state.sendTransportAbortController = transportAbortController;
+                state.sendTransportAdmitted = false;
+                state.sendTerminalObserved = false;
                 state.sendCancelInFlight = false;
                 state.sendCancelRequested = false;
                 if (!retryingExactAttempt) {
@@ -10087,11 +10320,19 @@ ${projectionConvergenceRuntime}
                   const response = await effectFetch(service.sendPath, {
                     method: 'POST',
                     headers: { accept: 'text/event-stream', 'content-type': 'application/json' },
-                    body: JSON.stringify(pending)
+                    body: JSON.stringify(pending),
+                    signal: transportAbortController.signal
                   });
-                  // The service registers the exact Family BeginTurn before it emits SSE headers.
-                  // Re-observe that outside execution truth before offering Stop.
-                  await loadConversationTurn();
+                  const responseContentType =
+                    String(response.headers.get('content-type') ?? '')
+                      .toLowerCase();
+                  state.sendTransportAdmitted =
+                    response.ok &&
+                    responseContentType.includes('text/event-stream');
+                  applySendPresentationConvergence();
+
+                  // ConversationTurn State is observed through the service StateFlow subscription.
+                  // This Send stream owns only progress + terminal result presentation.
                   let result = null;
                   await readEventStream(response, (event) => {
                     if (event?.type === 'PHASE') {
@@ -10149,16 +10390,24 @@ ${projectionConvergenceRuntime}
                       return;
                     }
                     if (event?.type === 'FAILED') {
+                      state.sendTerminalObserved = true;
                       const failure = event.error ?? {};
                       const error = new Error(String(failure.message ?? workspaceText('workspace.status.conversation-turn-failed')));
                       error.vexStatus = 409;
                       error.vexResponse = failure;
                       throw error;
                     }
-                    if (event?.type === 'COMPLETED') result = event.response ?? null;
+                    if (event?.type === 'COMPLETED') {
+                      state.sendTerminalObserved = true;
+                      result = event.response ?? null;
+                      // COMPLETED is the terminal Product projection. Do not keep browser Send
+                      // custody waiting for a later [DONE] frame or socket EOF.
+                      return true;
+                    }
+                    return false;
                   });
                   if (!result) throw new Error(workspaceText('workspace.status.conversation-stream-ended'));
-                  await completeCanonicalSend(result, true);
+                  await completeCanonicalSend(result, true, null, sendConversationKey);
                 } catch (error) {
                   // Preserve what the human already saw until the canonical turn owner returns
                   // terminal truth. Presentation transport is not authority to erase process state.
@@ -10175,7 +10424,12 @@ ${projectionConvergenceRuntime}
                     render();
                     try {
                       const reconciled = await reconcileSendOutcome(pending);
-                      await completeCanonicalSend(reconciled, false, interruptedProcess);
+                      await completeCanonicalSend(
+                        reconciled,
+                        false,
+                        interruptedProcess,
+                        sendConversationKey
+                      );
                       return;
                     } catch (reconciliationError) {
                       terminalError = reconciliationError;
@@ -10186,6 +10440,9 @@ ${projectionConvergenceRuntime}
                   }
 
                   state.sendInFlight = false;
+                  state.sendTransportAbortController = null;
+                  state.sendTransportAdmitted = false;
+                  state.sendTerminalObserved = false;
                   state.sendCancelInFlight = false;
                   await Promise.all([
                     loadConversationTurn().catch(() => {}),
@@ -10195,7 +10452,9 @@ ${projectionConvergenceRuntime}
                   state.sendCancelRequested = false;
                   if (retireAttempt) {
                     const failure = terminalError?.vexResponse ?? {};
-                    state.failedAttempts.push({
+                    const failedAttempts =
+                      state.failedAttemptsByConversation.get(sendConversationKey) ?? [];
+                    failedAttempts.push({
                       idempotencyKey: pending.idempotencyKey,
                       content: pending.content,
                       browserContext: pending.browserContext ?? null,
@@ -10204,6 +10463,10 @@ ${projectionConvergenceRuntime}
                       processEntries: interruptedProcess,
                       cancelledByPerson
                     });
+                    state.failedAttemptsByConversation.set(
+                      sendConversationKey,
+                      failedAttempts
+                    );
                     if (cancelledByPerson && !ui.draft.value.trim()) {
                       ui.draft.value = pending.content;
                     }
@@ -10408,6 +10671,19 @@ ${projectionConvergenceRuntime}
               });
               ui.contextProfileSave.addEventListener('click', () => void saveContextProfile(false));
               ui.contextProfileSaveAs.addEventListener('click', () => void saveContextProfile(true));
+              ui.contextProfileExport?.addEventListener('click', (event) => {
+                event.preventDefault();
+                void downloadProductArtifact(
+                  service.contextProfileExportPath,
+                  'vex-context.vexcontext.json'
+                ).catch((error) => {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.local-service-not-ready')
+                  );
+                });
+              });
               ui.contextProfileRestore.addEventListener('click', () => {
                 if (!window.confirm(workspaceText('workspace.description.context-profile-confirm-restore-default'))) return;
                 void contextProfileControl('RESTORE_PRODUCT_DEFAULT')
@@ -11025,7 +11301,8 @@ ${projectionConvergenceRuntime}
                 if (retryFailed) {
                   if (state.sendInFlight) return;
                   const key = String(retryFailed.dataset.failedAttemptKey ?? '');
-                  const failed = state.failedAttempts.find((attempt) => attempt.idempotencyKey === key);
+                  const failed = currentFailedAttempts()
+                    .find((attempt) => attempt.idempotencyKey === key);
                   if (!failed) return;
                   void send({
                     content: failed.content,
@@ -11239,6 +11516,19 @@ ${projectionConvergenceRuntime}
               ui.diagnosticsClear?.addEventListener('click', () => {
                 if (window.confirm(workspaceText('workspace.description.diagnostics-clear-confirm'))) void diagnosticsControl('CLEAR_HISTORY');
               });
+              ui.diagnosticsExport?.addEventListener('click', (event) => {
+                event.preventDefault();
+                void downloadProductArtifact(
+                  service.diagnosticsExportPath,
+                  'vexlife-debug.zip'
+                ).catch((error) => {
+                  notify(
+                    error instanceof Error
+                      ? error.message
+                      : workspaceText('workspace.status.diagnostics-unavailable')
+                  );
+                });
+              });
 
               void Promise.all([
                 loadSourceCurrentness(),
@@ -11268,6 +11558,7 @@ ${projectionConvergenceRuntime}
                         : workspaceText('workspace.status.context-unavailable-build')
                     );
                   });
+                  void observeConversationTurn();
                   void loadContextProfiles().catch(() => {});
                   void loadVexLabs().catch((error) => {
                     state.vexLabs = null;
@@ -11300,7 +11591,6 @@ ${projectionConvergenceRuntime}
                 });
 
               setInterval(() => {
-                void loadConversationTurn().catch(() => {});
                 void loadAttachmentDraft().catch(() => {});
                 if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});
