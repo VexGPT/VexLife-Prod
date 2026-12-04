@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AppKeys, ProductRefs, VexLifeUi } from '../lib/vexlife-ui.mjs';
+import { classifyCleanupProjection } from '../walks/pr767-conversation-reliability.mjs';
 
 test('patient-zero authored selectors are Product semantic refs, not visible copy', () => {
   for (const ref of Object.values(ProductRefs)) {
@@ -152,4 +153,74 @@ test('Archives conversation selection waits for navigation ready before and afte
     'driver:Archives select thread.self-development.conversation.test-a',
     'navigation-ready',
   ]);
+});
+
+
+test('cleanup PASS requires original selected and all run-owned Conversations absent', () => {
+  const original = {
+    threadRef:'thread.self-development.conversation.original',
+    channelRef:'channel.self-development.companion.original',
+  };
+  const created = [
+    {
+      threadRef:'thread.self-development.conversation.a',
+      channelRef:'channel.self-development.companion.a',
+    },
+    {
+      threadRef:'thread.self-development.conversation.b',
+      channelRef:'channel.self-development.companion.b',
+    },
+  ];
+
+  assert.deepEqual(
+    classifyCleanupProjection({
+      original,
+      created,
+      projection:{
+        selectedThreadRef:original.threadRef,
+        selectedChannelRef:original.channelRef,
+        conversations:[
+          {
+            threadRef:original.threadRef,
+            channelRef:original.channelRef,
+          },
+        ],
+      },
+    }),
+    {
+      selectedExact:true,
+      remainingRunOwned:[],
+      pass:true,
+    },
+  );
+
+  const residue = classifyCleanupProjection({
+    original,
+    created,
+    projection:{
+      selectedThreadRef:original.threadRef,
+      selectedChannelRef:original.channelRef,
+      conversations:[
+        {
+          threadRef:original.threadRef,
+          channelRef:original.channelRef,
+        },
+        created[1],
+      ],
+    },
+  });
+  assert.equal(residue.pass, false);
+  assert.deepEqual(residue.remainingRunOwned, [created[1]]);
+
+  const wrongSelection = classifyCleanupProjection({
+    original,
+    created,
+    projection:{
+      selectedThreadRef:'thread.self-development.conversation.other',
+      selectedChannelRef:'channel.self-development.companion.other',
+      conversations:[],
+    },
+  });
+  assert.equal(wrongSelection.pass, false);
+  assert.equal(wrongSelection.selectedExact, false);
 });
