@@ -373,12 +373,14 @@ ${projectionConvergenceRuntime}
                 sourceCurrentnessPath: ${jsString(VexLifeProdServiceContract.SourceCurrentnessPath)},
                 currentStatePath: ${jsString(VexLifeProdServiceContract.CurrentStatePath)},
                 conversationPath: ${jsString(VexLifeProdServiceContract.ConversationPath)},
+                conversationEventsPath: ${jsString(VexLifeProdServiceContract.ConversationEventsPath)},
                 conversationWindowPath: ${jsString(VexLifeProdServiceContract.ConversationWindowPath)},
                 conversationWindowTurnLimitHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowTurnLimitHeader)},
                 conversationWindowBeforeHeadSha256Header: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeHeadSha256Header)},
                 conversationWindowBeforeTurnRefHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeTurnRefHeader)},
                 conversationWindowBeforeResponseSequenceHeader: ${jsString(VexLifeProdServiceContract.ConversationWindowBeforeResponseSequenceHeader)},
                 conversationNavigationPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationPath)},
+                conversationNavigationEventsPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationEventsPath)},
                 conversationNavigationControlPath: ${jsString(VexLifeProdServiceContract.ConversationNavigationControlPath)},
                 conversationTitleControlPath: ${jsString(VexLifeProdServiceContract.ConversationTitleControlPath)},
                 conversationRetirementControlPath: ${jsString(VexLifeProdServiceContract.ConversationRetirementControlPath)},
@@ -8984,6 +8986,65 @@ ${projectionConvergenceRuntime}
                 }
               };
 
+              const applyConversationNavigationProjection = (
+                sourceRef,
+                projection,
+                renderNow = true
+              ) => {
+                state.conversationNavigation = projection;
+                const observation =
+                  conversationNavigationConvergenceRelay.acceptCurrent(sourceRef);
+                if (renderNow) {
+                  renderCompanionHead();
+                  if (
+                    state.app === apps.archives &&
+                    observation.meaningChanged
+                  ) {
+                    renderArchives();
+                  }
+                }
+                return observation;
+              };
+
+              const observeConversationNavigationEvents = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(
+                      service.conversationNavigationEventsPath,
+                      {
+                        headers: { accept: 'text/event-stream' },
+                        cache: 'no-store'
+                      }
+                    );
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.local-service-not-ready'));
+                    }
+                    await readEventStream(response, (projection) => {
+                      const observation =
+                        applyConversationNavigationProjection(
+                          'PRODUCT_EVENT',
+                          projection
+                        );
+                      if (
+                        observation.changedDimensions.includes('selection') &&
+                        state.conversationNavigation?.state === 'CURRENT' &&
+                        !state.pending &&
+                        !state.sendInFlight &&
+                        !state.conversationTurn?.display?.active
+                      ) {
+                        void refreshSelectedConversation().catch(() => {});
+                      }
+                      return false;
+                    });
+                  } catch {
+                    // Navigation owners retain current projection. Reconnect this subscriber;
+                    // do not rediscover selection/title/reach on the 2.5-second timer.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
+                }
+              };
+
               const observeConversationNavigation = async (renderNow = true) => {
                 const observation =
                   await conversationNavigationConvergenceRelay.observe(
@@ -9780,6 +9841,37 @@ ${projectionConvergenceRuntime}
                     if (anchor) restoreTimelineAnchor(anchor);
                   }
                   if (state.app === apps.vexContext) renderVexContext();
+                }
+              };
+
+              const observeConversationChanges = async () => {
+                for (;;) {
+                  try {
+                    const response = await productFetch(service.conversationEventsPath, {
+                      headers: { accept: 'text/event-stream' },
+                      cache: 'no-store'
+                    });
+                    if (!response.ok) {
+                      await readJson(response);
+                      throw new Error(workspaceText('workspace.status.local-service-not-ready'));
+                    }
+                    await readEventStream(response, (_change) => {
+                      // The stream is only a lightweight wake coordinate. Canonical messages remain
+                      // in the bounded Conversation window owner and are fetched on actual change.
+                      if (
+                        !state.pending &&
+                        !state.sendInFlight &&
+                        !state.conversationTurn?.display?.active
+                      ) {
+                        void loadConversation().catch(() => {});
+                      }
+                      return false;
+                    });
+                  } catch {
+                    // Canonical Conversation is durable. Reconnect this wake subscriber instead of
+                    // periodically sampling the transcript/window.
+                  }
+                  await new Promise((resolve) => window.setTimeout(resolve, 250));
                 }
               };
 
@@ -11628,6 +11720,8 @@ ${projectionConvergenceRuntime}
                     );
                   });
                   void observeConversationTurn();
+                  void observeConversationChanges();
+                  void observeConversationNavigationEvents();
                   void observeAttachmentDraft();
                   void observePrivate();
                   void loadContextProfiles().catch(() => {});
@@ -11662,25 +11756,10 @@ ${projectionConvergenceRuntime}
                   notify(error instanceof Error ? error.message : workspaceText('workspace.status.local-service-not-ready'));
                 });
 
+              // Vision still crosses a native/OS boundary whose push relationship is not yet
+              // established. Keep only that held observation here until its source boundary is proven.
               setInterval(() => {
-                if (!state.pending) void loadConversation().catch(() => {});
                 if (!state.visionInFlight) void loadVision().catch(() => {});
-                if (!state.conversationNavigationInFlight) {
-                  void loadConversationNavigation()
-                    .then((navigationObservation) => {
-                      if (
-                        navigationObservation.changedDimensions.includes('selection') &&
-                        state.conversationNavigation?.state === 'CURRENT' &&
-                        !state.pending &&
-                        !state.sendInFlight &&
-                        !state.conversationTurn?.display?.active
-                      ) {
-                        return refreshSelectedConversation();
-                      }
-                      return null;
-                    })
-                    .catch(() => {});
-                }
               }, 2500);
             })();
         """
