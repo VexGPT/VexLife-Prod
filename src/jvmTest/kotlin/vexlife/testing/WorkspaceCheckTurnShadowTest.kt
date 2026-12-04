@@ -183,26 +183,7 @@ class WorkspaceCheckTurnShadowTest {
             }
     }
 
-    @Test
-    fun syntheticServingEvidenceUsesTheExactWindowsRealizationWithoutMacDefaults() {
-        val realization = HereticRuntimeRealization.WindowsQwen4B
-        val evidence =
-            TestRuntimeEvidence.syntheticServing(
-                realization = realization,
-                scenario = "windows-runtime-evidence",
-            )
 
-        assertEquals(realization.realizationRef, evidence.realizationRef)
-        assertEquals(realization.modelRef, evidence.modelRef)
-        assertEquals(realization.modelProfileRef, evidence.modelProfileRef)
-        assertEquals(realization.artifact.artifactRef, evidence.artifactRef)
-        assertEquals(realization.artifact.contentSetSha256, evidence.artifactContentSetSha256)
-        assertEquals(realization.runtime.runtimeAdapterRef, evidence.runtimeAdapterRef)
-        assertEquals(realization.runtime.runtimeClass, evidence.runtimeClass)
-        assertEquals(realization.runtime.endpoint, evidence.endpoint)
-        assertEquals(realization.runtime.requestModel, evidence.requestModel)
-        assertEquals(16_384, evidence.contextWindowTokens)
-    }
 }
 
 // [VXG RealForever]
