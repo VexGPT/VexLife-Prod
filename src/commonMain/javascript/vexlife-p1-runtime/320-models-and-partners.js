@@ -612,29 +612,7 @@
     return applyModelsSnapshot(projection, observedSequence);
   };
 
-  const observeModels = async () => {
-    for (;;) {
-      try {
-        const response = await productFetch(service.modelsEventsPath, {
-          headers: { accept: 'text/event-stream' },
-          cache: 'no-store'
-        });
-        if (!response.ok) {
-          await readJson(response);
-          throw new Error(workspaceText('workspace.status.models-unavailable'));
-        }
-        await readEventStream(response, (projection) => {
-          modelsStreamSequence += 1;
-          applyModelsProjection(projection);
-          return false;
-        });
-      } catch {
-        // Owner-known Models changes are retained by service-lifetime observation.
-        // Reconnect the presentation subscriber; do not sample Models on a timer.
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
-    }
-  };
+;
 
   const checkModelImport = async () => {
     if (state.modelImportInFlight) return;

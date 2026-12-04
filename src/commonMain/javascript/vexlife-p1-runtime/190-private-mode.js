@@ -83,29 +83,7 @@
     );
   };
 
-  const observePrivate = async () => {
-    for (;;) {
-      try {
-        const response = await productFetch(service.privateEventsPath, {
-          headers: { accept: 'text/event-stream' },
-          cache: 'no-store'
-        });
-        if (!response.ok) {
-          await readJson(response);
-          throw new Error(workspaceText('workspace.status.private-change-failed'));
-        }
-        await readEventStream(response, (projection) => {
-          privateStreamSequence += 1;
-          applyPrivateProjection(projection);
-          return false;
-        });
-      } catch {
-        // Private owner State is retained by the service-local realization. Reconnect
-        // only this presentation subscriber instead of sampling Private on a timer.
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
-    }
-  };
+;
 
   const privatePost = async (path, body) => {
     state.privateInFlight = true;

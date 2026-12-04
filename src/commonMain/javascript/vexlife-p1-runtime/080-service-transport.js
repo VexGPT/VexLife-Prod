@@ -70,8 +70,13 @@
     let buffer = '';
 
     const consume = (raw) => {
-      const data = raw
-        .split(/\r?\n/gu)
+      const lines = raw.split(/\r?\n/gu);
+      const sourcePath =
+        lines
+          .find((line) => line.startsWith('event:'))
+          ?.slice(6)
+          .trimStart() ?? '';
+      const data = lines
         .filter((line) => line.startsWith('data:'))
         .map((line) => line.slice(5).trimStart())
         .join('\n');
@@ -80,7 +85,7 @@
       let event;
       try { event = JSON.parse(data); }
       catch { throw new Error(workspaceText('workspace.status.conversation-stream-invalid-json')); }
-      return onEvent(event) === true;
+      return onEvent(event, sourcePath) === true;
     };
 
     try {
@@ -106,6 +111,63 @@
     } catch (error) {
       try { await reader.cancel(error); } catch {}
       throw error;
+    }
+  };
+
+
+  const applyProductObservation = (sourcePath, projection) => {
+    switch (sourcePath) {
+      case service.conversationTurnEventsPath:
+        applyConversationTurnProjection(projection);
+        return;
+      case service.conversationEventsPath:
+        applyConversationChangeProjection(projection);
+        return;
+      case service.conversationNavigationEventsPath:
+        applyConversationNavigationEventProjection(projection);
+        return;
+      case service.attachmentDraftEventsPath:
+        attachmentDraftStreamSequence += 1;
+        applyAttachmentDraftProjection(projection);
+        return;
+      case service.privateEventsPath:
+        privateStreamSequence += 1;
+        applyPrivateProjection(projection);
+        return;
+      case service.modelsEventsPath:
+        modelsStreamSequence += 1;
+        applyModelsProjection(projection);
+        return;
+      default:
+        throw new Error('PRODUCT_OBSERVATION_SOURCE_UNKNOWN:' + String(sourcePath ?? ''));
+    }
+  };
+
+  const observeProductObservations = async () => {
+    for (;;) {
+      try {
+        const response =
+          await productFetch(service.productObservationEventsPath, {
+            headers: { accept: 'text/event-stream' },
+            cache: 'no-store'
+          });
+        if (!response.ok) {
+          await readJson(response);
+          throw new Error(
+            workspaceText('workspace.status.local-service-not-ready')
+          );
+        }
+        await readEventStream(
+          response,
+          (projection, sourcePath) => {
+            applyProductObservation(sourcePath, projection);
+            return false;
+          }
+        );
+      } catch {
+        // Reconnect carriage only. Semantic currentness remains with each existing owner.
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
     }
   };
 

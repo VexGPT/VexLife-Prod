@@ -92,31 +92,7 @@
     );
   };
 
-  const observeConversationTurn = async () => {
-    for (;;) {
-      try {
-        const response =
-          await productFetch(service.conversationTurnEventsPath, {
-            headers: { accept: 'text/event-stream' },
-            cache: 'no-store'
-          });
-        if (!response.ok) {
-          await readJson(response);
-          throw new Error(
-            workspaceText('workspace.status.local-service-not-ready')
-          );
-        }
-        await readEventStream(response, (projection) => {
-          applyConversationTurnProjection(projection);
-          return false;
-        });
-      } catch {
-        // StateFlow retains current owner truth. Reconnect only the presentation
-        // subscriber; the next subscription immediately receives the latest State.
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
-    }
-  };
+;
 
   // Presentation-local ordering only. Attachment Draft meaning remains in its Family/runtime.
   let attachmentDraftStreamSequence = 0;

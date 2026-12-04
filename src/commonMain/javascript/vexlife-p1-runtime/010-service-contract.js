@@ -6,6 +6,7 @@
     stalePresentationCode: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.StalePresentationCode)}},
     sourceCurrentnessPath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.SourceCurrentnessPath)}},
     currentStatePath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.CurrentStatePath)}},
+    productObservationEventsPath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.ProductObservationEventsPath)}},
     conversationPath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.ConversationPath)}},
     conversationEventsPath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.ConversationEventsPath)}},
     conversationWindowPath: {{kotlin:jsString(vexlife.service.VexLifeProdServiceContract.ConversationWindowPath)}},
