@@ -217,20 +217,14 @@ class WorkspaceJavaTestTurnShadowTest {
                                 ),
                         )
 
-                val host =
-                    ConversationTestHost(
-                        scenario = scenario,
-                        fixture = fixture,
-                        hooks = hooks,
-                    )
                 val result =
-                    host.send(
-                        phase = "PROJECT_TEST_FAILURE",
+                    fixture.performTurn(
+                        ordinal = 1,
                         human = "Run the project test and use the real failure to decide what to fix.",
+                        hooks = hooks,
                     )
 
                 transport.requireFullyConsumed()
-                assertEquals(1, host.turns.size)
                 assertEquals(
                     "The real project test failed; I will repair the implementation before running it again.",
                     result.content,
