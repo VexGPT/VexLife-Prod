@@ -41,6 +41,9 @@ object VexLifeProdServiceContract {
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
 
+    const val ConversationChangeProjectionSchema =
+        "vexlife-prod.local-service-conversation-change/v1"
+
     const val ConversationWindowProjectionSchema =
         "vexlife-prod.local-service-conversation-window/v1"
 
@@ -252,6 +255,9 @@ object VexLifeProdServiceContract {
     const val ConversationPath =
         "/api/v1/conversation"
 
+    const val ConversationEventsPath =
+        "/api/v1/conversation/events"
+
     const val ConversationWindowPath =
         "/api/v1/conversation/window"
 
@@ -272,6 +278,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
+
+    const val ConversationNavigationEventsPath =
+        "/api/v1/conversation-navigation/events"
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
@@ -1469,6 +1478,23 @@ object VexLifeProdServiceContract {
                     )
             ) {
                 "Conversation navigation Control result is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class ConversationChangeProjection(
+        val schemaVersion: String,
+        val revision: Long,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    ConversationChangeProjectionSchema &&
+                    revision >=
+                    0,
+            ) {
+                "Conversation change projection is invalid"
             }
         }
     }
