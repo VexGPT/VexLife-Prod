@@ -4,24 +4,19 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class VexLifePrivateConversationTest {
     @Test
-    fun projectedPrivateChangesPublishWithoutTimerRediscovery() {
+    fun projectedPrivateMeaningIsObservableWithoutTimerRediscovery() {
         val home =
             Files.createTempDirectory(
                 "vexlife-private-observation-",
             )
         try {
-            var observedChanges =
-                0
             val privateConversation =
                 VexLifePrivateConversation(
                     productHome = home,
-                    onChanged = {
-                        observedChanges +=
-                            1
-                    },
                 )
             val completion =
                 VexLifePrivateConversation.Completion {
@@ -39,13 +34,13 @@ class VexLifePrivateConversationTest {
                     }
                 }
 
-            privateConversation.begin()
-            assertEquals(
-                1,
-                observedChanges,
+            assertIs<VexLifePrivateModeFamily.Kept>(
+                privateConversation.observations.value.state,
             )
+
+            privateConversation.begin()
             assertIs<VexLifePrivateModeFamily.Private>(
-                privateConversation.state(),
+                privateConversation.observations.value.state,
             )
 
             privateConversation.send(
@@ -54,25 +49,32 @@ class VexLifePrivateConversationTest {
                 completion = completion,
             )
             assertEquals(
-                2,
-                observedChanges,
-                "completed private exchange must publish its new projection immediately",
+                "Vex reply",
+                privateConversation.observations.value
+                    .snapshot
+                    ?.exchanges
+                    ?.single()
+                    ?.vex,
+                "completed private exchange must become observable immediately",
             )
 
             privateConversation.proposeNote(
                 completion,
             )
             assertEquals(
-                3,
-                observedChanges,
-                "note proposal must publish when the owner changes it",
+                "Keep this",
+                privateConversation.observations.value
+                    .snapshot
+                    ?.proposedNote,
+                "note proposal itself is observable meaning, not a revision wake",
             )
 
             privateConversation.declineNote()
-            assertEquals(
-                4,
-                observedChanges,
-                "declining the visible proposal must publish the changed projection",
+            assertNull(
+                privateConversation.observations.value
+                    .snapshot
+                    ?.proposedNote,
+                "declining the visible proposal must publish the changed realization",
             )
         } finally {
             home.toFile()

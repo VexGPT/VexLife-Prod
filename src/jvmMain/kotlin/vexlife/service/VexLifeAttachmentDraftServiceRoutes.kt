@@ -4,7 +4,6 @@ import com.sun.net.httpserver.HttpExchange
 import java.io.ByteArrayOutputStream
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactReader
@@ -35,11 +34,11 @@ internal class VexLifeAttachmentDraftServiceRoutes(
     private val draftMutableNow: () -> Boolean,
     private val currentVisualInputEvidence:
         () -> VexLifeVisualInputQualification.QualifiedRuntimeEvidence?,
-    private val observationRevision: StateFlow<Long>,
 ) {
-    private fun attachmentDraftProjection(): VexLifeProdServiceContract.AttachmentDraftProjection {
-        val state =
-            attachmentDraft.state()
+    private fun attachmentDraftProjection(
+        state: VexLifeAttachmentDraftFamily.State =
+            attachmentDraft.state(),
+    ): VexLifeProdServiceContract.AttachmentDraftProjection {
         return VexLifeProdServiceContract.AttachmentDraftProjection(
             schemaVersion =
                 VexLifeProdServiceContract.AttachmentDraftProjectionSchema,
@@ -79,10 +78,13 @@ internal class VexLifeAttachmentDraftServiceRoutes(
 
         try {
             runBlocking {
-                observationRevision.collect {
+                attachmentDraft.states.collect {
+                    state ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            attachmentDraftProjection(),
+                            attachmentDraftProjection(
+                                state,
+                            ),
                         )
                     exchange.responseBody.write(
                         (

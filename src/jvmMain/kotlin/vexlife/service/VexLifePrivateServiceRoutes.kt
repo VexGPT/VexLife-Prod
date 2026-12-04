@@ -3,7 +3,6 @@ package vexlife.service
 import com.sun.net.httpserver.HttpExchange
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectPromptContext
@@ -36,11 +35,13 @@ internal class VexLifePrivateServiceRoutes(
     private val memoryReader: (Path) -> VexLifeMemoryContract.Context,
     private val replyLanguage: () -> String,
     private val completion: VexLifePrivateConversation.Completion,
-    private val observationRevision: StateFlow<Long>,
 ) {
-    private fun observePrivate(): VexLifeProdServiceContract.PrivateProjection {
-        val state = privateConversation.state()
-        val snapshot = privateConversation.snapshot()
+    private fun observePrivate(
+        observation: VexLifePrivateConversation.Observation =
+            privateConversation.observations.value,
+    ): VexLifeProdServiceContract.PrivateProjection {
+        val state = observation.state
+        val snapshot = observation.snapshot
         return VexLifeProdServiceContract.PrivateProjection(
             schemaVersion = VexLifeProdServiceContract.PrivateProjectionSchema,
             state = state.stateRef,
@@ -74,10 +75,13 @@ internal class VexLifePrivateServiceRoutes(
 
         try {
             runBlocking {
-                observationRevision.collect {
+                privateConversation.observations.collect {
+                    observation ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            observePrivate(),
+                            observePrivate(
+                                observation,
+                            ),
                         )
                     exchange.responseBody.write(
                         ("data: " + payload + "\n\n")

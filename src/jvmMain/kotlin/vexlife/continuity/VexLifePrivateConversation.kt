@@ -5,6 +5,9 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import vexlife.companion.CompanionProviderMessage
 import vexlife.companion.DirectPromptContext
@@ -25,7 +28,6 @@ import vexlife.filesystem.VexOwnedPath
 class VexLifePrivateConversation(
     private val productHome: Path,
     private val now: () -> Instant = { Instant.now() },
-    private val onChanged: () -> Unit = {},
 ) {
     /**
      * One provider call; the default speaks to the qualified local runtime.
@@ -50,6 +52,12 @@ class VexLifePrivateConversation(
         val exchanges: List<Exchange>,
         val keptNotes: List<String>,
         val proposedNote: String?,
+    )
+
+    /** Service-lifetime realization truth for the current Private experience. */
+    data class Observation(
+        val state: VexLifePrivateModeFamily.State,
+        val snapshot: Snapshot?,
     )
 
     @Serializable
@@ -83,21 +91,57 @@ class VexLifePrivateConversation(
 
     private var session: Session? = null
 
-    @Synchronized
-    fun state(): VexLifePrivateModeFamily.State =
-        session?.let { VexLifePrivateModeFamily.Private(it.exchanges.size, it.keptNotes.size) }
-            ?: VexLifePrivateModeFamily.Kept
+    private val mutableObservations =
+        MutableStateFlow(
+            observationLocked(),
+        )
+
+    val observations: StateFlow<Observation> =
+        mutableObservations.asStateFlow()
 
     @Synchronized
-    fun snapshot(): Snapshot? = session?.let {
-        Snapshot(it.startedAt, it.exchanges.toList(), it.keptNotes.toList(), it.proposedNote)
+    fun state(): VexLifePrivateModeFamily.State =
+        stateLocked()
+
+    @Synchronized
+    fun snapshot(): Snapshot? =
+        snapshotLocked()
+
+    private fun stateLocked(): VexLifePrivateModeFamily.State =
+        session?.let {
+            VexLifePrivateModeFamily.Private(
+                it.exchanges.size,
+                it.keptNotes.size,
+            )
+        }
+            ?: VexLifePrivateModeFamily.Kept
+
+    private fun snapshotLocked(): Snapshot? =
+        session?.let {
+            Snapshot(
+                it.startedAt,
+                it.exchanges.toList(),
+                it.keptNotes.toList(),
+                it.proposedNote,
+            )
+        }
+
+    private fun observationLocked(): Observation =
+        Observation(
+            state = stateLocked(),
+            snapshot = snapshotLocked(),
+        )
+
+    private fun publishObservationLocked() {
+        mutableObservations.value =
+            observationLocked()
     }
 
     @Synchronized
     fun begin() {
         check(session == null) { "a private conversation is already open" }
         session = Session(now())
-        onChanged()
+        publishObservationLocked()
     }
 
     /**
@@ -121,7 +165,7 @@ class VexLifePrivateConversation(
                 check(session === open) { "the private conversation ended while Vex was replying" }
                 Exchange(content, reply, reasoning, now()).also {
                     open.exchanges += it
-                    onChanged()
+                    publishObservationLocked()
                 }
             }
         } finally {
@@ -148,7 +192,7 @@ class VexLifePrivateConversation(
                     "the private conversation ended while Vex was writing the note"
                 }
                 open.proposedNote = note
-                onChanged()
+                publishObservationLocked()
                 note
             }
         } finally {
@@ -181,7 +225,7 @@ class VexLifePrivateConversation(
         }
         open.keptNotes += text
         open.proposedNote = null
-        onChanged()
+        publishObservationLocked()
     }
 
     @Synchronized
@@ -198,7 +242,7 @@ class VexLifePrivateConversation(
         ) {
             open.proposedNote =
                 null
-            onChanged()
+            publishObservationLocked()
         }
     }
 
@@ -224,7 +268,7 @@ class VexLifePrivateConversation(
             value = record,
         )
         session = null
-        onChanged()
+        publishObservationLocked()
         return record
     }
 
