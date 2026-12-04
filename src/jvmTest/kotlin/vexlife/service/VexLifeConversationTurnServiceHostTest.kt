@@ -73,6 +73,10 @@ class VexLifeConversationTurnServiceHostTest {
         assertNull(
             activeProjection.terminalAttemptRef,
         )
+        assertEquals(
+            active.initialPromptPreparationTurn,
+            activeProjection.initialPromptPreparationForActiveTurn,
+        )
         val activeFollowUpReadiness =
             assertNotNull(
                 activeProjection.followUpReadiness,
@@ -186,6 +190,11 @@ class VexLifeConversationTurnServiceHostTest {
         assertNull(
             projected.terminalAttemptRef,
             "projection of the earlier ACTIVE observation must not re-read the later terminal attempt coordinate",
+        )
+        assertEquals(
+            emittedActive.initialPromptPreparationForActiveTurn,
+            projected.initialPromptPreparationForActiveTurn,
+            "projection of the emitted observation must not re-read later active-turn custody",
         )
     }
 

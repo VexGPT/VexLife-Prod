@@ -42,6 +42,7 @@ internal class VexLifeConversationTurnServiceHost(
     internal data class Observation(
         val state: VexLifeConversationTurnFamily.State,
         val terminalAttemptRef: String?,
+        val initialPromptPreparationForActiveTurn: Boolean,
     ) {
         init {
             require(
@@ -49,6 +50,13 @@ internal class VexLifeConversationTurnServiceHost(
                     state == VexLifeConversationTurnFamily.Ready,
             ) {
                 "ConversationTurn terminal attempt can only accompany READY observation"
+            }
+            require(
+                !initialPromptPreparationForActiveTurn ||
+                    state is VexLifeConversationTurnFamily.Active ||
+                    state is VexLifeConversationTurnFamily.Cancelling,
+            ) {
+                "initial prompt-preparation presentation can only accompany an active ConversationTurn observation"
             }
         }
     }
@@ -94,6 +102,7 @@ internal class VexLifeConversationTurnServiceHost(
             Observation(
                 state = VexLifeConversationTurnFamily.Ready,
                 terminalAttemptRef = null,
+                initialPromptPreparationForActiveTurn = false,
             ),
         )
 
@@ -141,6 +150,10 @@ internal class VexLifeConversationTurnServiceHost(
             Observation(
                 state = state,
                 terminalAttemptRef = terminalAttemptRef,
+                initialPromptPreparationForActiveTurn =
+                    active
+                        ?.initialPromptPreparationTurn ==
+                    true,
             )
     }
 
@@ -150,28 +163,9 @@ internal class VexLifeConversationTurnServiceHost(
     ): VexLifeProdServiceContract.ConversationTurnProjection {
         val state =
             observation.state
-        val activeAttempt =
-            when (
-                state
-            ) {
-                is VexLifeConversationTurnFamily.Active ->
-                    state.attempt
-
-                is VexLifeConversationTurnFamily.Cancelling ->
-                    state.attempt
-
-                VexLifeConversationTurnFamily.Ready ->
-                    null
-            }
-        val active =
-            activeTurn.get()
-                ?.takeIf {
-                    it.attempt ==
-                        activeAttempt
-                }
         val turnActive =
-            activeAttempt !=
-                null
+            state is VexLifeConversationTurnFamily.Active ||
+                state is VexLifeConversationTurnFamily.Cancelling
         return VexLifeProdServiceContract.ConversationTurnProjection(
             schemaVersion =
                 VexLifeProdServiceContract.ConversationTurnProjectionSchema,
@@ -189,9 +183,7 @@ internal class VexLifeConversationTurnServiceHost(
                         ?.nextTurnPreparationPending() ==
                     true,
             initialPromptPreparationForActiveTurn =
-                active
-                    ?.initialPromptPreparationTurn ==
-                    true,
+                observation.initialPromptPreparationForActiveTurn,
             followUpReadiness =
                 followUpReadiness(
                     turnActive,
