@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectCompanionTurn
-import vexlife.conversation.DirectConversationAttemptIndex
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.local.VexLifeProdRuntimeSession
@@ -43,12 +42,11 @@ import vexlife.model.heretic.HereticRuntimeState
 internal object TestRefs {
     fun send(
         scenario: String,
-        ordinal: Int,
     ): String =
         "send.vexlife-prod.test." +
             slug(scenario) +
             "." +
-            ordinal.toString().padStart(3, '0')
+            sha256("send:$scenario").take(12)
 
     fun runtimeReceipt(
         scenario: String,
@@ -188,7 +186,6 @@ internal class DirectTurnTestFixture private constructor(
     private val scenario: String,
     val home: Path,
     val foundation: VexLifeProdRuntimeSession.Foundation,
-    val attemptIndex: DirectConversationAttemptIndex,
     private val ownedRoot: Path?,
 ) : AutoCloseable {
     companion object {
@@ -258,7 +255,6 @@ internal class DirectTurnTestFixture private constructor(
                         productHome = canonicalHome.toString(),
                         qualifiedRuntimeEvidence = runtimeEvidence,
                     ),
-                attemptIndex = DirectConversationAttemptIndex(),
                 ownedRoot = ownedRoot,
             )
         }
@@ -291,17 +287,10 @@ internal class DirectTurnTestFixture private constructor(
                 }
                 foundation.qualifiedRuntimeEvidence
             },
-            conversationAttemptIndex = attemptIndex,
         )
 
-    /**
-     * Perform one deterministic human turn.
-     *
-     * Ordinal forms stable Send identity only. Multi-turn phase semantics stay in the caller until
-     * A027 or another real multi-turn consumer earns a reusable shape.
-     */
+    /** Perform one deterministic human turn. Scenario meaning remains in the caller. */
     fun performTurn(
-        ordinal: Int,
         human: String,
         hooks: DirectCompanionTurn.Hooks,
     ): DirectCompanionTurn.Result =
@@ -309,7 +298,7 @@ internal class DirectTurnTestFixture private constructor(
             setup = foundation,
             intent =
                 DirectCompanionTurn.Intent(
-                    idempotencyKey = TestRefs.send(scenario, ordinal),
+                    idempotencyKey = TestRefs.send(scenario),
                     content = human,
                 ),
             hooks = hooks,
