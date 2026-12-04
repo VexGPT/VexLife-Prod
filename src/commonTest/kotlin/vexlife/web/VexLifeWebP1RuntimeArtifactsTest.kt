@@ -2598,7 +2598,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "if (data === '[DONE]') return true;",
             ) &&
                 reader.contains(
-                    "return onEvent(event) === true;",
+                    "return onEvent(event, sourcePath) === true;",
                 ) &&
                 reader.contains(
                     "await reader.cancel();",
