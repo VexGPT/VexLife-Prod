@@ -2322,7 +2322,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 projection.contains(
                     "CONVERSATION_OWNER_READY_RECOVERY_MS",
                 ),
-            "reactive READY starts one bounded missing-terminal recovery deadline",
+            "reactive owner terminal immediately requests exact missing-terminal reconciliation",
         )
         val admittedStream =
             sendBlock
