@@ -95,6 +95,42 @@ HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION
 
 That is not a Product failure and is not converted into a fake PASS. Rare deterministic transport/race branches remain the job of the existing pressure harness / future `DETERMINISTIC_PRESSURE_WALK` consumer.
 
+## Authoring another journey
+
+Keep the first reusable authoring language ordinary and source-readable:
+
+```text
+1. name the human journey / admitted claim;
+2. bind each action to a stable Product element ref or rightful service owner;
+3. bind the expected meaning to existing Experience Graph edge refs when they exist;
+4. express the route as readable `JourneyRun.step({ ref, edgeRefs, action, observe })` calls;
+5. let shared driver/evidence mechanics handle click/input/wait/screenshot/download/return packaging.
+```
+
+A new journey should not copy CDP plumbing or screenshot hashing. It should also not invent a generic
+test abstraction simply because its Product action is different. Add a shared mechanic only when the
+same mechanical question recurs across real walks.
+
+For a material step, prefer this shape:
+
+```js
+await run.step({
+  ref: 'human-readable-step-ref',
+  edgeRefs: ['existing-experience-edge'],
+  before: true, // only when the prior view is part of the claim
+  action: async () => {
+    // operate through VexLifeUi / a rightful owner projection
+  },
+  observe: async (actionResult) => {
+    // return the smallest factual evidence that answers this step's question
+  },
+});
+```
+
+The walker captures `AFTER_RESULT` automatically and captures `ON_FAILURE` / `ON_HOLD` before
+the failure view disappears. Keep scenario meaning in the walk file and repeated mechanics in
+`lib/`.
+
 ## Real Product write boundary
 
 `REAL_PRODUCT_WALK` is intentionally not a no-effect inspection.
