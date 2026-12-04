@@ -145,7 +145,7 @@ export class VexLifeUi {
       const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
       const waiting = document.querySelector('#timeline .message.waiting');
       const pendingHuman = Array.from(
-        document.querySelectorAll('#timeline .message-human[data-event-ref^="presentation.pending."]')
+        document.querySelectorAll('#timeline .message[data-event-ref^="presentation.pending."]')
       ).at(-1);
       const visible = (node) => {
         if (!node) return false;
