@@ -34,6 +34,171 @@ async function currentWindow(origin) {
   });
 }
 
+async function currentModels(origin) {
+  return fetchJson(`${origin}/api/v1/models`, {
+    headers: {
+      accept: 'application/json',
+    },
+  });
+}
+
+export function classifySendAdmissionState({ lifecycle, models, canonicalAdvanced = false }) {
+  if (canonicalAdvanced) return 'COMPLETED';
+  if (lifecycle?.waiting && lifecycle?.stopVisible && lifecycle?.stopEnabled) return 'ACTIVE';
+
+  const pendingRetryable =
+    Boolean(lifecycle?.pendingAttemptEventRef) &&
+    lifecycle?.waiting === true &&
+    lifecycle?.sendVisible === true &&
+    lifecycle?.sendEnabled === true &&
+    lifecycle?.stopVisible === false;
+
+  if (!pendingRetryable) return 'WAIT';
+
+  if (models?.switching) return 'WAIT_MODEL_SWITCH';
+  if (models?.switchPending === true && models?.lastOutcome?.state === 'FAILED') {
+    return 'HELD_MODEL_SWITCH';
+  }
+  if (models?.switchPending === true) return 'WAIT_MODEL_SWITCH';
+  return 'RETRY_EXACT_PENDING';
+}
+
+async function waitSendAdmission({
+  ui,
+  origin,
+  beforeHead,
+  budgetMs = 180_000,
+  maxExactRetries = 2,
+}) {
+  const deadline = Date.now() + budgetMs;
+  const observations = [];
+  let exactRetries = 0;
+  let last = null;
+
+  while (Date.now() < deadline) {
+    const canonical = await currentWindow(origin);
+    const messages = canonical.messages ?? [];
+    const canonicalAdvanced =
+      Boolean(canonical.currentConversationHeadSha256) &&
+      canonical.currentConversationHeadSha256 !== beforeHead &&
+      messages.at(-1)?.role === 'vex';
+
+    const lifecycle = await ui.sendLifecycleSnapshot();
+    let models = null;
+    if (
+      lifecycle?.pendingAttemptEventRef &&
+      lifecycle?.waiting &&
+      lifecycle?.sendVisible &&
+      lifecycle?.sendEnabled &&
+      !lifecycle?.stopVisible
+    ) {
+      models = await currentModels(origin);
+    }
+
+    const state = classifySendAdmissionState({
+      lifecycle,
+      models,
+      canonicalAdvanced,
+    });
+
+    const observation = {
+      state,
+      pendingAttemptEventRef: lifecycle?.pendingAttemptEventRef ?? null,
+      waiting: Boolean(lifecycle?.waiting),
+      sendVisible: Boolean(lifecycle?.sendVisible),
+      stopVisible: Boolean(lifecycle?.stopVisible),
+      switching: models?.switching
+        ? {
+            handle: models.switching.handle ?? null,
+            phase: models.switching.phase ?? null,
+            startedAt: models.switching.startedAt ?? null,
+          }
+        : null,
+      switchPending: models?.switchPending ?? null,
+      selectedHandle: models?.selectedHandle ?? null,
+      servingHandle: models?.servingHandle ?? null,
+      lastOutcome: models?.lastOutcome
+        ? {
+            controlRef: models.lastOutcome.controlRef ?? null,
+            state: models.lastOutcome.state ?? null,
+          }
+        : null,
+      exactRetries,
+    };
+    const encoded = JSON.stringify(observation);
+    if (JSON.stringify(last) !== encoded) {
+      observations.push(observation);
+      if (observations.length > 24) observations.shift();
+      last = encoded;
+    }
+
+    if (state === 'COMPLETED') {
+      return {
+        state,
+        canonical,
+        live: await ui.timelineSnapshot(),
+        exactRetries,
+        observations,
+      };
+    }
+    if (state === 'ACTIVE') {
+      return {
+        state,
+        canonical: null,
+        live: await ui.timelineSnapshot(),
+        exactRetries,
+        observations,
+      };
+    }
+    if (state === 'HELD_MODEL_SWITCH') {
+      throw new JourneyHeld(
+        'HELD_MODEL_SWITCH_NOT_CURRENT',
+        JSON.stringify({ models, lifecycle, observations }),
+      );
+    }
+    if (state === 'RETRY_EXACT_PENDING') {
+      if (exactRetries >= maxExactRetries) {
+        throw new Error(
+          `PENDING_SEND_NOT_ADMITTED_AFTER_MODEL_CURRENT:${JSON.stringify({
+            lifecycle,
+            models,
+            observations,
+          })}`
+        );
+      }
+      await ui.retryPendingSend(lifecycle.pendingAttemptEventRef);
+      exactRetries += 1;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      continue;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  const finalLifecycle = await ui.sendLifecycleSnapshot().catch(() => null);
+  const finalModels = await currentModels(origin).catch(() => null);
+  const state = classifySendAdmissionState({
+    lifecycle: finalLifecycle,
+    models: finalModels,
+    canonicalAdvanced: false,
+  });
+  const detail = JSON.stringify({
+    state,
+    lifecycle: finalLifecycle,
+    models: finalModels,
+    exactRetries,
+    observations,
+  });
+
+  if (state === 'WAIT_MODEL_SWITCH') {
+    throw new JourneyHeld(
+      'HELD_MODEL_SWITCH_STILL_PROGRESSING_AT_RUN_BUDGET',
+      detail,
+    );
+  }
+  throw new Error(`SEND_ADMISSION_DID_NOT_RESOLVE:${detail}`);
+}
+
 async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
   let last = null;
@@ -46,17 +211,29 @@ async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
   throw new Error(`CANONICAL_HEAD_DID_NOT_ADVANCE:${beforeHead ?? 'null'}:${last?.currentConversationHeadSha256 ?? 'null'}`);
 }
 
-async function settledSend({ ui, origin, text, activeTimeoutMs = 45_000, settleTimeoutMs = 180_000 }) {
+async function settledSend({ ui, origin, text, admissionBudgetMs = 180_000, settleTimeoutMs = 180_000 }) {
   const before = await currentWindow(origin);
   await ui.submit(text);
-  await ui.waitActive(activeTimeoutMs);
-  const live = await ui.timelineSnapshot();
-  const canonical = await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, settleTimeoutMs);
+
+  const admission = await waitSendAdmission({
+    ui,
+    origin,
+    beforeHead: before.currentConversationHeadSha256,
+    budgetMs: admissionBudgetMs,
+  });
+
+  const canonical =
+    admission.canonical ??
+    await waitCanonicalAdvance(origin, before.currentConversationHeadSha256, settleTimeoutMs);
   await ui.waitSettled(settleTimeoutMs);
+
   return {
     beforeHead: before.currentConversationHeadSha256 ?? null,
     afterHead: canonical.currentConversationHeadSha256,
-    live,
+    admissionState: admission.state,
+    exactPendingRetries: admission.exactRetries,
+    admissionObservations: admission.observations,
+    live: admission.live,
     final: await ui.timelineSnapshot(),
     canonicalTail: canonical.messages?.at(-1) ?? null,
   };
