@@ -43,3 +43,27 @@ test('workspace readiness waits for semantic Product identity after generic docu
   assert.equal(calls[0].options.timeoutMs, 30_000);
   assert.equal(calls[0].options.label, `Product ref ${ProductRefs.AppSelector}`);
 });
+
+
+test('pending Send identity is read from Product event-ref, not a presentation CSS role class', async () => {
+  let expression = '';
+  const driver = {
+    evaluate: async (value) => {
+      expression = value;
+      return {
+        waiting: true,
+        pendingAttemptEventRef: 'presentation.pending.send.123',
+        sendVisible: true,
+        sendEnabled: true,
+        stopVisible: false,
+        stopEnabled: false,
+      };
+    },
+  };
+  const ui = new VexLifeUi(driver);
+  const snapshot = await ui.sendLifecycleSnapshot();
+  assert.equal(snapshot.pendingAttemptEventRef, 'presentation.pending.send.123');
+  assert.match(expression, /\.message\[data-event-ref\^="presentation\.pending\."\]/u);
+  assert.doesNotMatch(expression, /message-human/u);
+  assert.doesNotMatch(expression, /message-you/u);
+});
