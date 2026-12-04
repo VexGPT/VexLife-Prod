@@ -282,8 +282,35 @@ object ConversationLongThreadPressure {
             sourceSha = sourceSha,
             setup = setup(home),
             turnExecutor =
-                VexLifeProdLocalService.TurnExecutor { _, _ ->
-                    error("long-thread pressure uses only the streaming turn path")
+                VexLifeProdLocalService.TurnExecutor { setup, intent ->
+                    val recovered =
+                        DirectCompanionTurn.performWithHooks(
+                            setup = setup,
+                            intent = intent,
+                            hooks =
+                                DirectCompanionTurn.Hooks(
+                                    transport =
+                                        DirectCompanionConnection.Transport {
+                                            error(
+                                                "long-thread exact reconciliation must recover durable completed truth without another provider call",
+                                            )
+                                        },
+                                    now = {
+                                        Instant.parse("2026-11-30T20:00:00Z")
+                                            .plusMillis(clock.incrementAndGet())
+                                    },
+                                ),
+                        )
+                    check(recovered.recoveredCompletedTurn) {
+                        "long-thread non-streaming path is reserved for exact completed-Send reconciliation"
+                    }
+                    check(
+                        !recovered.modelCallPerformed &&
+                            !recovered.actualHttpCallPerformedNow,
+                    ) {
+                        "long-thread exact reconciliation performed another model/provider effect"
+                    }
+                    recovered
                 },
             streamingTurnExecutor = streamingExecutor(clock),
             currentStateObserver = { currentState(home) },
