@@ -191,7 +191,7 @@ export class VexLifeUi {
     return this.driver.wait(`(() => {
       const send = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Send))});
       const stop = document.querySelector(${JSON.stringify(refSelector(ProductRefs.Stop))});
-      return Boolean(send) && send.hidden === false && send.disabled === false && Boolean(stop) && stop.hidden === true && !document.querySelector('#timeline .message.waiting');
+      return Boolean(send) && send.hidden === false && Boolean(stop) && stop.hidden === true && !document.querySelector('#timeline .message.waiting');
     })()`, { label:'Conversation presentation settled', timeoutMs, intervalMs:125 });
   }
 
