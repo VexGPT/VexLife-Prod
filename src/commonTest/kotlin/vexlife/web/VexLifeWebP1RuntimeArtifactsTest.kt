@@ -2377,8 +2377,8 @@ class VexLifeWebP1RuntimeArtifactsTest {
 
         val periodic =
             javascript
-                .substringAfter(
-                    "setInterval(() => {\n                if (!state.pending) void loadConversation().catch(() => {});",
+                .substringAfterLast(
+                    "setInterval(() => {",
                 )
                 .substringBefore(
                     "}, 2500);",
