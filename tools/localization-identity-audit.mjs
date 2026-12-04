@@ -18,7 +18,8 @@ const stringsFiles = [
 ];
 const vexWebFile = path.join(root, 'src/commonMain/kotlin/vexlife/web/VexLifeWebP1.kt');
 const markupFile = path.join(root, 'src/commonMain/kotlin/vexlife/web/VexLifeWebP1ExperienceMarkup.kt');
-const runtimeFile = path.join(root, 'src/commonMain/kotlin/vexlife/web/VexLifeWebP1RuntimeArtifacts.kt');
+// The P1 browser runtime is authored as owner-named fragments of one closure.
+const runtimeDirectory = path.join(root, 'src/commonMain/javascript/vexlife-p1-runtime');
 const topologyFile = path.join(root, 'src/jvmMain/kotlin/vexlife/model/heretic/runtime/HereticExecutionTopology.kt');
 const labsFile = path.join(root, 'src/jvmMain/kotlin/vexlife/labs/VexLabsNativeTest.kt');
 const serviceContractFile = path.join(root, 'src/commonMain/kotlin/vexlife/service/VexLifeProdServiceContract.kt');
@@ -253,7 +254,14 @@ for (const match of html.matchAll(/>([^<>{}$]*[A-Za-z][^<>{}$]*)</g)) {
 
 // Dynamic presentation must obey the same law. Scan only concrete browser presentation sinks; protocol
 // IDs, CSS classes, paths and source data are not localization findings merely because they are strings.
-const runtime = fs.readFileSync(runtimeFile, 'utf8');
+const runtimeSources = fs
+  .readdirSync(runtimeDirectory)
+  .filter(name => name.endsWith('.js'))
+  .sort()
+  .map(name => {
+    const file = path.join(runtimeDirectory, name);
+    return { runtimeFile: file, runtime: fs.readFileSync(file, 'utf8') };
+  });
 const runtimeHumanLiterals = [];
 const runtimePatterns = [
   ['RUNTIME_TEXT_CONTENT_LITERAL', /\.textContent\s*=\s*(['"])([^'"\n]*[A-Za-z][^'"\n]*)\1/g],
@@ -266,7 +274,7 @@ const runtimePatterns = [
   ['RUNTIME_ERROR_LITERAL', /throw new Error\(\s*(['"])([^'"\n]*[A-Za-z][^'"\n]*)\1/g],
   ['RUNTIME_HOLD_LITERAL', /holdText\s*:\s*(['"])([^'"\n]*[A-Za-z][^'"\n]*)\1/g],
 ];
-for (const [kind, pattern] of runtimePatterns) {
+for (const { runtimeFile, runtime } of runtimeSources) for (const [kind, pattern] of runtimePatterns) {
   for (const match of runtime.matchAll(pattern)) {
     const literal = match[2].trim();
     if (!isHumanText(literal)) continue;
@@ -319,7 +327,7 @@ if (JSON.stringify(quotedLiteralProbeObserved) !== JSON.stringify(quotedLiteralP
 }
 
 // contextLine/contextEvidenceDisclosure are presentation helpers whose human arguments may be multiline.
-for (const match of runtime.matchAll(/(?:contextLine|contextEvidenceDisclosure)\([\s\S]{0,900}?\);/g)) {
+for (const { runtimeFile, runtime } of runtimeSources) for (const match of runtime.matchAll(/(?:contextLine|contextEvidenceDisclosure)\([\s\S]{0,900}?\);/g)) {
   const call = match[0];
   for (const literalMatch of quotedStringLiterals(call)) {
     const literal = literalMatch.literal.trim();
@@ -413,7 +421,7 @@ const report = {
     stringSources: stringsFiles.map(relative),
     vexWeb: relative(vexWebFile),
     markup: relative(markupFile),
-    runtime: relative(runtimeFile),
+    runtime: relative(runtimeDirectory),
     topology: relative(topologyFile),
     labs: relative(labsFile),
     serviceContract: relative(serviceContractFile),
