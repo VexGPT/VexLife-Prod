@@ -217,27 +217,22 @@ object VexLifeProdHome {
     ): BootstrapPlan {
         val platform =
             when (target.platform) {
-                VexLifePlatformRealization.PlatformFamily.MACOS ->
-                    "darwin"
+                VexLifePlatformRealization.PlatformFamily.MACOS -> "darwin"
 
-                VexLifePlatformRealization.PlatformFamily.WINDOWS ->
-                    "windows"
+                VexLifePlatformRealization.PlatformFamily.WINDOWS -> "windows"
 
                 VexLifePlatformRealization.PlatformFamily.ANDROID,
-                VexLifePlatformRealization.PlatformFamily.IOS_IPADOS,
-                ->
+                VexLifePlatformRealization.PlatformFamily.IOS_IPADOS ->
                     error(
                         "canonical VexLife Home installation wire coordinates are not defined for " +
-                            target.platform.name,
+                            target.platform.name
                     )
             }
         val architecture =
             when (target.architecture) {
-                VexLifePlatformRealization.Architecture.ARM64 ->
-                    "arm64"
+                VexLifePlatformRealization.Architecture.ARM64 -> "arm64"
 
-                VexLifePlatformRealization.Architecture.X86_64 ->
-                    "x86_64"
+                VexLifePlatformRealization.Architecture.X86_64 -> "x86_64"
             }
 
         return plan(

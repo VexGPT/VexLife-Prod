@@ -9,8 +9,8 @@ import vexlife.platform.VexLifePlatformRealization
  * Canonical VexLife Home fixtures for owner-local tests.
  *
  * [form] preserves the predecessor-compatible Mac-shaped Home byte witness used by compatibility
- * tests. [formForTarget] forms a fresh target-shaped Home through the Product Home owner. They answer
- * different test questions and must not be collapsed into one test-owned platform authority.
+ * tests. [formForTarget] forms a fresh target-shaped Home through the Product Home owner. They
+ * answer different test questions and must not be collapsed into one test-owned platform authority.
  */
 object CanonicalVexLifeHomeFixture {
     data class Formed(
@@ -31,13 +31,7 @@ object CanonicalVexLifeHomeFixture {
         val homeRef = "vex-home.$deviceRef"
         val createdAt = "2026-11-04T17:30:00-08:00"
 
-        for (relative in
-            listOf(
-                "config",
-                "devices",
-                "runtime",
-                "recovery",
-            )) {
+        for (relative in listOf("config", "devices", "runtime", "recovery")) {
             Files.createDirectories(root.resolve(relative))
         }
 
@@ -87,21 +81,13 @@ object CanonicalVexLifeHomeFixture {
             """
                 .trimIndent() + "\n"
 
-        Files.writeString(
-            root.resolve("config/home.json"),
-            homeJson,
-            StandardCharsets.UTF_8,
-        )
+        Files.writeString(root.resolve("config/home.json"), homeJson, StandardCharsets.UTF_8)
         Files.writeString(
             root.resolve("devices/$deviceRef.json"),
             deviceJson,
             StandardCharsets.UTF_8,
         )
-        Files.writeString(
-            root.resolve("config/model.json"),
-            modelJson,
-            StandardCharsets.UTF_8,
-        )
+        Files.writeString(root.resolve("config/model.json"), modelJson, StandardCharsets.UTF_8)
 
         val observed = requireNotNull(VexLifeProdHomeFiles.observeExisting(root))
 
@@ -140,11 +126,7 @@ object CanonicalVexLifeHomeFixture {
                     ),
                 createdAt = "2026-11-04T17:30:00-08:00",
             )
-        val formed =
-            VexLifeProdHomeFiles.bootstrap(
-                productHome = root,
-                plan = plan,
-            )
+        val formed = VexLifeProdHomeFiles.bootstrap(productHome = root, plan = plan)
 
         return Formed(
             home = root,
