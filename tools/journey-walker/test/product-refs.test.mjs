@@ -121,3 +121,35 @@ test('Conversation navigation readiness requires one projected selected address'
   assert.match(expression, /select\.disabled === false/u);
   assert.match(expression, /aria-busy/u);
 });
+
+
+test('Archives conversation selection waits for navigation ready before and after the switch', async () => {
+  const calls = [];
+  const driver = {
+    evaluate: async () => true,
+    wait: async (_expression, options) => {
+      calls.push(`driver:${options.label}`);
+      return true;
+    },
+  };
+  const ui = new VexLifeUi(driver);
+  ui.selectApp = async (appKey) => {
+    calls.push(`app:${appKey}`);
+  };
+  ui.waitConversationNavigationReady = async () => {
+    calls.push('navigation-ready');
+    return true;
+  };
+
+  await ui.selectArchiveConversation({
+    threadRef:'thread.self-development.conversation.test-a',
+    channelRef:'channel.self-development.companion.test-a',
+  });
+
+  assert.deepEqual(calls, [
+    'app:archives',
+    'navigation-ready',
+    'driver:Archives select thread.self-development.conversation.test-a',
+    'navigation-ready',
+  ]);
+});
