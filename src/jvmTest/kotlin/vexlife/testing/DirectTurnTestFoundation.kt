@@ -169,7 +169,6 @@ internal class ScriptedCompanionTransport(
  *
  * OWNS
  *   - a ready [VexLifeProdRuntimeSession.Foundation] for the supplied Product realization;
- *   - one volatile [DirectConversationAttemptIndex] for sequential sends;
  *   - cleanup only when this fixture formed the scratch Home.
  *
  * DOES NOT OWN
