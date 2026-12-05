@@ -41,6 +41,13 @@
       renderCompanionHead();
       return;
     }
+    const currentEngagementMode =
+      isPrivate() ? 'PRIVATE' : isVexLabs() ? 'LAB' : 'CONVERSATION';
+    if (requested !== currentEngagementMode) {
+      // Speech reads the active Conversation/Private surface, so a surface change retires
+      // the old presentation queue without changing the person's speech preference.
+      stopSpeech();
+    }
     if (dictation.desiredActive) {
       void applyVoiceInputControl({
         controlRef: voiceInput.control.stop,
