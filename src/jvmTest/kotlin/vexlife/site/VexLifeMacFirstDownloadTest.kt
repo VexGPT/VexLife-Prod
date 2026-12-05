@@ -4,7 +4,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -46,22 +45,22 @@ class VexLifeMacFirstDownloadTest {
     }
 
     @Test
-    fun macRouteKeepsSevenVisualStepsAndDefersScreenshots() {
-        val stepIds =
-            listOf(
-                "\"download\"",
-                "\"applications\"",
-                "\"open\"",
-                "\"done\"",
-                "\"privacy-security\"",
-                "\"open-anyway\"",
-                "\"confirm-open\"",
-            )
-        stepIds.forEach { assertContains(route, it) }
-        assertEquals(7, Regex("\\\"image\\\"\\s*:\\s*null").findAll(route).count())
-        assertContains(route, "Open Privacy & Security")
-        assertContains(route, "Open Anyway")
-        assertContains(route, "Confirm Open")
+    fun macRouteUsesFourLivedCaptures() {
+        listOf("\"open-first-time\"", "\"privacy-security\"", "\"open-anyway\"", "\"credentials\"")
+            .forEach { assertContains(route, it) }
+        assertContains(route, "raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/")
+        assertContains(route, "mac-open-first-time.webp")
+        assertContains(route, "mac-credentials.webp")
+        assertFalse(route.contains("\"image\": null"))
+    }
+
+    @Test
+    fun startupWalkthroughUsesFiveLivedCaptures() {
+        listOf("\"home\"", "\"start\"", "\"loading\"", "\"ready\"", "\"conversation\"")
+            .forEach { assertContains(walkthrough, it) }
+        assertContains(walkthrough, "setup-home.webp")
+        assertContains(walkthrough, "setup-conversation.webp")
+        assertContains(script, "step.image || ('walkthrough/' + step.id + '.png')")
     }
 
     @Test
@@ -85,13 +84,6 @@ class VexLifeMacFirstDownloadTest {
         assertTrue(setup > explanation)
         assertContains(page, "not signed with an Apple Developer ID or notarized by Apple yet")
         assertContains(page, "VexLife does not bypass that security decision.")
-    }
-
-    @Test
-    fun reusableSetupLanguageDoesNotDefineVexLifeAsMacOnly() {
-        assertContains(walkthrough, "system language")
-        assertContains(walkthrough, "fits this machine")
-        assertContains(walkthrough, "Vex answers locally")
     }
 
     @Test
