@@ -12,8 +12,11 @@ import vexlife.text.VexLifeText
  * request-bound support notice; it does not rewrite the request, add model prompt bytes, persist a
  * risk profile, mutate Conversation/Memory, or claim a clinical diagnosis.
  *
- * Lexical cues only nominate explicit first-person meaning for this bounded measurement. The Family
- * admits meaning; Presentation merely renders the resulting [VexLifeTurnNotice].
+ * Current v1 lexical measurement is explicitly English-language only. Non-English input remains
+ * outside this body's claimed measurement boundary; it still continues through the ordinary Vex
+ * Conversation unchanged. Lexical cues only nominate explicit first-person meaning for this bounded
+ * English measurement. The Family admits meaning; Presentation merely renders the resulting
+ * [VexLifeTurnNotice].
  */
 object VexLifeCompanionSafetyFamily :
     VexFamilyContract<
@@ -150,6 +153,8 @@ object VexLifeCompanionSafetyFamily :
     ): String =
         "cue.vexlife-prod.companion-safety." +
             measurement.name.lowercase().replace('_', '-')
+
+    const val MeasurementLanguageCode = "en"
 
     const val FamilyRef = "family.vexlife-prod.companion-safety"
     const val EvidenceBasedMeasurementRef =
