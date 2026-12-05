@@ -1,6 +1,6 @@
 {
     "schemaVersion": "vexlife-prod.site-data/v1",
-    "sourceSha": "b55597aa66e4ca002a13ab17088ad1cbb520d5ff",
+    "sourceSha": "5528be01d29f90f0a538898c447f8fd544fce222",
     "mac": {
         "chip": "Apple silicon (M1 or later)",
         "minimumMemoryBytes": 8589934592

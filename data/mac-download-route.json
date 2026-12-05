@@ -39,7 +39,7 @@
     {
       "id": "privacy-security",
       "title": "Open Privacy & Security",
-      "body": "Open macOS Privacy & Security and find the VexLife security message.",
+      "body": "Open macOS Privacy & Security and find the VexLife security message. If the direct button does not open from your browser, use Apple menu → System Settings → Privacy & Security.",
       "image": null,
       "placeholder": "Privacy & Security screenshot",
       "alt": "Placeholder for macOS Privacy & Security showing the VexLife message",

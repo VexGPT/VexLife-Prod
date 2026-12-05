@@ -1,9 +1,73 @@
 {
   "schemaVersion": "vexlife-prod.site-releases/v1",
   "repository": "VexGPT/VexLife-Prod",
-  "mainSha": "b55597aa66e4ca002a13ab17088ad1cbb520d5ff",
-  "formedAt": "2026-12-05T01:38:18+00:00",
+  "mainSha": "5528be01d29f90f0a538898c447f8fd544fce222",
+  "formedAt": "2026-12-05T01:55:13+00:00",
   "releases": [
+    {
+      "tag": "v1.0.2",
+      "name": "VexLife 1.0.2",
+      "channel": "stable",
+      "sourceSha": "5528be01d29f90f0a538898c447f8fd544fce222",
+      "publishedAt": "2026-12-05T01:55:08Z",
+      "url": "https://github.com/VexGPT/VexLife-Prod/releases/tag/v1.0.2",
+      "assets": [
+        {
+          "name": "THIRD-PARTY-NOTICES.txt",
+          "size": 216377,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/THIRD-PARTY-NOTICES.txt",
+          "sha256": null
+        },
+        {
+          "name": "VexLife-1.0.2-macOS-AppleSilicon.dmg",
+          "size": 57591741,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/VexLife-1.0.2-macOS-AppleSilicon.dmg",
+          "sha256": "e5bab1114f0523fee8e3ba8e5f15d729869be0bd45e5019465aa7c0114cbd25b"
+        },
+        {
+          "name": "VexLife-1.0.2-macOS-AppleSilicon.dmg.sha256",
+          "size": 103,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/VexLife-1.0.2-macOS-AppleSilicon.dmg.sha256",
+          "sha256": null
+        },
+        {
+          "name": "VexLife-macOS-AppleSilicon.receipt.json",
+          "size": 894,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/VexLife-macOS-AppleSilicon.receipt.json",
+          "sha256": null
+        },
+        {
+          "name": "vexlife-prod-bootstrap-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.command",
+          "size": 4864,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/vexlife-prod-bootstrap-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.command",
+          "sha256": "8ae2c4ed270e592f6821ba152bc3ec8bd594130c8b07bde50644aa61af4fc1ac"
+        },
+        {
+          "name": "vexlife-prod-bootstrap-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.command.sha256",
+          "size": 151,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/vexlife-prod-bootstrap-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.command.sha256",
+          "sha256": null
+        },
+        {
+          "name": "vexlife-prod-bootstrap-darwin-arm64.command",
+          "size": 4864,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/vexlife-prod-bootstrap-darwin-arm64.command",
+          "sha256": "8ae2c4ed270e592f6821ba152bc3ec8bd594130c8b07bde50644aa61af4fc1ac"
+        },
+        {
+          "name": "vexlife-prod-bootstrap-darwin-arm64.command.sha256",
+          "size": 110,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/vexlife-prod-bootstrap-darwin-arm64.command.sha256",
+          "sha256": null
+        },
+        {
+          "name": "vexlife-prod-service-image-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.tar.gz.sha256",
+          "size": 154,
+          "url": "https://github.com/VexGPT/VexLife-Prod/releases/download/v1.0.2/vexlife-prod-service-image-darwin-arm64-5528be01d29f90f0a538898c447f8fd544fce222.tar.gz.sha256",
+          "sha256": null
+        }
+      ]
+    },
     {
       "tag": "v1.0.1",
       "name": "VexLife 1.0.1",
