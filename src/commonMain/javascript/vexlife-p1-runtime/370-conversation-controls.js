@@ -124,6 +124,10 @@
       return;
     }
 
+    // Speech is presentation over the currently selected Conversation projection.
+    // A selection boundary retires only that old presentation queue; speech preference remains on.
+    stopSpeech();
+
     const startingFresh =
       body?.controlRef === {{kotlin:jsString(vexlife.conversation.VexLifeConversationNavigationFamily.ControlStartNewFresh)}};
     const priorCompanionStatus =
