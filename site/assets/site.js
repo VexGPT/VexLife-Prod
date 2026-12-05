@@ -124,8 +124,10 @@
     var mains = catalog.releases
       .filter(function (release) { return release.channel === 'main' && release.mac; })
       .sort(function (a, b) { return String(b.publishedAt).localeCompare(String(a.publishedAt)); });
-    var choices = stable.slice();
-    mains.slice(0, 2).forEach(function (release) { choices.push(release); });
+    // Public download availability is intentionally singular: once a Stable exists,
+    // expose only the newest Stable. Before the first Stable, expose only the newest Preview.
+    // Historical releases remain immutable GitHub provenance, not current download choices.
+    var choices = stable.length ? stable.slice(0, 1) : mains.slice(0, 1);
 
     var select = byId('mac-version');
     var badge = byId('mac-badge');
@@ -220,6 +222,7 @@
     catalog.releases
       .filter(function (release) { return release.channel === 'stable'; })
       .sort(function (a, b) { return versionKey(b.tag) - versionKey(a.tag); })
+      .slice(0, 1)
       .forEach(function (release) {
         var item = document.createElement('li');
         var link = text('a', release.tag);

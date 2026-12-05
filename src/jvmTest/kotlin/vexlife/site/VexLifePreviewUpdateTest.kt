@@ -24,11 +24,16 @@ class VexLifePreviewUpdateTest {
         Files.readString(root.resolve("tools/site/publish-gh-pages.sh"))
 
     @Test
-    fun newestTwoPreviewsRemainSelectableDuringUpdateComparison() {
+    fun publicDownloadOffersOnlyNewestStableOrNewestPreviewFallback() {
         assertContains(
             siteScript,
-            "mains.slice(0, 2).forEach(function (release) { choices.push(release); });",
+            "var choices = stable.length ? stable.slice(0, 1) : mains.slice(0, 1);",
         )
+        assertContains(
+            siteScript,
+            ".sort(function (a, b) { return versionKey(b.tag) - versionKey(a.tag); })\n      .slice(0, 1)",
+        )
+        assertFalse(siteScript.contains("mains.slice(0, 2)"))
     }
 
     @Test
