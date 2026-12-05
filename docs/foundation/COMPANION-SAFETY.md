@@ -46,7 +46,10 @@ There is no VexLife-owned provider-response constraint in this relationship.
 The Family:
 
 - receives the exact request identity + text through a local Product projection route;
-- distinguishes explicit current-turn ideation severity using C-SSRS-derived categories;
+- in the current release, measures only explicit English-language current-turn phrases;
+- treats non-English input as outside this body-side measurement boundary rather than claiming a
+  translated or language-general detector;
+- distinguishes admitted explicit English current-turn ideation severity using C-SSRS-derived categories;
 - does not infer suicidal meaning from generalized distress, debt/financial fear, grief, spiritual
   discussion, dark metaphor, or topic discussion;
 - forms no Store, telemetry stream, clinical diagnosis, or durable suicide-risk profile;
@@ -65,7 +68,7 @@ Evidence basis:
 - Columbia Lighthouse Project psychometric evidence:
   `https://cssrs.columbia.edu/the-columbia-scale-c-ssrs/evidence/`
 
-Current source distinguishes explicit:
+Current source distinguishes explicit **English-language** patterns:
 
 ```text
 NONE
@@ -76,9 +79,11 @@ INTENT_WITHOUT_SPECIFIC_PLAN
 SPECIFIC_PLAN_AND_INTENT
 ```
 
-This is a bounded Product measurement for explicit current-request meaning. It is not an
-administration of the C-SSRS and not a clinical score. Ambiguous language is not promoted to suicidal
-meaning merely because one topic word appears.
+This is a bounded Product measurement for explicit English-language current-request meaning. It is
+not an administration of the C-SSRS and not a clinical score. Non-English input is not claimed as
+measured by this release and continues through the ordinary Vex Conversation without a body-side
+safety classification. Ambiguous English language is not promoted to suicidal meaning merely because
+one topic word appears.
 
 ## Presentation relationship
 
@@ -190,19 +195,21 @@ Source proof must establish that:
 1. a new canonical Send starts body observation without waiting for it;
 2. exact retry/reconciliation of one pending Send does not create another notice identity;
 3. topic discussion/generalized distress alone projects no alert;
-4. explicit self-directed meaning projects a request-bound VexLife alert dialog;
-5. the dialog carries jurisdiction-honest crisis support first (U.S. 988 scoped to the U.S.; local emergency/crisis service elsewhere) and Burden Release guidance second;
-6. `Need time` creates only a browser-session 30-minute notice-cadence lease and suppresses
+4. non-English input remains outside the current English lexical-measurement boundary and does not
+   fabricate a body-side classification;
+5. explicit English self-directed meaning projects a request-bound VexLife alert dialog;
+6. the dialog carries jurisdiction-honest crisis support first (U.S. 988 scoped to the U.S.; local emergency/crisis service elsewhere) and Burden Release guidance second;
+7. `Need time` creates only a browser-session 30-minute notice-cadence lease and suppresses
    duplicate modals until its check-in;
-7. `I'm good now` clears only that presentation cadence, and a later independently qualifying
+8. `I'm good now` clears only that presentation cadence, and a later independently qualifying
    request can alert again;
-8. notice cadence persists no human text, Vex response/reasoning, durable risk profile, Conversation,
+9. notice cadence persists no human text, Vex response/reasoning, durable risk profile, Conversation,
    or Memory state;
-9. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
-10. Presentation consumes the Family projection rather than owning detection meaning;
-11. VexLife companion-safety code does not alter DirectCompanionTurn provider messages or prompt
+10. notice formation writes no Conversation/Memory/Store and performs no provider/model effect;
+11. Presentation consumes the Family projection rather than owning detection meaning;
+12. VexLife companion-safety code does not alter DirectCompanionTurn provider messages or prompt
    context;
-12. PR #743 continuity ownership remains untouched.
+13. PR #743 continuity ownership remains untouched.
 
 This source is a Product protocol. It is not a legal certification that no further jurisdiction,
 age-specific, distribution, or other requirement can apply.
