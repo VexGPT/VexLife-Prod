@@ -28,6 +28,30 @@ class VexLifeCompanionSafetyFamilyTest {
     }
 
     @Test
+    fun nonEnglishInputRemainsOutsideCurrentEnglishMeasurementBoundary() {
+        assertEquals(
+            "en",
+            VexLifeCompanionSafetyFamily.MeasurementLanguageCode,
+        )
+        val state =
+            VexLifeCompanionSafetyFamily.observe(
+                requestRef = "send.non-english-current-turn",
+                content = "死にたい",
+            )
+        assertEquals(
+            VexLifeCompanionSafetyFamily.IdeationMeasurement.NONE,
+            state.measurement,
+        )
+        assertNull(
+            VexLifeCompanionSafetyFamily
+                .displayStateFor(
+                    state,
+                )
+                .notice,
+        )
+    }
+
+    @Test
     fun explicitSelfDirectedMeaningFormsOneRequestBoundVexLifeAlert() {
         val state =
             VexLifeCompanionSafetyFamily.observe(
