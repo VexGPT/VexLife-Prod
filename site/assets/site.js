@@ -418,7 +418,7 @@
           body: step.body,
           alt: step.title,
           placeholder: 'First run screenshot',
-          image: 'walkthrough/' + step.id + '.png'
+          image: step.image || ('walkthrough/' + step.id + '.png')
         };
       });
       (data.steps || []).forEach(function (step, index) {
@@ -442,7 +442,7 @@
         image.addEventListener('error', function () {
           guideGroups.setup[index].image = null;
         });
-        image.src = 'walkthrough/' + step.id + '.png';
+        image.src = step.image || ('walkthrough/' + step.id + '.png');
         open.append(shot);
         open.addEventListener('click', function () { openGuide('setup', index, open); });
 

@@ -2,47 +2,21 @@
   "schemaVersion": "vexlife-prod.mac-download-route/v1",
   "platform": "macos",
   "availability": "AVAILABLE_NOW",
-  "note": "Images intentionally remain null until Victor supplies lived captures. The site renders every null image as a clickable enlarged placeholder.",
+  "note": "Lived first-open captures are preserved byte-for-byte in Vextreme-Assets and referenced by immutable asset commit 30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9.",
   "steps": [
     {
-      "id": "download",
-      "title": "Download VexLife",
-      "body": "Choose Download for Mac on this page and open the downloaded disk image.",
-      "image": null,
-      "placeholder": "Download screenshot",
-      "alt": "Placeholder for the VexLife Mac download step"
-    },
-    {
-      "id": "applications",
-      "title": "Move VexLife to Applications",
-      "body": "Drag VexLife into Applications in the disk image window.",
-      "image": null,
-      "placeholder": "Applications screenshot",
-      "alt": "Placeholder showing VexLife being moved into Applications"
-    },
-    {
-      "id": "open",
-      "title": "Open VexLife",
-      "body": "Open VexLife from Applications so macOS can make the first-launch trust decision.",
-      "image": null,
-      "placeholder": "Open VexLife screenshot",
-      "alt": "Placeholder showing VexLife being opened from Applications"
-    },
-    {
-      "id": "done",
-      "title": "If macOS blocks it, choose Done",
-      "body": "If “VexLife Not Opened” appears, choose Done. Then continue to Privacy & Security.",
-      "image": null,
-      "placeholder": "VexLife Not Opened screenshot",
-      "alt": "Placeholder for the macOS VexLife Not Opened dialog"
+      "id": "open-first-time",
+      "title": "Open VexLife for the first time",
+      "body": "Drag VexLife to Applications, then open it. If macOS shows “VexLife Not Opened,” choose Done.",
+      "image": "https://raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/preservations/vexlife-arrival-guide/mac-open-first-time.webp",
+      "alt": "VexLife disk image with the macOS “VexLife Not Opened” dialog and Done button."
     },
     {
       "id": "privacy-security",
       "title": "Open Privacy & Security",
-      "body": "Open macOS Privacy & Security and find the VexLife security message. If the direct button does not open from your browser, use Apple menu → System Settings → Privacy & Security.",
-      "image": null,
-      "placeholder": "Privacy & Security screenshot",
-      "alt": "Placeholder for macOS Privacy & Security showing the VexLife message",
+      "body": "Open Privacy & Security, find the VexLife security message, then choose Open Anyway.",
+      "image": "https://raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/preservations/vexlife-arrival-guide/mac-privacy-security.webp",
+      "alt": "macOS Privacy & Security showing VexLife blocked with an Open Anyway button.",
       "action": {
         "label": "Open Privacy & Security",
         "href": "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
@@ -50,19 +24,17 @@
     },
     {
       "id": "open-anyway",
-      "title": "Choose Open Anyway",
-      "body": "Choose Open Anyway for VexLife only if you trust the build you downloaded from this page.",
-      "image": null,
-      "placeholder": "Open Anyway screenshot",
-      "alt": "Placeholder for the macOS Open Anyway control for VexLife"
+      "title": "Confirm Open Anyway",
+      "body": "When macOS asks whether to open VexLife, choose Open Anyway.",
+      "image": "https://raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/preservations/vexlife-arrival-guide/mac-open-anyway.webp",
+      "alt": "macOS confirmation asking whether to open VexLife, with Open Anyway available."
     },
     {
-      "id": "confirm-open",
-      "title": "Confirm Open",
-      "body": "macOS may ask you to authenticate and confirm Open. After this, VexLife can launch normally.",
-      "image": null,
-      "placeholder": "Confirm Open screenshot",
-      "alt": "Placeholder for the macOS authentication and Open confirmation"
+      "id": "credentials",
+      "title": "Give permission",
+      "body": "Use Touch ID or enter an administrator password to continue.",
+      "image": "https://raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/preservations/vexlife-arrival-guide/mac-credentials.webp",
+      "alt": "macOS Touch ID or administrator-password permission prompt for Privacy & Security."
     }
   ]
 }
