@@ -21,6 +21,7 @@ internal class VexLifeConversationRetirementExecution(
     private val executionGate: VexLifeConversationExecutionGate,
     private val now: () -> Instant = Instant::now,
     private val monotonicNanos: () -> Long = System::nanoTime,
+    private val onCompleted: () -> Unit = {},
 ) {
     enum class State {
         COMPLETED,
@@ -152,6 +153,14 @@ internal class VexLifeConversationRetirementExecution(
                     }
                         .onSuccess {
                             result ->
+                            if (
+                                result.state ==
+                                    State.COMPLETED
+                            ) {
+                                runCatching {
+                                    onCompleted()
+                                }
+                            }
                             completion.complete(
                                 result,
                             )

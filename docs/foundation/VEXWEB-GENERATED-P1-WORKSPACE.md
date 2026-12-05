@@ -25,6 +25,8 @@ VexWebArtifacts
         ↓
 VexLifeWebP1RuntimeArtifacts
   current service / browser realization
+  JavaScript authored as owner-named fragments:
+  src/commonMain/javascript/vexlife-p1-runtime/
         ↓
 VexLifeWebP1ArtifactMaterializer
         ↓
@@ -429,8 +431,10 @@ Read out thoughts   also read Vex's streamed thinking, before its reply
 Speed · transport   play / pause / stop / previous / next; "Start here…" reads from any message
 ~~~
 
-What it reads is the Conversation projection (or the private one), never the DOM. Speech never starts
-before the person has turned it on or chosen where to start.
+What it reads is the active Conversation projection (or the private one), never the DOM. Speech never
+starts before the person has turned it on or chosen where to start. When the selected Conversation or
+engagement surface changes, the old playback queue stops rather than continuing words from a surface
+the person is no longer looking at. The speech preference remains enabled for later eligible output.
 
 Privacy: Kokoro runs in a module Worker on this machine. The first use downloads `kokoro-js@1.2.1`
 (jsDelivr) and `onnx-community/Kokoro-82M-v1.0-ONNX` (Hugging Face) once, and the popover says so.

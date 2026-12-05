@@ -5,6 +5,9 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import vexlife.companion.CompanionProviderMessage
 import vexlife.companion.DirectPromptContext
@@ -51,6 +54,12 @@ class VexLifePrivateConversation(
         val proposedNote: String?,
     )
 
+    /** Service-lifetime realization truth for the current Private experience. */
+    data class Observation(
+        val state: VexLifePrivateModeFamily.State,
+        val snapshot: Snapshot?,
+    )
+
     @Serializable
     data class IntervalRecord(
         val schemaVersion: String,
@@ -82,20 +91,57 @@ class VexLifePrivateConversation(
 
     private var session: Session? = null
 
-    @Synchronized
-    fun state(): VexLifePrivateModeFamily.State =
-        session?.let { VexLifePrivateModeFamily.Private(it.exchanges.size, it.keptNotes.size) }
-            ?: VexLifePrivateModeFamily.Kept
+    private val mutableObservations =
+        MutableStateFlow(
+            observationLocked(),
+        )
+
+    val observations: StateFlow<Observation> =
+        mutableObservations.asStateFlow()
 
     @Synchronized
-    fun snapshot(): Snapshot? = session?.let {
-        Snapshot(it.startedAt, it.exchanges.toList(), it.keptNotes.toList(), it.proposedNote)
+    fun state(): VexLifePrivateModeFamily.State =
+        stateLocked()
+
+    @Synchronized
+    fun snapshot(): Snapshot? =
+        snapshotLocked()
+
+    private fun stateLocked(): VexLifePrivateModeFamily.State =
+        session?.let {
+            VexLifePrivateModeFamily.Private(
+                it.exchanges.size,
+                it.keptNotes.size,
+            )
+        }
+            ?: VexLifePrivateModeFamily.Kept
+
+    private fun snapshotLocked(): Snapshot? =
+        session?.let {
+            Snapshot(
+                it.startedAt,
+                it.exchanges.toList(),
+                it.keptNotes.toList(),
+                it.proposedNote,
+            )
+        }
+
+    private fun observationLocked(): Observation =
+        Observation(
+            state = stateLocked(),
+            snapshot = snapshotLocked(),
+        )
+
+    private fun publishObservationLocked() {
+        mutableObservations.value =
+            observationLocked()
     }
 
     @Synchronized
     fun begin() {
         check(session == null) { "a private conversation is already open" }
         session = Session(now())
+        publishObservationLocked()
     }
 
     /**
@@ -117,7 +163,10 @@ class VexLifePrivateConversation(
                     ?.takeIf(String::isNotEmpty)
             return synchronized(this) {
                 check(session === open) { "the private conversation ended while Vex was replying" }
-                Exchange(content, reply, reasoning, now()).also { open.exchanges += it }
+                Exchange(content, reply, reasoning, now()).also {
+                    open.exchanges += it
+                    publishObservationLocked()
+                }
             }
         } finally {
             endCall(open)
@@ -143,6 +192,7 @@ class VexLifePrivateConversation(
                     "the private conversation ended while Vex was writing the note"
                 }
                 open.proposedNote = note
+                publishObservationLocked()
                 note
             }
         } finally {
@@ -175,11 +225,25 @@ class VexLifePrivateConversation(
         }
         open.keptNotes += text
         open.proposedNote = null
+        publishObservationLocked()
     }
 
     @Synchronized
     fun declineNote() {
-        checkNotNull(session) { "no private conversation is open" }.proposedNote = null
+        val open =
+            checkNotNull(
+                session,
+            ) {
+                "no private conversation is open"
+            }
+        if (
+            open.proposedNote !=
+                null
+        ) {
+            open.proposedNote =
+                null
+            publishObservationLocked()
+        }
     }
 
     /** Ends the private conversation: the transcript is dropped, the interval is recorded. */
@@ -204,6 +268,7 @@ class VexLifePrivateConversation(
             value = record,
         )
         session = null
+        publishObservationLocked()
         return record
     }
 

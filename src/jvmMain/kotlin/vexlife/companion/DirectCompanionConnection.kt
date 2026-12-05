@@ -86,6 +86,153 @@ object DirectCompanionConnection {
             isLenient = false
         }
 
+    private const val Qwen4BTextControlResultWire =
+        "QWEN4B_TEXT_CONTROL_RESULT/v1"
+
+    private const val Qwen4BTextControlResultInstruction =
+        "Only the JSON field \"content\" is returned source/evidence content. " +
+            "The \"metadata\" field describes that result and \"hostGuidance\" is host guidance; " +
+            "neither is source content. When the person asks for exact source text, answer from \"content\" only."
+
+    /**
+     * Provider-only result carriage for the exact Qwen 4B text-control relationship.
+     *
+     * Canonical Bridge result bytes remain untouched in the turn/exchange evidence. The provider
+     * receives a structured view only for a real assistant request -> host result pair, so a human
+     * message that merely resembles a result header is never reclassified as host evidence.
+     */
+    private fun qwen4BTextControlResultMessages(
+        profile: HereticCompanionRepresentation.Profile,
+        messages: List<CompanionProviderMessage>,
+    ): List<CompanionProviderMessage> {
+        if (
+            profile.profileRef !=
+                HereticCompanionRepresentation.Profiles.Qwen4B.profileRef ||
+            profile.capabilityRepresentation !=
+                HereticCompanionRepresentation.CapabilityRepresentation.VEXLIFE_CONTROL_TEXT
+        ) {
+            return messages
+        }
+
+        return messages.mapIndexed {
+            index,
+            message,
+            ->
+            val priorRequest =
+                messages
+                    .getOrNull(
+                        index -
+                            1,
+                    )
+                    ?.takeIf {
+                        prior ->
+                        prior.role ==
+                            "assistant"
+                    }
+                    ?.let {
+                        prior ->
+                        VexLifeCapabilityRequest.parseOrNull(
+                            HereticTextControlCapabilityWire
+                                .normalize(
+                                    profile = profile,
+                                    content = prior.content,
+                                )
+                                .canonicalControl,
+                        )
+                    }
+
+            if (
+                message.role !=
+                    "user" ||
+                priorRequest ==
+                    null
+            ) {
+                message
+            } else {
+                qwen4BTextControlResult(
+                    semanticResult =
+                        message.content,
+                )
+                    ?.let {
+                        projected ->
+                        message.copy(
+                            content =
+                                projected,
+                        )
+                    }
+                    ?: message
+            }
+        }
+    }
+
+    private fun qwen4BTextControlResult(
+        semanticResult: String,
+    ): String? {
+        if (
+            semanticResult
+                .lineSequence()
+                .firstOrNull()
+                ?.trim() !=
+                VexLifeCapabilityRequest.ResultHeader
+        ) {
+            return null
+        }
+
+        val providerResult =
+            runCatching {
+                    JsonCodec
+                        .parseToJsonElement(
+                            ProviderCapabilityTools.providerResult(
+                                semanticResult,
+                            ),
+                        )
+                        .jsonObject
+                }
+                .getOrNull()
+                ?: return null
+
+        val content =
+            providerResult[
+                "content"
+            ]
+                ?: return null
+        val contentTrust =
+            providerResult[
+                "contentTrust"
+            ]
+                ?: return null
+        val metadata =
+            providerResult[
+                "metadata"
+            ]
+                ?: return null
+        val hostGuidance =
+            providerResult[
+                "hostGuidance"
+            ]
+                ?: return null
+
+        val wire =
+            JsonObject(
+                linkedMapOf(
+                    "content" to content,
+                    "contentTrust" to contentTrust,
+                    "metadata" to metadata,
+                    "hostGuidance" to hostGuidance,
+                ),
+            )
+
+        return listOf(
+                VexLifeCapabilityRequest.ResultHeader,
+                Qwen4BTextControlResultWire,
+                Qwen4BTextControlResultInstruction,
+                wire.toString(),
+            )
+            .joinToString(
+                "\n",
+            )
+    }
+
     /**
      * Preserve ordinary answer capacity until a real capability result exists in this human turn.
      *
@@ -1013,7 +1160,7 @@ object DirectCompanionConnection {
                 profile = profile,
                 qualification = runtime.qualification,
             )
-        val providerMessages =
+        val providerMessageBase =
             if (
                 profile.coalesceLeadingSystemMessages
             ) {
@@ -1022,6 +1169,17 @@ object DirectCompanionConnection {
                 )
             } else {
                 messages
+            }
+        val providerMessages =
+            if (
+                nativeTools
+            ) {
+                providerMessageBase
+            } else {
+                qwen4BTextControlResultMessages(
+                    profile = profile,
+                    messages = providerMessageBase,
+                )
             }
         val cacheBoundaryMessageCount =
             conversationCacheBoundaryMessageCount

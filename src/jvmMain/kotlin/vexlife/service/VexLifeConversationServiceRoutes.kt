@@ -1,7 +1,9 @@
 package vexlife.service
 
 import com.sun.net.httpserver.HttpExchange
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.ExecutionException
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import vexlife.conversation.VexLifeConversationExecutionGate
@@ -21,13 +23,134 @@ import vexlife.conversation.VexLifeConversationTitleFamily
 internal class VexLifeConversationServiceRoutes(
     private val httpBoundary: VexLifeProdHttpBoundary,
     private val host: VexLifeConversationServiceHost,
-    private val navigationProjection: VexLifeConversationNavigationServiceProjection,
     private val executionGate: VexLifeConversationExecutionGate,
     private val afterNavigationRealized: () -> Unit,
 ) {
     companion object {
         private const val RetirementAwaitSeconds =
             120L
+    }
+
+    fun handleConversationEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                host.conversationChanges.collect {
+                    change ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            change,
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Canonical
+            // Conversation truth remains durable and the next subscriber receives current meaning.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
+    }
+
+    fun handleNavigationEvents(
+        exchange: HttpExchange,
+    ) {
+        httpBoundary.requireMethod(
+            exchange,
+            "GET",
+        )
+        exchange.responseHeaders.set(
+            "content-type",
+            "text/event-stream; charset=utf-8",
+        )
+        exchange.responseHeaders.set(
+            "cache-control",
+            "no-store",
+        )
+        exchange.responseHeaders.set(
+            "x-accel-buffering",
+            "no",
+        )
+        exchange.sendResponseHeaders(
+            200,
+            0,
+        )
+
+        try {
+            runBlocking {
+                host.navigationProjections.collect {
+                    projection ->
+                    val payload =
+                        httpBoundary.jsonCodec.encodeToString(
+                            projection,
+                        )
+                    exchange.responseBody.write(
+                        (
+                            "data: " +
+                                payload +
+                                "\n\n"
+                        )
+                            .toByteArray(
+                                StandardCharsets.UTF_8,
+                            ),
+                    )
+                    exchange.responseBody.flush()
+                }
+            }
+        } catch (
+            interrupted: InterruptedException,
+        ) {
+            Thread.currentThread().interrupt()
+        } catch (
+            _: Throwable,
+        ) {
+            // A disconnected browser ends only this presentation subscription. Navigation truth
+            // stays with its existing owners and replay sends current projection on reconnect.
+        } finally {
+            runCatching {
+                exchange.responseBody.close()
+            }
+        }
     }
 
     fun handleNavigation(
@@ -37,7 +160,7 @@ internal class VexLifeConversationServiceRoutes(
         httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
-            value = navigationProjection.project(),
+            value = host.navigationProjection(),
         )
     }
 
@@ -101,7 +224,7 @@ internal class VexLifeConversationServiceRoutes(
                         controlRef = request.controlRef,
                         sourceMutationPerformed = result.sourceMutationPerformed,
                         selectionMutationPerformed = result.selectionMutationPerformed,
-                        navigation = navigationProjection.project(),
+                        navigation = host.navigationProjection(),
                     ),
             )
         } finally {
@@ -144,6 +267,14 @@ internal class VexLifeConversationServiceRoutes(
             }
         val after =
             host.titleStore.realize(control)
+        val titleMutationPerformed =
+            before.titleOrNull !=
+                after.titleOrNull
+        if (
+            titleMutationPerformed
+        ) {
+            host.publishNavigationProjection()
+        }
 
         httpBoundary.respondJson(
             exchange = exchange,
@@ -155,8 +286,8 @@ internal class VexLifeConversationServiceRoutes(
                     controlRef = request.controlRef,
                     threadRef = request.threadRef,
                     title = after.titleOrNull,
-                    titleMutationPerformed = before.titleOrNull != after.titleOrNull,
-                    navigation = navigationProjection.project(),
+                    titleMutationPerformed = titleMutationPerformed,
+                    navigation = host.navigationProjection(),
                 ),
         )
     }
@@ -273,7 +404,7 @@ internal class VexLifeConversationServiceRoutes(
                             retirementRef = request.retirementRef,
                             state =
                                 VexLifeProdServiceContract.ConversationRetirementStateInProgress,
-                            navigation = navigationProjection.project(),
+                            navigation = host.navigationProjection(),
                         ),
                 )
                 return
@@ -369,8 +500,18 @@ internal class VexLifeConversationServiceRoutes(
                 else ->
                     error("unsupported historical Conversation reach Control")
             }
+        val before =
+            host.historicalReachStore.read(
+                request.threadRef,
+            )
         val reading =
             host.historicalReachStore.realize(control)
+        if (
+            before.allowed !=
+                reading.allowed
+        ) {
+            host.publishNavigationProjection()
+        }
 
         httpBoundary.respondJson(
             exchange = exchange,
@@ -382,7 +523,7 @@ internal class VexLifeConversationServiceRoutes(
                     controlRef = request.controlRef,
                     threadRef = reading.threadRef,
                     allowed = reading.allowed,
-                    navigation = navigationProjection.project(),
+                    navigation = host.navigationProjection(),
                 ),
         )
     }
@@ -419,7 +560,7 @@ internal class VexLifeConversationServiceRoutes(
                     totalNanos = result.timing.totalNanos,
                 ),
             effectsPerformedNow = result.effectsPerformedNow,
-            navigation = navigationProjection.project(),
+            navigation = host.navigationProjection(),
         )
     }
 }

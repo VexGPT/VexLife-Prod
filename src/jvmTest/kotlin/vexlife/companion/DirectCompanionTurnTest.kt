@@ -20,6 +20,7 @@ import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocus
@@ -643,6 +644,263 @@ class DirectCompanionTurnTest {
     }
 
     @Test
+    fun workingFocusProposalBecomesCurrentOnlyAfterCompletedConversationTurn() {
+        val home =
+            productHome()
+        var calls =
+            0
+        val objective =
+            "Finish the person's priority/completion Java task and verify it with real workspace tests."
+        val transport =
+            DirectCompanionConnection.Transport {
+                call ->
+                calls +=
+                    1
+                val content =
+                    if (
+                        calls ==
+                            1
+                    ) {
+                        assertTrue(
+                            call.body.contains(
+                                "focus.hold",
+                            ),
+                        )
+                        VexLifeCapabilityRequest.RequestHeader +
+                            "\n" +
+                            """{"capability":"focus","action":"hold","arguments":{"objective":${JsonPrimitive(objective)},"currentQuestion":"What remains before the requested program is actually verified?","nextProbe":"Use returned workspace evidence before claiming completion."}}"""
+                    } else {
+                        assertTrue(
+                            call.body.contains(
+                                VexLifeCapabilityRequest.ResultHeader,
+                            ),
+                        )
+                        assertTrue(
+                            call.body.contains(
+                                "PENDING_COMPLETED_TURN",
+                            ),
+                        )
+                        assertFalse(
+                            call.body.contains(
+                                "VEXLIFE_WORKING_FOCUS/v1",
+                            ),
+                            "accepted proposal must not mutate the prompt-bound Working Focus inside the same provider turn",
+                        )
+                        "I have kept the current work objective for later turns and will continue from returned evidence."
+                    }
+                DirectCompanionConnection.HttpResult(
+                    status =
+                        200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.working-focus-proposal.001",
+                            content =
+                                "Build the requested Java project and keep the exact work objective available if this spans later turns.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-12-03T15:00:00Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertTrue(
+                result.capabilityUses.any {
+                    it.handle ==
+                        VexLifeWorkingFocusDefinitions.Handle &&
+                        it.action ==
+                        "hold" &&
+                        it.state ==
+                        VexLifeCapabilityBridge.ResultState.RETURNED
+                },
+            )
+            val current =
+                assertNotNull(
+                    VexLifeWorkingFocusOwner(
+                        home,
+                    )
+                        .readCurrent(
+                            lineageRef =
+                                "companion-lineage.vexlife.turn-lineage",
+                            threadRef =
+                                DirectConversationIdentity.ThreadRef,
+                        ),
+                )
+            assertEquals(
+                VexLifeWorkingFocusOwner.FocusState.ACTIVE,
+                current.state.state,
+            )
+            assertEquals(
+                objective,
+                assertNotNull(
+                    current.revisionOrNull,
+                )
+                    .objective,
+            )
+            assertEquals(
+                listOf(
+                    result.requestEventRef,
+                    result.responseEventRef,
+                )
+                    .sorted(),
+                current.revisionOrNull
+                    ?.sourceRefs,
+            )
+            assertFalse(
+                current.revisionOrNull
+                    ?.sourceBindingRefs
+                    .orEmpty()
+                    .isEmpty(),
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedHumanTurnDoesNotCurrentizeAcceptedWorkingFocusProposal() {
+        val home =
+            productHome()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                if (
+                    calls ==
+                        1
+                ) {
+                    DirectCompanionConnection.HttpResult(
+                        status =
+                            200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [
+                                {
+                                  "message": {
+                                    "role": "assistant",
+                                    "content": ${JsonPrimitive(
+                                        VexLifeCapabilityRequest.RequestHeader +
+                                            "\n" +
+                                            """{"capability":"focus","action":"hold","arguments":{"objective":"Keep this objective only if the human turn completes."}}""",
+                                    )}
+                                  }
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                    )
+                } else {
+                    throw IllegalStateException(
+                        "synthetic provider failure after accepted focus proposal",
+                    )
+                }
+            }
+
+        try {
+            assertFailsWith<DirectCompanionTurn.TurnException> {
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.working-focus-proposal-failed.001",
+                            content =
+                                "This objective must not become current if the turn fails.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                transport,
+                        ),
+                )
+            }
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertNull(
+                VexLifeWorkingFocusOwner(
+                    home,
+                )
+                    .readCurrent(
+                        lineageRef =
+                            "companion-lineage.vexlife.turn-lineage",
+                        threadRef =
+                            DirectConversationIdentity.ThreadRef,
+                    ),
+                "failed human turn must not currentize a Working Focus proposal",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun qwen4BSiblingWireNormalizesToCanonicalEnvelopeBeforeBridgeAndContinuation() {
         val home =
             productHome()
@@ -755,6 +1013,209 @@ class DirectCompanionTurnTest {
                         VexLifeCapabilityRequest.TextControlProviderInstruction,
                     ),
                 "ordinary Qwen text-control prompting teaches only the canonical Vex request reflex",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun qwen4BWholeReplyRequestObjectNormalizesToCanonicalEnvelopeBeforeBridgeAndContinuation() {
+        val home =
+            productHome()
+        val livedWire =
+            """
+            ```json
+            {"capability":"atlas","action":"list","arguments":{}}
+            ```
+            """.trimIndent()
+        val providerBodies =
+            mutableListOf<String>()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                call ->
+                calls +=
+                    1
+                providerBodies +=
+                    call.body
+                val content =
+                    if (
+                        calls ==
+                            1
+                    ) {
+                        livedWire
+                    } else {
+                        assertTrue(
+                            call.body.contains(
+                                VexLifeCapabilityRequest.RequestHeader,
+                            ),
+                            "the second provider stage must carry the canonical Vex request envelope",
+                        )
+                        assertTrue(
+                            call.body.contains(
+                                VexLifeCapabilityRequest.ResultHeader,
+                            ),
+                            "the second provider stage must carry the canonical Bridge result",
+                        )
+                        assertFalse(
+                            call.body.contains(
+                                livedWire,
+                            ),
+                            "the Qwen-specific whole-reply wire dialect must not survive semantic continuation",
+                        )
+                        "Whole-reply Qwen wire continuation reached."
+                    }
+                DirectCompanionConnection.HttpResult(
+                    status = 200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model = HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.text-control-whole-reply-wire-normalization.001",
+                            content =
+                                "Use Atlas if needed, then continue from the real owner result.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-12-03T17:06:44Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                calls,
+            )
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                "Whole-reply Qwen wire continuation reached.",
+                result.content,
+            )
+            assertTrue(
+                result.capabilityUses.any {
+                    it.handle ==
+                        "atlas" &&
+                        it.action ==
+                        "list" &&
+                        it.state ==
+                        VexLifeCapabilityBridge.ResultState.RETURNED
+                },
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun qwen4BWholeReplyRequestObjectWithExtraKeyRemainsOrdinaryAssistantText() {
+        val home =
+            productHome()
+        val content =
+            """{"capability":"atlas","action":"list","arguments":{},"note":"explanation"}"""
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                DirectCompanionConnection.HttpResult(
+                    status = 200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model = HereticModelCatalog.Models.Qwen4B,
+                            qualification =
+                                HereticRuntimeQualification.qualified(
+                                    vexReachQualified =
+                                        true,
+                                ),
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.text-control-whole-reply-wire-extra-key.001",
+                            content =
+                                "Answer normally.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                        ),
+                )
+
+            assertEquals(
+                1,
+                calls,
+            )
+            assertEquals(
+                content,
+                result.content,
+            )
+            assertTrue(
+                result.capabilityUses.isEmpty(),
             )
         } finally {
             home.parent
@@ -2993,6 +3454,11 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_SETTLES,
+    )
     @Test
     fun threeTurnsCarryRecentCanonicalConversationAndRemainCanonical() {
         val home =
@@ -4040,6 +4506,9 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
     @Test
     fun exactCompletedSendRetryReturnsDurableResultWithoutAnotherModelCall() {
         val home =
@@ -4417,6 +4886,10 @@ class DirectCompanionTurnTest {
         }
     }
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+        DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    )
     @Test
     fun failedFollowUpResumesLastValidHeadOnlyWithANewSendAttempt() {
         val home =
@@ -4717,6 +5190,11 @@ class DirectCompanionTurnTest {
     }
 
 
+    @DirectPersonalCompanionExperienceRef(
+        DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+        DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
+        DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+    )
     @Test
     fun explicitHumanReasoningIsEphemeralAndNeverRecoveredFromDurableDuplicate() {
         val home =

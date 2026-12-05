@@ -9,8 +9,8 @@ import vexlife.contract.VexContractJson
 /**
  * Provider/model wire normalization for the held Qwen 4B text-control representation.
  *
- * The semantic request language remains [VexLifeCapabilityRequest]. This adapter accepts only one
- * exact provider-emitted representation observed in lived A020 evidence and converts it into the
+ * The semantic request language remains [VexLifeCapabilityRequest]. This adapter accepts only exact
+ * provider-emitted representations observed in lived Qwen 4B evidence and converts them into the
  * same canonical request text used by every Bridge path.
  *
  * WIRE REPRESENTATION != CANONICAL REQUEST MEANING
@@ -29,6 +29,7 @@ internal object HereticTextControlCapabilityWire {
     enum class Adaptation {
         NONE,
         QWEN4B_SIBLING_VERSION_V1,
+        QWEN4B_WHOLE_REPLY_REQUEST_OBJECT_V1,
     }
 
     data class Normalized(
@@ -58,38 +59,49 @@ internal object HereticTextControlCapabilityWire {
                     canonicalControl = content,
                     adaptation = Adaptation.NONE,
                 )
-        val expectedKeys =
+        val siblingVersionKeys =
             setOf(
                 "VEXLIFE_CAPABILITY_REQUEST",
                 "capability",
                 "action",
                 "arguments",
             )
-        if (
-            wrapper.keys !=
-                expectedKeys
-        ) {
-            return Normalized(
-                canonicalControl = content,
-                adaptation = Adaptation.NONE,
+        val wholeReplyRequestKeys =
+            setOf(
+                "capability",
+                "action",
+                "arguments",
             )
-        }
+        val adaptation =
+            when (wrapper.keys) {
+                siblingVersionKeys -> {
+                    val marker =
+                        (wrapper["VEXLIFE_CAPABILITY_REQUEST"] as? JsonPrimitive)
+                            ?.takeIf(
+                                JsonPrimitive::isString,
+                            )
+                            ?.contentOrNull
+                    if (
+                        marker !=
+                            "v1"
+                    ) {
+                        return Normalized(
+                            canonicalControl = content,
+                            adaptation = Adaptation.NONE,
+                        )
+                    }
+                    Adaptation.QWEN4B_SIBLING_VERSION_V1
+                }
 
-        val marker =
-            (wrapper["VEXLIFE_CAPABILITY_REQUEST"] as? JsonPrimitive)
-                ?.takeIf(
-                    JsonPrimitive::isString,
-                )
-                ?.contentOrNull
-        if (
-            marker !=
-                "v1"
-        ) {
-            return Normalized(
-                canonicalControl = content,
-                adaptation = Adaptation.NONE,
-            )
-        }
+                wholeReplyRequestKeys ->
+                    Adaptation.QWEN4B_WHOLE_REPLY_REQUEST_OBJECT_V1
+
+                else ->
+                    return Normalized(
+                        canonicalControl = content,
+                        adaptation = Adaptation.NONE,
+                    )
+            }
 
         val capability =
             (wrapper["capability"] as? JsonPrimitive)
@@ -143,7 +155,7 @@ internal object HereticTextControlCapabilityWire {
                         request,
                     ),
             adaptation =
-                Adaptation.QWEN4B_SIBLING_VERSION_V1,
+                adaptation,
         )
     }
 

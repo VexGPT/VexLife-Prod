@@ -46,6 +46,11 @@ mounted shift                  64 messages
 The result records actual service, browser, DOM, heap/layout/timing and restart evidence so those
 values can be retained or changed from evidence rather than assumption.
 
+For the PR767 Conversation-stability routes, `browser-full.json` also emits `experienceEdges[]`.
+Each receipt carries the exact stable Experience Graph edge ref witnessed by the real browser/service
+route. The ref is a backlink into the canonical graph/criteria; this pressure tool does not author a
+second criteria source or promote source-link presence into runtime PASS.
+
 Relay binding for the host leg:
 
 ~~~json

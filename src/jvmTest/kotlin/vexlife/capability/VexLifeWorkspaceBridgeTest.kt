@@ -718,6 +718,74 @@ class VexLifeWorkspaceBridgeTest {
     }
 
     @Test
+    fun invalidWorkspaceCheckPathReturnsInvalidRequestBeforeOwnerRuns() {
+        var ownerCalled =
+            false
+        val exchange =
+            VexLifeCapabilityBridge.perform(
+                parsed =
+                    parsedExpression(
+                        capability =
+                            VexLifeWorkspaceCheckDefinitions.Handle,
+                        action =
+                            "check",
+                        arguments =
+                            """{"source":"$sourceRef","path":"./Main.java"}""",
+                    ),
+                admission =
+                    admission(
+                        setOf(
+                            VexLifeWorkspaceCheckDefinitions.CapabilityRef,
+                        ),
+                    ),
+                ownerBindings =
+                    VexLifeCapabilityBridge.OwnerBindings(
+                        checkWorkspace = {
+                            _,
+                            _,
+                            _,
+                            _,
+                            ->
+                            ownerCalled =
+                                true
+                            error(
+                                "invalid typed check must not reach owner",
+                            )
+                        },
+                    ),
+                estimateTokens = {
+                    value ->
+                    maxOf(
+                        1,
+                        (
+                            value.length +
+                                3
+                        ) /
+                            4,
+                    )
+                },
+            )
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.INVALID_REQUEST,
+            exchange.entry.state,
+        )
+        assertFalse(
+            ownerCalled,
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "outside the admitted typed text-check request",
+            ),
+        )
+        assertFalse(
+            exchange.resultMessage.content.contains(
+                "OWNER_EXCEPTION",
+            ),
+        )
+    }
+
+    @Test
     fun ownerExceptionChronologyKeepsOnlyTheExceptionClass() {
         val privateOwnerMessage =
             "PRIVATE-OWNER-DETAIL-" +

@@ -48,6 +48,8 @@ import vexlife.model.VexLifeModelSourceProjection
 import vexlife.model.VexLifeVisualInputQualification
 import vexlife.model.heretic.HereticModelOfferings
 import vexlife.partner.VexLifePartnerHostEffect
+import vexlife.sources.VexLifeLocalSourceStore
+import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.workspace.VexLifeWorkspaceEffectStore
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
 import vexlife.workspace.VexLifeWorkspaceCheckStore
@@ -57,6 +59,7 @@ import vexlife.workspace.VexLifeWorkspaceRunsFamily
 import vexlife.capability.VexLifeWorkspaceTextCheck
 import vexlife.capability.VexLifeWorkspaceJavaTest
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 
 /**
  * One direct personal human -> Vex turn over the isolated VexLife-Prod local foundation.
@@ -64,6 +67,14 @@ import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
  * This owner composes existing owners; it does not re-own Home, runtime, prompt selection,
  * Conversation persistence, provider invocation or presentation.
  */
+@DirectPersonalCompanionExperienceRef(
+    DirectPersonalCompanionExperienceEdge.READY_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.STOPPED_SEND_NEW_MESSAGE,
+    DirectPersonalCompanionExperienceEdge.ACTIVE_COMPLETES,
+    DirectPersonalCompanionExperienceEdge.CANCELLATION_WINS,
+    DirectPersonalCompanionExperienceEdge.COMPLETION_WINS_AFTER_STOP,
+    DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
+)
 object DirectCompanionTurn {
     const val FailureCancelledByPerson =
         "TURN_CANCELLED_BY_PERSON"
@@ -590,6 +601,15 @@ object DirectCompanionTurn {
             VexLifeFederatedContinuitySourceLocator.ThreadAdmission {
                 true
             },
+        val currentLocalSourceGrants: (
+            productHome: Path,
+        ) -> List<VexLifeLocalSourcesFamily.Grant> = {
+            productHome ->
+            VexLifeLocalSourceStore(
+                productHome,
+            )
+                .grants()
+        },
         val currentWorkspaceEffectGrants: (
             productHome: Path,
         ) -> List<VexLifeWorkspaceEffectsFamily.Grant> = {
@@ -706,6 +726,7 @@ object DirectCompanionTurn {
         val turnRef: String,
         val workingContinuity: DirectWorkingContinuity.Prepared,
         val workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
+        val workingFocusProposal: DirectWorkingFocusProposal.Prepared?,
     )
 
     private data class ContinuityPromptSelection(
@@ -735,6 +756,7 @@ object DirectCompanionTurn {
         val capabilityTrace: VexLifeCapabilityBridge.Trace?,
         val capabilityUses: List<VexLifeCapabilityBridge.Use>,
         val providerRequests: List<ProviderRequestView>,
+        val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal?,
     )
 
     fun perform(
@@ -1245,6 +1267,27 @@ object DirectCompanionTurn {
                             contextSha256 = context.contextSha256,
                             formedAt = hooks.now(),
                         )
+                    val workingFocusProposal =
+                        providerTurn.workingFocusProposalOrNull
+                            ?.let {
+                                proposal ->
+                                DirectWorkingFocusProposal.prepare(
+                                    proposal =
+                                        proposal,
+                                    lineageRef =
+                                        request.companionLineageRef,
+                                    threadRef =
+                                        request.threadRef,
+                                    requestEventRef =
+                                        request.eventRef,
+                                    responseEventRef =
+                                        response.eventRef,
+                                    conversationHeadSha256 =
+                                        head.conversationHeadSha256,
+                                    observedFocus =
+                                        workingFocusObservation,
+                                )
+                            }
 
                     hooks.continuitySourceLocatorBackend
                         ?.let {
@@ -1300,6 +1343,8 @@ object DirectCompanionTurn {
                         workingContinuity = workingContinuity,
                         workingCycleRecovery =
                             workingCycleRecovery,
+                        workingFocusProposal =
+                            workingFocusProposal,
                     )
                 } catch (
                     error: Throwable,
@@ -1421,6 +1466,27 @@ object DirectCompanionTurn {
                         detail = error.javaClass.simpleName,
                     )
                 }
+
+                completed.workingFocusProposal
+                    ?.let {
+                        proposal ->
+                        try {
+                            DirectWorkingFocusProposal.commitAfterCompletedTurn(
+                                productHome =
+                                    productHome,
+                                prepared =
+                                    proposal,
+                                formedAt =
+                                    hooks.now(),
+                            )
+                        } catch (
+                            _: Throwable,
+                        ) {
+                            // The Conversation head is already committed. Working Focus is
+                            // independent post-completion stewardship; the next turn's owner-current
+                            // projection remains the truth about whether currentization succeeded.
+                        }
+                    }
 
                 completed.result
             }
@@ -1668,6 +1734,10 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 threadRef = currentRequest.threadRef,
             )
+        val initialLocalSourceGrants =
+            hooks.currentLocalSourceGrants(
+                productHome,
+            )
         val initialWorkspaceEffectGrants =
             hooks.currentWorkspaceEffectGrants(
                 productHome,
@@ -1788,6 +1858,7 @@ object DirectCompanionTurn {
                 contextProfile = contextProfile,
                 capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                 providerNativeTools = providerNativeTools,
+                localSourceGrants = initialLocalSourceGrants,
                 workspaceEffectGrants = initialWorkspaceEffectGrants,
                 workspaceCheckGrants = initialWorkspaceCheckGrants,
                 workspaceCheckRuntimeRef = initialWorkspaceCheckRuntimeRef,
@@ -1933,6 +2004,10 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
             capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants =
+                hooks.currentLocalSourceGrants(
+                    productHome,
+                ),
             experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
             maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
         )
@@ -2347,6 +2422,27 @@ object DirectCompanionTurn {
                             VexLifeCapabilityBridge.Admission(
                                 productHome = productHome,
                                 requestEventHash = currentRequest.eventHash,
+                                workingFocus =
+                                    VexLifeCapabilityBridge.WorkingFocusAdmission(
+                                        standing =
+                                            when (
+                                                workingFocusObservation.standing
+                                            ) {
+                                                DirectWorkingFocus.CurrentStanding.ABSENT ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.ABSENT
+
+                                                DirectWorkingFocus.CurrentStanding.ACTIVE ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.ACTIVE
+
+                                                DirectWorkingFocus.CurrentStanding.DISPLACED ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.DISPLACED
+
+                                                DirectWorkingFocus.CurrentStanding.CLEARED ->
+                                                    VexLifeCapabilityBridge.WorkingFocusStanding.CLEARED
+                                            },
+                                        workingFocusRefOrNull =
+                                            workingFocusObservation.workingFocusRefOrNull,
+                                    ),
                                 availableCapabilityRefs =
                                     base.materialization.receipt.capabilityFrameSnapshot
                                         ?.availableCapabilityRefs
@@ -2467,6 +2563,10 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                     providerNativeTools = providerNativeTools,
+                    localSourceGrants =
+                        hooks.currentLocalSourceGrants(
+                            productHome,
+                        ),
                     experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
                     maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
                 )
@@ -2485,6 +2585,12 @@ object DirectCompanionTurn {
                         exchanges.takeIf { it.isNotEmpty() }?.let { done -> VexLifeCapabilityBridge.trace(done.map { it.entry }) },
                     capabilityUses = exchanges.map { it.use },
                     providerRequests = providerRequests.toList(),
+                    workingFocusProposalOrNull =
+                        exchanges
+                            .mapNotNull {
+                                it.workingFocusProposalOrNull
+                            }
+                            .lastOrNull(),
                 )
             }
 
@@ -2599,6 +2705,7 @@ object DirectCompanionTurn {
             contextProfile = contextProfile,
                     capabilityRequestsAdmitted = capabilityRequestsPromptAdmitted,
                     providerNativeTools = providerNativeTools,
+                    localSourceGrants = initialLocalSourceGrants,
                     workspaceEffectGrants = initialWorkspaceEffectGrants,
                     experimentEffectiveInputTokenBudget = hooks.experimentEffectiveInputTokenBudget,
                     maximumMemoryTokens = hooks.turnPolicy.maximumMemoryTokens,
@@ -2965,6 +3072,8 @@ object DirectCompanionTurn {
                         requestBody = inference.providerRequestBody,
                     ),
                 ),
+            workingFocusProposalOrNull =
+                null,
         )
     }
 
@@ -3045,6 +3154,8 @@ object DirectCompanionTurn {
         // Ordinary direct turns admit capability requests; the prompt keeps their room free.
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         workspaceEffectGrants: List<VexLifeWorkspaceEffectsFamily.Grant> =
             emptyList(),
         workspaceCheckGrants: List<VexLifeWorkspaceChecksFamily.Grant> =
@@ -3154,6 +3265,7 @@ object DirectCompanionTurn {
                 conversationExtentIncluded = true,
                 capabilityRequestsAdmitted = capabilityRequestsAdmitted,
                 providerNativeTools = providerNativeTools,
+                localSourceGrants = localSourceGrants,
                 workspaceEffectGrants = workspaceEffectGrants,
                 workspaceCheckGrants = workspaceCheckGrants,
                 workspaceCheckRuntimeRef = workspaceCheckRuntimeRef,
@@ -3292,6 +3404,8 @@ object DirectCompanionTurn {
         contextProfile: VexLifeContextProfile.Effective?,
         capabilityRequestsAdmitted: Boolean = true,
         providerNativeTools: Boolean = true,
+        localSourceGrants: List<VexLifeLocalSourcesFamily.Grant> =
+            emptyList(),
         experimentEffectiveInputTokenBudget: Int? = null,
         maximumMemoryTokens: Int = VexLifeMemoryContract.MaximumMemoryTokens,
     ) {
@@ -3408,6 +3522,7 @@ object DirectCompanionTurn {
             conversationExtentIncluded = true,
             capabilityRequestsAdmitted = capabilityRequestsAdmitted,
             providerNativeTools = providerNativeTools,
+            localSourceGrants = localSourceGrants,
             workspaceEffectGrants = selection.workspaceEffectGrants,
             workspaceCheckGrants = selection.workspaceCheckGrants,
             workspaceCheckRuntimeRef = selection.workspaceCheckRuntimeRef,

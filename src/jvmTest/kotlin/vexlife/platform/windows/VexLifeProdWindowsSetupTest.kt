@@ -3,17 +3,17 @@ package vexlife.platform.windows
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
-import kotlin.test.assertIs
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.home.VexLifeProdHomeFiles
 import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticRuntimeRealization
 import vexlife.model.heretic.runtime.HereticRealizationArtifactMaterialization
+import vexlife.person.VexLifePersonSettings
 import vexlife.platform.VexLifePlatformRealization
 import vexlife.service.VexLifeProdServiceContract
 import vexlife.setup.VexLifeProdSetupModel
-import vexlife.person.VexLifePersonSettings
 import vexlife.text.VexLifeStrings
 
 class VexLifeProdWindowsSetupTest {
@@ -21,9 +21,7 @@ class VexLifeProdWindowsSetupTest {
 
     @Test
     fun absentHomeMapsToSeparateHomeFormationStep() {
-        val parent =
-            Files.createTempDirectory("vexlife-windows-setup-home-")
-                .toAbsolutePath()
+        val parent = Files.createTempDirectory("vexlife-windows-setup-home-").toAbsolutePath()
         val home = parent.resolve(".vexlife")
         val location = VexLifeProdHomeFiles.observeLocation(home)
 
@@ -40,22 +38,15 @@ class VexLifeProdWindowsSetupTest {
                     ),
             )
 
-        assertIs<vexlife.entry.VexLifeProdEntryFamily.HomeFormationRequired>(
-            observed.entryState,
-        )
-        assertEquals(
-            HereticModelCatalog.Models.Qwen4B,
-            observed.selectedModel,
-        )
+        assertIs<vexlife.entry.VexLifeProdEntryFamily.HomeFormationRequired>(observed.entryState)
+        assertEquals(HereticModelCatalog.Models.Qwen4B, observed.selectedModel)
     }
 
     @Test
     fun existingHomeAndMissingWindowsDependenciesMapsToSetupRequired() {
-        val parent =
-            Files.createTempDirectory("vexlife-windows-setup-missing-")
-                .toAbsolutePath()
+        val parent = Files.createTempDirectory("vexlife-windows-setup-missing-").toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.form(home)
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
 
         val observed =
@@ -71,9 +62,7 @@ class VexLifeProdWindowsSetupTest {
                     ),
             )
 
-        assertIs<vexlife.entry.VexLifeProdEntryFamily.SetupRequired>(
-            observed.entryState,
-        )
+        assertIs<vexlife.entry.VexLifeProdEntryFamily.SetupRequired>(observed.entryState)
         assertEquals(
             VexLifeWindowsRuntimeMaterialization.FileState.ABSENT,
             observed.materialization?.modelState,
@@ -82,19 +71,12 @@ class VexLifeProdWindowsSetupTest {
 
     @Test
     fun savedModelAndExactWindowsDependenciesMapsToStartRequired() {
-        val parent =
-            Files.createTempDirectory("vexlife-windows-setup-ready-")
-                .toAbsolutePath()
+        val parent = Files.createTempDirectory("vexlife-windows-setup-ready-").toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.form(home)
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
         val model = HereticModelCatalog.Models.Qwen4B
-        check(
-            VexLifeProdSetupModel.persist(
-                productHome = home,
-                model = model,
-            )
-        )
+        check(VexLifeProdSetupModel.persist(productHome = home, model = model))
 
         val observed =
             VexLifeProdWindowsSetup.observeWithHooks(
@@ -114,30 +96,19 @@ class VexLifeProdWindowsSetupTest {
                     ),
             )
 
-        assertIs<vexlife.entry.VexLifeProdEntryFamily.StartRequired>(
-            observed.entryState,
-        )
-        assertEquals(
-            true,
-            observed.materialization?.ready,
-        )
+        assertIs<vexlife.entry.VexLifeProdEntryFamily.StartRequired>(observed.entryState)
+        assertEquals(true, observed.materialization?.ready)
     }
 
     @Test
     fun unsupportedSavedMacModelRequiresExplicitWindowsChoice() {
         val parent =
-            Files.createTempDirectory("vexlife-windows-setup-unsupported-")
-                .toAbsolutePath()
+            Files.createTempDirectory("vexlife-windows-setup-unsupported-").toAbsolutePath()
         val home = parent.resolve(".vexlife")
-        CanonicalVexLifeHomeFixture.form(home)
+        formWindowsHome(home)
         val location = VexLifeProdHomeFiles.observeLocation(home)
         val macOnlyModel = HereticModelCatalog.Models.Qwen27B
-        check(
-            VexLifeProdSetupModel.persist(
-                productHome = home,
-                model = macOnlyModel,
-            )
-        )
+        check(VexLifeProdSetupModel.persist(productHome = home, model = macOnlyModel))
 
         val observed =
             VexLifeProdWindowsSetup.observeWithHooks(
@@ -157,32 +128,17 @@ class VexLifeProdWindowsSetupTest {
                     ),
             )
 
-        val held =
-            assertIs<vexlife.entry.VexLifeProdEntryFamily.HeldUnknown>(
-                observed.entryState,
-            )
-        assertEquals(
-            "SELECTED_MODEL_NOT_SUPPORTED_ON_WINDOWS",
-            held.detail,
-        )
-        assertEquals(
-            null,
-            observed.selectedModel,
-        )
-        assertEquals(
-            listOf(HereticModelCatalog.Models.Qwen4B),
-            observed.supportedModels,
-        )
+        val held = assertIs<vexlife.entry.VexLifeProdEntryFamily.HeldUnknown>(observed.entryState)
+        assertEquals("SELECTED_MODEL_NOT_SUPPORTED_ON_WINDOWS", held.detail)
+        assertEquals(null, observed.selectedModel)
+        assertEquals(listOf(HereticModelCatalog.Models.Qwen4B), observed.supportedModels)
     }
 
     @Test
     fun windowsSetupStringScopeIsLoadedByTheRuntimeCatalog() {
         assertEquals(
             "recommended for this computer",
-            VexLifeStrings.text(
-                "windows-setup.status.model-recommended",
-                "en",
-            ),
+            VexLifeStrings.text("windows-setup.status.model-recommended", "en"),
         )
     }
 
@@ -190,10 +146,7 @@ class VexLifeProdWindowsSetupTest {
     fun windowsSetupRendererUsesTheSelectedScreenLanguageForWindowsSpecificCopy() {
         val languages = VexLifeProdWindowsSetupWindow.offeredLanguagesForWindow().map { it.code }
         assertEquals(VexLifePersonSettings.ScreenLanguages.map { it.first }, languages)
-        assertEquals(
-            "ja",
-            VexLifeProdWindowsSetupWindow.windowsLanguageFor("ja"),
-        )
+        assertEquals("ja", VexLifeProdWindowsSetupWindow.windowsLanguageFor("ja"))
         assertEquals(
             VexLifeStrings.text("windows-setup.status.model-recommended", "ja"),
             VexLifeProdWindowsSetupWindow.windowsTextFor(
@@ -222,28 +175,39 @@ class VexLifeProdWindowsSetupTest {
         assertEquals(
             "ABSENT",
             VexLifeProdWindowsCurrentState.serviceArtifactState(
-                HereticRealizationArtifactMaterialization.PresenceState.ABSENT,
+                HereticRealizationArtifactMaterialization.PresenceState.ABSENT
             ),
         )
         assertEquals(
             "PARTIAL_BY_SIZE",
             VexLifeProdWindowsCurrentState.serviceArtifactState(
-                HereticRealizationArtifactMaterialization.PresenceState.PARTIAL,
+                HereticRealizationArtifactMaterialization.PresenceState.PARTIAL
             ),
         )
         assertEquals(
             "COMPLETE_BY_SIZE_NOT_HASHED",
             VexLifeProdWindowsCurrentState.serviceArtifactState(
-                HereticRealizationArtifactMaterialization.PresenceState.PRESENT,
+                HereticRealizationArtifactMaterialization.PresenceState.PRESENT
             ),
         )
         assertEquals(
             "INVALID_SIZE",
             VexLifeProdWindowsCurrentState.serviceArtifactState(
-                HereticRealizationArtifactMaterialization.PresenceState.DAMAGED,
+                HereticRealizationArtifactMaterialization.PresenceState.DAMAGED
             ),
         )
     }
+
+    private fun formWindowsHome(home: Path): CanonicalVexLifeHomeFixture.Formed =
+        CanonicalVexLifeHomeFixture.formForTarget(
+                home = home,
+                target = HereticRuntimeRealization.WindowsX64,
+                deviceName = "Test Windows",
+            )
+            .also { formed ->
+                assertEquals("windows", formed.installation.platform)
+                assertEquals("x86_64", formed.installation.architecture)
+            }
 
     private fun hooks(
         location: VexLifeProdHomeFiles.Location,
@@ -260,10 +224,7 @@ class VexLifeProdWindowsSetupTest {
             observeCurrentState = {
                 current
             },
-            observeMaterialization = {
-                _,
-                _,
-                ->
+            observeMaterialization = { _, _ ->
                 materialization
             },
             servicePortAvailable = {
@@ -308,8 +269,7 @@ class VexLifeProdWindowsSetupTest {
             hostEligibilityState = "ELIGIBLE",
             hostEligibilityReason = null,
             totalMemoryBytes = 32L * 1024L * 1024L * 1024L,
-            modelMinimumMemoryBytes =
-                selectedModel?.recommendedMemoryBytes,
+            modelMinimumMemoryBytes = selectedModel?.recommendedMemoryBytes,
             freeStorageBytes = 100L * 1024L * 1024L * 1024L,
             modelSelectionState =
                 if (selected) {
@@ -343,29 +303,18 @@ class VexLifeProdWindowsSetupTest {
                 } else {
                     "NOT_SELECTED"
                 },
-            modelArtifactTotalBytes =
-                selectedModel?.totalBytes,
-            modelArtifactPresentBySizeBytes =
-                selectedModel?.totalBytes,
-            modelArtifactMissingBytes =
-                if (selected) 0L else null,
-            modelArtifactInvalidSizeBytes =
-                if (selected) 0L else null,
+            modelArtifactTotalBytes = selectedModel?.totalBytes,
+            modelArtifactPresentBySizeBytes = selectedModel?.totalBytes,
+            modelArtifactMissingBytes = if (selected) 0L else null,
+            modelArtifactInvalidSizeBytes = if (selected) 0L else null,
             effectsPerformed = false,
         )
     }
 
-    private fun absentMaterialization(
-        home: Path,
-    ) =
-        materialization(
-            home = home,
-            state = VexLifeWindowsRuntimeMaterialization.FileState.ABSENT,
-        )
+    private fun absentMaterialization(home: Path) =
+        materialization(home = home, state = VexLifeWindowsRuntimeMaterialization.FileState.ABSENT)
 
-    private fun readyMaterialization(
-        home: Path,
-    ) =
+    private fun readyMaterialization(home: Path) =
         materialization(
             home = home,
             state = VexLifeWindowsRuntimeMaterialization.FileState.VERIFIED,

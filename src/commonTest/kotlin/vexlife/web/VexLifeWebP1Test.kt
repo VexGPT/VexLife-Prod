@@ -25,7 +25,7 @@ class VexLifeWebP1Test {
                 .toSet()
 
         assertEquals(
-            148,
+            158,
             blueprint.size,
         )
 
@@ -248,6 +248,14 @@ class VexLifeWebP1Test {
             coordinates.getValue(VexLifeWorkspaceBlueprint.Support.ref).binding as VexWeb.Binding.ExternalNavigation
         assertEquals(VexLifeWebP1.Refs.SupportHref, supportBinding.href)
 
+        val legalBinding =
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).binding as VexWeb.Binding.ExternalNavigation
+        assertEquals(VexLifeWebP1.Refs.LegalTrustHref, legalBinding.href)
+        assertEquals(
+            VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).containerRef,
+        )
+
         val triggerBinding =
             coordinates.getValue(VexLifeWorkspaceBlueprint.QuickActionsTrigger.ref).binding as VexWeb.Binding.LocalInteraction
         assertEquals(VexLifeWorkspaceBlueprint.QuickActions.ref, triggerBinding.target.ref)
@@ -425,6 +433,15 @@ class VexLifeWebP1Test {
                 "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.SupportHref}\"",
             ),
         )
+        assertTrue(
+            artifacts.semanticManifest.contains(
+                "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.LegalTrustHref}\"",
+            ),
+        )
+        val experienceHtml = VexLifeWebP1ExperienceMarkup.render()
+        assertTrue(experienceHtml.contains("workspace.label.ai-companion-not-human"))
+        assertTrue(experienceHtml.contains("workspace.heading.about-legal"))
+        assertTrue(experienceHtml.contains(VexLifeWebP1.Refs.LegalTrustHref))
 
         val runtimeArtifacts =
             VexLifeWebP1RuntimeArtifacts.generate()
@@ -729,14 +746,31 @@ class VexLifeWebP1Test {
                 "headers: { accept: 'application/json', 'content-type': 'application/json' }",
             ),
         )
+        val reconciliationCompletion =
+            javascript
+                .substringAfter(
+                    "const reconciled = await reconcileSendOutcome(pending);",
+                )
+                .substringBefore(
+                    "return;",
+                )
         assertTrue(
             javascript.contains(
                 "const interruptedProcess = snapshotLiveProcess()",
             ) &&
-                javascript.contains(
-                    "await completeCanonicalSend(reconciled, false, interruptedProcess)",
+                reconciliationCompletion.contains(
+                    "await completeCanonicalSend(",
+                ) &&
+                reconciliationCompletion.contains(
+                    "reconciled,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "interruptedProcess,",
+                ) &&
+                reconciliationCompletion.contains(
+                    "sendConversationKey",
                 ),
-            "ambiguous stream reconciliation must carry forward the process the human already observed",
+            "ambiguous stream reconciliation must carry forward both the process the human already observed and the exact Conversation identity that admitted the Send",
         )
         assertTrue(
             reconciliation >=
@@ -975,14 +1009,25 @@ class VexLifeWebP1Test {
                 ),
             "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
         )
+        val navigationEventApplication =
+            javascript
+                .substringAfter(
+                    "const applyConversationNavigationEventProjection = (projection) => {",
+                )
+                .substringBefore(
+                    "const observeConversationNavigation = async",
+                )
         assertTrue(
-            javascript.contains(
-                ".then((navigationObservation) =>",
+            navigationEventApplication.contains(
+                "applyConversationNavigationProjection(",
             ) &&
-                javascript.contains(
-                    "navigationObservation.changedDimensions.includes('selection') &&",
+                navigationEventApplication.contains(
+                    "observation.changedDimensions.includes('selection') &&",
+                ) &&
+                navigationEventApplication.contains(
+                    "void refreshSelectedConversation().catch(() => {});",
                 ),
-            "background transcript refresh must consume the Relay's selected-coordinate dimension instead of reimplementing or over-broadening projection comparison",
+            "owner-event transcript refresh must consume the Relay's selected-coordinate dimension instead of relying on timer rediscovery",
         )
         assertTrue(
             javascript.contains(

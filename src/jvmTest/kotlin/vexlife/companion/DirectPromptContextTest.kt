@@ -18,6 +18,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.browser.VexLifeProdBrowserContract
 import vexlife.capability.VexLifeCapabilityRequest
+import vexlife.capability.VexLifeReachDefinitions
+import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
@@ -3636,6 +3638,128 @@ class DirectPromptContextTest {
 
 
     @Test
+    fun readOnlyLocalSourcesProjectExactCurrentGrantCoordinates() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-prompt-local-source-currentness-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                ".vexlife",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            DirectConversationStore(
+                productHome,
+            )
+                .withWriterLease {
+                    val request =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.local-source-currentness",
+                            requestMessageRef =
+                                "message.self-development.human.local-source-currentness",
+                            content =
+                                "Read the file from the folder I granted you.",
+                        )
+                    val sourceRef =
+                        VexLifeLocalSourcesFamily.sourceRefForSha256(
+                            "7".repeat(
+                                64,
+                            ),
+                        )
+                    val grant =
+                        VexLifeLocalSourcesFamily.Grant(
+                            sourceRef = sourceRef,
+                            name = "project-notes",
+                            path = "/tmp/project-notes",
+                            grantedAt = "2026-12-03T17:16:42Z",
+                        )
+
+                    val materialized =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                null,
+                            currentRequest =
+                                request,
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                runtimeEvidence(),
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                true,
+                            providerNativeTools =
+                                false,
+                            localSourceGrants =
+                                listOf(
+                                    grant,
+                                ),
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+
+                    val frame =
+                        requireNotNull(
+                            materialized.receipt.capabilityFrameSnapshot,
+                        )
+                    assertTrue(
+                        VexLifeReachDefinitions.LocalSourceRef in
+                            frame.availableCapabilityRefs,
+                    )
+                    val current =
+                        materialized.messages[
+                            materialized.messages.size -
+                                2
+                        ]
+                            .content
+                    assertContains(
+                        current,
+                        "Current Local Sources — project-notes ($sourceRef)",
+                    )
+                    assertContains(
+                        current,
+                        sourceRef,
+                    )
+                    assertFalse(
+                        current.contains(
+                            "Writable Local Sources —",
+                        ),
+                        "read-only Local Source identity must not imply write authority",
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+
+    @Test
     fun availableWorkspaceEffectsProjectExactAtlasRequestFormsIntoCurrentContext() {
         val parent =
             Files.createTempDirectory(
@@ -3785,10 +3909,25 @@ class DirectPromptContextTest {
                                 2
                         ]
                             .content
-                    assertFalse(
-                        heldCurrent.contains(
-                            "Available bounded effect requests this turn",
-                        ),
+                    assertContains(
+                        heldCurrent,
+                        "Available bounded effect requests this turn",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "Working Focus is the non-semantic current-work whiteboard",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "focus.hold",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "focus.clear",
+                    )
+                    assertContains(
+                        heldCurrent,
+                        "Text-control action boundary:",
                     )
                     assertFalse(
                         heldCurrent.contains(
@@ -3802,12 +3941,38 @@ class DirectPromptContextTest {
                     )
                     assertFalse(
                         heldCurrent.contains(
-                            "Text-control action boundary:",
+                            "Same granted Local Source, separate current hands:",
+                        ),
+                    )
+
+                    val writeOnly =
+                        materialize(
+                            listOf(
+                                writeGrant,
+                            ),
+                            emptyList(),
+                            emptyList(),
+                            null,
+                            null,
+                        )
+                    val writeOnlyCurrent =
+                        writeOnly.messages[
+                            writeOnly.messages.size -
+                                2
+                        ]
+                            .content
+                    assertContains(
+                        writeOnlyCurrent,
+                        "change text: workspace.write",
+                    )
+                    assertFalse(
+                        writeOnlyCurrent.contains(
+                            "workspace-check.check on that exact path",
                         ),
                     )
                     assertFalse(
-                        heldCurrent.contains(
-                            "Same granted Local Source, separate current hands:",
+                        writeOnlyCurrent.contains(
+                            "workspace.write.expectedSha256",
                         ),
                     )
 
@@ -3907,6 +4072,22 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
+                        "workspace-check.check on that exact path",
+                    )
+                    assertContains(
+                        current,
+                        "observedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "workspace.write.expectedSha256",
+                    )
+                    assertContains(
+                        current,
+                        "Omit expectedSha256 only when creating a path that is absent",
+                    )
+                    assertContains(
+                        current,
                         "A Local Source grant admits an already-existing folder the person selected",
                     )
                     assertContains(
@@ -3924,6 +4105,38 @@ class DirectPromptContextTest {
                     assertContains(
                         current,
                         "Available bounded effect requests this turn — exact Atlas-derived forms:",
+                    )
+                    assertContains(
+                        current,
+                        "Working Focus is the non-semantic current-work whiteboard",
+                    )
+                    assertContains(
+                        current,
+                        "a returned proposal does not become current until this human turn completes",
+                    )
+                    assertContains(
+                        current,
+                        "- ${VexLifeWorkingFocusDefinitions.Handle}:",
+                    )
+                    assertContains(
+                        current,
+                        "focus.hold",
+                    )
+                    assertContains(
+                        current,
+                        "focus.clear",
+                    )
+                    assertContains(
+                        current,
+                        "Example argument values below teach typed request shape only",
+                    )
+                    assertContains(
+                        current,
+                        "they are not project templates or drafting hints",
+                    )
+                    assertContains(
+                        current,
+                        "Choose actual paths, content, source lists, and test classes from the human outcome and returned workspace/source evidence.",
                     )
                     assertContains(
                         current,
@@ -3991,7 +4204,16 @@ class DirectPromptContextTest {
                             .exampleArguments,
                     )
                     assertEquals(
-                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["Main.java","MainTest.java"],"testClass":"MainTest"}""",
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                        VexLifeWorkspaceEffectDefinitions
+                            .Definitions
+                            .single()
+                            .actions
+                            .single()
+                            .exampleArguments,
+                    )
+                    assertEquals(
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","sources":["<relative-java-source-path>","<relative-java-test-path>"],"testClass":"<fully-qualified-test-main-class>"}""",
                         VexLifeWorkspaceJavaTestDefinitions
                             .Definitions
                             .single()
@@ -4001,12 +4223,22 @@ class DirectPromptContextTest {
                     )
                     assertFalse(
                         current.contains(
-                            "src/Calculator.java",
+                            "app.js",
                         ),
                     )
                     assertFalse(
                         current.contains(
-                            "test/CalculatorTest.java",
+                            "answer = 42",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "Main.java",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "MainTest.java",
                         ),
                     )
                     assertContains(

@@ -68,7 +68,7 @@ object VexLifeWorkspaceEffectDefinitions {
                                     ),
                                 ),
                             exampleArguments =
-                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"app.js","content":"export const answer = 42;\\n","expectedSha256":"<sha256>"}""",
+                                """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
                             returns =
                                 "Verified create/replace/recovery receipt with source/path/prior/new digests and effect standing; never the private before-image body.",
                         )

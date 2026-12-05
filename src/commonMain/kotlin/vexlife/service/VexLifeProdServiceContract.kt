@@ -17,6 +17,7 @@ import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
 import vexlife.release.VexLifeReleaseIdentity
 import vexlife.release.VexLifeReleaseInboxFamily
+import vexlife.safety.VexLifeCompanionSafetyFamily
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.text.VexLifeText
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
@@ -40,6 +41,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationProjectionSchema =
         "vexlife-prod.local-service-conversation-projection/v2"
+
+    const val ConversationChangeProjectionSchema =
+        "vexlife-prod.local-service-conversation-change/v2"
 
     const val ConversationWindowProjectionSchema =
         "vexlife-prod.local-service-conversation-window/v1"
@@ -78,7 +82,7 @@ object VexLifeProdServiceContract {
         "workspace.status.sent-resource-review-failed"
 
     const val ConversationTurnProjectionSchema =
-        "vexlife-prod.local-service-conversation-turn-projection/v2"
+        "vexlife-prod.local-service-conversation-turn-projection/v3"
 
     const val FollowUpReadinessUnavailable = "UNAVAILABLE"
     const val FollowUpReadinessLowerMemory = "LOWER_MEMORY_REALIZATION"
@@ -180,6 +184,9 @@ object VexLifeProdServiceContract {
     const val ReleaseAlertsControlResultSchema =
         "vexlife-prod.local-service-release-alerts-control-result/v1"
 
+    const val CompanionSafetyNoticeProjectionSchema =
+        "vexlife-prod.local-service-companion-safety-notice-projection/v1"
+
     const val PrivateProjectionSchema = "vexlife-prod.local-service-private-projection/v2"
     const val PrivateControlResultSchema = "vexlife-prod.local-service-private-control-result/v2"
 
@@ -249,8 +256,20 @@ object VexLifeProdServiceContract {
     const val CurrentStatePath =
         "/api/v1/current-state"
 
+    /**
+     * Browser transport multiplex for existing owner projections.
+     *
+     * SSE event names are the existing owner event paths and data bytes are their unchanged typed
+     * JSON projections. This route owns no semantic State, revision, ordering ledger, or history.
+     */
+    const val ProductObservationEventsPath =
+        "/api/v1/observations/events"
+
     const val ConversationPath =
         "/api/v1/conversation"
+
+    const val ConversationEventsPath =
+        "/api/v1/conversation/events"
 
     const val ConversationWindowPath =
         "/api/v1/conversation/window"
@@ -272,6 +291,9 @@ object VexLifeProdServiceContract {
 
     const val ConversationNavigationPath =
         "/api/v1/conversation-navigation"
+
+    const val ConversationNavigationEventsPath =
+        "/api/v1/conversation-navigation/events"
 
     const val ConversationNavigationControlPath =
         "/api/v1/conversation-navigation/control"
@@ -306,6 +328,9 @@ object VexLifeProdServiceContract {
     const val ConversationTurnPath =
         "/api/v1/conversation/turn"
 
+    const val ConversationTurnEventsPath =
+        "/api/v1/conversation/turn/events"
+
     const val ContextPath =
         "/api/v1/context"
 
@@ -334,6 +359,7 @@ object VexLifeProdServiceContract {
 
     const val ReleaseAlertsPath = "/api/v1/release-alerts"
     const val ReleaseAlertsControlPath = "/api/v1/release-alerts/control"
+    const val CompanionSafetyNoticePath = "/api/v1/companion-safety/notice"
 
     /**
      * The foundational field as Vex would be given it now: the exact kernel words, every part with
@@ -346,6 +372,9 @@ object VexLifeProdServiceContract {
 
     /** Settings + currentness for the person's selected local speech-to-text realization. */
     const val LocalAsrPath = "/api/v1/local-asr"
+
+    /** Reactive projection changes from Product-owned Local ASR state. */
+    const val LocalAsrEventsPath = "/api/v1/local-asr/events"
 
     /** Load the selected local recognizer before microphone capture enters Listening. */
     const val LocalAsrPreparePath = "/api/v1/local-asr/prepare"
@@ -385,6 +414,8 @@ object VexLifeProdServiceContract {
 
     /** Settings → Models: offered models as this Home holds them, and their Controls. */
     const val ModelsPath = "/api/v1/models"
+    /** Reactive projection changes from Models-owned download/switch/control state. */
+    const val ModelsEventsPath = "/api/v1/models/events"
     const val ModelsSourcesPath = "/api/v1/models/sources"
     const val ModelsSourcesControlPath = "/api/v1/models/sources/control"
     const val PartnerConnectionsPath = "/api/v1/partner-connections"
@@ -415,6 +446,7 @@ object VexLifeProdServiceContract {
     const val SettingsSchema = "vexlife-prod.local-service-settings/v2"
 
     const val PrivatePath = "/api/v1/private"
+    const val PrivateEventsPath = "/api/v1/private/events"
     const val PrivateControlPath = "/api/v1/private/control"
     const val PrivateSendPath = "/api/v1/private/send"
     const val PrivateNoteProposePath = "/api/v1/private/note/propose"
@@ -460,6 +492,9 @@ object VexLifeProdServiceContract {
 
     const val AttachmentDraftPath =
         "/api/v1/attachments/draft"
+
+    const val AttachmentDraftEventsPath =
+        "/api/v1/attachments/draft/events"
 
     const val AttachmentStagePath =
         "/api/v1/attachments/draft/stage"
@@ -1462,6 +1497,67 @@ object VexLifeProdServiceContract {
     }
 
     @Serializable
+    data class ConversationChangeProjection(
+        val schemaVersion: String,
+        val threadRef: String,
+        val channelRef: String,
+        val currentConversationHeadSha256: String?,
+        val priorConversationHeadSha256: String?,
+        val currentConversationSequence: Long?,
+    ) {
+        init {
+            requirePortableRef(
+                threadRef,
+                "threadRef",
+            )
+            requirePortableRef(
+                channelRef,
+                "channelRef",
+            )
+            currentConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "currentConversationHeadSha256",
+                    )
+                }
+            priorConversationHeadSha256
+                ?.let {
+                    requireSha256(
+                        it,
+                        "priorConversationHeadSha256",
+                    )
+                }
+            require(
+                schemaVersion ==
+                    ConversationChangeProjectionSchema &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null
+                    ) ==
+                    (
+                        currentConversationSequence !=
+                            null
+                    ) &&
+                    (
+                        currentConversationSequence ==
+                            null ||
+                            currentConversationSequence >=
+                            0
+                    ) &&
+                    (
+                        currentConversationHeadSha256 !=
+                            null ||
+                            priorConversationHeadSha256 ==
+                            null
+                    ),
+            ) {
+                "Conversation change projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
     data class ConversationProjection(
         val schemaVersion: String,
         val projectRef: String,
@@ -2294,6 +2390,41 @@ object VexLifeProdServiceContract {
                     !effectsPerformed
             ) {
                 "Memory projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class CompanionSafetyNoticeRequest(
+        val requestRef: String,
+        val content: String,
+    ) {
+        init {
+            requirePortableRef(
+                requestRef,
+                "requestRef",
+            )
+            require(
+                content.isNotBlank(),
+            ) {
+                "companion-safety notice request content must be nonblank"
+            }
+        }
+    }
+
+    @Serializable
+    data class CompanionSafetyNoticeProjection(
+        val schemaVersion: String,
+        val display: VexLifeCompanionSafetyFamily.DisplayState,
+        val effectsPerformed: Boolean,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    CompanionSafetyNoticeProjectionSchema &&
+                    !effectsPerformed,
+            ) {
+                "companion-safety notice projection is invalid"
             }
         }
     }
@@ -3340,6 +3471,12 @@ object VexLifeProdServiceContract {
         val display: VexLifeConversationTurnFamily.DisplayState,
         val effectsPerformed: Boolean,
         /**
+         * Exact attempt whose service-lifetime turn custody retired into this READY observation.
+         * Null for initial READY and every non-READY observation. This is a bounded realization
+         * currentness coordinate, not durable Conversation history or a second semantic owner.
+         */
+        val terminalAttemptRef: String? = null,
+        /**
          * The existing Prompt Preparation owner says the next canonical Send still belongs to this
          * service's one initial local-start window. Presentation may explain it; it may not infer or
          * control provider/cache state from this flag.
@@ -3363,6 +3500,10 @@ object VexLifeProdServiceContract {
                     state in VexLifeConversationTurnFamily.StateRefs &&
                     !effectsPerformed &&
                     (
+                        terminalAttemptRef == null ||
+                            state == VexLifeConversationTurnFamily.StateReady
+                    ) &&
+                    (
                         !initialPromptPreparationForActiveTurn ||
                             state in
                             setOf(
@@ -3372,6 +3513,12 @@ object VexLifeProdServiceContract {
                     )
             ) {
                 "Conversation turn projection is invalid"
+            }
+            terminalAttemptRef?.let {
+                requirePortableRef(
+                    it,
+                    "terminalAttemptRef",
+                )
             }
         }
     }
