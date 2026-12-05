@@ -61,6 +61,11 @@ A renderer may consume semantic truth; it does not become that truth owner.
 Source form (standard Kotlin formatting, types over repeated wire strings, one current-truth doc per
 subsystem): [docs/CULTURE.md](docs/CULTURE.md#source-form).
 
+Kotlin form is gated: `./gradlew spotlessCheck` checks every Kotlin file you changed against
+`origin/main`. Fix it with `./gradlew spotlessApply` and commit that as a formatting-only commit
+before your logic. Until the one-time repository format lands, if another open PR edits the same
+file, leave that file unformatted and say so in your PR.
+
 ## Mac startup integrity
 
 Mac launch work has already produced lived regressions by treating an easier proof route as the product route and by composing a higher-level human front door when only its lower lifecycle readiness was needed.
