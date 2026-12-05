@@ -1584,6 +1584,47 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun speechQueueDoesNotCrossConversationOrEngagementSurfaceBoundaries() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        val navigation =
+            javascript
+                .substringAfter(
+                    "const applyConversationNavigationControl = async",
+                )
+                .substringBefore(
+                    "const applyConversationTitleControl = async",
+                )
+        assertTrue(
+            navigation.contains(
+                "stopSpeech();",
+            ),
+            "switch/start-fresh must retire speech queued from the previously selected Conversation",
+        )
+
+        val engagement =
+            javascript
+                .substringAfter(
+                    "const selectEngagementMode = async",
+                )
+                .substringBefore(
+                    "ui.companionMode.addEventListener",
+                )
+        assertTrue(
+            engagement.contains(
+                "requested !== currentEngagementMode",
+            ) &&
+                engagement.contains(
+                    "stopSpeech();",
+                ),
+            "Conversation/Private/Lab source changes must retire the old speech presentation queue",
+        )
+    }
+
+    @Test
     fun companionEngagementProjection() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
         assertTrue(bundle.html.contains("<option value=\"PRIVATE\" data-vex-text=\"workspace.status.private-active\">workspace.status.private-active</option>"))
