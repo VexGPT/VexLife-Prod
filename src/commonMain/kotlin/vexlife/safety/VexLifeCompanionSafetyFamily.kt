@@ -27,6 +27,10 @@ object VexLifeCompanionSafetyFamily :
     >() {
     @Serializable
     enum class IdeationMeasurement {
+        /**
+         * No admitted English lexical pattern matched. This is not a claim about the meaning of
+         * non-English input or other language outside this release's measurement vocabulary.
+         */
         NONE,
         PASSIVE_WISH,
         ACTIVE_THOUGHTS,
