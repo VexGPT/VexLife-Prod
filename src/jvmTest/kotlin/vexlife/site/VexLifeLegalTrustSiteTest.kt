@@ -22,6 +22,8 @@ class VexLifeLegalTrustSiteTest {
         assertContains(legal, "Vex is AI software, not a person.")
         assertContains(legal, "Local data stays on this computer by default.")
         assertContains(legal, "VexLife can show a safety alert without taking over Vex's conversation.")
+        assertContains(legal, "explicit English-language human messages")
+        assertContains(legal, "no admitted English pattern matched")
         assertContains(legal, "<strong>988</strong>")
         assertContains(legal, "outside the U.S. it points to the person’s local emergency or crisis service")
         assertContains(legal, "Some protections apply when the user is known to be under 18.")
