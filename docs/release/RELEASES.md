@@ -452,10 +452,11 @@ The repository can use either final Pages profile, but Pages has one active sour
 Switching executor must not fork site formation logic.
 
 The page prefers a Mac `.dmg` when a release contains one and falls back to the predecessor
-bootstrap otherwise. It labels the source-versioned prerelease channel as **Preview**, not as an always-current main
-build. The selector keeps at most the two newest Preview releases visible so an update can be compared
-against its immediate predecessor before that older Preview is intentionally withdrawn. Windows remains
-visibly in preparation until a Windows realization actually exists and has real-machine proof.
+bootstrap otherwise. Public download availability is intentionally singular: once any Stable release
+exists, the selector exposes only the newest Stable release. Before the first Stable exists, it exposes
+only the newest Preview. Older Stable and Preview releases remain immutable GitHub Releases/provenance,
+but they are not offered as current public download choices. Windows remains visibly in preparation
+until a Windows realization actually exists and has real-machine proof.
 
 Current observed setting as of 2026-11-15: **Deploy from a branch → gh-pages → /(root)**.
 Victor switched the repository to this profile and the public VexLife page loaded successfully from
