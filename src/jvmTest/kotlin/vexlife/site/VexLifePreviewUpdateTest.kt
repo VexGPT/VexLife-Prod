@@ -11,6 +11,8 @@ class VexLifePreviewUpdateTest {
     private val root: Path = Path.of("").toAbsolutePath()
     private val siteScript = Files.readString(root.resolve("site/assets/site.js"))
     private val sitePage = Files.readString(root.resolve("site/index.html"))
+    private val macDownloadRoute =
+        Files.readString(root.resolve("site/data/mac-download-route.json"))
     private val releaseContract =
         Files.readString(root.resolve("packaging/macos-app/release-contract.json"))
     private val buildSource = Files.readString(root.resolve("build.gradle.kts"))
@@ -46,10 +48,14 @@ class VexLifePreviewUpdateTest {
     @Test
     fun unsignedFirstLaunchOffersTheSupportedPrivacySecurityRoute() {
         assertContains(
-            siteScript,
+            macDownloadRoute,
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
         )
-        assertContains(siteScript, "https://support.apple.com/102445")
+        assertContains(
+            macDownloadRoute,
+            "Apple menu → System Settings → Privacy & Security",
+        )
+        assertContains(sitePage, "https://support.apple.com/102445")
         assertFalse(buildSource.contains("Open Privacy & Security.webloc"))
     }
 
