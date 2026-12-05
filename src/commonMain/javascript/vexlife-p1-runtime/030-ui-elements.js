@@ -209,6 +209,13 @@
     inspectorFacts: byId('inspector-facts'),
     inspectorText: byId('inspector-text'),
     inspectorClose: byId('inspector-close'),
+    companionSafetyAlert: byRef({{kotlin:jsString(VexLifeWebP1.CompanionSafetyAlert.identity.ref)}}),
+    companionSafetyAlertTitle: byId('companion-safety-alert-title'),
+    companionSafetyAlertPrimary: byId('companion-safety-alert-primary'),
+    companionSafetyAlertSecondary: byId('companion-safety-alert-secondary'),
+    companionSafetyAlertAction: byId('companion-safety-alert-action'),
+    companionSafetyAlertNeedTime: byRef({{kotlin:jsString(VexLifeWebP1.CompanionSafetyAlertNeedTime.identity.ref)}}),
+    companionSafetyAlertGoodNow: byRef({{kotlin:jsString(VexLifeWebP1.CompanionSafetyAlertGoodNow.identity.ref)}}),
     snackbar: byId('snackbar')
   });
 

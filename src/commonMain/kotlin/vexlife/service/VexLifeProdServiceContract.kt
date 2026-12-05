@@ -17,6 +17,7 @@ import vexlife.home.VexLifeProdHome
 import vexlife.memory.VexLifeMemoryFamily
 import vexlife.release.VexLifeReleaseIdentity
 import vexlife.release.VexLifeReleaseInboxFamily
+import vexlife.safety.VexLifeCompanionSafetyFamily
 import vexlife.sources.VexLifeLocalSourcesFamily
 import vexlife.text.VexLifeText
 import vexlife.workspace.VexLifeWorkspaceEffectsFamily
@@ -183,6 +184,9 @@ object VexLifeProdServiceContract {
     const val ReleaseAlertsControlResultSchema =
         "vexlife-prod.local-service-release-alerts-control-result/v1"
 
+    const val CompanionSafetyNoticeProjectionSchema =
+        "vexlife-prod.local-service-companion-safety-notice-projection/v1"
+
     const val PrivateProjectionSchema = "vexlife-prod.local-service-private-projection/v2"
     const val PrivateControlResultSchema = "vexlife-prod.local-service-private-control-result/v2"
 
@@ -251,6 +255,15 @@ object VexLifeProdServiceContract {
 
     const val CurrentStatePath =
         "/api/v1/current-state"
+
+    /**
+     * Browser transport multiplex for existing owner projections.
+     *
+     * SSE event names are the existing owner event paths and data bytes are their unchanged typed
+     * JSON projections. This route owns no semantic State, revision, ordering ledger, or history.
+     */
+    const val ProductObservationEventsPath =
+        "/api/v1/observations/events"
 
     const val ConversationPath =
         "/api/v1/conversation"
@@ -346,6 +359,7 @@ object VexLifeProdServiceContract {
 
     const val ReleaseAlertsPath = "/api/v1/release-alerts"
     const val ReleaseAlertsControlPath = "/api/v1/release-alerts/control"
+    const val CompanionSafetyNoticePath = "/api/v1/companion-safety/notice"
 
     /**
      * The foundational field as Vex would be given it now: the exact kernel words, every part with
@@ -2376,6 +2390,41 @@ object VexLifeProdServiceContract {
                     !effectsPerformed
             ) {
                 "Memory projection is invalid"
+            }
+        }
+    }
+
+    @Serializable
+    data class CompanionSafetyNoticeRequest(
+        val requestRef: String,
+        val content: String,
+    ) {
+        init {
+            requirePortableRef(
+                requestRef,
+                "requestRef",
+            )
+            require(
+                content.isNotBlank(),
+            ) {
+                "companion-safety notice request content must be nonblank"
+            }
+        }
+    }
+
+    @Serializable
+    data class CompanionSafetyNoticeProjection(
+        val schemaVersion: String,
+        val display: VexLifeCompanionSafetyFamily.DisplayState,
+        val effectsPerformed: Boolean,
+    ) {
+        init {
+            require(
+                schemaVersion ==
+                    CompanionSafetyNoticeProjectionSchema &&
+                    !effectsPerformed,
+            ) {
+                "companion-safety notice projection is invalid"
             }
         }
     }

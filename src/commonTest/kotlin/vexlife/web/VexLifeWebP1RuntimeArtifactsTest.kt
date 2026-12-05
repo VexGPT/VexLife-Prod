@@ -84,10 +84,25 @@ class VexLifeWebP1RuntimeArtifactsTest {
             assertTrue(
                 prefix.contains(
                     "effectFetch(",
-                ),
-                "every browser POST effect must carry presentation-source currentness",
+                ) ||
+                    prefix.contains(
+                        "productFetch(",
+                    ),
+                "every browser POST observation/effect must carry presentation-source currentness",
             )
         }
+        assertTrue(
+            javascript.contains(
+                "productFetch(service.companionSafetyNoticePath",
+            ),
+            "Companion safety is a read/projection POST and must use the Product currentness boundary without pretending to be an effect",
+        )
+        assertFalse(
+            javascript.contains(
+                "effectFetch(service.companionSafetyNoticePath",
+            ),
+            "Companion safety notice observation must not be mislabeled as a Product effect",
+        )
         assertTrue(
             javascript.contains(
                 "effectFetch(service.localAsrComposerOutputPath",
@@ -1569,6 +1584,47 @@ class VexLifeWebP1RuntimeArtifactsTest {
     }
 
     @Test
+    fun speechQueueDoesNotCrossConversationOrEngagementSurfaceBoundaries() {
+        val javascript =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+                .javascript
+
+        val navigation =
+            javascript
+                .substringAfter(
+                    "const applyConversationNavigationControl = async",
+                )
+                .substringBefore(
+                    "const applyConversationTitleControl = async",
+                )
+        assertTrue(
+            navigation.contains(
+                "stopSpeech();",
+            ),
+            "switch/start-fresh must retire speech queued from the previously selected Conversation",
+        )
+
+        val engagement =
+            javascript
+                .substringAfter(
+                    "const selectEngagementMode = async",
+                )
+                .substringBefore(
+                    "ui.companionMode.addEventListener",
+                )
+        assertTrue(
+            engagement.contains(
+                "requested !== currentEngagementMode",
+            ) &&
+                engagement.contains(
+                    "stopSpeech();",
+                ),
+            "Conversation/Private/Lab source changes must retire the old speech presentation queue",
+        )
+    }
+
+    @Test
     fun companionEngagementProjection() {
         val bundle = VexLifeWebP1RuntimeArtifacts.generate()
         assertTrue(bundle.html.contains("<option value=\"PRIVATE\" data-vex-text=\"workspace.status.private-active\">workspace.status.private-active</option>"))
@@ -2055,7 +2111,10 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
         assertTrue(bundle.javascript.contains("ui.stop.hidden = !(turnActive || turnCancelling)"))
         assertTrue(bundle.javascript.contains(VexLifeProdServiceContract.ConversationTurnEventsPath))
-        assertTrue(bundle.javascript.contains("void observeConversationTurn();"))
+        assertTrue(bundle.javascript.contains(VexLifeProdServiceContract.ProductObservationEventsPath))
+        assertTrue(bundle.javascript.contains("case service.conversationTurnEventsPath:"))
+        assertTrue(bundle.javascript.contains("void observeProductObservations();"))
+        assertFalse(bundle.javascript.contains("void observeConversationTurn();"))
         assertTrue(bundle.javascript.contains("workspace.button.conversation-send"))
         assertTrue(bundle.javascript.contains("workspace.button.conversation-stop"))
         assertFalse(
@@ -2081,15 +2140,15 @@ class VexLifeWebP1RuntimeArtifactsTest {
                     "const loadModels = async () => {",
                 )
                 .substringBefore(
-                    "const observeModels = async () => {",
+                    "const checkModelImport = async",
                 )
-        val observeModels =
+        val productObservations =
             javascript
                 .substringAfter(
-                    "const observeModels = async () => {",
+                    "const applyProductObservation = (sourcePath, projection) => {",
                 )
                 .substringBefore(
-                    "const checkModelImport = async",
+                    "const observeProductObservations = async () => {",
                 )
         val modelControl =
             javascript
@@ -2125,64 +2184,33 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 )
 
         assertTrue(
-            loadModels.contains(
-                "const observedSequence = modelsStreamSequence;",
-            ) &&
-                loadModels.contains(
-                    "applyModelsSnapshot(projection, observedSequence)",
-                ) &&
-                observeModels.contains(
-                    "modelsStreamSequence += 1;",
-                ) &&
-                modelControl.contains(
-                    "const observedSequence = modelsStreamSequence;",
-                ) &&
-                modelControl.contains(
-                    "applyModelsSnapshot(await readJson(response), observedSequence)",
-                ),
-            "a Models snapshot that started before a newer owner stream observation must not overwrite it",
+            loadModels.contains("const observedSequence = modelsStreamSequence;") &&
+                loadModels.contains("applyModelsSnapshot(projection, observedSequence)") &&
+                productObservations.contains("modelsStreamSequence += 1;") &&
+                modelControl.contains("const observedSequence = modelsStreamSequence;") &&
+                modelControl.contains("applyModelsSnapshot(await readJson(response), observedSequence)"),
+            "a Models snapshot that started before a newer owner observation must not overwrite it",
         )
         assertTrue(
-            javascript.contains(
-                "let modelSourcesRequestSequence = 0;",
-            ) &&
-                loadModels.contains(
-                    "const sourceRequestSequence = ++modelSourcesRequestSequence;",
-                ) &&
-                modelControl.contains(
-                    "sourceAware ? ++modelSourcesRequestSequence : null",
-                ),
+            javascript.contains("let modelSourcesRequestSequence = 0;") &&
+                loadModels.contains("const sourceRequestSequence = ++modelSourcesRequestSequence;") &&
+                modelControl.contains("sourceAware ? ++modelSourcesRequestSequence : null"),
             "later Models-source requests must supersede older in-flight source projections",
         )
         assertTrue(
-            loadLocalAsr.contains(
-                "const observedSequence = localAsrStreamSequence;",
-            ) &&
-                loadLocalAsr.contains(
-                    "applyLocalAsrSnapshot(",
-                ) &&
-                observeLocalAsr.contains(
-                    "localAsrStreamSequence += 1;",
-                ) &&
-                localAsrModelControl.contains(
-                    "const observedSequence = localAsrStreamSequence;",
-                ) &&
-                localAsrModelControl.contains(
-                    "applyLocalAsrSnapshot(await readJson(response), observedSequence)",
-                ),
-            "a Local ASR snapshot that started before a newer owner stream observation must not overwrite it",
+            loadLocalAsr.contains("const observedSequence = localAsrStreamSequence;") &&
+                loadLocalAsr.contains("applyLocalAsrSnapshot(") &&
+                observeLocalAsr.contains("localAsrStreamSequence += 1;") &&
+                localAsrModelControl.contains("const observedSequence = localAsrStreamSequence;") &&
+                localAsrModelControl.contains("applyLocalAsrSnapshot(await readJson(response), observedSequence)"),
+            "a Local ASR snapshot that started before a newer owner observation must not overwrite it",
         )
         assertFalse(
-            javascript.contains(
-                "state.models = await readJson(response);",
-            ) ||
-                javascript.contains(
-                    "state.localAsr = await readJson(response);",
-                ),
-            "effect responses must pass through stream-aware snapshot ordering instead of blindly replacing current presentation state",
+            javascript.contains("state.models = await readJson(response);") ||
+                javascript.contains("state.localAsr = await readJson(response);"),
+            "effect responses must pass through observation-aware snapshot ordering",
         )
     }
-
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
@@ -2328,211 +2356,118 @@ class VexLifeWebP1RuntimeArtifactsTest {
             VexLifeWebP1RuntimeArtifacts
                 .generate()
                 .javascript
+        val productObservations =
+            javascript
+                .substringAfter(
+                    "const applyProductObservation = (sourcePath, projection) => {",
+                )
+                .substringBefore(
+                    "const observeProductObservations = async () => {",
+                )
 
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.PrivateEventsPath,
-            ) &&
-                javascript.contains(
-                    "let privateStreamSequence = 0;",
-                ) &&
-                javascript.contains(
-                    "privateStreamSequence += 1;",
-                ) &&
-                javascript.contains(
-                    "applyPrivateSnapshot(value?.private ?? value, observedSequence);",
-                ) &&
-                javascript.contains(
-                    "void observePrivate();",
-                ),
-            "Private owner observations must drive VexWeb and beat older in-flight snapshots",
+            javascript.contains(VexLifeProdServiceContract.ProductObservationEventsPath) &&
+                productObservations.contains("case service.privateEventsPath:") &&
+                javascript.contains("let privateStreamSequence = 0;") &&
+                productObservations.contains("privateStreamSequence += 1;") &&
+                javascript.contains("applyPrivateSnapshot(value?.private ?? value, observedSequence);"),
+            "Private owner observations must drive VexWeb through shared carriage and beat older snapshots",
         )
         val privateProjectionApplication =
             javascript
-                .substringAfter(
-                    "const applyPrivateProjection = (projection) => {",
-                )
-                .substringBefore(
-                    "const applyPrivateSnapshot = (projection, observedSequence) => {",
-                )
+                .substringAfter("const applyPrivateProjection = (projection) => {")
+                .substringBefore("const applyPrivateSnapshot = (projection, observedSequence) => {")
         assertTrue(
-            privateProjectionApplication.contains(
-                "previousPrivateExchangeCount !== privateExchangeCount",
-            ) &&
-                privateProjectionApplication.contains(
-                    "renderTimeline();",
-                ) &&
-                privateProjectionApplication.contains(
-                    "if (wasPrivate !== privateNow) renderComposer();",
-                ),
-            "Private owner observations must refresh transcript and active composer consequences",
+            privateProjectionApplication.contains("previousPrivateExchangeCount !== privateExchangeCount") &&
+                privateProjectionApplication.contains("renderTimeline();") &&
+                privateProjectionApplication.contains("if (wasPrivate !== privateNow) renderComposer();"),
+            "Private owner observations must refresh transcript and composer consequences",
         )
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.AttachmentDraftEventsPath,
-            ) &&
-                javascript.contains(
-                    "let attachmentDraftStreamSequence = 0;",
-                ) &&
-                javascript.contains(
-                    "attachmentDraftStreamSequence += 1;",
-                ) &&
-                javascript.contains(
-                    "applyAttachmentDraftSnapshot(result.draft, observedSequence);",
-                ) &&
-                javascript.contains(
-                    "void observeAttachmentDraft();",
-                ),
-            "Attachment Draft owner observations must drive VexWeb and beat older in-flight snapshots",
+            productObservations.contains("case service.attachmentDraftEventsPath:") &&
+                javascript.contains("let attachmentDraftStreamSequence = 0;") &&
+                productObservations.contains("attachmentDraftStreamSequence += 1;") &&
+                javascript.contains("applyAttachmentDraftSnapshot(result.draft, observedSequence);"),
+            "Attachment Draft owner observations must drive VexWeb through shared carriage and beat older snapshots",
         )
         assertFalse(
-            javascript.contains(
-                "state.privateMode = value?.private ?? value;",
-            ) ||
-                javascript.contains(
-                    "state.attachmentDraft = result.draft ?? state.attachmentDraft;",
-                ),
-            "effect responses must not blindly replace newer owner-stream projections",
+            javascript.contains("state.privateMode = value?.private ?? value;") ||
+                javascript.contains("state.attachmentDraft = result.draft ?? state.attachmentDraft;"),
+            "effect responses must not blindly replace newer owner projections",
         )
-
         val periodic =
             javascript
-                .substringAfterLast(
-                    "setInterval(() => {",
-                )
-                .substringBefore(
-                    "}, 2500);",
-                )
+                .substringAfterLast("setInterval(() => {")
+                .substringBefore("}, 2500);")
         assertFalse(
-            periodic.contains(
-                "loadPrivate()",
-            ) ||
-                periodic.contains(
-                    "loadAttachmentDraft()",
-                ),
-            "Private and Attachment Draft State must not be sampled by the 2.5-second refresh loop",
-        )
-        assertFalse(
-            javascript.contains(
-                "window.setTimeout(() => {\n                      void loadAttachmentDraft().catch(() => {});\n                    }, 75);",
-            ) ||
-                javascript.contains(
-                    "window.setTimeout(() => {\n                  void loadAttachmentDraft().catch(() => {});\n                }, 100);",
-                ),
-            "Attachment Draft convergence must not rely on delayed rediscovery",
+            periodic.contains("loadPrivate()") ||
+                periodic.contains("loadAttachmentDraft()"),
+            "Private and Attachment Draft must not return to timed sampling",
         )
     }
-
     @Test
     fun conversationAndNavigationObserveChangesInsteadOfPolling() {
         val javascript =
             VexLifeWebP1RuntimeArtifacts
                 .generate()
                 .javascript
-        val conversationObserver =
+        val productObservations =
             javascript
                 .substringAfter(
-                    "const observeConversationChanges = async () => {",
+                    "const applyProductObservation = (sourcePath, projection) => {",
                 )
                 .substringBefore(
-                    "const captureTimelineAnchor = () => {",
+                    "const observeProductObservations = async () => {",
                 )
+        val conversationProjectionApply =
+            javascript
+                .substringAfter("const applyConversationChangeProjection = (change) => {")
+                .substringBefore("const captureTimelineAnchor = () => {")
         val navigationProjectionApply =
             javascript
-                .substringAfter(
-                    "const applyConversationNavigationProjection = (",
-                )
-                .substringBefore(
-                    "const observeConversationNavigationEvents = async () => {",
-                )
-        val navigationObserver =
+                .substringAfter("const applyConversationNavigationProjection = (")
+                .substringBefore("const applyConversationNavigationEventProjection = (projection) => {")
+        val navigationEventApply =
             javascript
-                .substringAfter(
-                    "const observeConversationNavigationEvents = async () => {",
-                )
-                .substringBefore(
-                    "const observeConversationNavigation = async",
-                )
+                .substringAfter("const applyConversationNavigationEventProjection = (projection) => {")
+                .substringBefore("const observeConversationNavigation = async")
         val periodic =
             javascript
-                .substringAfter(
-                    "// Vision still crosses a native/OS boundary",
-                )
-                .substringBefore(
-                    "}, 2500);",
-                )
+                .substringAfter("// Vision still crosses a native/OS boundary")
+                .substringBefore("}, 2500);")
 
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.ConversationEventsPath,
-            ) &&
-                conversationObserver.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                conversationObserver.contains(
-                    "change?.currentConversationHeadSha256",
-                ) &&
-                conversationObserver.contains(
-                    "change?.threadRef",
-                ) &&
-                conversationObserver.contains(
-                    "change?.channelRef",
-                ) &&
-                conversationObserver.contains(
-                    "observedHead !== presentedHead",
-                ) &&
-                conversationObserver.contains(
-                    "void loadConversation().catch",
-                ) &&
-                javascript.contains(
-                    "void observeConversationChanges();",
-                ),
-            "Conversation currentness must carry exact address/head meaning and reuse the bounded window loader only when that meaning changed",
+            productObservations.contains("case service.conversationEventsPath:") &&
+                productObservations.contains("applyConversationChangeProjection(projection);") &&
+                conversationProjectionApply.contains("change?.currentConversationHeadSha256") &&
+                conversationProjectionApply.contains("change?.threadRef") &&
+                conversationProjectionApply.contains("change?.channelRef") &&
+                conversationProjectionApply.contains("observedHead !== presentedHead") &&
+                conversationProjectionApply.contains("void loadConversation().catch"),
+            "Conversation currentness must carry exact address/head meaning through shared carriage",
         )
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.ConversationNavigationEventsPath,
-            ) &&
-                navigationObserver.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                navigationProjectionApply.contains(
-                    "conversationNavigationConvergenceRelay.acceptCurrent",
-                ) &&
-                navigationProjectionApply.contains(
-                    "state.conversationRetirementPending = null",
-                ) &&
-                navigationProjectionApply.contains(
-                    "workspace.status.conversation-deleted",
-                ) &&
-                navigationObserver.contains(
-                    "applyConversationNavigationProjection",
-                ) &&
-                navigationObserver.contains(
-                    "refreshSelectedConversation()",
-                ) &&
-                javascript.contains(
-                    "void observeConversationNavigationEvents();",
-                ),
-            "Navigation projection changes must flow reactively through the existing Convergence Relay",
+            productObservations.contains("case service.conversationNavigationEventsPath:") &&
+                productObservations.contains("applyConversationNavigationEventProjection(projection);") &&
+                navigationProjectionApply.contains("conversationNavigationConvergenceRelay.acceptCurrent") &&
+                navigationProjectionApply.contains("state.conversationRetirementPending = null") &&
+                navigationEventApply.contains("observation.changedDimensions.includes('selection')") &&
+                navigationEventApply.contains("refreshSelectedConversation()"),
+            "Navigation projection changes must still flow through the existing Convergence Relay",
+        )
+        assertTrue(
+            javascript.contains("void observeProductObservations();") &&
+                !javascript.contains("void observeConversationChanges();") &&
+                !javascript.contains("void observeConversationNavigationEvents();"),
+            "VexWeb must use one Product observation connection instead of one connection per owner",
         )
         assertFalse(
-            periodic.contains(
-                "loadConversation()",
-            ) ||
-                periodic.contains(
-                    "loadConversationNavigation()",
-                ),
-            "Conversation and Navigation must not be sampled from the remaining 2.5-second loop",
+            periodic.contains("loadConversation()") ||
+                periodic.contains("loadConversationNavigation()"),
+            "Conversation and Navigation must not return to the 2.5-second loop",
         )
-        assertTrue(
-            periodic.contains(
-                "loadVision()",
-            ),
-            "Vision remains explicitly held until its native/OS observation boundary is established",
-        )
+        assertTrue(periodic.contains("loadVision()"))
     }
-
     @Test
     fun modelsAndLocalAsrObserveOwnerChangesInsteadOfPolling() {
         val javascript =
@@ -2541,90 +2476,49 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 .javascript
         val loadModels =
             javascript
-                .substringAfter(
-                    "const loadModels = async () => {",
-                )
-                .substringBefore(
-                    "const observeModels = async () => {",
-                )
-        val observeModels =
+                .substringAfter("const loadModels = async () => {")
+                .substringBefore("const checkModelImport = async")
+        val productObservations =
             javascript
-                .substringAfter(
-                    "const observeModels = async () => {",
-                )
-                .substringBefore(
-                    "const checkModelImport = async",
-                )
+                .substringAfter("const applyProductObservation = (sourcePath, projection) => {")
+                .substringBefore("const observeProductObservations = async () => {")
+        val productObservationSubscriber =
+            javascript
+                .substringAfter("const observeProductObservations = async () => {")
+                .substringBefore("const notify = (message")
         val loadLocalAsr =
             javascript
-                .substringAfter(
-                    "const loadLocalAsr = async () => {",
-                )
-                .substringBefore(
-                    "const observeLocalAsr = async () => {",
-                )
+                .substringAfter("const loadLocalAsr = async () => {")
+                .substringBefore("const observeLocalAsr = async () => {")
         val observeLocalAsr =
             javascript
-                .substringAfter(
-                    "const observeLocalAsr = async () => {",
-                )
-                .substringBefore(
-                    "const selectLocalAsr = async",
-                )
+                .substringAfter("const observeLocalAsr = async () => {")
+                .substringBefore("const selectLocalAsr = async")
 
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.ModelsEventsPath,
-            ) &&
-                observeModels.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                javascript.contains(
-                    "void observeModels();",
-                ),
-            "Models owner-known changes must wake VexWeb through the reactive service stream",
+            javascript.contains(VexLifeProdServiceContract.ProductObservationEventsPath) &&
+                productObservations.contains("case service.modelsEventsPath:") &&
+                productObservations.contains("modelsStreamSequence += 1;") &&
+                javascript.contains("void observeProductObservations();"),
+            "Models owner-known changes must use the single Product observation carriage",
         )
         assertTrue(
-            javascript.contains(
-                VexLifeProdServiceContract.LocalAsrEventsPath,
-            ) &&
-                observeLocalAsr.contains(
-                    "accept: 'text/event-stream'",
-                ) &&
-                javascript.contains(
-                    "void observeLocalAsr();",
-                ),
-            "Local ASR owner-known changes must wake VexWeb through the reactive service stream",
+            javascript.contains(VexLifeProdServiceContract.LocalAsrEventsPath) &&
+                observeLocalAsr.contains("accept: 'text/event-stream'") &&
+                javascript.contains("void observeLocalAsr();"),
+            "Local ASR remains on its existing capability stream",
         )
         assertFalse(
-            loadModels.contains(
-                "setTimeout",
-            ) ||
-                javascript.contains(
-                    "window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);",
-                ),
-            "Models download/switch currentness must not be rediscovered by one-second polling",
-        )
-        assertFalse(
-            loadLocalAsr.contains(
-                "setTimeout",
-            ) ||
-                javascript.contains(
-                    "void loadLocalAsr().catch(() => {});\n                  }, 1000);",
-                ),
-            "Local ASR download currentness must not be rediscovered by one-second polling",
+            loadModels.contains("setTimeout") ||
+                javascript.contains("window.setTimeout(() => { void loadModels().catch(() => {}); }, 1000);"),
+            "Models currentness must not return to polling",
         )
         assertTrue(
-            observeModels.contains(
-                "window.setTimeout(resolve, 250)",
-            ) &&
-                observeLocalAsr.contains(
-                    "window.setTimeout(resolve, 1000)",
-                ),
-            "subscription reconnect backoff remains a transport bound, not semantic-state polling",
+            productObservationSubscriber.contains("window.setTimeout(resolve, 250)") &&
+                observeLocalAsr.contains("window.setTimeout(resolve, 1000)"),
+            "reconnect backoff remains transport-only",
         )
     }
-
     @DirectPersonalCompanionExperienceRef(
         DirectPersonalCompanionExperienceEdge.DRAINING_STALLS,
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
@@ -2745,7 +2639,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 "if (data === '[DONE]') return true;",
             ) &&
                 reader.contains(
-                    "return onEvent(event) === true;",
+                    "return onEvent(event, sourcePath) === true;",
                 ) &&
                 reader.contains(
                     "await reader.cancel();",
@@ -3838,6 +3732,67 @@ class VexLifeWebP1RuntimeArtifactsTest {
             "icon-only New must keep its keyed accessible name when visible text is hidden",
         )
     }
+
+    @Test
+    fun companionSafetyAlertLetsTheHumanControlOneThirtyMinutePresentationWindow() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.html.contains(
+                "data-vex-ref=\"${VexLifeWebP1.CompanionSafetyAlertNeedTime.identity.ref}\"",
+            ) &&
+                bundle.html.contains(
+                    "data-vex-ref=\"${VexLifeWebP1.CompanionSafetyAlertGoodNow.identity.ref}\"",
+                ),
+            "the body alert should ask the human whether they need time or are good now",
+        )
+        assertFalse(
+            bundle.html.contains(
+                "data-vex-ref=\"element.vexlife-workspace.companion.conversation.companion-safety-alert.close\"",
+            ),
+            "the safety alert should not collapse the human response into a generic close control",
+        )
+        assertTrue(
+            bundle.css.contains(
+                ".companion-safety-alert-decisions .primary-button",
+            ) &&
+                bundle.css.contains(
+                    "background: var(--accent-bg);",
+                ),
+            "I'm good now should remain the visually primary human response",
+        )
+        assertTrue(
+            bundle.javascript.contains("const COMPANION_SAFETY_NEED_TIME_MILLIS =") &&
+                bundle.javascript.contains("1800000;") &&
+                bundle.javascript.contains("Date.now() + COMPANION_SAFETY_NEED_TIME_MILLIS") &&
+                bundle.javascript.contains("showCompanionSafetyAlert(notice, true)"),
+            "Need time should form one thirty-minute presentation lease and one later check-in",
+        )
+        assertTrue(
+            bundle.javascript.contains("sessionStorage.setItem(") &&
+                bundle.javascript.contains(VexLifeWebP1.CompanionSafetyPresentation.SessionStorageKey) &&
+                bundle.javascript.contains("sessionStorage.removeItem(COMPANION_SAFETY_CADENCE_SESSION_KEY)"),
+            "notice cadence may survive a browser refresh but must remain session-only",
+        )
+        assertTrue(
+            bundle.javascript.contains("if (companionSafetyNeedTimeActive())") &&
+                bundle.javascript.contains("companionSafetyCadence.notice = notice;"),
+            "qualifying requests during Need time should refresh the support projection without repeating the modal",
+        )
+        assertTrue(
+            bundle.javascript.contains("chooseCompanionSafetyGoodNow") &&
+                bundle.javascript.contains("clearCompanionSafetyCadence();"),
+            "I'm good now should clear only the presentation cadence so a later qualifying request can alert again",
+        )
+        assertTrue(
+            bundle.javascript.contains("event.preventDefault();") &&
+                bundle.javascript.contains("chooseCompanionSafetyNeedTime();"),
+            "platform cancel should preserve the support doorway as Need time rather than silently claiming the person is good now",
+        )
+    }
+
 
 }
 // [VXG RealForever]

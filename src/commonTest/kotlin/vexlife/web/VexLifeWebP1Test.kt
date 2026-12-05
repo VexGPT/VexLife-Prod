@@ -25,7 +25,7 @@ class VexLifeWebP1Test {
                 .toSet()
 
         assertEquals(
-            148,
+            158,
             blueprint.size,
         )
 
@@ -248,6 +248,14 @@ class VexLifeWebP1Test {
             coordinates.getValue(VexLifeWorkspaceBlueprint.Support.ref).binding as VexWeb.Binding.ExternalNavigation
         assertEquals(VexLifeWebP1.Refs.SupportHref, supportBinding.href)
 
+        val legalBinding =
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).binding as VexWeb.Binding.ExternalNavigation
+        assertEquals(VexLifeWebP1.Refs.LegalTrustHref, legalBinding.href)
+        assertEquals(
+            VexLifeWorkspaceBlueprint.SettingsAboutLegal.ref,
+            coordinates.getValue(VexLifeWorkspaceBlueprint.AboutLegalTrust.ref).containerRef,
+        )
+
         val triggerBinding =
             coordinates.getValue(VexLifeWorkspaceBlueprint.QuickActionsTrigger.ref).binding as VexWeb.Binding.LocalInteraction
         assertEquals(VexLifeWorkspaceBlueprint.QuickActions.ref, triggerBinding.target.ref)
@@ -425,6 +433,15 @@ class VexLifeWebP1Test {
                 "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.SupportHref}\"",
             ),
         )
+        assertTrue(
+            artifacts.semanticManifest.contains(
+                "\"type\":\"EXTERNAL_NAVIGATION\",\"href\":\"${VexLifeWebP1.Refs.LegalTrustHref}\"",
+            ),
+        )
+        val experienceHtml = VexLifeWebP1ExperienceMarkup.render()
+        assertTrue(experienceHtml.contains("workspace.label.ai-companion-not-human"))
+        assertTrue(experienceHtml.contains("workspace.heading.about-legal"))
+        assertTrue(experienceHtml.contains(VexLifeWebP1.Refs.LegalTrustHref))
 
         val runtimeArtifacts =
             VexLifeWebP1RuntimeArtifacts.generate()
@@ -992,22 +1009,22 @@ class VexLifeWebP1Test {
                 ),
             "a successful Product Navigation effect must become complete before projection refresh and must not replay because that refresh failed",
         )
-        val navigationEventObserver =
+        val navigationEventApplication =
             javascript
                 .substringAfter(
-                    "const observeConversationNavigationEvents = async () => {",
+                    "const applyConversationNavigationEventProjection = (projection) => {",
                 )
                 .substringBefore(
                     "const observeConversationNavigation = async",
                 )
         assertTrue(
-            navigationEventObserver.contains(
+            navigationEventApplication.contains(
                 "applyConversationNavigationProjection(",
             ) &&
-                navigationEventObserver.contains(
+                navigationEventApplication.contains(
                     "observation.changedDimensions.includes('selection') &&",
                 ) &&
-                navigationEventObserver.contains(
+                navigationEventApplication.contains(
                     "void refreshSelectedConversation().catch(() => {});",
                 ),
             "owner-event transcript refresh must consume the Relay's selected-coordinate dimension instead of relying on timer rediscovery",

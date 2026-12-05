@@ -13,27 +13,5 @@
     );
   };
 
-  const observeAttachmentDraft = async () => {
-    for (;;) {
-      try {
-        const response = await productFetch(service.attachmentDraftEventsPath, {
-          headers: { accept: 'text/event-stream' },
-          cache: 'no-store'
-        });
-        if (!response.ok) {
-          await readJson(response);
-          throw new Error(workspaceText('workspace.status.attachment-refused'));
-        }
-        await readEventStream(response, (projection) => {
-          attachmentDraftStreamSequence += 1;
-          applyAttachmentDraftProjection(projection);
-          return false;
-        });
-      } catch {
-        // Draft State is retained by the Product runtime. Reconnect this presentation
-        // subscriber rather than periodically rediscovering the draft.
-      }
-      await new Promise((resolve) => window.setTimeout(resolve, 250));
-    }
-  };
+;
 

@@ -28,11 +28,7 @@
             : workspaceText('workspace.status.context-unavailable-build')
         );
       });
-      void observeConversationTurn();
-      void observeConversationChanges();
-      void observeConversationNavigationEvents();
-      void observeAttachmentDraft();
-      void observePrivate();
+      void observeProductObservations();
       void loadContextProfiles().catch(() => {});
       void loadVexLabs().catch((error) => {
         state.vexLabs = null;
@@ -48,7 +44,6 @@
       void loadMemory().catch(() => {});
       void loadDiagnostics().catch(() => renderDiagnostics());
       void loadModels().catch(() => {});
-      void observeModels();
       void loadPartnerConnectionAvailability().catch(() => {
         state.partnerConnectionAvailability = null;
         renderPartnerApiConnection();

@@ -240,7 +240,7 @@ svg { display: block; }
 
 .chrome {
   display: grid;
-  grid-template-columns: auto minmax(220px, 520px) auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(220px, 520px) auto minmax(0, 1fr);
   align-items: center;
   gap: 14px;
   padding: 0 0 0 14px;
@@ -259,6 +259,12 @@ svg { display: block; }
 }
 .brand-mark svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .brand-name { font-weight: 650; font-size: var(--step-2); letter-spacing: -0.01em; }
+.brand-ai {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2);
+  border: 1px solid var(--border-default); border-radius: var(--radius-full);
+  color: var(--text-secondary); background: var(--bg-surface-raised);
+  font-size: var(--step--2); font-weight: 600; white-space: nowrap;
+}
 
 .address { position: relative; display: flex; align-items: center; min-width: 0; }
 .address input {
@@ -1387,6 +1393,44 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .confirm .danger-button { width: auto; padding: 0 var(--space-4); height: 36px; }
 
+.companion-safety-alert {
+  width: min(560px, calc(100vw - 32px));
+}
+.companion-safety-alert-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.companion-safety-alert-body p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.companion-safety-alert-action {
+  width: fit-content;
+  padding-inline: var(--space-3);
+}
+.companion-safety-alert-decisions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+.companion-safety-alert-decisions button {
+  min-width: 132px;
+}
+.companion-safety-alert-decisions .primary-button {
+  height: 30px;
+  padding: 0 var(--space-3);
+  background: var(--accent-bg);
+  color: var(--accent-text-on);
+  border: 1px solid var(--accent-bg);
+  border-radius: var(--radius-md);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
 .overlay { position: fixed; inset: auto 0 22px 0; display: flex; justify-content: center; pointer-events: none; z-index: 20; }
 .snackbar {
   margin: 0; padding: 10px var(--space-4); max-width: min(520px, calc(100vw - 32px));
@@ -1456,7 +1500,7 @@ a.outline-button { display: inline-flex; align-items: center; justify-content: c
 @media (max-width: 860px) {
   .workspace { grid-template-rows: auto minmax(0, 1fr); }
   .chrome {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     padding: 10px var(--space-3); row-gap: 10px;
   }
   .brand-name { display: none; }

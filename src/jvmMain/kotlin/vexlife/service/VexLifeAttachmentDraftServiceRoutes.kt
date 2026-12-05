@@ -35,7 +35,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
     private val currentVisualInputEvidence:
         () -> VexLifeVisualInputQualification.QualifiedRuntimeEvidence?,
 ) {
-    private fun attachmentDraftProjection(
+    internal fun projection(
         state: VexLifeAttachmentDraftFamily.State =
             attachmentDraft.state(),
     ): VexLifeProdServiceContract.AttachmentDraftProjection {
@@ -82,7 +82,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                     state ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            attachmentDraftProjection(
+                            projection(
                                 state,
                             ),
                         )
@@ -125,7 +125,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
         httpBoundary.respondJson(
             exchange = exchange,
             status = 200,
-            value = attachmentDraftProjection(),
+            value = projection(),
         )
     }
 
@@ -200,7 +200,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                         } else {
                             VexLifeProdServiceContract.AttachmentControlOutcome.NOT_LAWFUL_NOW
                         },
-                    draft = attachmentDraftProjection(),
+                    draft = projection(),
                     effectsPerformed = realized,
                 ),
         )
@@ -336,7 +336,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                     VexLifeText(
                                         "workspace.status.attachment-staging-cancelled",
                                     ),
-                                draft = attachmentDraftProjection(),
+                                draft = projection(),
                             ),
                     )
                     return
@@ -386,7 +386,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                                     (1024 * 1024)
                                             ).toString(),
                                     ),
-                                draft = attachmentDraftProjection(),
+                                draft = projection(),
                             ),
                     )
                     return
@@ -425,7 +425,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                     VexLifeText(
                                         "workspace.status.attachment-staging-cancelled",
                                     ),
-                            draft = attachmentDraftProjection(),
+                            draft = projection(),
                         ),
                 )
                 return
@@ -458,7 +458,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                 draftRef = draftRef,
                                 outcome =
                                     VexLifeProdServiceContract.AttachmentStageOutcome.READY,
-                                draft = attachmentDraftProjection(),
+                                draft = projection(),
                             ),
                     )
                 }
@@ -484,7 +484,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                     draftRef = draftRef,
                                     outcome =
                                         VexLifeProdServiceContract.AttachmentStageOutcome.READY,
-                                    draft = attachmentDraftProjection(),
+                                    draft = projection(),
                                 ),
                         )
                     } else {
@@ -505,7 +505,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                     outcome =
                                         VexLifeProdServiceContract.AttachmentStageOutcome.HELD,
                                     message = staged.message,
-                                    draft = attachmentDraftProjection(),
+                                    draft = projection(),
                                 ),
                         )
                     }
@@ -529,7 +529,7 @@ internal class VexLifeAttachmentDraftServiceRoutes(
                                 outcome =
                                     VexLifeProdServiceContract.AttachmentStageOutcome.HELD,
                                 message = staged.message,
-                                draft = attachmentDraftProjection(),
+                                draft = projection(),
                             ),
                     )
                 }

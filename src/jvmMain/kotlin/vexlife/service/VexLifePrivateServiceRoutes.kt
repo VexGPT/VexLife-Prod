@@ -36,7 +36,7 @@ internal class VexLifePrivateServiceRoutes(
     private val replyLanguage: () -> String,
     private val completion: VexLifePrivateConversation.Completion,
 ) {
-    private fun observePrivate(
+    internal fun projection(
         observation: VexLifePrivateConversation.Observation =
             privateConversation.observations.value,
     ): VexLifeProdServiceContract.PrivateProjection {
@@ -79,7 +79,7 @@ internal class VexLifePrivateServiceRoutes(
                     observation ->
                     val payload =
                         httpBoundary.jsonCodec.encodeToString(
-                            observePrivate(
+                            projection(
                                 observation,
                             ),
                         )
@@ -102,7 +102,7 @@ internal class VexLifePrivateServiceRoutes(
 
     fun handlePrivate(exchange: HttpExchange) {
         httpBoundary.requireMethod(exchange, "GET")
-        httpBoundary.respondJson(exchange = exchange, status = 200, value = observePrivate())
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = projection())
     }
 
     fun handlePrivateControl(exchange: HttpExchange) {
@@ -132,7 +132,7 @@ internal class VexLifePrivateServiceRoutes(
                     requestRef = request.requestRef,
                     controlRef = request.controlRef,
                     outcome = outcome,
-                    private = observePrivate(),
+                    private = projection(),
                 ),
         )
     }
@@ -148,7 +148,7 @@ internal class VexLifePrivateServiceRoutes(
             httpBoundary.respondError(exchange, 409, "PRIVATE_NOT_NOW", conflict.message ?: "That isn't possible in Private mode right now.")
             return
         }
-        httpBoundary.respondJson(exchange = exchange, status = 200, value = observePrivate())
+        httpBoundary.respondJson(exchange = exchange, status = 200, value = projection())
     }
 
     private fun requirePrivateOpen(exchange: HttpExchange): Boolean {

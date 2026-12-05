@@ -7,6 +7,7 @@
   void observeLocalAsr();
 
   void loadWorkspaceStrings().catch(() => applyStaticText());
+  scheduleCompanionBreakAiReminder();
   ui.modelImportCheck?.addEventListener('click', () => { void checkModelImport(); });
   ui.modelImportUrl?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); void checkModelImport(); } });
   ui.modelImportAdd?.addEventListener('click', () => { void addModelImport(); });

@@ -267,6 +267,13 @@
     );
     render();
 
+    if (!retryingExactAttempt) {
+      void observeCompanionSafetyNotice(
+        pending.idempotencyKey,
+        pending.content
+      ).catch(() => {});
+    }
+
     try {
       const response = await effectFetch(service.sendPath, {
         method: 'POST',

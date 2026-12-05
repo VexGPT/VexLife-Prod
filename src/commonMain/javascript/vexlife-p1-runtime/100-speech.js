@@ -9,8 +9,14 @@
   // limited to those that run on this machine. Either way the words are never sent to a
   // speech service.
   const SPEECH_SETTINGS = 'vexlife-prod.presentation.speech/v1';
-  const KOKORO_MODULE_URL = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
+  // Keep natural voice synthesis local without importing the eSpeak-NG-backed
+  // kokoro-js -> phonemizer runtime chain. The selected runtime components are pinned
+  // and their exact provenance is projected on the Legal & Trust surface.
+  const KOKORO_TRANSFORMERS_MODULE_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/+esm';
+  const KOKORO_PHONEMIZE_MODULE_URL = 'https://cdn.jsdelivr.net/npm/phonemize@2.0.1/+esm';
   const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+  const KOKORO_MODEL_REVISION = '1939ad2a8e416c0acfeecc08a694d14ef25f2231';
+  const KOKORO_VOICE_BASE_URL = 'https://huggingface.co/' + KOKORO_MODEL_ID + '/resolve/' + KOKORO_MODEL_REVISION + '/voices';
   const KOKORO_VOICES = [
     { id: 'af_heart', name: 'Heart' },
     { id: 'af_bella', name: 'Bella' },
@@ -117,12 +123,15 @@
   };
 
   // Runs inside a module Worker so the page stays responsive while Kokoro loads and speaks.
-  function kokoroWorkerMain(moduleUrl, modelId) {
+  function kokoroWorkerMain(transformersUrl, phonemizeUrl, modelId, modelRevision, voiceBaseUrl) {
+    const STYLE_DIM = 256;
+    const SAMPLE_RATE = 24000;
     let engine = null;
     let preparing = null;
     let generation = 0;
     let active = false;
     const queue = [];
+    const voiceCache = new Map();
     const options = async () => {
       try {
         if (self.navigator && self.navigator.gpu) {
@@ -132,17 +141,44 @@
       } catch (error) {}
       return { device: 'wasm', dtype: 'q8' };
     };
+    const normalizePhonemes = (value, language) => {
+      let processed = String(value ?? '')
+        .replace(/ɫ/g, 'l')
+        .replace(/ɝ/g, 'ɜɹ')
+        .replace(/ɬ/g, 'l')
+        .replace(/r/g, 'ɹ')
+        .replace(/x/g, 'k')
+        .replace(/(?<=[a-zɹː])(?=hˈʌndɹɪd)/g, ' ')
+        .replace(/ z(?=[;:,.!?¡¿—…“”"() ]|$)/g, 'z');
+      if (language === 'en-US') processed = processed.replace(/(?<=nˈaɪn)ti(?!ː)/g, 'di');
+      return processed.trim();
+    };
+    const voiceData = async (voice) => {
+      if (voiceCache.has(voice)) return voiceCache.get(voice);
+      const response = await fetch(voiceBaseUrl + '/' + voice + '.bin');
+      if (!response.ok) throw new Error('KOKORO_VOICE_DOWNLOAD_' + response.status);
+      const data = new Float32Array(await response.arrayBuffer());
+      voiceCache.set(voice, data);
+      return data;
+    };
     const ready = () => {
       if (engine) return Promise.resolve(engine);
       if (preparing) return preparing;
       self.postMessage({ type: 'preparing' });
-      preparing = import(moduleUrl).then(async (module) => {
+      preparing = Promise.all([import(transformersUrl), import(phonemizeUrl)]).then(async ([transformers, g2p]) => {
+        const load = async (chosen) => {
+          const [model, tokenizer] = await Promise.all([
+            transformers.StyleTextToSpeech2Model.from_pretrained(modelId, { ...chosen, revision: modelRevision }),
+            transformers.AutoTokenizer.from_pretrained(modelId, { revision: modelRevision }),
+          ]);
+          return { model, tokenizer, Tensor: transformers.Tensor, g2p };
+        };
         const chosen = await options();
         try {
-          engine = await module.KokoroTTS.from_pretrained(modelId, chosen);
+          engine = await load(chosen);
         } catch (error) {
           if (chosen.device !== 'webgpu') throw error;
-          engine = await module.KokoroTTS.from_pretrained(modelId, { device: 'wasm', dtype: 'q8' });
+          engine = await load({ device: 'wasm', dtype: 'q8' });
         }
         self.postMessage({ type: 'ready' });
         return engine;
@@ -151,6 +187,25 @@
         throw error;
       });
       return preparing;
+    };
+    const generate = async (tts, text, voice) => {
+      const language = voice.startsWith('b') ? 'en-GB' : 'en-US';
+      const phonemes = normalizePhonemes(tts.g2p.toIPA(text, language), language);
+      if (!phonemes) throw new Error('KOKORO_PHONEMES_EMPTY');
+      const { input_ids } = tts.tokenizer(phonemes, { truncation: true });
+      const numTokens = Math.min(Math.max(input_ids.dims.at(-1) - 2, 0), 509);
+      const styles = await voiceData(voice);
+      const offset = numTokens * STYLE_DIM;
+      const styleData = styles.slice(offset, offset + STYLE_DIM);
+      if (styleData.length !== STYLE_DIM) throw new Error('KOKORO_VOICE_STYLE_MISSING');
+      const { waveform } = await tts.model({
+        input_ids,
+        style: new tts.Tensor('float32', styleData, [1, STYLE_DIM]),
+        speed: new tts.Tensor('float32', [1], [1]),
+      });
+      const samples = waveform && waveform.data;
+      if (!samples || !samples.length) throw new Error('KOKORO_AUDIO_EMPTY');
+      return { samples, sampleRate: SAMPLE_RATE };
     };
     const drain = async () => {
       if (active) return;
@@ -162,10 +217,8 @@
           try {
             const tts = await ready();
             if (job.generation !== generation) continue;
-            const raw = await tts.generate(job.text, { voice: job.voice, speed: 1 });
-            const samples = raw && raw.audio;
-            if (!samples || !samples.length) throw new Error('KOKORO_AUDIO_EMPTY');
-            self.postMessage({ type: 'audio', id: job.id, sampleRate: raw.sampling_rate, samples: samples.buffer }, [samples.buffer]);
+            const raw = await generate(tts, job.text, job.voice);
+            self.postMessage({ type: 'audio', id: job.id, sampleRate: raw.sampleRate, samples: raw.samples.buffer }, [raw.samples.buffer]);
           } catch (error) {
             self.postMessage({ type: 'error', id: job.id, message: String((error && error.message) || error) });
           }
@@ -196,7 +249,7 @@
   const kokoroWorker = () => {
     const kokoro = speech.kokoro;
     if (kokoro.worker) return kokoro.worker;
-    const source = '(' + kokoroWorkerMain.toString() + ')(' + JSON.stringify(KOKORO_MODULE_URL) + ', ' + JSON.stringify(KOKORO_MODEL_ID) + ');';
+    const source = '(' + kokoroWorkerMain.toString() + ')(' + JSON.stringify(KOKORO_TRANSFORMERS_MODULE_URL) + ', ' + JSON.stringify(KOKORO_PHONEMIZE_MODULE_URL) + ', ' + JSON.stringify(KOKORO_MODEL_ID) + ', ' + JSON.stringify(KOKORO_MODEL_REVISION) + ', ' + JSON.stringify(KOKORO_VOICE_BASE_URL) + ');';
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
     kokoro.worker = new Worker(url, { type: 'module' });
     kokoro.state = 'loading';

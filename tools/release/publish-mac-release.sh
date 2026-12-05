@@ -102,7 +102,8 @@ fi
 DMG="$APP_DIR/$DMG_NAME"
 DMG_SUM="$DMG.sha256"
 RECEIPT="$APP_DIR/VexLife-macOS-AppleSilicon.receipt.json"
-for path in "$DMG" "$DMG_SUM" "$RECEIPT"; do
+THIRD_PARTY_NOTICES="$APP_DIR/THIRD-PARTY-NOTICES.txt"
+for path in "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"; do
   [ -f "$path" ] && [ ! -L "$path" ] || {
     echo "proved Mac release artifact is absent or symlinked: $path" >&2
     exit 1
@@ -120,6 +121,8 @@ if [ "$CHANNEL" = "preview" ]; then
     echo
     echo "**Trust:** this open-source build is ad-hoc signed but is not Apple Developer ID signed or notarized. macOS may require explicit approval before first launch and may separately ask to open the bundled Java runtime."
     echo
+    echo "Third-party license and runtime notices are published as THIRD-PARTY-NOTICES.txt beside this release."
+    echo
     echo "source-sha: $SOURCE_SHA"
     for file in "$DMG" "$SERVICE_DIR"/*.command; do
       echo "sha256 $(basename "$file") $(shasum -a 256 "$file" | awk '{print $1}')"
@@ -127,10 +130,10 @@ if [ "$CHANNEL" = "preview" ]; then
   } > "$NOTES"
 
   if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
-    gh release upload "$TAG" "$SERVICE_DIR"/* "$DMG" "$DMG_SUM" "$RECEIPT" --clobber --repo "$REPOSITORY"
+    gh release upload "$TAG" "$SERVICE_DIR"/* "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES" --clobber --repo "$REPOSITORY"
     gh release edit "$TAG" --title "Preview ${SOURCE_SHA:0:7}" --notes-file "$NOTES" --repo "$REPOSITORY"
   else
-    gh release create "$TAG" "$SERVICE_DIR"/* "$DMG" "$DMG_SUM" "$RECEIPT"       --repo "$REPOSITORY" --target "$SOURCE_SHA" --prerelease       --title "Preview ${SOURCE_SHA:0:7}" --notes-file "$NOTES"
+    gh release create "$TAG" "$SERVICE_DIR"/* "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"       --repo "$REPOSITORY" --target "$SOURCE_SHA" --prerelease       --title "Preview ${SOURCE_SHA:0:7}" --notes-file "$NOTES"
   fi
 else
   NOTES="$(mktemp "${TMPDIR:-/tmp}/vexlife-stable-notes.XXXXXX")"
@@ -144,13 +147,15 @@ else
     echo
     echo "**Trust:** this open-source build is ad-hoc signed but is not Apple Developer ID signed or notarized. macOS may require explicit approval before first launch and may separately ask to open the bundled Java runtime."
     echo
+    echo "Third-party license and runtime notices are published as THIRD-PARTY-NOTICES.txt beside this release."
+    echo
     echo "source-sha: $SOURCE_SHA"
     for file in "$DMG" "$SERVICE_DIR"/*.command; do
       echo "sha256 $(basename "$file") $(shasum -a 256 "$file" | awk '{print $1}')"
     done
   } > "$NOTES"
 
-  gh release create "v$VERSION"     "$DMG" "$DMG_SUM" "$RECEIPT"     "$SERVICE_DIR"/*.command "$SERVICE_DIR"/*.sha256     --repo "$REPOSITORY" --target "$SOURCE_SHA" --title "VexLife $VERSION"     --notes-file "$NOTES" --latest
+  gh release create "v$VERSION"     "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"     "$SERVICE_DIR"/*.command "$SERVICE_DIR"/*.sha256     --repo "$REPOSITORY" --target "$SOURCE_SHA" --title "VexLife $VERSION"     --notes-file "$NOTES" --latest
 fi
 
 # Release existence and the public download catalog are one human-facing publication outcome.
