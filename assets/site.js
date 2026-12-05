@@ -19,6 +19,14 @@
     return node;
   };
   var gib = function (bytes) { return (Number(bytes) / 1073741824).toFixed(1) + ' GiB'; };
+  var humanFileSize = function (bytes) {
+    var size = Number(bytes);
+    if (!isFinite(size) || size <= 0) return '';
+    if (size >= 1000000000) return (size / 1000000000).toFixed(size >= 10000000000 ? 1 : 2).replace(/\.0+$/, '') + ' GB';
+    if (size >= 1000000) return (size / 1000000).toFixed(size >= 100000000 ? 0 : 1).replace(/\.0$/, '') + ' MB';
+    if (size >= 1000) return (size / 1000).toFixed(size >= 100000 ? 0 : 1).replace(/\.0$/, '') + ' KB';
+    return Math.round(size) + ' B';
+  };
   var day = function (iso) {
     var date = new Date(iso);
     return isNaN(date.getTime()) ? '' : date.toLocaleDateString(document.documentElement.lang || undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -167,7 +175,7 @@
         facts.append(dd);
       };
       fact('File', mac.name);
-      if (mac.size) fact('Size', (Number(mac.size) / 1024).toFixed(0) + ' KB');
+      if (mac.size) fact('Size', humanFileSize(mac.size));
       if (mac.sha256) fact('SHA-256', mac.sha256);
       if (release.sourceSha) fact('Source', release.sourceSha.slice(0, 12), 'https://github.com/' + Repository + '/commit/' + release.sourceSha);
       fact('Published', day(release.publishedAt));
@@ -175,28 +183,14 @@
 
       var next = byId('mac-next');
       next.textContent = '';
-      next.hidden = false;
-      next.append(text('p', 'After downloading', 'eyebrow'));
-      var steps = document.createElement('ol');
       if (mac.kind === 'dmg') {
-        steps.append(text('li', 'Open the downloaded disk image and drag VexLife to Applications.'));
-        var securityStep = document.createElement('li');
-        securityStep.append(document.createTextNode('Open VexLife. This open-source build is not Apple-notarized, so macOS may show “VexLife Not Opened.” Choose Done, then open Privacy & Security. Scroll to Security and choose Open Anyway only if you trust this exact GitHub release and source commit. If the direct Settings button below does not open from your browser, use Apple menu → System Settings → Privacy & Security.'));
-        var securityActions = document.createElement('div');
-        securityActions.className = 'actions';
-        securityActions.style.marginTop = '12px';
-        var securityLink = text('a', 'Open Privacy & Security', 'btn btn-outline');
-        securityLink.href = 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension';
-        var appleHelp = text('a', 'Apple instructions', 'btn btn-outline');
-        appleHelp.href = 'https://support.apple.com/102445';
-        appleHelp.target = '_blank';
-        appleHelp.rel = 'noopener noreferrer';
-        securityActions.append(securityLink, appleHelp);
-        securityStep.append(securityActions);
-        steps.append(securityStep);
-        steps.append(text('li', 'macOS asks you to confirm the exception. Choose Open only if you still trust this exact release. macOS may then separately ask whether to open “java”, the bundled runtime VexLife uses; the same trust decision applies.'));
-        steps.append(text('li', 'VexLife Setup then shows what it found before it changes anything.'));
+        // The immediate "How to open" action beside Download owns the DMG guidance route.
+        // Do not make a short-attention visitor cross metadata and a second instruction box.
+        next.hidden = true;
       } else {
+        next.hidden = false;
+        next.append(text('p', 'After downloading', 'eyebrow'));
+        var steps = document.createElement('ol');
         steps.append(text('li', 'Open Terminal (Applications → Utilities).'));
         var run = document.createElement('li');
         run.append(document.createTextNode('Run this. It checks the exact build it downloads, then opens the VexLife setup window:'));
@@ -213,8 +207,8 @@
         run.append(row);
         steps.append(run);
         steps.append(text('li', 'This is a script while the signed VexLife app is prepared; macOS may not open it with a double-click because it is not yet notarized.'));
+        next.append(steps);
       }
-      next.append(steps);
     };
     select.addEventListener('change', show);
     show();
@@ -255,6 +249,135 @@
       download.removeAttribute('aria-disabled');
     });
 
+
+  // Visual guides ---------------------------------------------------------------------------
+  var guideGroups = {};
+  var guideState = { group: null, index: 0, opener: null };
+  var guideDialog = byId('guide-dialog');
+  var dialogStep = byId('guide-dialog-step');
+  var dialogTitle = byId('guide-dialog-title');
+  var dialogVisual = byId('guide-dialog-visual');
+  var dialogCopy = byId('guide-dialog-copy');
+  var dialogAction = byId('guide-dialog-action');
+  var dialogPosition = byId('guide-dialog-position');
+  var dialogPrev = byId('guide-dialog-prev');
+  var dialogNext = byId('guide-dialog-next');
+
+  var visualFor = function (step, large) {
+    var visual = document.createElement('div');
+    visual.className = large ? 'guide-placeholder guide-placeholder--large' : 'guide-placeholder';
+    if (step.image) {
+      var image = new Image();
+      image.src = step.image;
+      image.alt = step.alt || step.title;
+      image.loading = large ? 'eager' : 'lazy';
+      visual.className = large ? 'guide-image guide-image--large' : 'guide-image';
+      visual.append(image);
+    } else {
+      visual.setAttribute('role', 'img');
+      visual.setAttribute('aria-label', step.alt || ('Screenshot placeholder for ' + step.title));
+      visual.append(text('span', step.placeholder || 'Screenshot placeholder', 'guide-placeholder-label'));
+      visual.append(text('strong', step.title, 'guide-placeholder-title'));
+    }
+    return visual;
+  };
+
+  var renderDialog = function () {
+    var steps = guideGroups[guideState.group] || [];
+    var step = steps[guideState.index];
+    if (!step) return;
+    dialogStep.textContent = 'Step ' + String(guideState.index + 1).padStart(2, '0');
+    dialogTitle.textContent = step.title;
+    dialogVisual.textContent = '';
+    dialogVisual.append(visualFor(step, true));
+    dialogCopy.textContent = step.body || '';
+    dialogAction.textContent = '';
+    if (step.action && step.action.href) {
+      var action = text('a', step.action.label, 'btn');
+      action.href = step.action.href;
+      dialogAction.append(action);
+    }
+    dialogPosition.textContent = (guideState.index + 1) + ' of ' + steps.length;
+    dialogPrev.disabled = guideState.index === 0;
+    dialogNext.disabled = guideState.index === steps.length - 1;
+  };
+
+  var openGuide = function (group, index, opener) {
+    guideState = { group: group, index: index, opener: opener };
+    renderDialog();
+    if (guideDialog.showModal) guideDialog.showModal();
+    else guideDialog.setAttribute('open', '');
+  };
+
+  var closeGuide = function () {
+    if (guideDialog.close) guideDialog.close();
+    else guideDialog.removeAttribute('open');
+    if (guideState.opener) guideState.opener.focus();
+  };
+
+  byId('guide-dialog-close').addEventListener('click', closeGuide);
+  dialogPrev.addEventListener('click', function () {
+    if (guideState.index > 0) {
+      guideState.index -= 1;
+      renderDialog();
+    }
+  });
+  dialogNext.addEventListener('click', function () {
+    var steps = guideGroups[guideState.group] || [];
+    if (guideState.index < steps.length - 1) {
+      guideState.index += 1;
+      renderDialog();
+    }
+  });
+  guideDialog.addEventListener('click', function (event) {
+    if (event.target === guideDialog) closeGuide();
+  });
+  guideDialog.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowLeft' && !dialogPrev.disabled) dialogPrev.click();
+    if (event.key === 'ArrowRight' && !dialogNext.disabled) dialogNext.click();
+  });
+
+  var guideCard = function (step, index, group) {
+    var item = document.createElement('li');
+    item.className = 'guide-step';
+    var open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'guide-step-open';
+    open.setAttribute('aria-label', 'Enlarge step ' + (index + 1) + ': ' + step.title);
+    open.append(visualFor(step, false));
+    var caption = document.createElement('span');
+    caption.className = 'guide-step-caption';
+    caption.append(text('span', String(index + 1).padStart(2, '0'), 'guide-step-number'));
+    caption.append(text('strong', step.title, 'guide-step-title'));
+    caption.append(text('span', step.body || '', 'guide-step-copy'));
+    caption.append(text('span', 'Select to enlarge', 'guide-step-enlarge'));
+    open.append(caption);
+    open.addEventListener('click', function () { openGuide(group, index, open); });
+    item.append(open);
+    if (step.action && step.action.href) {
+      var action = text('a', step.action.label, 'btn btn-outline guide-step-action');
+      action.href = step.action.href;
+      item.append(action);
+    }
+    return item;
+  };
+
+  getJson('data/mac-download-route.json')
+    .then(function (data) {
+      var list = byId('mac-guide-steps');
+      guideGroups.mac = (data.steps || []).map(function (step) {
+        if (step.image) step.image = step.image;
+        return step;
+      });
+      guideGroups.mac.forEach(function (step, index) {
+        list.append(guideCard(step, index, 'mac'));
+      });
+    })
+    .catch(function () {
+      var list = byId('mac-guide-steps');
+      list.append(text('li', 'The Mac setup guide could not be loaded.', 'muted'));
+    });
+
   // Requirements ------------------------------------------------------------------------------
 
   getJson('data/models.json')
@@ -286,11 +409,26 @@
   getJson('data/walkthrough.json')
     .then(function (data) {
       var list = byId('walkthrough-steps');
-      (data.steps || []).forEach(function (step) {
+      guideGroups.setup = (data.steps || []).map(function (step) {
+        return {
+          title: step.title,
+          body: step.body,
+          alt: step.title,
+          placeholder: 'First run screenshot',
+          image: 'walkthrough/' + step.id + '.png'
+        };
+      });
+      (data.steps || []).forEach(function (step, index) {
         var item = document.createElement('li');
         item.className = 'card step';
         item.id = 'step-' + step.id;
-        // The screenshot replaces the placeholder only once it has actually loaded.
+
+        var open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'walkthrough-shot-open';
+        open.setAttribute('aria-label', 'Enlarge first-run step ' + (index + 1) + ': ' + step.title);
+
+        // Keep the truthful placeholder until a lived screenshot actually loads.
         var shot = text('div', 'Screenshot to come', 'shot');
         var image = new Image();
         image.alt = step.title;
@@ -298,8 +436,14 @@
           shot.textContent = '';
           shot.append(image);
         });
+        image.addEventListener('error', function () {
+          guideGroups.setup[index].image = null;
+        });
         image.src = 'walkthrough/' + step.id + '.png';
-        item.append(shot, text('h3', step.title, 'h3'), text('p', step.body, 'card-body'), text('p', step.unchanged, 'unchanged'));
+        open.append(shot);
+        open.addEventListener('click', function () { openGuide('setup', index, open); });
+
+        item.append(open, text('h3', step.title, 'h3'), text('p', step.body, 'card-body'), text('p', step.unchanged, 'unchanged'));
         list.append(item);
       });
       var links = byId('walkthrough-links');
