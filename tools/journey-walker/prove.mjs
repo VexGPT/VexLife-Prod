@@ -33,6 +33,7 @@ for (const target of syntaxTargets) {
 run(
   [
     '--test',
+    path.join(root, 'test/cdp.test.mjs'),
     path.join(root, 'test/evidence.test.mjs'),
     path.join(root, 'test/host-handoff.test.mjs'),
     path.join(root, 'test/product-refs.test.mjs'),
