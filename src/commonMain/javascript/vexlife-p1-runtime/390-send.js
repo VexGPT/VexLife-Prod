@@ -124,19 +124,32 @@
       );
     }
 
+    // The person owns their reading coordinate across the whole completion manifestation.
+    // renderTimeline() already preserves the exact anchor across its own DOM rebuild, but the root
+    // render continues through composer/layout manifestation afterward. Capture the latest current
+    // anchor once here and reassert it after the whole root render so presentation geometry cannot
+    // silently reinterpret completion as "follow latest".
+    const completionReadAnchor =
+      state.timelineFollowTail
+        ? null
+        : captureTimelineAnchor();
+
     state.sendTerminalObserved = false;
     state.pending = null;
     clearLiveProcessState();
     state.sendInFlight = false;
     state.sendCancelInFlight = false;
     state.sendCancelRequested = false;
-    recycleConversationDom(captureTimelineAnchor());
+    recycleConversationDom(completionReadAnchor);
     setCompanionStatus(
       'Ready',
       workspaceText('workspace.status.companion-ready'),
       servingModelLabel() || result.model || ''
     );
     render();
+    if (completionReadAnchor?.eventRef) {
+      restoreTimelineAnchor(completionReadAnchor);
+    }
   };
 
   const reconcileSendOutcome = async (pending) => {
