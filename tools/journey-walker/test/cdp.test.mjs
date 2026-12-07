@@ -63,16 +63,20 @@ function fixture({ cdp } = {}) {
 test('BrowserDriver close waits for terminal browser exit before releasing log custody', async () => {
   const value = fixture();
   try {
-    const closing = value.driver.close();
+    let settled = false;
+    const closing =
+      value.driver.close().then(() => {
+        settled = true;
+      });
 
-    await Promise.resolve();
-    assert.equal(value.proc.listenerCount('exit'), 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(settled, false);
     assert.doesNotThrow(() => fs.fstatSync(value.logFd));
 
     value.proc.markExited();
     await closing;
 
-    assert.equal(value.proc.listenerCount('exit'), 0);
+    assert.equal(settled, true);
     assert.throws(
       () => fs.fstatSync(value.logFd),
       (error) => error?.code === 'EBADF',
