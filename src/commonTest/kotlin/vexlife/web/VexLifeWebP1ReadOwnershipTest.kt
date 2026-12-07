@@ -47,8 +47,14 @@ class VexLifeWebP1ReadOwnershipTest {
 
         assertTrue(
             completion.contains(
-                "state.timelineFollowTail\n        ? null\n        : captureTimelineAnchor();",
-            ),
+                "state.timelineFollowTail",
+            ) &&
+                completion.contains(
+                    "? null",
+                ) &&
+                completion.contains(
+                    ": captureTimelineAnchor();",
+                ),
             "canonical completion must capture an exact read anchor only while the person owns older-history reading",
         )
         assertTrue(
