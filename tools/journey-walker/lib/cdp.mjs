@@ -4,6 +4,33 @@ import { spawn } from 'node:child_process';
 
 export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+
+function processHasExited(proc) {
+  return proc.exitCode !== null || proc.signalCode !== null;
+}
+
+function waitForProcessExit(proc, timeoutMs = 5_000) {
+  if (processHasExited(proc)) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const cleanup = () => {
+      if (timer !== null) clearTimeout(timer);
+      proc.off?.('exit', onExit);
+    };
+    const onExit = () => {
+      cleanup();
+      resolve();
+    };
+
+    proc.once('exit', onExit);
+    timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`BROWSER_PROCESS_EXIT_TIMEOUT:${timeoutMs}`));
+    }, timeoutMs);
+  });
+}
+
 export class CdpPipe {
   constructor(proc) {
     this.proc = proc;
@@ -149,13 +176,23 @@ export async function waitFor(cdp, sessionId, expression, {
 }
 
 export class BrowserDriver {
-  constructor({ proc, cdp, sessionId, targetId, chromeLogPath, downloadRoot }) {
+  constructor({
+    proc,
+    cdp,
+    sessionId,
+    targetId,
+    chromeLogPath,
+    chromeLogFd = null,
+    downloadRoot,
+  }) {
     this.proc = proc;
     this.cdp = cdp;
     this.sessionId = sessionId;
     this.targetId = targetId;
     this.chromeLogPath = chromeLogPath;
+    this.chromeLogFd = chromeLogFd;
     this.downloadRoot = downloadRoot;
+    this.closed = false;
     this.network = new Map();
     this.downloads = new Map();
     this.downloadWaiters = [];
@@ -260,10 +297,27 @@ export class BrowserDriver {
   }
 
   async close() {
+    if (this.closed) return;
+
     try {
-      await this.cdp.send('Browser.close', {}, null, 5_000);
-    } catch {
-      try { this.proc.kill('SIGTERM'); } catch {}
+      try {
+        await this.cdp.send('Browser.close', {}, null, 5_000);
+      } catch {
+        try { this.proc.kill('SIGTERM'); } catch {}
+      }
+
+      try {
+        await waitForProcessExit(this.proc, 5_000);
+      } catch {
+        try { this.proc.kill('SIGTERM'); } catch {}
+        await waitForProcessExit(this.proc, 5_000);
+      }
+    } finally {
+      if (this.chromeLogFd !== null) {
+        try { fs.closeSync(this.chromeLogFd); } catch {}
+        this.chromeLogFd = null;
+      }
+      this.closed = true;
     }
   }
 }
@@ -324,6 +378,7 @@ export async function launchBrowser({
     sessionId,
     targetId: target.targetId,
     chromeLogPath,
+    chromeLogFd: chromeLog,
     downloadRoot,
   });
   await driver.wait('document.readyState === "complete"', { label: 'initial Product page', timeoutMs: 30_000 });
