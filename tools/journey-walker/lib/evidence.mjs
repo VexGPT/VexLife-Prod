@@ -191,13 +191,64 @@ export class JourneyRun {
   }
 }
 
-export function formResultZip(resultRoot, { prefix = 'RETURN-vexlife-journey-walker' } = {}) {
-  const ditto = '/usr/bin/ditto';
-  if (!fs.existsSync(ditto)) throw new Error('DITTO_REQUIRED_FOR_RESULT_ZIP');
+export function formResultZip(
+  resultRoot,
+  {
+    prefix = 'RETURN-vexlife-journey-walker',
+    platform = process.platform,
+    spawn = spawnSync,
+    environment = process.env,
+    exists = fs.existsSync,
+  } = {},
+) {
   const parent = path.dirname(resultRoot);
   const temporary = path.join(parent, `${prefix}.forming.zip`);
-  const formed = spawnSync(ditto, ['-c', '-k', '--sequesterRsrc', '--keepParent', resultRoot, temporary], { encoding: 'utf8' });
-  if (formed.status !== 0) throw new Error(`RESULT_ZIP_FORM_FAILED:${formed.stderr || formed.stdout}`);
+  let formed;
+
+  if (platform === 'darwin') {
+    const ditto = '/usr/bin/ditto';
+    if (!exists(ditto)) throw new Error('DITTO_REQUIRED_FOR_RESULT_ZIP');
+    formed = spawn(
+      ditto,
+      ['-c', '-k', '--sequesterRsrc', '--keepParent', resultRoot, temporary],
+      { encoding: 'utf8' },
+    );
+  } else if (platform === 'win32') {
+    const systemRoot = String(environment.SystemRoot ?? '').trim();
+    if (!systemRoot) throw new Error('WINDOWS_SYSTEMROOT_REQUIRED_FOR_RESULT_ZIP');
+    const powershell = path.win32.join(
+      systemRoot,
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe',
+    );
+    const command = [
+      "$ErrorActionPreference = 'Stop'",
+      'Compress-Archive -LiteralPath $env:VEXLIFE_JOURNEY_RESULT_ROOT -DestinationPath $env:VEXLIFE_JOURNEY_RETURN_ZIP -CompressionLevel Optimal -Force',
+    ].join('; ');
+    formed = spawn(
+      powershell,
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+      {
+        encoding: 'utf8',
+        env: {
+          ...environment,
+          VEXLIFE_JOURNEY_RESULT_ROOT: resultRoot,
+          VEXLIFE_JOURNEY_RETURN_ZIP: temporary,
+        },
+      },
+    );
+  } else {
+    throw new Error(`RESULT_ZIP_PLATFORM_UNSUPPORTED:${platform}`);
+  }
+
+  if (formed.error) throw new Error(`RESULT_ZIP_FORM_FAILED:${formed.error.message}`);
+  if (formed.status !== 0) {
+    throw new Error(`RESULT_ZIP_FORM_FAILED:${formed.stderr || formed.stdout}`);
+  }
+  if (!fs.existsSync(temporary)) throw new Error('RESULT_ZIP_FORM_MISSING');
+
   const digest = sha256File(temporary);
   const finalPath = path.join(parent, `${prefix}--sha256-${digest}.zip`);
   fs.renameSync(temporary, finalPath);
