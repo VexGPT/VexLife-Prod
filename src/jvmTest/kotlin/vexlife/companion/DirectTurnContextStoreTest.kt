@@ -1411,9 +1411,11 @@ class DirectTurnContextStoreTest {
                     response.eventRef,
                     evidence.responseEventRef,
                 )
-                assertEquals(
-                    record.contextSha256,
-                    evidence.contextSha256,
+                assertTrue(
+                    record.contextSourceRefs.contains(
+                        evidence.evidenceRef,
+                    ),
+                    "canonical Turn Context must source-address the response-reasoning sidecar instead of relying on path convention",
                 )
                 assertEquals(
                     inference.runtimeObservation.runtimeReceiptRef,
@@ -1486,6 +1488,12 @@ class DirectTurnContextStoreTest {
                         reasoning,
                     ),
                     "canonical Conversation Context must reference custody without becoming the raw-reasoning owner",
+                )
+                assertTrue(
+                    canonicalContextBytes.contains(
+                        evidence.evidenceRef,
+                    ),
+                    "canonical Context must bind the exact response-reasoning evidence identity",
                 )
 
                 val runtimeEvidenceBytes =
