@@ -4904,6 +4904,357 @@ class DirectPromptContextTest {
         }
     }
 
+
+    @Test
+    fun responseBoundLessonBindsExactPriorAndYieldsUnderTokenPressure() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-prompt-response-lesson-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                ".vexlife",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            DirectConversationStore(
+                productHome,
+            )
+                .withWriterLease {
+                    val priorRequest =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.response-lesson.prior",
+                            requestMessageRef =
+                                "message.self-development.human.response-lesson.prior",
+                            content =
+                                "Keep the corrected boundary separate from the older assumption.",
+                        )
+                    val priorResponse =
+                        appendResponse(
+                            request =
+                                priorRequest,
+                            responseMessageRef =
+                                "message.self-development.companion.response-lesson.prior",
+                            content =
+                                "The correction is current; the older assumption remains history only.",
+                            model =
+                                "default_model",
+                            endpointOrigin =
+                                "http://127.0.0.1:8765",
+                            runtimeObservationRef =
+                                "observation.response-lesson.prior",
+                            invocationEvidenceRef =
+                                "evidence.response-lesson.prior",
+                        )
+                    val priorContext =
+                        CanonicalLivedContextFixture.write(
+                            productHome =
+                                productHome,
+                            request =
+                                priorRequest,
+                            response =
+                                priorResponse,
+                            formedAt =
+                                Instant.parse(
+                                    "2026-12-13T22:10:00Z",
+                                ),
+                        )
+                    commitCompletedTurn(
+                        request =
+                            priorRequest,
+                        response =
+                            priorResponse,
+                        contextSha256 =
+                            priorContext.sha256,
+                    )
+
+                    val prior =
+                        requireNotNull(
+                            immediatePriorCompletedTurn(),
+                        )
+                    val currentRequest =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.response-lesson.current",
+                            requestMessageRef =
+                                "message.self-development.human.response-lesson.current",
+                            content =
+                                "What should remain current now?",
+                        )
+                    val lesson =
+                        DirectPromptContext.ResponseBoundLesson(
+                            turnRef =
+                                prior.head.turnRef,
+                            responseEventRef =
+                                prior.responseEvent.eventRef,
+                            evidenceRef =
+                                "evidence.vexlife-prod.turn-epilogue.response-lesson",
+                            content =
+                                "Keep the person's correction current without carrying the older trajectory.",
+                            sourceRefs =
+                                listOf(
+                                    "evidence.vexlife-prod.turn-epilogue.response-lesson",
+                                    prior.responseEvent.eventRef,
+                                ),
+                        )
+
+                    val materialized =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundLesson =
+                                lesson,
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+
+                    val component =
+                        assertNotNull(
+                            materialized.receipt.contextComponents
+                                .singleOrNull {
+                                    it.componentRef ==
+                                        DirectPromptContext.ComponentRefs.ResponseBoundLesson
+                                },
+                        )
+                    assertEquals(
+                        DirectPromptContext.ComponentStability.MUTABLE_CURRENT,
+                        component.stabilityClass,
+                    )
+                    assertEquals(
+                        listOf(
+                            lesson.evidenceRef,
+                            prior.responseEvent.eventRef,
+                        ),
+                        component.sourceRefs,
+                    )
+                    val currentState =
+                        materialized.messages
+                            .single {
+                                it.content.startsWith(
+                                    DirectPromptContext.CurrentStateHeader,
+                                )
+                            }
+                    assertContains(
+                        currentState.content,
+                        DirectPromptContext.ResponseBoundLessonHeader,
+                    )
+                    assertContains(
+                        currentState.content,
+                        lesson.content,
+                    )
+                    assertContains(
+                        currentState.content,
+                        "current human request has first claim",
+                    )
+                    assertEquals(
+                        currentRequest.content,
+                        materialized.messages
+                            .last()
+                            .content,
+                    )
+
+                    assertFailsWith<IllegalArgumentException> {
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundLesson =
+                                DirectPromptContext.ResponseBoundLesson(
+                                    turnRef =
+                                        prior.head.turnRef,
+                                    responseEventRef =
+                                        "event.vexlife-prod.response.wrong",
+                                    evidenceRef =
+                                        "evidence.vexlife-prod.turn-epilogue.wrong",
+                                    content =
+                                        lesson.content,
+                                    sourceRefs =
+                                        listOf(
+                                            "evidence.vexlife-prod.turn-epilogue.wrong",
+                                            "event.vexlife-prod.response.wrong",
+                                        ),
+                                ),
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+                    }
+
+                    val withoutLesson =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+                    val immediatePriorTokens =
+                        DirectPromptContext.estimatedMessageTokens(
+                            prior.requestEvent.content,
+                        ) +
+                            DirectPromptContext.estimatedMessageTokens(
+                                prior.responseEvent.content,
+                            )
+                    val tightBudget =
+                        withoutLesson.receipt.turnContextInputTokenEstimate +
+                            immediatePriorTokens
+                    val underPressure =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundLesson =
+                                lesson.copy(
+                                    content =
+                                        "L".repeat(
+                                            320,
+                                        ),
+                                ),
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                tightBudget,
+                        )
+                    assertTrue(
+                        underPressure.receipt.contextComponents.none {
+                            it.componentRef ==
+                                DirectPromptContext.ComponentRefs.ResponseBoundLesson
+                        },
+                        "optional response lesson must yield instead of making a Send fail under token pressure",
+                    )
+                    assertEquals(
+                        currentRequest.content,
+                        underPressure.messages
+                            .last()
+                            .content,
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
 }
 
 // [VXG RealForever]
