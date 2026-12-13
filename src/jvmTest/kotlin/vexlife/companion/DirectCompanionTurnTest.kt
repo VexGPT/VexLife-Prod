@@ -6055,6 +6055,226 @@ class DirectCompanionTurnTest {
         }
     }
 
+
+    @Test
+    fun newerLocalSendPreemptsQueuedPriorEpilogueBeforeItCanUseModelTime() {
+        val home =
+            productHome()
+        val scheduled =
+            ArrayDeque<() -> Unit>()
+        var calls =
+            0
+        val secondHumanRequest =
+            "This newer request has first claim now."
+        val transport =
+            DirectCompanionConnection.Transport {
+                call ->
+                calls +=
+                    1
+                when (
+                    calls
+                ) {
+                    1 -> {
+                        assertFalse(
+                            call.body.contains(
+                                "VEXLIFE_TURN_EPILOGUE_PROVIDER/v1",
+                            ),
+                        )
+                        DirectCompanionConnection.HttpResult(
+                            status =
+                                200,
+                            body =
+                                """
+                                {
+                                  "model": "default_model",
+                                  "choices": [
+                                    {
+                                      "message": {
+                                        "role": "assistant",
+                                        "content": "First answer completed."
+                                      }
+                                    }
+                                  ]
+                                }
+                                """.trimIndent(),
+                        )
+                    }
+
+                    2 -> {
+                        assertFalse(
+                            call.body.contains(
+                                DirectPromptContext.ResponseBoundLessonHeader,
+                            ),
+                            "the newer Send cannot consume an epilogue that has not completed",
+                        )
+                        val messages =
+                            Json.parseToJsonElement(
+                                call.body,
+                            )
+                                .jsonObject
+                                .getValue(
+                                    "messages",
+                                )
+                                .jsonArray
+                        assertEquals(
+                            secondHumanRequest,
+                            messages
+                                .last()
+                                .jsonObject
+                                .getValue(
+                                    "content",
+                                )
+                                .jsonPrimitive
+                                .content,
+                        )
+                        DirectCompanionConnection.HttpResult(
+                            status =
+                                200,
+                            body =
+                                """
+                                {
+                                  "model": "default_model",
+                                  "choices": [
+                                    {
+                                      "message": {
+                                        "role": "assistant",
+                                        "content": "Second answer completed without waiting for optional prior work."
+                                      }
+                                    }
+                                  ]
+                                }
+                                """.trimIndent(),
+                        )
+                    }
+
+                    else ->
+                        error(
+                            "optional epilogue must not reach provider after a newer Send cancels it",
+                        )
+                }
+            }
+        val hooks =
+            DirectCompanionTurn.Hooks(
+                transport =
+                    transport,
+                turnEpilogueEnabled =
+                    true,
+                turnEpilogueScheduler = {
+                    task ->
+                    scheduled.addLast(
+                        task,
+                    )
+                },
+            )
+
+        try {
+            val first =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-preempt.001",
+                            content =
+                                "Complete the first answer.",
+                        ),
+                    hooks =
+                        hooks,
+                )
+            assertEquals(
+                "TURN_COMPLETED",
+                first.state,
+            )
+            assertEquals(
+                1,
+                calls,
+            )
+            assertEquals(
+                1,
+                scheduled.size,
+            )
+
+            val second =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-preempt.002",
+                            content =
+                                secondHumanRequest,
+                        ),
+                    hooks =
+                        hooks,
+                )
+            assertEquals(
+                "TURN_COMPLETED",
+                second.state,
+            )
+            assertEquals(
+                2,
+                calls,
+                "the newer human Send reaches the model before the queued optional epilogue",
+            )
+            assertEquals(
+                2,
+                scheduled.size,
+            )
+
+            scheduled.removeFirst()
+                .invoke()
+            assertEquals(
+                2,
+                calls,
+                "the cancelled prior epilogue must checkpoint before provider invocation",
+            )
+            assertNull(
+                DirectTurnContextStore(
+                    productHome =
+                        home,
+                    threadRef =
+                        DirectConversationIdentity.ThreadRef,
+                )
+                    .readTurnEpilogue(
+                        first.turnRef,
+                    ),
+            )
+
+            DirectTurnEpilogueRuntime.cancelActive(
+                productHome =
+                    home,
+                threadRef =
+                    DirectConversationIdentity.ThreadRef,
+            )
+            scheduled.removeFirst()
+                .invoke()
+            assertEquals(
+                2,
+                calls,
+            )
+        } finally {
+            DirectTurnEpilogueRuntime.cancelActive(
+                productHome =
+                    home,
+                threadRef =
+                    DirectConversationIdentity.ThreadRef,
+            )
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
 }
 
 // [VXG RealForever]
