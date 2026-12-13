@@ -1169,6 +1169,8 @@ object DirectCompanionTurn {
                                 productHome = productHome,
                                 setup = setup,
                                 currentRequest = request,
+                                responseBoundLesson =
+                                    priorResponseBoundLesson,
                                 workingContinuityContext =
                                     workingSuccessorContext,
                                 workingCycleRecovery =
@@ -1185,6 +1187,8 @@ object DirectCompanionTurn {
                                 conversationOwner = this,
                                 productHome = productHome,
                                 currentRequest = request,
+                                responseBoundLesson =
+                                    null,
                                 workingContinuityContext =
                                     workingSuccessorContext,
                                 workingCycleRecovery =
@@ -1908,6 +1912,7 @@ object DirectCompanionTurn {
         productHome: Path,
         setup: VexLifeProdRuntimeSession.Foundation,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: DirectPromptContext.ResponseBoundLesson?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
@@ -2005,6 +2010,8 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 prior = initialPrior,
                 currentRequest = currentRequest,
+                responseBoundLesson =
+                    responseBoundLesson,
                 memoryAvailability =
                     currentInitialMemoryAvailability,
                 memoryContextAtCap = {
@@ -2779,6 +2786,8 @@ object DirectCompanionTurn {
                                 it.workingFocusProposalOrNull
                             }
                             .lastOrNull(),
+                    localRuntimeEvidence =
+                        stageRuntimeEvidence,
                 )
             }
 
@@ -2930,6 +2939,8 @@ object DirectCompanionTurn {
                 prior =
                     conversationOwner.immediatePriorCompletedTurn(),
                 currentRequest = currentRequest,
+                responseBoundLesson =
+                    responseBoundLesson,
                 memoryAvailability =
                     currentMemoryContextForThread(
                         hooks = hooks,
@@ -3036,6 +3047,7 @@ object DirectCompanionTurn {
         conversationOwner: DirectConversationStore.Locked,
         productHome: Path,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: DirectPromptContext.ResponseBoundLesson?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
@@ -3081,6 +3093,8 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 prior = initialPrior,
                 currentRequest = currentRequest,
+                responseBoundLesson =
+                    responseBoundLesson,
                 memoryAvailability = currentMemoryAvailability,
                 memoryContextAtCap = {
                     home,
@@ -3262,6 +3276,8 @@ object DirectCompanionTurn {
                 ),
             workingFocusProposalOrNull =
                 null,
+            localRuntimeEvidence =
+                null,
         )
     }
 
@@ -3308,6 +3324,7 @@ object DirectCompanionTurn {
         productHome: Path,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: DirectPromptContext.ResponseBoundLesson?,
         memoryAvailability: VexLifeMemoryContract.Context,
         memoryContextAtCap: (
             productHome: Path,
@@ -3384,6 +3401,7 @@ object DirectCompanionTurn {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundLesson = responseBoundLesson,
                 memoryAvailabilityContext = memoryAvailability,
                 memoryContextAtCap = {
                     memoryTokenCap ->
@@ -3559,6 +3577,7 @@ object DirectCompanionTurn {
         productHome: Path,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: DirectPromptContext.ResponseBoundLesson?,
         memoryAvailability: VexLifeMemoryContract.Context,
         memoryContextAtCap: (
             productHome: Path,
@@ -3653,6 +3672,7 @@ object DirectCompanionTurn {
             conversationOwner = conversationOwner,
             prior = prior,
             currentRequest = currentRequest,
+            responseBoundLesson = responseBoundLesson,
             memoryAvailabilityContext = memoryAvailability,
             memoryContextAtCap = {
                 memoryTokenCap ->
