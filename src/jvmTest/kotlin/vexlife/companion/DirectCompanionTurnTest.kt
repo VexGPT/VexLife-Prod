@@ -5716,12 +5716,20 @@ class DirectCompanionTurnTest {
                         """.trimIndent(),
                 )
             }
+        val scheduledEpilogues =
+            ArrayDeque<() -> Unit>()
         val hooks =
             DirectCompanionTurn.Hooks(
                 transport =
                     transport,
                 turnEpilogueEnabled =
                     true,
+                turnEpilogueScheduler = {
+                    task ->
+                    scheduledEpilogues.addLast(
+                        task,
+                    )
+                },
             )
 
         try {
@@ -5749,9 +5757,31 @@ class DirectCompanionTurnTest {
                 first.state,
             )
             assertEquals(
+                1,
+                calls,
+                "the human-facing Send must return before the optional epilogue provider stage",
+            )
+            assertEquals(
+                1,
+                scheduledEpilogues.size,
+            )
+            assertNull(
+                DirectTurnContextStore(
+                    productHome =
+                        home,
+                    threadRef =
+                        DirectConversationIdentity.ThreadRef,
+                )
+                    .readTurnEpilogue(
+                        first.turnRef,
+                    ),
+                "no epilogue evidence exists before the scheduled post-answer stage runs",
+            )
+            scheduledEpilogues.removeFirst()
+                .invoke()
+            assertEquals(
                 2,
                 calls,
-                "the completed human answer is followed by one optional epilogue stage",
             )
             val evidence =
                 assertNotNull(
@@ -5806,8 +5836,13 @@ class DirectCompanionTurnTest {
                 second.state,
             )
             assertEquals(
-                4,
+                3,
                 calls,
+                "the second human-facing Send also returns before its optional epilogue",
+            )
+            assertEquals(
+                1,
+                scheduledEpilogues.size,
             )
             assertTrue(
                 second.promptContextReceipt.contextComponents.any {
@@ -5822,6 +5857,12 @@ class DirectCompanionTurnTest {
                     .contains(
                         DirectPromptContext.ResponseBoundLessonHeader,
                     ),
+            )
+            scheduledEpilogues.removeFirst()
+                .invoke()
+            assertEquals(
+                4,
+                calls,
             )
         } finally {
             home.parent
