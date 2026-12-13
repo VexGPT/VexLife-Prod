@@ -1367,8 +1367,17 @@ class DirectTurnContextStoreTest {
                         providerMeasurement =
                             inference.measurement,
                         responseReasoning =
-                            assertNotNull(
-                                inference.sealedHumanReasoning,
+                            listOf(
+                                DirectTurnContextStore.ResponseReasoningInput(
+                                    stageIndex =
+                                        1,
+                                    reasoning =
+                                        assertNotNull(
+                                            inference.sealedHumanReasoning,
+                                        ),
+                                    runtimeObservation =
+                                        inference.runtimeObservation,
+                                ),
                             ),
                         formedAt =
                             Instant.parse(
@@ -1380,15 +1389,23 @@ class DirectTurnContextStoreTest {
                     assertNotNull(
                         record.responseReasoningEvidence,
                     )
+                val segment =
+                    assertNotNull(
+                        evidence.segments.singleOrNull(),
+                    )
+                assertEquals(
+                    1,
+                    segment.stageIndex,
+                )
                 assertEquals(
                     reasoning,
-                    evidence.reasoning,
+                    segment.reasoning,
                 )
                 assertEquals(
                     sha256(
                         reasoning,
                     ),
-                    evidence.reasoningSha256,
+                    segment.reasoningSha256,
                 )
                 assertEquals(
                     response.eventRef,
@@ -1399,16 +1416,20 @@ class DirectTurnContextStoreTest {
                     evidence.contextSha256,
                 )
                 assertEquals(
+                    inference.runtimeObservation.runtimeReceiptRef,
+                    segment.runtimeReceiptRef,
+                )
+                assertEquals(
                     inference.runtimeObservation.observationRef,
-                    evidence.runtimeObservationRef,
+                    segment.runtimeObservationRef,
                 )
                 assertEquals(
                     inference.runtimeObservation.modelRef,
-                    evidence.originatingModelRef,
+                    segment.originatingModelRef,
                 )
                 assertEquals(
                     inference.runtimeObservation.modelProfileRef,
-                    evidence.originatingProfileRef,
+                    segment.originatingProfileRef,
                 )
                 assertFalse(
                     evidence.factAuthorityGranted,
@@ -1494,7 +1515,16 @@ class DirectTurnContextStoreTest {
                         providerMeasurement =
                             inference.measurement,
                         responseReasoning =
-                            "Different reasoning must not overwrite the exact response-bound artifact.",
+                            listOf(
+                                DirectTurnContextStore.ResponseReasoningInput(
+                                    stageIndex =
+                                        1,
+                                    reasoning =
+                                        "Different reasoning must not overwrite the exact response-bound artifact.",
+                                    runtimeObservation =
+                                        inference.runtimeObservation,
+                                ),
+                            ),
                         formedAt =
                             Instant.parse(
                                 "2026-12-13T23:10:02Z",
