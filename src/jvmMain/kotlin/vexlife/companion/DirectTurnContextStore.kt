@@ -209,7 +209,9 @@ class DirectTurnContextStore(
         val contextSha256: String,
         val salience: VexLifeConsiderationContract.Salience,
         val sourceRefs: List<String>,
+        val rawProviderResponsePersisted: Boolean,
         val rawReasoningPersisted: Boolean,
+        val factAuthorityGranted: Boolean,
         val semanticAcceptanceGranted: Boolean,
         val memoryWriteAuthorityGranted: Boolean,
         val formedAt: String,
@@ -1138,7 +1140,11 @@ class DirectTurnContextStore(
                                 validatedSalience,
                             sourceRefs =
                                 normalizedSourceRefs,
+                            rawProviderResponsePersisted =
+                                false,
                             rawReasoningPersisted =
+                                false,
+                            factAuthorityGranted =
                                 false,
                             semanticAcceptanceGranted =
                                 false,
@@ -1175,8 +1181,12 @@ class DirectTurnContextStore(
                                 core.salience,
                             sourceRefs =
                                 core.sourceRefs,
+                            rawProviderResponsePersisted =
+                                core.rawProviderResponsePersisted,
                             rawReasoningPersisted =
                                 core.rawReasoningPersisted,
+                            factAuthorityGranted =
+                                core.factAuthorityGranted,
                             semanticAcceptanceGranted =
                                 core.semanticAcceptanceGranted,
                             memoryWriteAuthorityGranted =
@@ -1286,7 +1296,9 @@ class DirectTurnContextStore(
                 "RESPONSE_BOUND_TURN_EPILOGUE_EVIDENCE" &&
                 value.threadRef ==
                 threadRef &&
+                !value.rawProviderResponsePersisted &&
                 !value.rawReasoningPersisted &&
+                !value.factAuthorityGranted &&
                 !value.semanticAcceptanceGranted &&
                 !value.memoryWriteAuthorityGranted,
         ) {
@@ -1334,8 +1346,12 @@ class DirectTurnContextStore(
                     value.salience,
                 sourceRefs =
                     value.sourceRefs,
+                rawProviderResponsePersisted =
+                    value.rawProviderResponsePersisted,
                 rawReasoningPersisted =
                     value.rawReasoningPersisted,
+                factAuthorityGranted =
+                    value.factAuthorityGranted,
                 semanticAcceptanceGranted =
                     value.semanticAcceptanceGranted,
                 memoryWriteAuthorityGranted =
