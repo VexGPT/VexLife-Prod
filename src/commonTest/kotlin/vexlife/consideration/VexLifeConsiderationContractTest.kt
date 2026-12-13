@@ -137,6 +137,35 @@ class VexLifeConsiderationContractTest {
     }
 
     @Test
+    fun legacySalienceRemainsReadableOnlyWithoutResponseBoundLesson() {
+        val legacy =
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience()
+                    .copy(
+                        schemaVersion =
+                            VexLifeConsiderationContract.LegacySalienceSchema,
+                        responseBoundLesson = null,
+                    ),
+            )
+
+        assertEquals(
+            VexLifeConsiderationContract.LegacySalienceSchema,
+            legacy.schemaVersion,
+        )
+        assertNull(legacy.responseBoundLesson)
+
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience()
+                    .copy(
+                        schemaVersion =
+                            VexLifeConsiderationContract.LegacySalienceSchema,
+                    ),
+            )
+        }
+    }
+
+    @Test
     fun responseBoundLessonMustRemainBounded() {
         assertFailsWith<IllegalArgumentException> {
             VexLifeConsiderationContract.validateSalience(
