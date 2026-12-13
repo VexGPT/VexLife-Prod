@@ -2728,6 +2728,51 @@ class DirectCompanionTurnTest {
             assertFalse(
                 trace.rawReasoningPersisted,
             )
+
+            val responseReasoning =
+                assertNotNull(
+                    context.responseReasoningEvidence,
+                )
+            assertEquals(
+                listOf(
+                    1,
+                    2,
+                ),
+                responseReasoning.segments.map {
+                    it.stageIndex
+                },
+            )
+            assertEquals(
+                listOf(
+                    "initial source-return reasoning visible live",
+                    "final visible source-grounded reasoning",
+                ),
+                responseReasoning.segments.map {
+                    it.reasoning
+                },
+                "the completed response must retain every exposed Local reasoning stage without persisting the source-return control payload",
+            )
+            val reasoningSidecar =
+                Files.readString(
+                    home.resolve(
+                        "context/" +
+                            "companion-lineage.vexlife.turn-lineage/" +
+                            DirectConversationIdentity.ThreadRef +
+                            "/reasoning/" +
+                            result.turnRef +
+                            ".json",
+                    ),
+                )
+            assertFalse(
+                reasoningSidecar.contains(
+                    "VEXLIFE_CONVERSATION_SOURCE_RETURN_REQUEST/v1",
+                ),
+            )
+            assertFalse(
+                reasoningSidecar.contains(
+                    "I need to reopen exact source before answering.",
+                ),
+            )
         } finally {
             home.parent
                 .toFile()
@@ -5341,9 +5386,17 @@ class DirectCompanionTurnTest {
                             first.turnRef,
                         ),
                 )
+            val firstReasoningSegment =
+                assertNotNull(
+                    firstReasoningEvidence.segments.singleOrNull(),
+                )
+            assertEquals(
+                1,
+                firstReasoningSegment.stageIndex,
+            )
             assertEquals(
                 firstReasoning,
-                firstReasoningEvidence.reasoning,
+                firstReasoningSegment.reasoning,
             )
             assertEquals(
                 first.responseEventRef,
