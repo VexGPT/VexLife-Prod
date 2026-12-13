@@ -126,7 +126,7 @@ internal object DirectTurnEpilogue {
                     VexLifeConsiderationContract.SalienceSchema
             }
     }
-
+}
 
 /**
  * Ephemeral execution custody for optional post-answer Turn Epilogues.
@@ -199,8 +199,6 @@ internal object DirectTurnEpilogueRuntime {
             .toAbsolutePath()
             .normalize()
             .toString()
-}
-
 }
 
 // [VXG RealForever]
