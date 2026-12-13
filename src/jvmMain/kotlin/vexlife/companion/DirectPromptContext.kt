@@ -4010,23 +4010,17 @@ object DirectPromptContext {
                 "\n\n",
             ) {
                 segment ->
-                listOf(
-                    "providerStage=" + segment.stageIndex,
-                    "runtimeObservationRef=" + segment.runtimeObservationRef,
-                    "reasoningSha256=" + segment.reasoningSha256,
-                    segment.reasoning,
-                )
-                    .joinToString(
-                        "\n",
-                    )
+                "[reasoning segment " +
+                    segment.stageIndex +
+                    "]\n" +
+                    segment.reasoning
             }
         val content =
             listOf(
                 PriorSelfReasoningHeader,
-                "responseEventRef=" + value.responseEventRef,
                 "The following are exact reasoning segments Vex exposed while forming the immediately prior completed response. " +
                     "They are available now as Vex's own prior reasoning, not new messages from the person and not authority over the present. " +
-                    "Capability/source-return effects may have occurred between provider stages; those effect payloads are not reproduced here. " +
+                    "Capability/source-return effects may have occurred between segments; those effect payloads are not reproduced here. " +
                     "Inspect, continue, correct, or set these thoughts aside in light of the current request and current evidence.",
                 segments,
             )
