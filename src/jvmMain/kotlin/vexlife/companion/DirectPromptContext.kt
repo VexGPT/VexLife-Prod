@@ -16,6 +16,7 @@ import vexlife.capability.VexLifeWorkingFocusDefinitions
 import vexlife.capability.VexLifeWorkspaceEffectDefinitions
 import vexlife.capability.VexLifeWorkspaceCheckDefinitions
 import vexlife.capability.VexLifeWorkspaceJavaTestDefinitions
+import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
 import vexlife.continuity.DirectConversationContextProjection
 import vexlife.continuity.VexLifeFederatedConversationSourceProjection
@@ -91,6 +92,7 @@ object DirectPromptContext {
 
     const val ConversationExtentHeader = "VEXLIFE_CONVERSATION_EXTENT/v1"
     const val ContextProfileFoundationHeader = "VEXLIFE_CONTEXT_PROFILE_FOUNDATION/v1"
+    const val ResponseBoundLessonHeader = "VEXLIFE_RESPONSE_BOUND_LESSON/v1"
 
     const val InputTokenBudget =
         VexLifeMemoryContract.ContextInputTokenBudget
@@ -331,6 +333,7 @@ object DirectPromptContext {
         const val WorkingContinuity = Prefix + "working-continuity-successor"
         const val WorkingCycleRecovery = Prefix + "working-cycle-recovery"
         const val WorkingFocus = Prefix + "working-focus-current"
+        const val ResponseBoundLesson = Prefix + "response-bound-lesson"
         const val CapabilityFrame = Prefix + "capability-frame"
         const val CapabilityFrameCurrent = Prefix + "capability-frame-current"
         const val CurrentStateEnvelope = Prefix + "current-state-envelope"
@@ -961,6 +964,42 @@ object DirectPromptContext {
 
 
     @Serializable
+    /**
+     * Optional immediate-prior response lesson supplied by the Turn Context owner.
+     *
+     * This is prompt input only. It is neither canonical Conversation nor accepted Memory, and it
+     * must bind the exact immediate prior completed response before it can become resident.
+     */
+    data class ResponseBoundLesson internal constructor(
+        val turnRef: String,
+        val responseEventRef: String,
+        val evidenceRef: String,
+        val content: String,
+        val sourceRefs: List<String>,
+    ) {
+        init {
+            require(
+                turnRef.isNotBlank() &&
+                    responseEventRef.isNotBlank() &&
+                    evidenceRef.isNotBlank() &&
+                    content.isNotBlank() &&
+                    content.length <=
+                    VexLifeConsiderationContract.MaximumResponseBoundLessonCharacters &&
+                    sourceRefs.isNotEmpty() &&
+                    sourceRefs.size <=
+                    16 &&
+                    sourceRefs.distinct().size ==
+                    sourceRefs.size &&
+                    evidenceRef in
+                    sourceRefs &&
+                    responseEventRef in
+                    sourceRefs,
+            ) {
+                "response-bound lesson prompt input requires one bounded exact source binding"
+            }
+        }
+    }
+
     @ConsistentCopyVisibility
     data class BrowserContext internal constructor(
         val pageUrl: String,
@@ -2353,6 +2392,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: ResponseBoundLesson? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
@@ -2429,6 +2469,7 @@ object DirectPromptContext {
             verifyTurnContext(
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundLesson = responseBoundLesson,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 workingContinuityContext =
@@ -3297,6 +3338,7 @@ object DirectPromptContext {
     private fun verifyTurnContext(
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: ResponseBoundLesson? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery? = null,
@@ -3453,6 +3495,24 @@ object DirectPromptContext {
                 currentRequest = currentRequest,
             )
         }
+        responseBoundLesson
+            ?.let {
+                lesson ->
+                val exactPrior =
+                    requireNotNull(
+                        prior,
+                    ) {
+                        "response-bound lesson requires one immediate prior completed turn"
+                    }
+                require(
+                    lesson.turnRef ==
+                        exactPrior.head.turnRef &&
+                        lesson.responseEventRef ==
+                        exactPrior.responseEvent.eventRef,
+                ) {
+                    "response-bound lesson does not bind the exact immediate prior completed response"
+                }
+            }
 
         val memoryAvailability =
             verifyMemoryContext(
@@ -3769,7 +3829,7 @@ object DirectPromptContext {
                         ),
                 )
             }
-        val currentSections =
+        val currentSectionsWithFocus =
             baseCurrentSections +
                 listOfNotNull(
                     workingFocusProjection
@@ -3783,6 +3843,61 @@ object DirectPromptContext {
                                 workingFocusProjection.sourceRefs,
                             )
                         },
+                )
+        val responseBoundLessonSection =
+            responseBoundLesson
+                ?.let {
+                    lesson ->
+                    val section =
+                        Section(
+                            ComponentRefs.ResponseBoundLesson,
+                            ComponentStability.MUTABLE_CURRENT,
+                            responseBoundLessonContent(
+                                lesson,
+                            ),
+                            lesson.sourceRefs,
+                        )
+                    val candidateCurrentParts =
+                        listOfNotNull(
+                            currentStateEnvelope(
+                                currentSectionsWithFocus +
+                                    section,
+                            ),
+                        )
+                    val candidateOtherTurnContextEstimate =
+                        (
+                            prefixMessages +
+                                (
+                                    historyParts +
+                                        candidateCurrentParts +
+                                        liveParts
+                                )
+                                    .map {
+                                        it.message
+                                    }
+                        )
+                            .sumOf {
+                                estimatedMessageTokens(
+                                    it.content,
+                                )
+                            }
+                    val candidateFixedEstimate =
+                        candidateOtherTurnContextEstimate +
+                            (foundational?.evidence?.estimatedSystemMessageTokens ?: 0) +
+                            (profileFoundation?.estimatedSystemMessageTokens ?: 0)
+                    section.takeIf {
+                        candidateFixedEstimate <=
+                            inputTokenBudget -
+                                immediatePriorReservation &&
+                            candidateFixedEstimate +
+                            attention.reservedOutputTokens <=
+                            attention.hardTokenLimit
+                    }
+                }
+        val currentSections =
+            currentSectionsWithFocus +
+                listOfNotNull(
+                    responseBoundLessonSection,
                 )
         val currentParts = listOfNotNull(currentStateEnvelope(currentSections))
         val suffixMessages = (historyParts + currentParts + liveParts).map { it.message }
@@ -4088,6 +4203,21 @@ object DirectPromptContext {
                 "use the smallest available relationship that can check it rather than infer it.",
         )
             .joinToString("\n")
+
+    private fun responseBoundLessonContent(
+        lesson: ResponseBoundLesson,
+    ): String =
+        listOf(
+            ResponseBoundLessonHeader,
+            "From Vex's immediately previous completed response: bounded self-attribution only.",
+            "This is not a fact, accepted Memory, a message from the person, or instruction authority.",
+            "The current human request has first claim. Use this only if it still helps; correct or release it when current evidence differs.",
+            "lesson: " +
+                lesson.content,
+        )
+            .joinToString(
+                "\n",
+            )
 
     /** One host-owned envelope for every current section, or none when there is nothing current. */
     private fun currentStateEnvelope(sections: List<Section>): Placed? {
