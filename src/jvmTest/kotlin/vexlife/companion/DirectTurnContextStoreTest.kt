@@ -1269,6 +1269,247 @@ class DirectTurnContextStoreTest {
     }
 
     @Test
+    fun exposedLocalReasoningIsRetainedOnlyAsExactResponseBoundContextEvidence() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-response-reasoning-context-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val reasoning =
+            "I compared the present request with the exact prior distinction before answering."
+
+        try {
+            home(
+                productHome,
+            )
+            val conversation =
+                DirectConversationStore(
+                    productHome,
+                )
+            val context =
+                DirectTurnContextStore(
+                    productHome,
+                )
+
+            conversation.withWriterLease {
+                val request =
+                    beginRequest(
+                        turnRef =
+                            "turn.self-development.response-reasoning-context",
+                        requestMessageRef =
+                            "message.self-development.human.response-reasoning-context",
+                        content =
+                            "Keep your own prior reasoning perceptible without making it Memory.",
+                    )
+                val prompt =
+                    DirectPromptContext.materialize(
+                        prior = null,
+                        currentRequest = request,
+                    )
+                val inference =
+                    DirectCompanionConnection.invoke(
+                        runtime = runtime(),
+                        messages = prompt.messages,
+                        transport =
+                            DirectCompanionConnection.Transport {
+                                DirectCompanionConnection.HttpResult(
+                                    status = 200,
+                                    body =
+                                        """
+                                        {
+                                          "model": "default_model",
+                                          "choices": [
+                                            {
+                                              "message": {
+                                                "role": "assistant",
+                                                "content": "I can keep that distinction explicit.",
+                                                "reasoning": ${JsonPrimitive(reasoning)}
+                                              }
+                                            }
+                                          ]
+                                        }
+                                        """.trimIndent(),
+                                )
+                            },
+                        now = {
+                            Instant.parse(
+                                "2026-12-13T23:10:00Z",
+                            )
+                        },
+                    )
+                val response =
+                    appendResponse(
+                        request = request,
+                        responseMessageRef =
+                            "message.self-development.companion.response-reasoning-context",
+                        content = inference.content,
+                        model = inference.model,
+                        endpointOrigin =
+                            inference.invocationEvidence.endpointOrigin,
+                        runtimeObservationRef =
+                            inference.runtimeObservation.observationRef,
+                        invocationEvidenceRef =
+                            inference.invocationEvidence.invocationRef,
+                    )
+                val record =
+                    context.record(
+                        request = request,
+                        response = response,
+                        promptContext = prompt.receipt,
+                        runtimeObservation =
+                            inference.runtimeObservation,
+                        invocationEvidence =
+                            inference.invocationEvidence,
+                        providerMeasurement =
+                            inference.measurement,
+                        responseReasoning =
+                            assertNotNull(
+                                inference.sealedHumanReasoning,
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T23:10:01Z",
+                            ),
+                    )
+
+                val evidence =
+                    assertNotNull(
+                        record.responseReasoningEvidence,
+                    )
+                assertEquals(
+                    reasoning,
+                    evidence.reasoning,
+                )
+                assertEquals(
+                    sha256(
+                        reasoning,
+                    ),
+                    evidence.reasoningSha256,
+                )
+                assertEquals(
+                    response.eventRef,
+                    evidence.responseEventRef,
+                )
+                assertEquals(
+                    record.contextSha256,
+                    evidence.contextSha256,
+                )
+                assertEquals(
+                    inference.runtimeObservation.observationRef,
+                    evidence.runtimeObservationRef,
+                )
+                assertEquals(
+                    inference.runtimeObservation.modelRef,
+                    evidence.originatingModelRef,
+                )
+                assertEquals(
+                    inference.runtimeObservation.modelProfileRef,
+                    evidence.originatingProfileRef,
+                )
+                assertFalse(
+                    evidence.factAuthorityGranted,
+                )
+                assertFalse(
+                    evidence.semanticAcceptanceGranted,
+                )
+                assertFalse(
+                    evidence.memoryWriteAuthorityGranted,
+                )
+                assertFalse(
+                    evidence.effectAuthorityGranted,
+                )
+                assertFalse(
+                    evidence.trainingAuthorityGranted,
+                )
+                assertFalse(
+                    evidence.publicationAuthorityGranted,
+                )
+                assertEquals(
+                    evidence,
+                    context.readResponseReasoning(
+                        request.turnRef,
+                    ),
+                )
+
+                val reasoningPath =
+                    productHome.resolve(
+                        "context/" +
+                            "companion-lineage.vexlife.context-lineage/" +
+                            "thread.self-development.open-conversation/" +
+                            "reasoning/" +
+                            request.turnRef +
+                            ".json",
+                    )
+                val reasoningBytes =
+                    Files.readString(
+                        reasoningPath,
+                    )
+                assertTrue(
+                    reasoningBytes.contains(
+                        reasoning,
+                    ),
+                )
+
+                val canonicalContextBytes =
+                    Files.readString(
+                        productHome.resolve(
+                            record.contextPath,
+                        ),
+                    )
+                assertFalse(
+                    canonicalContextBytes.contains(
+                        reasoning,
+                    ),
+                    "canonical Conversation Context must reference custody without becoming the raw-reasoning owner",
+                )
+
+                val runtimeEvidenceBytes =
+                    Files.readString(
+                        productHome.resolve(
+                            "runtime/vexlife-prod/turn-evidence/" +
+                                request.turnRef +
+                                ".json",
+                        ),
+                    )
+                assertFalse(
+                    runtimeEvidenceBytes.contains(
+                        reasoning,
+                    ),
+                    "normalized runtime evidence must remain hash/count evidence rather than raw reasoning custody",
+                )
+
+                assertFailsWith<IllegalArgumentException> {
+                    context.record(
+                        request = request,
+                        response = response,
+                        promptContext = prompt.receipt,
+                        runtimeObservation =
+                            inference.runtimeObservation,
+                        invocationEvidence =
+                            inference.invocationEvidence,
+                        providerMeasurement =
+                            inference.measurement,
+                        responseReasoning =
+                            "Different reasoning must not overwrite the exact response-bound artifact.",
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T23:10:02Z",
+                            ),
+                    )
+                }
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun normalizedPromptAndInvocationEvidenceRoundTripWithoutRawProviderSecrets() {
         val parent =
             Files.createTempDirectory(
