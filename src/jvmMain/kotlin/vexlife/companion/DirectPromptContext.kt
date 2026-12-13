@@ -1065,8 +1065,6 @@ object DirectPromptContext {
     fun prepareTurnContext(
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
-        responseBoundReasoning: ResponseBoundReasoning? =
-            null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context? =
             null,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor? =
