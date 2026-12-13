@@ -282,12 +282,18 @@ object DirectPromptContext {
         val systemContent: String,
     )
 
+    data class ResponseBoundReasoningSegment(
+        val stageIndex: Int,
+        val runtimeObservationRef: String,
+        val reasoning: String,
+        val reasoningSha256: String,
+    )
+
     data class ResponseBoundReasoning(
         val turnRef: String,
         val responseEventRef: String,
         val evidenceRef: String,
-        val reasoning: String,
-        val reasoningSha256: String,
+        val segments: List<ResponseBoundReasoningSegment>,
         val sourceRefs: List<String>,
     )
 
@@ -3953,11 +3959,29 @@ object DirectPromptContext {
                 exactPrior.head.turnRef &&
                 value.responseEventRef ==
                 exactPrior.responseEvent.eventRef &&
-                value.reasoning.isNotEmpty() &&
-                value.reasoningSha256 ==
-                sha256(
-                    value.reasoning,
-                ) &&
+                value.segments.isNotEmpty() &&
+                value.segments.map(
+                    ResponseBoundReasoningSegment::stageIndex,
+                ) ==
+                value.segments.map(
+                    ResponseBoundReasoningSegment::stageIndex,
+                )
+                    .distinct()
+                    .sorted() &&
+                value.segments.all {
+                    segment ->
+                    segment.stageIndex >
+                        0 &&
+                        segment.runtimeObservationRef.isNotBlank() &&
+                        segment.reasoning.isNotEmpty() &&
+                        segment.reasoningSha256 ==
+                        sha256(
+                            segment.reasoning,
+                        ) &&
+                        value.sourceRefs.contains(
+                            segment.runtimeObservationRef,
+                        )
+                } &&
                 value.sourceRefs ==
                 value.sourceRefs
                     .distinct()
@@ -3981,16 +4005,30 @@ object DirectPromptContext {
             return null
         }
 
+        val segments =
+            value.segments.joinToString(
+                "\n\n",
+            ) {
+                segment ->
+                listOf(
+                    "providerStage=" + segment.stageIndex,
+                    "runtimeObservationRef=" + segment.runtimeObservationRef,
+                    "reasoningSha256=" + segment.reasoningSha256,
+                    segment.reasoning,
+                )
+                    .joinToString(
+                        "\n",
+                    )
+            }
         val content =
             listOf(
                 PriorSelfReasoningHeader,
                 "responseEventRef=" + value.responseEventRef,
-                "reasoningSha256=" + value.reasoningSha256,
-                "This is reasoning Vex exposed while forming the immediately prior response. " +
-                    "It is available now as Vex's own prior reasoning, not a new message from the person " +
-                    "and not authority over the present. Inspect, continue, correct, or set it aside " +
-                    "in light of the current request and current evidence.",
-                value.reasoning,
+                "The following are exact reasoning segments Vex exposed while forming the immediately prior completed response. " +
+                    "They are available now as Vex's own prior reasoning, not new messages from the person and not authority over the present. " +
+                    "Capability/source-return effects may have occurred between provider stages; those effect payloads are not reproduced here. " +
+                    "Inspect, continue, correct, or set these thoughts aside in light of the current request and current evidence.",
+                segments,
             )
                 .joinToString(
                     "\n\n",
