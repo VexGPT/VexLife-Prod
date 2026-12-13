@@ -731,6 +731,7 @@ object DirectCompanionTurn {
 
     private data class ContinuityPromptSelection(
         val materialization: DirectPromptContext.Materialization,
+        val responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning?,
         val memoryContext: VexLifeMemoryContract.Context,
         val promptResidentMemoryStatementRefs: Set<String>,
         val federatedConversationSourceProjection:
@@ -1016,6 +1017,38 @@ object DirectCompanionTurn {
 
                 val prior =
                     immediatePriorCompletedTurn()
+                val priorResponseBoundReasoning =
+                    prior
+                        ?.let {
+                            exactPrior ->
+                            contextStore
+                                .readResponseReasoning(
+                                    exactPrior.head.turnRef,
+                                )
+                                ?.let {
+                                    evidence ->
+                                    require(
+                                        evidence.responseEventRef ==
+                                            exactPrior.responseEvent.eventRef
+                                    ) {
+                                        "prior self reasoning does not bind the exact immediate prior response"
+                                    }
+                                    DirectPromptContext.ResponseBoundReasoning(
+                                        turnRef = evidence.turnRef,
+                                        responseEventRef = evidence.responseEventRef,
+                                        evidenceRef = evidence.evidenceRef,
+                                        reasoning = evidence.reasoning,
+                                        reasoningSha256 = evidence.reasoningSha256,
+                                        sourceRefs =
+                                            (
+                                                evidence.sourceRefs +
+                                                    evidence.evidenceRef
+                                            )
+                                                .distinct()
+                                                .sorted(),
+                                    )
+                                }
+                        }
                 var request: DirectConversationStore.Event? =
                     null
                 var response: DirectConversationStore.Event? =
@@ -1141,6 +1174,8 @@ object DirectCompanionTurn {
                                 productHome = productHome,
                                 setup = setup,
                                 currentRequest = request,
+                                responseBoundReasoning =
+                                    priorResponseBoundReasoning,
                                 workingContinuityContext =
                                     workingSuccessorContext,
                                 workingCycleRecovery =
@@ -1237,6 +1272,8 @@ object DirectCompanionTurn {
                                 providerMeasurement = inference.measurement,
                                 sourceReturnTrace = sourceReturnTrace,
                                 capabilityTrace = capabilityTrace,
+                                responseReasoning =
+                                    inference.sealedHumanReasoning,
                                 formedAt = hooks.now(),
                             )
                         } else {
@@ -1720,6 +1757,7 @@ object DirectCompanionTurn {
         productHome: Path,
         setup: VexLifeProdRuntimeSession.Foundation,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
@@ -1817,6 +1855,8 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 prior = initialPrior,
                 currentRequest = currentRequest,
+                responseBoundReasoning =
+                    responseBoundReasoning,
                 memoryAvailability =
                     currentInitialMemoryAvailability,
                 memoryContextAtCap = {
@@ -2666,6 +2706,8 @@ object DirectCompanionTurn {
                     productHome = productHome,
                     prior = finalPrior,
                     currentRequest = currentRequest,
+                    responseBoundReasoning =
+                        responseBoundReasoning,
                     memoryAvailability =
                         currentFinalMemoryAvailability,
                     memoryContextAtCap = {
@@ -3120,6 +3162,7 @@ object DirectCompanionTurn {
         productHome: Path,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning? = null,
         memoryAvailability: VexLifeMemoryContract.Context,
         memoryContextAtCap: (
             productHome: Path,
@@ -3196,6 +3239,7 @@ object DirectCompanionTurn {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundReasoning = responseBoundReasoning,
                 memoryAvailabilityContext = memoryAvailability,
                 memoryContextAtCap = {
                     memoryTokenCap ->
@@ -3332,6 +3376,7 @@ object DirectCompanionTurn {
 
         return ContinuityPromptSelection(
             materialization = materialization,
+            responseBoundReasoning = responseBoundReasoning,
             memoryContext = selectedMemory,
             promptResidentMemoryStatementRefs = promptResidentMemoryStatementRefs,
             federatedConversationSourceProjection =
@@ -3465,6 +3510,8 @@ object DirectCompanionTurn {
             conversationOwner = conversationOwner,
             prior = prior,
             currentRequest = currentRequest,
+            responseBoundReasoning =
+                selection.responseBoundReasoning,
             memoryAvailabilityContext = memoryAvailability,
             memoryContextAtCap = {
                 memoryTokenCap ->
