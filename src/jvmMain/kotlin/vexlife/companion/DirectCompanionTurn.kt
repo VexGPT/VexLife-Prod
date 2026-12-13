@@ -1039,19 +1039,26 @@ object DirectCompanionTurn {
 
                 val prior =
                     immediatePriorCompletedTurn()
+                val partnerTextTurn =
+                    hooks.partnerTextTurn
                 val priorResponseBoundLesson =
-                    responseBoundLessonForPrior(
-                        prior = prior,
-                        contextStore = contextStore,
-                    )
+                    if (
+                        partnerTextTurn ==
+                            null
+                    ) {
+                        responseBoundLessonForPrior(
+                            prior = prior,
+                            contextStore = contextStore,
+                        )
+                    } else {
+                        null
+                    }
                 var request: DirectConversationStore.Event? =
                     null
                 var response: DirectConversationStore.Event? =
                     null
                 var context: DirectTurnContextStore.Record? =
                     null
-                val partnerTextTurn =
-                    hooks.partnerTextTurn
                 require(
                     partnerTextTurn ==
                         null ||
@@ -1589,26 +1596,27 @@ object DirectCompanionTurn {
                             )
                             ?.let {
                                 evidence ->
-                                val lesson =
-                                    evidence.salience.responseBoundLesson
-                                        ?: return@let null
-                                DirectPromptContext.ResponseBoundLesson(
-                                    turnRef =
-                                        evidence.turnRef,
-                                    responseEventRef =
-                                        evidence.responseEventRef,
-                                    evidenceRef =
-                                        evidence.evidenceRef,
-                                    content =
-                                        lesson,
-                                    sourceRefs =
-                                        listOf(
-                                            evidence.evidenceRef,
-                                            evidence.requestEventRef,
-                                            evidence.responseEventRef,
+                                evidence.salience.responseBoundLesson
+                                    ?.let {
+                                        lesson ->
+                                        DirectPromptContext.ResponseBoundLesson(
+                                            turnRef =
+                                                evidence.turnRef,
+                                            responseEventRef =
+                                                evidence.responseEventRef,
+                                            evidenceRef =
+                                                evidence.evidenceRef,
+                                            content =
+                                                lesson,
+                                            sourceRefs =
+                                                listOf(
+                                                    evidence.evidenceRef,
+                                                    evidence.requestEventRef,
+                                                    evidence.responseEventRef,
+                                                )
+                                                    .distinct(),
                                         )
-                                            .distinct(),
-                                )
+                                    }
                             }
                     }
                     .getOrNull()
