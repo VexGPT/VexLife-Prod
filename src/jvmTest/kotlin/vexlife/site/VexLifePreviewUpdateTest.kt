@@ -57,8 +57,8 @@ class VexLifePreviewUpdateTest {
             "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
         )
         assertContains(
-            macDownloadRoute,
-            "Apple menu → System Settings → Privacy & Security",
+            sitePage,
+            "Apple menu → System Settings → Privacy &amp; Security",
         )
         assertContains(sitePage, "https://support.apple.com/102445")
         assertFalse(buildSource.contains("Open Privacy & Security.webloc"))
