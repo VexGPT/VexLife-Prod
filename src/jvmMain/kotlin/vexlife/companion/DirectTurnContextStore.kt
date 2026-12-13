@@ -14,6 +14,7 @@ import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
 import vexlife.contract.VexDurableContractFile
+import vexlife.conversation.DirectConversationAddressDirectory
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationContract
@@ -1052,11 +1053,21 @@ class DirectTurnContextStore(
                     ) {
                         "turn epilogue requires one existing completed-turn Context"
                     }
+                val address =
+                    requireNotNull(
+                        DirectConversationAddressDirectory.resolve(
+                            productHome = productHome,
+                            threadRef = threadRef,
+                        ),
+                    ) {
+                        "turn epilogue requires one current Conversation address"
+                    }
                 val current =
                     requireNotNull(
                         DirectConversationStore(
                             productHome = productHome,
-                            threadRef = threadRef,
+                            threadRef = address.threadRef,
+                            channelRef = address.channelRef,
                         )
                             .currentCompletedTurn(),
                     ) {
