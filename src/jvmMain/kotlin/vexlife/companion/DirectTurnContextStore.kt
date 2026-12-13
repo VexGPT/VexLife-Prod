@@ -1037,184 +1037,187 @@ class DirectTurnContextStore(
         }
         val normalizedSourceRefs =
             sourceRefs.sorted()
-
-        VexOwnedPath.ensureParent(
-            productHome,
-            retirementMutationLockPath,
-        )
-        return VexExclusiveFileLease
-            .acquire(
-                retirementMutationLockPath,
-            )
-            .use {
-                VexLifeConversationRetirementFrontier.requireNotRetired(
+        val address =
+            requireNotNull(
+                DirectConversationAddressDirectory.resolve(
                     productHome = productHome,
                     threadRef = threadRef,
+                ),
+            ) {
+                "turn epilogue requires one current Conversation address"
+            }
+        val conversation =
+            DirectConversationStore(
+                productHome = productHome,
+                threadRef = address.threadRef,
+                channelRef = address.channelRef,
+            )
+
+        return conversation.withWriterLease {
+            VexOwnedPath.ensureParent(
+                productHome,
+                retirementMutationLockPath,
+            )
+            VexExclusiveFileLease
+                .acquire(
+                    retirementMutationLockPath,
                 )
-                val turn =
+                .use {
+                    VexLifeConversationRetirementFrontier.requireNotRetired(
+                        productHome = productHome,
+                        threadRef = threadRef,
+                    )
+                    val turn =
+                        requireNotNull(
+                            read(
+                                turnRef,
+                            ),
+                        ) {
+                            "turn epilogue requires one existing completed-turn Context"
+                        }
+                    val current =
+                        requireNotNull(
+                            conversation.currentCompletedTurn(),
+                        ) {
+                            "turn epilogue requires one current completed Conversation turn"
+                        }
+                    require(
+                        current.head.turnRef ==
+                            turnRef &&
+                            current.requestEvent.eventRef ==
+                            turn.requestEventRef &&
+                            current.requestEvent.eventHash ==
+                            turn.requestEventSha256 &&
+                            current.responseEvent.eventRef ==
+                            turn.responseEventRef &&
+                            current.responseEvent.eventHash ==
+                            turn.responseEventSha256 &&
+                            current.head.contextSha256 ==
+                            turn.contextSha256,
+                    ) {
+                        "turn epilogue must bind the exact current completed response and Context"
+                    }
+
+                    readTurnEpilogue(
+                        turnRef,
+                    )
+                        ?.let {
+                            existing ->
+                            require(
+                                existing.salience ==
+                                    validatedSalience &&
+                                    existing.sourceRefs ==
+                                    normalizedSourceRefs,
+                            ) {
+                                "turn epilogue address already contains different response-bound evidence"
+                            }
+                            return@use existing
+                        }
+
+                    val core =
+                        TurnEpilogueEvidenceCore(
+                            schemaVersion =
+                                TurnEpilogueEvidenceSchema,
+                            truthClass =
+                                "RESPONSE_BOUND_TURN_EPILOGUE_EVIDENCE",
+                            turnRef =
+                                turn.turnRef,
+                            threadRef =
+                                turn.threadRef,
+                            requestEventRef =
+                                turn.requestEventRef,
+                            requestEventSha256 =
+                                turn.requestEventSha256,
+                            responseEventRef =
+                                turn.responseEventRef,
+                            responseEventSha256 =
+                                turn.responseEventSha256,
+                            contextSha256 =
+                                turn.contextSha256,
+                            salience =
+                                validatedSalience,
+                            sourceRefs =
+                                normalizedSourceRefs,
+                            rawReasoningPersisted =
+                                false,
+                            semanticAcceptanceGranted =
+                                false,
+                            memoryWriteAuthorityGranted =
+                                false,
+                            formedAt =
+                                formedAt.toString(),
+                        )
+                    val hash =
+                        semanticHash(
+                            core,
+                        )
+                    val evidence =
+                        TurnEpilogueEvidence(
+                            schemaVersion =
+                                core.schemaVersion,
+                            truthClass =
+                                core.truthClass,
+                            turnRef =
+                                core.turnRef,
+                            threadRef =
+                                core.threadRef,
+                            requestEventRef =
+                                core.requestEventRef,
+                            requestEventSha256 =
+                                core.requestEventSha256,
+                            responseEventRef =
+                                core.responseEventRef,
+                            responseEventSha256 =
+                                core.responseEventSha256,
+                            contextSha256 =
+                                core.contextSha256,
+                            salience =
+                                core.salience,
+                            sourceRefs =
+                                core.sourceRefs,
+                            rawReasoningPersisted =
+                                core.rawReasoningPersisted,
+                            semanticAcceptanceGranted =
+                                core.semanticAcceptanceGranted,
+                            memoryWriteAuthorityGranted =
+                                core.memoryWriteAuthorityGranted,
+                            formedAt =
+                                core.formedAt,
+                            evidenceRef =
+                                "evidence.vexlife-prod.turn-epilogue." +
+                                    hash.take(
+                                        32,
+                                    ),
+                            evidenceSha256 =
+                                hash,
+                        )
+                            .let(
+                                ::validateTurnEpilogueEvidence,
+                            )
+
+                    val path =
+                        turnEpilogueEvidencePath(
+                            turnRef,
+                        )
+                    VexOwnedPath.ensureParent(
+                        productHome,
+                        path,
+                    )
+                    VexDurableContractFile.write(
+                        ownedRoot = productHome,
+                        path = path,
+                        value = evidence,
+                    )
+
                     requireNotNull(
-                        read(
+                        readTurnEpilogue(
                             turnRef,
                         ),
                     ) {
-                        "turn epilogue requires one existing completed-turn Context"
+                        "turn epilogue evidence disappeared after durable write"
                     }
-                val address =
-                    requireNotNull(
-                        DirectConversationAddressDirectory.resolve(
-                            productHome = productHome,
-                            threadRef = threadRef,
-                        ),
-                    ) {
-                        "turn epilogue requires one current Conversation address"
-                    }
-                val current =
-                    requireNotNull(
-                        DirectConversationStore(
-                            productHome = productHome,
-                            threadRef = address.threadRef,
-                            channelRef = address.channelRef,
-                        )
-                            .currentCompletedTurn(),
-                    ) {
-                        "turn epilogue requires one current completed Conversation turn"
-                    }
-                require(
-                    current.head.turnRef ==
-                        turnRef &&
-                        current.requestEvent.eventRef ==
-                        turn.requestEventRef &&
-                        current.requestEvent.eventHash ==
-                        turn.requestEventSha256 &&
-                        current.responseEvent.eventRef ==
-                        turn.responseEventRef &&
-                        current.responseEvent.eventHash ==
-                        turn.responseEventSha256 &&
-                        current.head.contextSha256 ==
-                        turn.contextSha256,
-                ) {
-                    "turn epilogue must bind the exact current completed response and Context"
                 }
-
-                readTurnEpilogue(
-                    turnRef,
-                )
-                    ?.let {
-                        existing ->
-                        require(
-                            existing.salience ==
-                                validatedSalience &&
-                                existing.sourceRefs ==
-                                normalizedSourceRefs,
-                        ) {
-                            "turn epilogue address already contains different response-bound evidence"
-                        }
-                        return@use existing
-                    }
-
-                val core =
-                    TurnEpilogueEvidenceCore(
-                        schemaVersion =
-                            TurnEpilogueEvidenceSchema,
-                        truthClass =
-                            "RESPONSE_BOUND_TURN_EPILOGUE_EVIDENCE",
-                        turnRef =
-                            turn.turnRef,
-                        threadRef =
-                            turn.threadRef,
-                        requestEventRef =
-                            turn.requestEventRef,
-                        requestEventSha256 =
-                            turn.requestEventSha256,
-                        responseEventRef =
-                            turn.responseEventRef,
-                        responseEventSha256 =
-                            turn.responseEventSha256,
-                        contextSha256 =
-                            turn.contextSha256,
-                        salience =
-                            validatedSalience,
-                        sourceRefs =
-                            normalizedSourceRefs,
-                        rawReasoningPersisted =
-                            false,
-                        semanticAcceptanceGranted =
-                            false,
-                        memoryWriteAuthorityGranted =
-                            false,
-                        formedAt =
-                            formedAt.toString(),
-                    )
-                val hash =
-                    semanticHash(
-                        core,
-                    )
-                val evidence =
-                    TurnEpilogueEvidence(
-                        schemaVersion =
-                            core.schemaVersion,
-                        truthClass =
-                            core.truthClass,
-                        turnRef =
-                            core.turnRef,
-                        threadRef =
-                            core.threadRef,
-                        requestEventRef =
-                            core.requestEventRef,
-                        requestEventSha256 =
-                            core.requestEventSha256,
-                        responseEventRef =
-                            core.responseEventRef,
-                        responseEventSha256 =
-                            core.responseEventSha256,
-                        contextSha256 =
-                            core.contextSha256,
-                        salience =
-                            core.salience,
-                        sourceRefs =
-                            core.sourceRefs,
-                        rawReasoningPersisted =
-                            core.rawReasoningPersisted,
-                        semanticAcceptanceGranted =
-                            core.semanticAcceptanceGranted,
-                        memoryWriteAuthorityGranted =
-                            core.memoryWriteAuthorityGranted,
-                        formedAt =
-                            core.formedAt,
-                        evidenceRef =
-                            "evidence.vexlife-prod.turn-epilogue." +
-                                hash.take(
-                                    32,
-                                ),
-                        evidenceSha256 =
-                            hash,
-                    )
-                        .let(
-                            ::validateTurnEpilogueEvidence,
-                        )
-
-                val path =
-                    turnEpilogueEvidencePath(
-                        turnRef,
-                    )
-                VexOwnedPath.ensureParent(
-                    productHome,
-                    path,
-                )
-                VexDurableContractFile.write(
-                    ownedRoot = productHome,
-                    path = path,
-                    value = evidence,
-                )
-
-                requireNotNull(
-                    readTurnEpilogue(
-                        turnRef,
-                    ),
-                ) {
-                    "turn epilogue evidence disappeared after durable write"
-                }
-            }
+        }
     }
 
     /**
