@@ -64,12 +64,18 @@ current qualified runtime evidence
 DirectPromptContext
   one stable system block:
     foundational field kernel, first, in every mode (owner: VexLifeFoundationalField)
+    + active human Context Profile foundation extension when selected
+      (configuration only; does not replace Product-owned Foundation truth or grant effect authority)
     + current Memory availability truth when source-current
     + caller-bounded selected Memory from remaining prompt capacity
     + stable capability relationship guidance; provider-native tool schemas carry callable actions
   then exact history:
     + Conversation-owned backward read of the newest contiguous completed REQUEST/RESPONSE suffix
       that fits ordinary prompt attention (after a rollover: the exact overlap tail)
+  then response-bound self context when eligible:
+    + exact exposed reasoning from the immediate-prior Local response only when that exact RESPONSE
+      is itself prompt-resident and the whole reasoning artifact fits remaining attention
+    + labelled as Vex's own prior reasoning, not a human message, Memory, Foundation or authority
   then one current-state envelope (VexLife's, user role, VEXLIFE_CURRENT_STATE/v1):
     + owner-current working-checkpoint successor when present
     + this request's capability states and frame ref
@@ -147,7 +153,7 @@ normalized final RuntimeObservation
 + optional compact source-return Trace
   raw provider body not persisted
   raw model path not persisted
-  raw reasoning not persisted
+  normalized runtime observation retains reasoning hash/count, not raw reasoning
   internal control response not persisted as Conversation
         ↓
 one RESPONSE event durable
@@ -157,6 +163,10 @@ DirectTurnContextStore
   + request/response identity
   + normalized runtime observation
   + invocation evidence
+  + optional exact Local response-reasoning sidecar under this thread's Context root
+    -> response/context/runtime-observation bound
+    -> private self-context custody
+    -> no fact / semantic-acceptance / Memory-write / effect / training / publication authority
         ↓
 immutable completed-head receipt
         ↓
@@ -658,15 +668,16 @@ The human's `Viewable thoughts` preference is a separate local presentation deci
 
 ~~~text
 Viewable thoughts = true
--> render available ephemeral reasoning
+-> render available fresh reasoning in this human presentation
 
 Viewable thoughts = false
--> keep available ephemeral reasoning hidden
+-> keep that human projection hidden
 
 Viewable thoughts
 != Send request field
 != reasoning-mode authority
 != provider prompt selection
+!= whether exact response-bound self reasoning remains available to Vex
 ~~~
 
 This model-mode selection remains distinct from DirectPromptContext ownership. It does not add, remove
@@ -682,14 +693,24 @@ SERVER-OWNED REASONING MODE
 VIEWABLE THOUGHTS
 != PROVIDER REASONING AUTHORITY
 
-EPHEMERAL HUMAN REASONING
+HUMAN REASONING PRESENTATION
 != CANONICAL CONVERSATION
-!= TURN CONTEXT
 != MEMORY
-!= MODEL INPUT
+!= FOUNDATION
+!= MODEL SELF-CONTEXT CUSTODY
 != TRAINING
 != PUBLICATION
-!= DURABLE STORE
+
+RESPONSE_BOUND EXPOSED REASONING
+-> PRIVATE TURN CONTEXT CUSTODY
+-> MAY PROJECT TO VEX WHEN ITS EXACT RESPONSE IS PROMPT-RESIDENT
+!= HUMAN MESSAGE
+!= CANONICAL CONVERSATION
+!= ACCEPTED MEMORY
+!= FOUNDATION
+!= FACT / EFFECT AUTHORITY
+!= TRAINING
+!= PUBLICATION
 ~~~
 
 The Product Send now restores the historical live Companion relationship without weakening the
@@ -709,22 +730,24 @@ REQUEST durable
 -> completed Conversation head
 ~~~
 
-An idempotent completed duplicate may recover the durable final response without another model call,
-but it cannot recover raw reasoning that was intentionally not persisted:
+An idempotent completed duplicate may recover the durable final response without another model call.
+Its human-facing Send projection still does **not** replay old reasoning as though it were freshly
+streamed. Response-bound self-context custody is a separate relationship:
 
 ~~~text
 fresh response + provider reasoning present
-  -> PRESENT_EPHEMERAL
-  -> browser may render or hide from local preference
+  -> PRESENT_EPHEMERAL for this human presentation
+  -> exact response-bound reasoning may also enter private Turn Context custody
 
 completed duplicate + durable reasoning trace present
-  -> UNAVAILABLE_AFTER_IDEMPOTENT_RECOVERY
-  -> durable hash/count may remain
-  -> raw text = null
+  -> UNAVAILABLE_AFTER_IDEMPOTENT_RECOVERY for the fresh human presentation field
+  -> no provider replay
+  -> private response-bound reasoning custody remains independently readable by its owner
 
-completed duplicate + durable reasoning trace absent
-  -> ABSENT
-  -> no raw/hash/count material
+next fresh Local Send
+  -> if the exact immediate-prior RESPONSE is selected and full reasoning fits
+     -> labelled prior-self-reasoning context may be supplied to Vex
+  -> otherwise reasoning is omitted rather than floated free or used to fail the Send
 ~~~
 
 The local `Viewable thoughts` preference may persist as one boolean in browser localStorage. That
@@ -764,12 +787,15 @@ and updates an existing live streamed turn in place. A generated delta must not 
 Conversation merely to append text, and the New messages affordance must not resize the Conversation
 viewport when it appears.
 
-Reloading the Product presentation drops all ephemeral reasoning by design while preserving only the
-human's local disclosure preference.
+Reloading the Product presentation drops the browser's ephemeral reasoning projection while preserving
+the human's local disclosure preference. That presentation reset does not delete response-bound private
+reasoning custody: a later Local turn may reopen it through Turn Context when its exact response is
+eligible for prompt residency.
 
 ### `DirectTurnContextStore`
 
-Persists normalized turn evidence suitable for later Context Inspector projection:
+Persists normalized turn evidence suitable for later Context Inspector projection, and owns one
+separate response-bound private sidecar when the Local runtime exposed reasoning:
 
 ~~~text
 final prompt materialization receipt
@@ -777,20 +803,21 @@ request / response refs
 final runtime observation
 final invocation evidence
 optional normalized source-return Trace
+
+optional response reasoning sidecar
+  exact exposed reasoning bytes
+  exact request / response / Context binding
+  exact runtime-observation + originating model/profile binding
+  same thread Context lifecycle / retirement membrane
 ~~~
 
 When conditional source return occurs, the compact Trace binds the internal first-stage prompt/request/
 runtime identities, exact returned source refs and the final prompt identity. Canonical
 `contextSourceRefs` also include the exact returned Conversation event refs.
 
-It never persists:
-
-~~~text
-raw provider response
-raw reported model path
-raw reasoning
-raw internal source-return control response
-~~~
+The canonical Context/runtime-evidence records still do not embed raw provider response, raw reported
+model path, raw reasoning or raw internal control response. Exact exposed reasoning, when present,
+belongs only to the dedicated response-bound sidecar.
 
 ### `DirectCompanionTurn`
 
@@ -849,9 +876,11 @@ UNRESOLVED
 -> later exact reconciliation does not reset that process slot
 ~~~
 
-Raw reasoning remains browser-session-only in every branch. Preserving the human's observed process
-through reconciliation does not create Conversation, Memory, training or cross-restart reasoning
-persistence.
+The human-visible live reasoning projection remains browser-session presentation in every branch.
+Preserving that observed process through reconciliation does not create Conversation, Memory, training
+or publication truth. Separately, a successfully completed Local response may retain the exact exposed
+reasoning in response-bound Turn Context custody so Vex can perceive its own prior thought after a
+restart without using browser state as a semantic store.
 
 For an ordinary turn it still performs one provider inference. Conditional source return adds a
 second inference only when the first inference emits the exact source-return control request.
@@ -994,15 +1023,17 @@ Tests are source-formed for:
 
 - numeric-loopback provider call + endpoint/model ownership;
 - provider local-path model normalization;
-- raw provider/reasoning non-persistence;
+- raw provider-response and normalized runtime-evidence reasoning non-persistence;
+- exact Local response reasoning is retained only in response-bound private Turn Context custody;
 - qualified Direct Companion inference selects `stream=true` plus request-local `enable_thinking=true`;
 - streamed reasoning and content deltas preserve ordering before terminal completion;
 - the actual system streaming transport receives headers within the request bound and remains alive while the streamed body continues beyond that bound;
 - no human/presentation field controls provider reasoning mode;
 - Viewable thoughts remains absent from the Send wire request;
-- live reasoning stays ephemeral while completed-response reasoning remains available in the same browser session;
+- live reasoning remains ephemeral human presentation while exact completed Local response reasoning may remain private self-context across browser reload;
 - runtime currentness stays receipt/process/substrate truth and does not use a health miss as retirement authority;
-- idempotent duplicate reasoning unavailability without provider replay;
+- idempotent duplicate human-reasoning projection remains unavailable without provider replay while response-bound self-context custody remains readable;
+- the next fresh Local turn receives exact immediate-prior reasoning only with its prompt-resident RESPONSE, never as a floating human/Memory/Foundation message;
 - first-turn prompt materialization;
 - immediate-prior CONTINUE compatibility when exactly one prior pair is selected;
 - bounded contiguous recent-Conversation selection when more than one prior pair fits;
