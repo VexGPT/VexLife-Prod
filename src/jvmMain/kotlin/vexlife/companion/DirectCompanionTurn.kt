@@ -736,6 +736,7 @@ object DirectCompanionTurn {
 
     private data class PendingTurnEpilogue(
         val turnRef: String,
+        val threadRef: String,
         val requestEventRef: String,
         val responseEventRef: String,
         val exactHumanRequest: String,
@@ -1023,6 +1024,16 @@ object DirectCompanionTurn {
                 threadRef =
                     conversationAddress.threadRef,
             )
+
+        if (
+            hooks.partnerTextTurn ==
+                null
+        ) {
+            DirectTurnEpilogueRuntime.cancelActive(
+                productHome = productHome,
+                threadRef = conversationAddress.threadRef,
+            )
+        }
 
         var pendingTurnEpilogue: PendingTurnEpilogue? =
             null
@@ -1412,6 +1423,8 @@ object DirectCompanionTurn {
                                     PendingTurnEpilogue(
                                         turnRef =
                                             request.turnRef,
+                                        threadRef =
+                                            request.threadRef,
                                         requestEventRef =
                                             request.eventRef,
                                         responseEventRef =
@@ -1586,18 +1599,39 @@ object DirectCompanionTurn {
         pendingTurnEpilogue
             ?.let {
                 epilogue ->
-                runCatching {
-                    hooks.turnEpilogueScheduler(
-                        {
-                            runCatching {
-                                recordTurnEpilogueAfterCompletedLocalTurn(
-                                    productHome = productHome,
-                                    contextStore = contextStore,
-                                    pending = epilogue,
-                                    hooks = hooks,
-                                )
-                            }
-                        },
+                val admission =
+                    DirectTurnEpilogueRuntime.admit(
+                        productHome = productHome,
+                        threadRef = epilogue.threadRef,
+                    )
+                val scheduled =
+                    runCatching {
+                        hooks.turnEpilogueScheduler(
+                            {
+                                try {
+                                    runCatching {
+                                        recordTurnEpilogueAfterCompletedLocalTurn(
+                                            productHome = productHome,
+                                            contextStore = contextStore,
+                                            pending = epilogue,
+                                            cancellation =
+                                                admission.cancellation,
+                                            hooks = hooks,
+                                        )
+                                    }
+                                } finally {
+                                    DirectTurnEpilogueRuntime.complete(
+                                        admission,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                if (
+                    scheduled.isFailure
+                ) {
+                    DirectTurnEpilogueRuntime.complete(
+                        admission,
                     )
                 }
             }
@@ -1649,10 +1683,10 @@ object DirectCompanionTurn {
         productHome: Path,
         contextStore: DirectTurnContextStore,
         pending: PendingTurnEpilogue,
+        cancellation: DirectCompanionCancellation,
         hooks: Hooks,
     ) {
-        hooks.cancellation
-            ?.checkpoint()
+        cancellation.checkpoint()
         val currentRuntime =
             hooks.reobserveSameRuntimeEvidence(
                 pending.runtimeEvidence,
@@ -1695,7 +1729,7 @@ object DirectCompanionTurn {
                         progressObserver =
                             null,
                         cancellation =
-                            hooks.cancellation,
+                            cancellation,
                     ),
                 )
         val salience =
@@ -1709,6 +1743,7 @@ object DirectCompanionTurn {
         ) {
             return
         }
+        cancellation.checkpoint()
         contextStore.recordTurnEpilogue(
             turnRef =
                 pending.turnRef,
