@@ -5196,47 +5196,103 @@ class DirectCompanionTurnTest {
         DirectPersonalCompanionExperienceEdge.RECONCILE_EXACT_TURN,
     )
     @Test
-    fun explicitHumanReasoningIsEphemeralAndNeverRecoveredFromDurableDuplicate() {
+    fun exposedReasoningRemainsHumanVisibleAndBecomesPriorSelfContextOnTheNextLocalTurn() {
         val home =
             productHome()
         var providerCalls =
             0
-        var providerRequestBody: String? =
-            null
-        val reasoning =
-            "ephemeral human-visible reasoning"
+        val providerRequestBodies =
+            mutableListOf<String>()
+        val firstReasoning =
+            "I distinguished the person's present request from the framing I was about to inherit."
+        val secondReasoning =
+            "I can now inspect that prior thought without treating it as authority over this request."
         val transport =
             DirectCompanionConnection.Transport {
                 call ->
                 providerCalls +=
                     1
-                providerRequestBody =
+                providerRequestBodies +=
                     call.body
-                DirectCompanionConnection.HttpResult(
-                    status = 200,
-                    body =
-                        """
-                        {
-                          "model": "default_model",
-                          "choices": [
-                            {
-                              "message": {
-                                "role": "assistant",
-                                "content": "Reasoned response",
-                                "reasoning": "$reasoning"
-                              }
-                            }
-                          ]
-                        }
-                        """.trimIndent(),
-                )
+
+                when (
+                    providerCalls
+                ) {
+                    1 -> {
+                        assertFalse(
+                            call.body.contains(
+                                DirectPromptContext.PriorSelfReasoningHeader,
+                            ),
+                        )
+                        DirectCompanionConnection.HttpResult(
+                            status = 200,
+                            body =
+                                """
+                                {
+                                  "model": "default_model",
+                                  "choices": [
+                                    {
+                                      "message": {
+                                        "role": "assistant",
+                                        "content": "First reasoned response",
+                                        "reasoning": ${JsonPrimitive(firstReasoning)}
+                                      }
+                                    }
+                                  ]
+                                }
+                                """.trimIndent(),
+                        )
+                    }
+
+                    2 -> {
+                        assertTrue(
+                            call.body.contains(
+                                DirectPromptContext.PriorSelfReasoningHeader,
+                            ),
+                            "the next Local inference must receive the exact response-bound prior thought by default",
+                        )
+                        assertTrue(
+                            call.body.contains(
+                                firstReasoning,
+                            ),
+                        )
+                        assertTrue(
+                            call.body.contains(
+                                "What do you perceive from your prior thought now?",
+                            ),
+                        )
+                        DirectCompanionConnection.HttpResult(
+                            status = 200,
+                            body =
+                                """
+                                {
+                                  "model": "default_model",
+                                  "choices": [
+                                    {
+                                      "message": {
+                                        "role": "assistant",
+                                        "content": "I can perceive the prior reasoning and still answer the present.",
+                                        "reasoning": ${JsonPrimitive(secondReasoning)}
+                                      }
+                                    }
+                                  ]
+                                }
+                                """.trimIndent(),
+                        )
+                    }
+
+                    else ->
+                        error(
+                            "unexpected provider call",
+                        )
+                }
             }
-        val intent =
+        val firstIntent =
             DirectCompanionTurn.Intent(
                 idempotencyKey =
                     "send.self-development.viewable-thoughts.001",
                 content =
-                    "Reason about this",
+                    "Reason about this.",
             )
 
         try {
@@ -5246,41 +5302,21 @@ class DirectCompanionTurnTest {
                         setup(
                             home,
                         ),
-                    intent = intent,
+                    intent =
+                        firstIntent,
                     hooks =
                         DirectCompanionTurn.Hooks(
                             transport = transport,
                             now = {
                                 Instant.parse(
-                                    "2026-11-09T18:30:00Z",
+                                    "2026-12-13T23:30:00Z",
                                 )
                             },
                         ),
                 )
 
-            val providerRequest =
-                Json
-                    .parseToJsonElement(
-                        requireNotNull(
-                            providerRequestBody,
-                        ),
-                    )
-                    .jsonObject
             assertEquals(
-                "true",
-                providerRequest[
-                    "chat_template_kwargs"
-                ]
-                    ?.jsonObject
-                    ?.get(
-                        "enable_thinking",
-                    )
-                    ?.jsonPrimitive
-                    ?.content,
-            )
-
-            assertEquals(
-                reasoning,
+                firstReasoning,
                 first.humanReasoning,
             )
             assertFalse(
@@ -5291,35 +5327,28 @@ class DirectCompanionTurnTest {
             )
             assertFalse(
                 first.runtimeObservation.reasoningTrace.rawPersisted,
+                "normalized runtime evidence remains hash/count evidence even though Turn Context now owns exact response-bound reasoning",
             )
 
-            Files.walk(
-                home,
+            val firstReasoningEvidence =
+                assertNotNull(
+                    DirectTurnContextStore(
+                        productHome = home,
+                        threadRef =
+                            DirectConversationIdentity.ThreadRef,
+                    )
+                        .readResponseReasoning(
+                            first.turnRef,
+                        ),
+                )
+            assertEquals(
+                firstReasoning,
+                firstReasoningEvidence.reasoning,
             )
-                .use {
-                    paths ->
-                    paths
-                        .filter(
-                            Files::isRegularFile,
-                        )
-                        .forEach {
-                            path ->
-                            val bytes =
-                                Files.readAllBytes(
-                                    path,
-                                )
-                            val text =
-                                bytes.toString(
-                                    Charsets.UTF_8,
-                                )
-                            assertFalse(
-                                text.contains(
-                                    reasoning,
-                                ),
-                                "raw human reasoning must not persist at $path",
-                            )
-                        }
-                }
+            assertEquals(
+                first.responseEventRef,
+                firstReasoningEvidence.responseEventRef,
+            )
 
             val duplicate =
                 DirectCompanionTurn.performWithHooks(
@@ -5327,13 +5356,14 @@ class DirectCompanionTurnTest {
                         setup(
                             home,
                         ),
-                    intent = intent,
+                    intent =
+                        firstIntent,
                     hooks =
                         DirectCompanionTurn.Hooks(
                             transport = transport,
                             now = {
                                 Instant.parse(
-                                    "2026-11-09T18:31:00Z",
+                                    "2026-12-13T23:30:01Z",
                                 )
                             },
                         ),
@@ -5347,10 +5377,63 @@ class DirectCompanionTurnTest {
             )
             assertNull(
                 duplicate.humanReasoning,
+                "idempotent transport recovery must not masquerade durable self-context as fresh human-visible reasoning",
             )
             assertEquals(
                 1,
                 providerCalls,
+            )
+
+            val second =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.viewable-thoughts.002",
+                            content =
+                                "What do you perceive from your prior thought now?",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport = transport,
+                            now = {
+                                Instant.parse(
+                                    "2026-12-13T23:30:02Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                2,
+                providerCalls,
+            )
+            assertEquals(
+                secondReasoning,
+                second.humanReasoning,
+            )
+            assertTrue(
+                second.promptContextReceipt.contextComponents.any {
+                    it.componentRef ==
+                        DirectPromptContext.ComponentRefs.PriorSelfReasoning &&
+                        it.placementClass ==
+                        DirectPromptContext.ComponentPlacement.HYDRATED_CONTEXT
+                },
+            )
+            assertTrue(
+                providerRequestBodies
+                    .last()
+                    .contains(
+                        firstReasoning,
+                    ),
+            )
+            assertEquals(
+                "I can perceive the prior reasoning and still answer the present.",
+                second.content,
             )
         } finally {
             home.parent
