@@ -25,10 +25,15 @@ This scaffold implements the portable non-authoritative Consideration/review con
 smallest Product semantic-acceptance writer relationship that was clear enough to form against the
 existing Memory reader/Score contract.
 
-It does not yet integrate Consideration into DirectPromptContext or Turn Context, expose Memory
-review UI/standing-consent controls, project live accepted semantic continuity, or rebase Daily Dream.
-The semantic-acceptance writer exists as an internal Product effect owner but is not reachable from
-the model/provider path or ordinary UI runtime.
+It does not yet integrate Consideration into DirectPromptContext or ordinary Turn execution, expose
+Memory review UI/standing-consent controls, project live accepted semantic continuity, or rebase
+Daily Dream. The semantic-acceptance writer exists as an internal Product effect owner but is not
+reachable from the model/provider path or ordinary UI runtime.
+
+The current successor candidate adds only the first response-bound Turn Context custody slice:
+Salience v2 may carry one bounded `responseBoundLesson`, and DirectTurnContextStore may bind that
+lesson to the exact already-completed response. This is not live Turn Epilogue generation, prompt
+continuation, Memory acceptance or raw reasoning persistence.
 
 ## Human outcome
 
@@ -479,6 +484,21 @@ outside the model-authored JSON.
 
 Low-salience output may be discarded after routing.
 
+The response-continuity successor distinguishes one additional bounded output:
+
+~~~text
+responseBoundLesson
+= what remained useful from this completed response
+!= raw reasoning trajectory
+!= accepted Memory
+!= factual authority
+~~~
+
+The current source candidate permits Turn Context custody only when that bounded lesson is present.
+The evidence is immutable, response-bound and exact-thread scoped; older Salience v1 remains readable
+but cannot carry the new field. A Memory-review-only candidate still belongs with the existing review
+owner rather than being duplicated into Turn Context.
+
 If a salience candidate materially enters review/Memory flow, retain the bounded projection and exact
 source binding in Turn Context or the rightful review owner.
 
@@ -684,6 +704,9 @@ frame questions are bounded and unique
 literal request preservation is required
 frame cannot grant truth/effect/acceptance authority
 salience cannot persist raw reasoning
+response-bound lesson is bounded and v2-only; Salience v1 remains readable without it
+Turn Context lesson custody requires exact completed response + Context + Conversation address
+Turn Context lesson custody grants no fact, semantic-acceptance or Memory-write authority
 NONE candidate cannot smuggle candidate content
 router emits only implicated modules
 no signals -> no frame
@@ -715,7 +738,8 @@ cold restart transfers accepted lesson without Conversation replay
 
 ~~~text
 no DirectPromptContext mutation
-no Turn Context mutation
+no live Turn Epilogue provider stage or ordinary Turn invocation
+no next-turn consumption of responseBoundLesson
 no UI/snackbar
 no settings persistence
 no ordinary runtime/UI path invoking the semantic-acceptance writer
