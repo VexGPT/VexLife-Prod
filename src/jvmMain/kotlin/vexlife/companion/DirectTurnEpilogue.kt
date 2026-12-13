@@ -131,8 +131,9 @@ internal object DirectTurnEpilogue {
 /**
  * Ephemeral execution custody for optional post-answer Turn Epilogues.
  *
- * This registry exists only so a newer human Send can preempt optional model work for the same
- * Home/thread. It stores no content, no Salience, no Conversation state and no Memory.
+ * This registry exists only so a newer human Send can preempt optional Local model work for the same
+ * Home, even when that Send selects another Conversation. It stores no content, no Salience, no
+ * Conversation state and no Memory.
  *
  * NEW HUMAN SEND > OPTIONAL PRIOR EPILOGUE
  */
@@ -157,7 +158,6 @@ internal object DirectTurnEpilogueRuntime {
         val key =
             key(
                 productHome = productHome,
-                threadRef = threadRef,
             )
         val cancellation =
             DirectCompanionCancellation()
@@ -174,12 +174,10 @@ internal object DirectTurnEpilogueRuntime {
 
     fun cancelActive(
         productHome: Path,
-        threadRef: String,
     ): Boolean =
         active.remove(
             key(
                 productHome = productHome,
-                threadRef = threadRef,
             ),
         )
             ?.request()
@@ -196,14 +194,11 @@ internal object DirectTurnEpilogueRuntime {
 
     private fun key(
         productHome: Path,
-        threadRef: String,
     ): String =
         productHome
             .toAbsolutePath()
             .normalize()
-            .toString() +
-            "\n" +
-            threadRef
+            .toString()
 }
 
 }
