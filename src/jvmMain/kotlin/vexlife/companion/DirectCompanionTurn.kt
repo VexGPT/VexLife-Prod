@@ -2717,8 +2717,8 @@ object DirectCompanionTurn {
                     productHome = productHome,
                     prior = conversationOwner.immediatePriorCompletedTurn(),
                     currentRequest = currentRequest,
-            responseBoundLesson =
-                responseBoundLesson,
+                    responseBoundLesson =
+                        responseBoundLesson,
                     memoryAvailability =
                         currentMemoryContextForThread(
                             hooks = hooks,
@@ -2943,8 +2943,6 @@ object DirectCompanionTurn {
                 prior =
                     conversationOwner.immediatePriorCompletedTurn(),
                 currentRequest = currentRequest,
-            responseBoundLesson =
-                responseBoundLesson,
                 responseBoundLesson =
                     responseBoundLesson,
                 memoryAvailability =
