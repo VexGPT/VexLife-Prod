@@ -6253,8 +6253,6 @@ class DirectCompanionTurnTest {
             DirectTurnEpilogueRuntime.cancelActive(
                 productHome =
                     home,
-                threadRef =
-                    DirectConversationIdentity.ThreadRef,
             )
             scheduled.removeFirst()
                 .invoke()
@@ -6266,8 +6264,6 @@ class DirectCompanionTurnTest {
             DirectTurnEpilogueRuntime.cancelActive(
                 productHome =
                     home,
-                threadRef =
-                    DirectConversationIdentity.ThreadRef,
             )
             home.parent
                 .toFile()
