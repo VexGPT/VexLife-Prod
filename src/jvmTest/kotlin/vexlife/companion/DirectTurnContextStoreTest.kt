@@ -1009,12 +1009,6 @@ class DirectTurnContextStoreTest {
                     threadRef = threadRef,
                     channelRef = channelRef,
                 )
-            conversation.materializeAddress(
-                formedAt =
-                    Instant.parse(
-                        "2026-12-13T17:39:59Z",
-                    ),
-            )
             val context =
                 DirectTurnContextStore(
                     productHome = productHome,
