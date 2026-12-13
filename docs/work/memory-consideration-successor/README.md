@@ -278,8 +278,11 @@ The first live realization schedules one short-lived virtual-thread task only af
 writer custody is released. It creates no pool/daemon/store and terminates with that one optional
 stage. If service/runtime currentness disappears underneath it, the epilogue is discarded.
 
-If a new human Send wins before the epilogue records, the new Send proceeds without the lesson and
-the stale epilogue must not attach itself later. Current human action outranks optional continuity.
+If any new human Send in the same Home wins before the epilogue records—even after selecting a
+different Conversation—the new Send cancels the active optional Local epilogue, proceeds without that
+lesson, and the stale epilogue must not attach itself later. Runtime preemption is Home-wide because
+the selected Local model is shared; durable epilogue evidence remains exact-thread scoped. Current
+human action outranks optional continuity.
 
 If the epilogue stage fails, times out, is malformed or is absent:
 
