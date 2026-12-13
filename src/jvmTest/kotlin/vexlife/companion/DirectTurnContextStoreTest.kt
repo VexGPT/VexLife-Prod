@@ -1134,6 +1134,16 @@ class DirectTurnContextStoreTest {
                     contextSha256 = turnContext.contextSha256,
                 )
 
+                assertFailsWith<IllegalArgumentException> {
+                    context.recordTurnEpilogue(
+                        turnRef = request.turnRef,
+                        salience =
+                            salience.copy(
+                                responseBoundLesson = null,
+                            ),
+                    )
+                }
+
                 val epilogue =
                     context.recordTurnEpilogue(
                         turnRef = request.turnRef,
