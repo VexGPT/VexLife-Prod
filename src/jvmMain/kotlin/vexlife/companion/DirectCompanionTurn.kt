@@ -907,9 +907,9 @@ object DirectCompanionTurn {
                             .name(
                                 "vexlife-turn-epilogue",
                             )
-                            .start(
-                                task,
-                            )
+                            .start {
+                                task()
+                            }
                         Unit
                     },
                     promptPreparation =
