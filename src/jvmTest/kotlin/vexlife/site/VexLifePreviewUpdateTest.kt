@@ -58,7 +58,7 @@ class VexLifePreviewUpdateTest {
         )
         assertContains(
             sitePage,
-            "Apple menu → System Settings → Privacy & Security",
+            "Apple menu → System Settings → Privacy &amp; Security",
         )
         assertContains(sitePage, "https://support.apple.com/102445")
         assertFalse(buildSource.contains("Open Privacy & Security.webloc"))
