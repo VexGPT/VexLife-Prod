@@ -2984,6 +2984,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundLesson: ResponseBoundLesson? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
@@ -3030,6 +3031,7 @@ object DirectPromptContext {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundLesson = responseBoundLesson,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 memoryContextAtCap =
