@@ -704,9 +704,9 @@ class DirectTurnContextStore(
         }
 
         responseReasoning
-            .takeIf(
-                List<ResponseReasoningInput>::isNotEmpty,
-            )
+            .takeIf {
+                it.isNotEmpty()
+            }
             ?.let {
                 reasoning ->
                 val responseReasoningEvidence =
