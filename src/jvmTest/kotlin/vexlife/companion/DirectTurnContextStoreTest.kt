@@ -1194,6 +1194,16 @@ class DirectTurnContextStoreTest {
                     request.turnRef,
                 ),
             )
+            assertNull(
+                DirectTurnContextStore(
+                    productHome = productHome,
+                    threadRef = "thread.self-development.other-context",
+                )
+                    .readTurnEpilogue(
+                        request.turnRef,
+                    ),
+                "response-bound lesson evidence must not leak across Conversation threads",
+            )
 
             val repeated =
                 context.recordTurnEpilogue(
