@@ -656,6 +656,13 @@ object DirectCompanionTurn {
          */
         val partnerTextTurn: PartnerTextTurn? =
             null,
+        /**
+         * Optional post-answer Local Turn Epilogue.
+         *
+         * Default false preserves legacy/test callers. Production enables it only for the Local
+         * realization; Partner epilogue generation remains held in this first live slice.
+         */
+        val turnEpilogueEnabled: Boolean = false,
         val promptPreparation: VexLifePromptPreparation? =
             null,
         /** How capability owners reach the web/Home/Memory; replaced in tests. */
@@ -721,12 +728,22 @@ object DirectCompanionTurn {
         },
     )
 
+    private data class PendingTurnEpilogue(
+        val turnRef: String,
+        val requestEventRef: String,
+        val responseEventRef: String,
+        val exactHumanRequest: String,
+        val exactFinalAnswer: String,
+        val runtimeEvidence: HereticModelConfiguration.QualifiedRuntimeEvidence,
+    )
+
     private data class CompletedTurn(
         val result: Result,
         val turnRef: String,
         val workingContinuity: DirectWorkingContinuity.Prepared,
         val workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         val workingFocusProposal: DirectWorkingFocusProposal.Prepared?,
+        val turnEpilogue: PendingTurnEpilogue?,
     )
 
     private data class ContinuityPromptSelection(
@@ -757,6 +774,7 @@ object DirectCompanionTurn {
         val capabilityUses: List<VexLifeCapabilityBridge.Use>,
         val providerRequests: List<ProviderRequestView>,
         val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal?,
+        val localRuntimeEvidence: HereticModelConfiguration.QualifiedRuntimeEvidence?,
     )
 
     fun perform(
@@ -874,6 +892,8 @@ object DirectCompanionTurn {
                     cancellation = cancellation,
                     visualInterpreter = visualInterpreter,
                     partnerTextTurn = partnerTextTurn,
+                    turnEpilogueEnabled =
+                        partnerTextTurn == null,
                     promptPreparation =
                         promptPreparation,
                     currentWorkspaceCheckRuntimeRef = {
@@ -987,8 +1007,11 @@ object DirectCompanionTurn {
                     conversationAddress.threadRef,
             )
 
-        return try {
-            conversation.withWriterLease(
+        var pendingTurnEpilogue: PendingTurnEpilogue? =
+            null
+        val result =
+            try {
+                conversation.withWriterLease(
                 instanceRef = BrowserCompanionInstanceRef,
             ) {
                 val before =
@@ -1016,6 +1039,11 @@ object DirectCompanionTurn {
 
                 val prior =
                     immediatePriorCompletedTurn()
+                val priorResponseBoundLesson =
+                    responseBoundLessonForPrior(
+                        prior = prior,
+                        contextStore = contextStore,
+                    )
                 var request: DirectConversationStore.Event? =
                     null
                 var response: DirectConversationStore.Event? =
@@ -1345,6 +1373,29 @@ object DirectCompanionTurn {
                             workingCycleRecovery,
                         workingFocusProposal =
                             workingFocusProposal,
+                        turnEpilogue =
+                            providerTurn.localRuntimeEvidence
+                                ?.takeIf {
+                                    hooks.turnEpilogueEnabled &&
+                                        partnerTextTurn == null
+                                }
+                                ?.let {
+                                    runtimeEvidence ->
+                                    PendingTurnEpilogue(
+                                        turnRef =
+                                            request.turnRef,
+                                        requestEventRef =
+                                            request.eventRef,
+                                        responseEventRef =
+                                            response.eventRef,
+                                        exactHumanRequest =
+                                            request.content,
+                                        exactFinalAnswer =
+                                            response.content,
+                                        runtimeEvidence =
+                                            runtimeEvidence,
+                                    )
+                                },
                     )
                 } catch (
                     error: Throwable,
@@ -1488,6 +1539,8 @@ object DirectCompanionTurn {
                         }
                     }
 
+                pendingTurnEpilogue =
+                    completed.turnEpilogue
                 completed.result
             }
         } catch (
@@ -1501,6 +1554,141 @@ object DirectCompanionTurn {
                 cause = error,
             )
         }
+
+        pendingTurnEpilogue
+            ?.let {
+                epilogue ->
+                runCatching {
+                    recordTurnEpilogueAfterCompletedLocalTurn(
+                        productHome = productHome,
+                        contextStore = contextStore,
+                        pending = epilogue,
+                        hooks = hooks,
+                    )
+                }
+            }
+
+        return result
+    }
+
+    private fun responseBoundLessonForPrior(
+        prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
+        contextStore: DirectTurnContextStore,
+    ): DirectPromptContext.ResponseBoundLesson? =
+        prior
+            ?.let {
+                exactPrior ->
+                runCatching {
+                        contextStore
+                            .readTurnEpilogue(
+                                exactPrior.head.turnRef,
+                            )
+                            ?.let {
+                                evidence ->
+                                val lesson =
+                                    evidence.salience.responseBoundLesson
+                                        ?: return@let null
+                                DirectPromptContext.ResponseBoundLesson(
+                                    turnRef =
+                                        evidence.turnRef,
+                                    responseEventRef =
+                                        evidence.responseEventRef,
+                                    evidenceRef =
+                                        evidence.evidenceRef,
+                                    content =
+                                        lesson,
+                                    sourceRefs =
+                                        listOf(
+                                            evidence.evidenceRef,
+                                            evidence.requestEventRef,
+                                            evidence.responseEventRef,
+                                        )
+                                            .distinct(),
+                                )
+                            }
+                    }
+                    .getOrNull()
+            }
+
+    private fun recordTurnEpilogueAfterCompletedLocalTurn(
+        productHome: Path,
+        contextStore: DirectTurnContextStore,
+        pending: PendingTurnEpilogue,
+        hooks: Hooks,
+    ) {
+        hooks.cancellation
+            ?.checkpoint()
+        val currentRuntime =
+            hooks.reobserveSameRuntimeEvidence(
+                pending.runtimeEvidence,
+            )
+        require(
+            currentRuntime ==
+                pending.runtimeEvidence,
+        ) {
+            "runtime evidence changed before post-answer Turn Epilogue"
+        }
+        val model =
+            HereticModelOfferings.requireEntry(
+                productHome = productHome,
+                modelRef = currentRuntime.modelRef,
+            )
+        val inference =
+            LocalHereticInference(
+                runtime =
+                    currentRuntime,
+                model =
+                    model,
+                transport =
+                    hooks.transport,
+                now =
+                    hooks.now,
+            )
+                .invoke(
+                    CompanionInferenceConnection.Request(
+                        messages =
+                            DirectTurnEpilogue.providerMessages(
+                                exactHumanRequest =
+                                    pending.exactHumanRequest,
+                                exactFinalAnswer =
+                                    pending.exactFinalAnswer,
+                            ),
+                        capabilityOffer =
+                            emptyList(),
+                        conversationCacheBoundaryMessageCount =
+                            null,
+                        progressObserver =
+                            null,
+                        cancellation =
+                            hooks.cancellation,
+                    ),
+                )
+        val salience =
+            DirectTurnEpilogue.parseSalienceOrNull(
+                inference.content,
+            )
+                ?: return
+        if (
+            salience.responseBoundLesson ==
+                null
+        ) {
+            return
+        }
+        contextStore.recordTurnEpilogue(
+            turnRef =
+                pending.turnRef,
+            salience =
+                salience,
+            sourceRefs =
+                listOf(
+                    pending.requestEventRef,
+                    pending.responseEventRef,
+                    currentRuntime.runtimeReceiptRef,
+                )
+                    .distinct(),
+            formedAt =
+                hooks.now(),
+        )
     }
 
     private fun currentMemoryContextForThread(
