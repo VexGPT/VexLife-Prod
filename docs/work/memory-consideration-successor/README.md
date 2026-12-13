@@ -30,10 +30,29 @@ Memory review UI/standing-consent controls, project live accepted semantic conti
 Daily Dream. The semantic-acceptance writer exists as an internal Product effect owner but is not
 reachable from the model/provider path or ordinary UI runtime.
 
-The current successor candidate adds only the first response-bound Turn Context custody slice:
+Merged #787 established the first response-bound Turn Context custody slice:
 Salience v2 may carry one bounded `responseBoundLesson`, and DirectTurnContextStore may bind that
-lesson to the exact already-completed response. This is not live Turn Epilogue generation, prompt
-continuation, Memory acceptance or raw reasoning persistence.
+lesson to the exact already-completed response without Memory/fact authority or raw reasoning.
+
+The current live-continuity successor extends that proved custody relationship only:
+
+~~~text
+completed Local Vex response
+-> human-facing Send returns
+-> one optional short-lived post-answer epilogue task
+-> re-observe the exact same Local runtime
+-> strict Salience v2 JSON or discard
+-> record only if that response is still the exact current completed turn
+
+later Local Send
+-> reopen only the immediate-prior epilogue
+-> optional response-bound lesson current-state component
+-> current human request remains final / first claim
+-> lesson yields under token pressure
+~~~
+
+Partner epilogue generation/consumption remains held in this first live realization. No Foundation,
+Memory-acceptance, UI, service API, Experience Graph or provider-specific wire normalization is added.
 
 ## Human outcome
 
@@ -254,6 +273,13 @@ visible answer completes
 ~~~
 
 The person's answer must not wait on or fail because of epilogue formation.
+
+The first live realization schedules one short-lived virtual-thread task only after Conversation
+writer custody is released. It creates no pool/daemon/store and terminates with that one optional
+stage. If service/runtime currentness disappears underneath it, the epilogue is discarded.
+
+If a new human Send wins before the epilogue records, the new Send proceeds without the lesson and
+the stale epilogue must not attach itself later. Current human action outranks optional continuity.
 
 If the epilogue stage fails, times out, is malformed or is absent:
 
@@ -737,9 +763,9 @@ cold restart transfers accepted lesson without Conversation replay
 # What this scaffold deliberately does not implement
 
 ~~~text
-no DirectPromptContext mutation
-no live Turn Epilogue provider stage or ordinary Turn invocation
-no next-turn consumption of responseBoundLesson
+no pre-answer Consideration Frame injection
+no Partner Turn Epilogue generation/consumption
+no provider-specific epilogue normalization beyond strict exact Salience v2 JSON
 no UI/snackbar
 no settings persistence
 no ordinary runtime/UI path invoking the semantic-acceptance writer
