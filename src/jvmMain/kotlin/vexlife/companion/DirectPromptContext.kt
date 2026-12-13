@@ -2305,6 +2305,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context? =
             null,
         memoryContextAtCap: ((
@@ -2921,6 +2922,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context? =
             null,
         memoryContextAtCap: ((
@@ -3006,6 +3008,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
