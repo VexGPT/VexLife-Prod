@@ -1018,8 +1018,14 @@ object DirectCompanionTurn {
 
                 val prior =
                     immediatePriorCompletedTurn()
+                val partnerTextTurn =
+                    hooks.partnerTextTurn
                 val priorResponseBoundReasoning =
                     prior
+                        ?.takeIf {
+                            partnerTextTurn ==
+                                null
+                        }
                         ?.let {
                             exactPrior ->
                             contextStore
@@ -1071,8 +1077,6 @@ object DirectCompanionTurn {
                     null
                 var context: DirectTurnContextStore.Record? =
                     null
-                val partnerTextTurn =
-                    hooks.partnerTextTurn
                 require(
                     partnerTextTurn ==
                         null ||
