@@ -36,6 +36,8 @@ class VexLifeConsiderationContractTest {
                     summary =
                         "The person uses tight to mean compact and causally exact.",
                 ),
+            responseBoundLesson =
+                "Receive the present request before inheriting the prior response pattern.",
         )
 
     @Test
@@ -115,6 +117,68 @@ class VexLifeConsiderationContractTest {
         assertFalse(salience.factAuthorityGranted)
         assertFalse(salience.semanticAcceptanceGranted)
         assertFalse(salience.memoryWriteAuthorityGranted)
+    }
+
+
+    @Test
+    fun responseBoundLessonCarriesACompactLessonWithoutBecomingMemoryAuthority() {
+        val salience =
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience(),
+            )
+
+        assertEquals(
+            "Receive the present request before inheriting the prior response pattern.",
+            salience.responseBoundLesson,
+        )
+        assertFalse(salience.rawReasoningPersisted)
+        assertFalse(salience.semanticAcceptanceGranted)
+        assertFalse(salience.memoryWriteAuthorityGranted)
+    }
+
+    @Test
+    fun legacySalienceRemainsReadableOnlyWithoutResponseBoundLesson() {
+        val legacy =
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience()
+                    .copy(
+                        schemaVersion =
+                            VexLifeConsiderationContract.LegacySalienceSchema,
+                        responseBoundLesson = null,
+                    ),
+            )
+
+        assertEquals(
+            VexLifeConsiderationContract.LegacySalienceSchema,
+            legacy.schemaVersion,
+        )
+        assertNull(legacy.responseBoundLesson)
+
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience()
+                    .copy(
+                        schemaVersion =
+                            VexLifeConsiderationContract.LegacySalienceSchema,
+                    ),
+            )
+        }
+    }
+
+    @Test
+    fun responseBoundLessonMustRemainBounded() {
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeConsiderationContract.validateSalience(
+                candidateSalience()
+                    .copy(
+                        responseBoundLesson =
+                            "L".repeat(
+                                VexLifeConsiderationContract.MaximumResponseBoundLessonCharacters +
+                                    1,
+                            ),
+                    ),
+            )
+        }
     }
 
     @Test

@@ -11,11 +11,13 @@ import kotlinx.serialization.Serializable
 object VexLifeConsiderationContract {
     const val ReflexSchema = "vexlife-prod.consideration-reflex/v1"
     const val FrameSchema = "vexlife-prod.consideration-frame/v1"
-    const val SalienceSchema = "vexlife-prod.turn-salience/v1"
+    const val LegacySalienceSchema = "vexlife-prod.turn-salience/v1"
+    const val SalienceSchema = "vexlife-prod.turn-salience/v2"
 
     const val MaximumModules = 7
     const val MaximumQuestions = 14
     const val MaximumCandidateSummaryCharacters = 320
+    const val MaximumResponseBoundLessonCharacters = 320
     const val MaximumScopeHintCharacters = 160
 
     @Serializable
@@ -175,6 +177,14 @@ object VexLifeConsiderationContract {
         val selfAttributedVantage: SelfAttributedVantage,
         val continuitySignals: ContinuitySignals,
         val memoryCandidate: MemoryCandidate,
+        /**
+         * Optional bounded lesson that may help a later turn understand what remained useful from
+         * this completed response without replaying the reasoning trajectory that produced it.
+         *
+         * This is model-authored self-attribution, not Conversation, accepted Memory, fact
+         * authority or a hidden chain-of-thought archive.
+         */
+        val responseBoundLesson: String? = null,
         val rawReasoningPersisted: Boolean = false,
         val factAuthorityGranted: Boolean = false,
         val semanticAcceptanceGranted: Boolean = false,
@@ -248,8 +258,17 @@ object VexLifeConsiderationContract {
     }
 
     fun validateSalience(value: Salience): Salience {
-        require(value.schemaVersion == SalienceSchema) {
+        require(
+            value.schemaVersion == LegacySalienceSchema ||
+                value.schemaVersion == SalienceSchema,
+        ) {
             "turn salience schema mismatch"
+        }
+        require(
+            value.schemaVersion != LegacySalienceSchema ||
+                value.responseBoundLesson == null,
+        ) {
+            "legacy turn salience cannot carry response-bound lesson"
         }
         require(
             !value.rawReasoningPersisted &&
@@ -258,6 +277,15 @@ object VexLifeConsiderationContract {
                 !value.memoryWriteAuthorityGranted,
         ) {
             "turn salience may report bounded self-attribution but grants no durable authority"
+        }
+
+        value.responseBoundLesson?.let {
+            require(
+                it.isNotBlank() &&
+                    it.length <= MaximumResponseBoundLessonCharacters,
+            ) {
+                "response-bound lesson must be one bounded non-blank statement when present"
+            }
         }
 
         when (value.memoryCandidate.disposition) {

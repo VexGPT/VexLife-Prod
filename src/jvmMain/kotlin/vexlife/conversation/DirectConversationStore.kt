@@ -1607,6 +1607,17 @@ class DirectConversationStore(
             }
     }
 
+    /**
+     * Read the exact current completed turn without reconstructing lifetime Conversation history.
+     *
+     * This remains a Conversation-owned currentness question. Consumers may use the returned
+     * request/response/head binding but do not gain Conversation mutation or semantic authority.
+     */
+    internal fun currentCompletedTurn(): ImmediatePriorCompletedTurn? {
+        requireCurrentLifecycle()
+        return readImmediatePriorCompletedTurn()
+    }
+
     internal fun currentHeadCoordinate(): CurrentHeadCoordinate? {
         requireCurrentLifecycle()
         val current =
