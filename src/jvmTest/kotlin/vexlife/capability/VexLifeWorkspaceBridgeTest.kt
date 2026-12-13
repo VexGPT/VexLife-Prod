@@ -164,6 +164,8 @@ class VexLifeWorkspaceBridgeTest {
             setOf(
                 VexLifeWorkspaceEffectDefinitions.WriteRef,
             ),
+        readSession: VexLifeCapabilityBridge.TurnReadSession =
+            VexLifeCapabilityBridge.TurnReadSession(),
     ) =
         VexLifeCapabilityBridge.Admission(
             productHome =
@@ -180,6 +182,8 @@ class VexLifeWorkspaceBridgeTest {
                 "f".repeat(
                     64,
                 ),
+            readSession =
+                readSession,
         )
 
     private fun perform(
@@ -393,6 +397,192 @@ class VexLifeWorkspaceBridgeTest {
         assertTrue(
             exchange.resultMessage.content.contains(
                 "same exact workspace write",
+            ),
+        )
+    }
+
+    @Test
+    fun observedVersionIsBoundByTheBodyWithoutAModelShaArgument() {
+        val readSession =
+            VexLifeCapabilityBridge.TurnReadSession()
+        val observedSha =
+            "a".repeat(
+                64,
+            )
+        readSession.rememberWorkspaceObservation(
+            sourceRef =
+                sourceRef,
+            relativePath =
+                "hello.txt",
+            observedSha256 =
+                observedSha,
+        )
+
+        val exchange =
+            VexLifeCapabilityBridge.perform(
+                parsed =
+                    parsed(
+                        "replacement body",
+                    ),
+                admission =
+                    admission(
+                        readSession =
+                            readSession,
+                    ),
+                ownerBindings =
+                    VexLifeCapabilityBridge.OwnerBindings(
+                        writeWorkspace = {
+                            _,
+                            operationRef,
+                            observedSourceRef,
+                            relativePath,
+                            writtenContent,
+                            expectedPriorSha256,
+                            ->
+                            assertEquals(
+                                sourceRef,
+                                observedSourceRef,
+                            )
+                            assertEquals(
+                                "hello.txt",
+                                relativePath,
+                            )
+                            assertEquals(
+                                "replacement body",
+                                writtenContent,
+                            )
+                            assertEquals(
+                                observedSha,
+                                expectedPriorSha256,
+                                "the body must carry the observed version into the owner without a model checksum argument",
+                            )
+                            VexLifeWorkspaceWrite.Outcome.Completed(
+                                receipt =
+                                    receipt(
+                                        operationRef,
+                                        VexLifeWorkspaceWrite.DispositionReplaced,
+                                    )
+                                        .copy(
+                                            priorSha256 =
+                                                observedSha,
+                                        ),
+                                effectPerformedNow =
+                                    true,
+                                currentEffectAuthority =
+                                    true,
+                            )
+                        },
+                    ),
+                estimateTokens = {
+                    value ->
+                    maxOf(
+                        1,
+                        (
+                            value.length +
+                                3
+                        ) /
+                                4,
+                    )
+                },
+            )
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.RETURNED,
+            exchange.entry.state,
+        )
+        assertFalse(
+            exchange.assistantMessage.content.contains(
+                "expectedSha256",
+            ),
+        )
+    }
+
+    @Test
+    fun staleBodyObservationIsDroppedAndRequiresReobservation() {
+        val readSession =
+            VexLifeCapabilityBridge.TurnReadSession()
+        val observedSha =
+            "a".repeat(
+                64,
+            )
+        readSession.rememberWorkspaceObservation(
+            sourceRef =
+                sourceRef,
+            relativePath =
+                "hello.txt",
+            observedSha256 =
+                observedSha,
+        )
+
+        val exchange =
+            VexLifeCapabilityBridge.perform(
+                parsed =
+                    parsed(
+                        "replacement body",
+                    ),
+                admission =
+                    admission(
+                        readSession =
+                            readSession,
+                    ),
+                ownerBindings =
+                    VexLifeCapabilityBridge.OwnerBindings(
+                        writeWorkspace = {
+                            _,
+                            _,
+                            _,
+                            _,
+                            _,
+                            expectedPriorSha256,
+                            ->
+                            assertEquals(
+                                observedSha,
+                                expectedPriorSha256,
+                            )
+                            VexLifeWorkspaceWrite.Outcome.Refused(
+                                reason =
+                                    VexLifeWorkspaceWrite.RefusedStaleExpectation,
+                                observedSha256 =
+                                    "b".repeat(
+                                        64,
+                                    ),
+                            )
+                        },
+                    ),
+                estimateTokens = {
+                    value ->
+                    maxOf(
+                        1,
+                        (
+                            value.length +
+                                3
+                        ) /
+                                4,
+                    )
+                },
+            )
+
+        assertEquals(
+            VexLifeCapabilityBridge.ResultState.REFUSED,
+            exchange.entry.state,
+        )
+        assertEquals(
+            null,
+            readSession.workspaceObservation(
+                sourceRef =
+                    sourceRef,
+                relativePath =
+                    "hello.txt",
+            ),
+        )
+        assertTrue(
+            exchange.resultMessage.content.contains(
+                "Re-read that exact path",
+            ),
+        )
+        assertFalse(
+            exchange.resultMessage.content.contains(
+                "workspace.write.expectedSha256",
             ),
         )
     }

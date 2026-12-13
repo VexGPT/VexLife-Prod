@@ -10,6 +10,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import vexlife.artifact.VexLifeLocalArtifact
 import vexlife.artifact.VexLifeLocalArtifactConversion
 
@@ -79,6 +80,7 @@ object VexLifeLocalSourceReach {
             val format: String,
             val text: String,
             val sourceBytes: Long,
+            val observedSha256: String,
             val startLine: Int,
             val endLine: Int,
             val nextLine: Int?,
@@ -620,6 +622,10 @@ object VexLifeLocalSourceReach {
                 ),
             sourceBytes =
                 attributes.size(),
+            observedSha256 =
+                sha256(
+                    bytes,
+                ),
             startLine = first,
             endLine = endLine,
             nextLine =
@@ -822,6 +828,25 @@ object VexLifeLocalSourceReach {
             }
             .toList()
     }
+
+    private fun sha256(
+        value: ByteArray,
+    ): String =
+        MessageDigest
+            .getInstance(
+                "SHA-256",
+            )
+            .digest(
+                value,
+            )
+            .joinToString(
+                "",
+            ) {
+                "%02x".format(
+                    it.toInt() and
+                        0xff,
+                )
+            }
 
     private fun technicalConversionRefusal(
         displayName: String,

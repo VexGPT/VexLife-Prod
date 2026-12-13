@@ -4715,7 +4715,7 @@ object DirectPromptContext {
                             }
                         ) {
                             appendLine(
-                                "To replace an existing text file, use workspace-check.check on that exact path to obtain its current observedSha256, then pass that exact observedSha256 unchanged as workspace.write.expectedSha256. Omit expectedSha256 only when creating a path that is absent.",
+                                "To replace an existing text file, first observe that exact path during this human turn with sources.read or workspace-check.check. VexLife keeps the observed version in turn-local body custody and workspace.write uses it automatically; workspace.write has no hash/version argument. If the file changes before the write, the owner refuses the stale observation and you must re-observe the path before retrying.",
                             )
                         }
                         appendLine(

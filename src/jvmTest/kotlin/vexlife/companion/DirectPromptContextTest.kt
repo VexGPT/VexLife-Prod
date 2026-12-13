@@ -4072,19 +4072,34 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         current,
-                        "workspace-check.check on that exact path",
+                        "sources.read or workspace-check.check",
                     )
                     assertContains(
                         current,
-                        "observedSha256",
+                        "turn-local body custody",
                     )
                     assertContains(
                         current,
-                        "workspace.write.expectedSha256",
+                        "workspace.write has no hash/version argument",
                     )
                     assertContains(
                         current,
-                        "Omit expectedSha256 only when creating a path that is absent",
+                        "re-observe the path before retrying",
+                    )
+                    assertFalse(
+                        current.contains(
+                            "workspace.write.expectedSha256",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "\"expectedSha256\"",
+                        ),
+                    )
+                    assertFalse(
+                        current.contains(
+                            "<current-sha256-if-replacing>",
+                        ),
                     )
                     assertContains(
                         current,
@@ -4204,7 +4219,7 @@ class DirectPromptContextTest {
                             .exampleArguments,
                     )
                     assertEquals(
-                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>","expectedSha256":"<current-sha256-if-replacing>"}""",
+                        """{"source":"source.vexlife-prod.folder.sha256.<sha256>","path":"<relative-text-path>","content":"<complete-desired-utf8-content>"}""",
                         VexLifeWorkspaceEffectDefinitions
                             .Definitions
                             .single()

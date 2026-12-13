@@ -104,7 +104,63 @@ object VexLifeCapabilityBridge {
         val webSnapshots: MutableMap<String, WebSnapshot> = linkedMapOf(),
         val repositorySnapshots: MutableMap<String, RepositorySnapshot> = linkedMapOf(),
         var memoryContext: VexLifeMemoryContract.Context? = null,
-    )
+        private val workspaceObservedSha256: MutableMap<String, String> = linkedMapOf(),
+    ) {
+        internal fun rememberWorkspaceObservation(
+            sourceRef: String,
+            relativePath: String,
+            observedSha256: String,
+        ) {
+            require(
+                observedSha256.length ==
+                    64 &&
+                    observedSha256.all {
+                        it in
+                            "0123456789abcdef"
+                    },
+            ) {
+                "workspace observation SHA-256 is invalid"
+            }
+            workspaceObservedSha256[
+                workspaceObservationKey(
+                    sourceRef,
+                    relativePath,
+                )
+            ] =
+                observedSha256
+        }
+
+        internal fun workspaceObservation(
+            sourceRef: String,
+            relativePath: String,
+        ): String? =
+            workspaceObservedSha256[
+                workspaceObservationKey(
+                    sourceRef,
+                    relativePath,
+                )
+            ]
+
+        internal fun forgetWorkspaceObservation(
+            sourceRef: String,
+            relativePath: String,
+        ) {
+            workspaceObservedSha256.remove(
+                workspaceObservationKey(
+                    sourceRef,
+                    relativePath,
+                ),
+            )
+        }
+
+        private fun workspaceObservationKey(
+            sourceRef: String,
+            relativePath: String,
+        ): String =
+            sourceRef +
+                "\u0000" +
+                relativePath
+    }
 
     /** Concrete bindings through which the Bridge delegates to rightful owners. */
     data class OwnerBindings(
@@ -1495,9 +1551,13 @@ object VexLifeCapabilityBridge {
                     untrusted = false,
                 )
         val expectedPriorSha256 =
-            args.string(
-                "expectedSha256",
-            )
+            admission.readSession
+                .workspaceObservation(
+                    sourceRef =
+                        sourceRef,
+                    relativePath =
+                        relativePath,
+                )
         val requestEventHash =
             admission.requestEventHash
                 ?: return Body(
@@ -1517,6 +1577,8 @@ object VexLifeCapabilityBridge {
                             VexContractJson.canonicalEncodeElement(
                                 args,
                             ),
+                            expectedPriorSha256
+                                ?: "CREATE_IF_ABSENT",
                         )
                             .joinToString(
                                 "\u0000",
@@ -1601,7 +1663,21 @@ object VexLifeCapabilityBridge {
                 )
             }
 
-            is VexLifeWorkspaceWrite.Outcome.Refused ->
+            is VexLifeWorkspaceWrite.Outcome.Refused -> {
+                if (
+                    outcome.reason ==
+                        VexLifeWorkspaceWrite.RefusedStaleExpectation ||
+                    outcome.reason ==
+                        VexLifeWorkspaceWrite.RefusedExpectedMissing
+                ) {
+                    admission.readSession
+                        .forgetWorkspaceObservation(
+                            sourceRef =
+                                sourceRef,
+                            relativePath =
+                                relativePath,
+                        )
+                }
                 Body(
                     state = ResultState.REFUSED,
                     target =
@@ -1609,9 +1685,26 @@ object VexLifeCapabilityBridge {
                             ":" +
                             relativePath,
                     text =
-                        "The workspace write was refused: " +
-                            outcome.reason +
-                            ". No new write was performed.",
+                        when (
+                            outcome.reason
+                        ) {
+                            VexLifeWorkspaceWrite.RefusedCreateTargetExists ->
+                                "The workspace write was refused because that path already exists and this human turn has not observed the version to replace. " +
+                                    "Read that exact path with sources.read or verify it with workspace-check.check, then retry the same workspace.write source/path/content. " +
+                                    "VexLife will bind the observed version inside turn-local custody; do not supply a hash or version token."
+
+                            VexLifeWorkspaceWrite.RefusedStaleExpectation,
+                            VexLifeWorkspaceWrite.RefusedExpectedMissing,
+                            ->
+                                "The workspace write was refused because the previously observed path version is no longer current. " +
+                                    "Re-read that exact path with sources.read or workspace-check.check before retrying workspace.write. " +
+                                    "VexLife will bind the newly observed version inside turn-local custody."
+
+                            else ->
+                                "The workspace write was refused: " +
+                                    outcome.reason +
+                                    ". No new write was performed."
+                        },
                     untrusted = false,
                     facts =
                         buildMap {
@@ -1635,6 +1728,7 @@ object VexLifeCapabilityBridge {
                                 }
                         },
                 )
+            }
 
             is VexLifeWorkspaceWrite.Outcome.UnknownAfterAttempt ->
                 Body(
@@ -1785,6 +1879,19 @@ object VexLifeCapabilityBridge {
                             "The bounded workspace check process timed out."
                         else ->
                             "The bounded workspace check process did not complete normally."
+                    }
+                receipt.observedSha256
+                    ?.let {
+                        observedSha256 ->
+                        admission.readSession
+                            .rememberWorkspaceObservation(
+                                sourceRef =
+                                    sourceRef,
+                                relativePath =
+                                    receipt.relativePath,
+                                observedSha256 =
+                                    observedSha256,
+                            )
                     }
                 Body(
                     state,
@@ -3480,7 +3587,16 @@ object VexLifeCapabilityBridge {
                         },
                 )
 
-            is VexLifeLocalSourceReach.Outcome.Read ->
+            is VexLifeLocalSourceReach.Outcome.Read -> {
+                admission.readSession
+                    .rememberWorkspaceObservation(
+                        sourceRef =
+                            sourceRef,
+                        relativePath =
+                            outcome.path,
+                        observedSha256 =
+                            outcome.observedSha256,
+                    )
                 Body(
                     ResultState.RETURNED,
                     sourceRef +
@@ -3533,6 +3649,7 @@ object VexLifeCapabilityBridge {
                             sourceRef,
                         ),
                 )
+            }
 
             is VexLifeLocalSourceReach.Outcome.NotFound ->
                 Body(
