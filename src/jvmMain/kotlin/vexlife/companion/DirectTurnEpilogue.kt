@@ -1,5 +1,7 @@
 package vexlife.companion
 
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
@@ -124,6 +126,86 @@ internal object DirectTurnEpilogue {
                     VexLifeConsiderationContract.SalienceSchema
             }
     }
+
+
+/**
+ * Ephemeral execution custody for optional post-answer Turn Epilogues.
+ *
+ * This registry exists only so a newer human Send can preempt optional model work for the same
+ * Home/thread. It stores no content, no Salience, no Conversation state and no Memory.
+ *
+ * NEW HUMAN SEND > OPTIONAL PRIOR EPILOGUE
+ */
+internal object DirectTurnEpilogueRuntime {
+    internal data class Admission(
+        internal val key: String,
+        val cancellation: DirectCompanionCancellation,
+    )
+
+    private val active =
+        ConcurrentHashMap<String, DirectCompanionCancellation>()
+
+    fun admit(
+        productHome: Path,
+        threadRef: String,
+    ): Admission {
+        require(
+            threadRef.isNotBlank(),
+        ) {
+            "Turn Epilogue runtime admission requires one exact thread"
+        }
+        val key =
+            key(
+                productHome = productHome,
+                threadRef = threadRef,
+            )
+        val cancellation =
+            DirectCompanionCancellation()
+        active.put(
+            key,
+            cancellation,
+        )
+            ?.request()
+        return Admission(
+            key = key,
+            cancellation = cancellation,
+        )
+    }
+
+    fun cancelActive(
+        productHome: Path,
+        threadRef: String,
+    ): Boolean =
+        active.remove(
+            key(
+                productHome = productHome,
+                threadRef = threadRef,
+            ),
+        )
+            ?.request()
+            ?: false
+
+    fun complete(
+        admission: Admission,
+    ) {
+        active.remove(
+            admission.key,
+            admission.cancellation,
+        )
+    }
+
+    private fun key(
+        productHome: Path,
+        threadRef: String,
+    ): String =
+        productHome
+            .toAbsolutePath()
+            .normalize()
+            .toString() +
+            "\n" +
+            threadRef
+}
+
 }
 
 // [VXG RealForever]
