@@ -1019,6 +1019,12 @@ class DirectTurnContextStore(
                 salience,
             )
         require(
+            validatedSalience.responseBoundLesson !=
+                null,
+        ) {
+            "turn epilogue Context custody requires one bounded response-bound lesson"
+        }
+        require(
             sourceRefs.size <=
                 64 &&
                 sourceRefs.none(
