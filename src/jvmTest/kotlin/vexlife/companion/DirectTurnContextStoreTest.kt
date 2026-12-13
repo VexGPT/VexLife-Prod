@@ -11,9 +11,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
@@ -972,6 +974,248 @@ class DirectTurnContextStoreTest {
                 assertEquals(
                     legacyContextSha256,
                     reread.contextSha256,
+                )
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun turnEpiloguePersistsOnlyBoundedLessonAfterExactTurnCompletes() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-direct-context-turn-epilogue-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            val conversation =
+                DirectConversationStore(
+                    productHome,
+                )
+            val context =
+                DirectTurnContextStore(
+                    productHome,
+                )
+
+            conversation.withWriterLease {
+                val request =
+                    beginRequest(
+                        turnRef =
+                            "turn.self-development.context-epilogue",
+                        requestMessageRef =
+                            "message.self-development.human.context-epilogue",
+                        content =
+                            "Explain which part of the prior approach should remain useful later.",
+                    )
+                val prompt =
+                    DirectPromptContext.materialize(
+                        prior = null,
+                        currentRequest = request,
+                    )
+                val inference =
+                    DirectCompanionConnection.invoke(
+                        runtime = runtime(),
+                        messages = prompt.messages,
+                        transport =
+                            DirectCompanionConnection.Transport {
+                                DirectCompanionConnection.HttpResult(
+                                    status = 200,
+                                    body =
+                                        """
+                                        {
+                                          "model": "default_model",
+                                          "choices": [
+                                            {
+                                              "message": {
+                                                "role": "assistant",
+                                                "content": "The reusable lesson is to re-check the present request.",
+                                                "reasoning": "private raw reasoning must never become epilogue custody"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                        """.trimIndent(),
+                                )
+                            },
+                        now = {
+                            Instant.parse(
+                                "2026-12-13T17:40:00Z",
+                            )
+                        },
+                    )
+                val response =
+                    appendResponse(
+                        request = request,
+                        responseMessageRef =
+                            "message.self-development.companion.context-epilogue",
+                        content = inference.content,
+                        model = inference.model,
+                        endpointOrigin = inference.invocationEvidence.endpointOrigin,
+                        runtimeObservationRef = inference.runtimeObservation.observationRef,
+                        invocationEvidenceRef = inference.invocationEvidence.invocationRef,
+                    )
+                val turnContext =
+                    context.record(
+                        request = request,
+                        response = response,
+                        promptContext = prompt.receipt,
+                        runtimeObservation = inference.runtimeObservation,
+                        invocationEvidence = inference.invocationEvidence,
+                        providerMeasurement = inference.measurement,
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T17:40:01Z",
+                            ),
+                    )
+                val salience =
+                    VexLifeConsiderationContract.Salience(
+                        selfAttributedVantage =
+                            VexLifeConsiderationContract.SelfAttributedVantage(
+                                feltImportance =
+                                    VexLifeConsiderationContract.Level.MEDIUM,
+                                feltUncertainty =
+                                    VexLifeConsiderationContract.Level.LOW,
+                                feltRelationshipShift =
+                                    VexLifeConsiderationContract.RelationshipShift.NONE,
+                                feltNeedToReturn =
+                                    VexLifeConsiderationContract.ReturnNeed.YES,
+                            ),
+                        continuitySignals =
+                            VexLifeConsiderationContract.ContinuitySignals(
+                                olderSharedContextWasNeeded = false,
+                                currentExternalTruthWasNeeded = false,
+                                humanCorrectionObserved = false,
+                                explicitHumanMemoryIntent = false,
+                                futureUsefulness =
+                                    VexLifeConsiderationContract.Level.MEDIUM,
+                                unresolvedOpenLoop = false,
+                            ),
+                        memoryCandidate =
+                            VexLifeConsiderationContract.MemoryCandidate(
+                                disposition =
+                                    VexLifeConsiderationContract.MemoryCandidateDisposition.NONE,
+                            ),
+                        responseBoundLesson =
+                            "Receive the new present before reusing the prior response shape.",
+                    )
+
+                assertFailsWith<IllegalArgumentException> {
+                    context.recordTurnEpilogue(
+                        turnRef = request.turnRef,
+                        salience = salience,
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T17:40:02Z",
+                            ),
+                    )
+                }
+
+                commitCompletedTurn(
+                    request = request,
+                    response = response,
+                    contextSha256 = turnContext.contextSha256,
+                )
+
+                val epilogue =
+                    context.recordTurnEpilogue(
+                        turnRef = request.turnRef,
+                        salience = salience,
+                        sourceRefs =
+                            listOf(
+                                "source.vexlife-prod.test.turn-epilogue",
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T17:40:03Z",
+                            ),
+                    )
+
+                assertEquals(
+                    salience,
+                    epilogue.salience,
+                )
+                assertEquals(
+                    listOf(
+                        "source.vexlife-prod.test.turn-epilogue",
+                    ),
+                    epilogue.sourceRefs,
+                )
+                assertFalse(epilogue.rawReasoningPersisted)
+                assertFalse(epilogue.semanticAcceptanceGranted)
+                assertFalse(epilogue.memoryWriteAuthorityGranted)
+                assertEquals(
+                    epilogue,
+                    context.readTurnEpilogue(
+                        request.turnRef,
+                    ),
+                )
+
+                val repeated =
+                    context.recordTurnEpilogue(
+                        turnRef = request.turnRef,
+                        salience = salience,
+                        sourceRefs =
+                            listOf(
+                                "source.vexlife-prod.test.turn-epilogue",
+                            ),
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T17:41:00Z",
+                            ),
+                    )
+                assertEquals(
+                    epilogue,
+                    repeated,
+                    "the same response-bound epilogue should be idempotent",
+                )
+
+                assertFailsWith<IllegalArgumentException> {
+                    context.recordTurnEpilogue(
+                        turnRef = request.turnRef,
+                        salience =
+                            salience.copy(
+                                responseBoundLesson =
+                                    "A different lesson must not rewrite the completed response evidence.",
+                            ),
+                        sourceRefs =
+                            listOf(
+                                "source.vexlife-prod.test.turn-epilogue",
+                            ),
+                    )
+                }
+
+                val serialized =
+                    Files.readString(
+                        productHome.resolve(
+                            "context/" +
+                                "companion-lineage.vexlife.context-lineage/" +
+                                "thread.self-development.open-conversation/" +
+                                "epilogue/" +
+                                request.turnRef +
+                                ".json",
+                        ),
+                    )
+                assertFalse(
+                    serialized.contains(
+                        "private raw reasoning must never become epilogue custody",
+                    ),
+                    "Turn Epilogue may persist the bounded lesson but never the provider reasoning trace",
+                )
+                assertTrue(
+                    serialized.contains(
+                        "Receive the new present before reusing the prior response shape.",
+                    ),
                 )
             }
         } finally {
