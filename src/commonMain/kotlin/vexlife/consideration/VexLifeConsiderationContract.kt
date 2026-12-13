@@ -11,7 +11,8 @@ import kotlinx.serialization.Serializable
 object VexLifeConsiderationContract {
     const val ReflexSchema = "vexlife-prod.consideration-reflex/v1"
     const val FrameSchema = "vexlife-prod.consideration-frame/v1"
-    const val SalienceSchema = "vexlife-prod.turn-salience/v1"
+    const val LegacySalienceSchema = "vexlife-prod.turn-salience/v1"
+    const val SalienceSchema = "vexlife-prod.turn-salience/v2"
 
     const val MaximumModules = 7
     const val MaximumQuestions = 14
@@ -257,8 +258,17 @@ object VexLifeConsiderationContract {
     }
 
     fun validateSalience(value: Salience): Salience {
-        require(value.schemaVersion == SalienceSchema) {
+        require(
+            value.schemaVersion == LegacySalienceSchema ||
+                value.schemaVersion == SalienceSchema,
+        ) {
             "turn salience schema mismatch"
+        }
+        require(
+            value.schemaVersion != LegacySalienceSchema ||
+                value.responseBoundLesson == null,
+        ) {
+            "legacy turn salience cannot carry response-bound lesson"
         }
         require(
             !value.rawReasoningPersisted &&
