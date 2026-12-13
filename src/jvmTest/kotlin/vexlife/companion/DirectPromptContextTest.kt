@@ -4910,6 +4910,8 @@ class DirectPromptContextTest {
                         "I noticed that reusing the older framing would answer a different question than the person asked."
                     val evidenceRef =
                         "evidence.vexlife-prod.response-reasoning.prompt-test"
+                    val observationRef =
+                        "observation.vexlife-prod.prior-self-reasoning.prompt-test"
                     val responseBoundReasoning =
                         DirectPromptContext.ResponseBoundReasoning(
                             turnRef =
@@ -4918,15 +4920,25 @@ class DirectPromptContextTest {
                                 prior.responseEvent.eventRef,
                             evidenceRef =
                                 evidenceRef,
-                            reasoning =
-                                reasoning,
-                            reasoningSha256 =
-                                sha256(
-                                    reasoning,
+                            segments =
+                                listOf(
+                                    DirectPromptContext.ResponseBoundReasoningSegment(
+                                        stageIndex =
+                                            1,
+                                        runtimeObservationRef =
+                                            observationRef,
+                                        reasoning =
+                                            reasoning,
+                                        reasoningSha256 =
+                                            sha256(
+                                                reasoning,
+                                            ),
+                                    ),
                                 ),
                             sourceRefs =
                                 listOf(
                                     evidenceRef,
+                                    observationRef,
                                     prior.responseEvent.eventRef,
                                 )
                                     .sorted(),
@@ -5053,6 +5065,7 @@ class DirectPromptContextTest {
                                     sourceRefs =
                                         listOf(
                                             evidenceRef,
+                                            observationRef,
                                             "event.vexlife-prod.response.wrong",
                                         )
                                             .sorted(),
@@ -5102,12 +5115,18 @@ class DirectPromptContextTest {
                                 currentRequest,
                             responseBoundReasoning =
                                 responseBoundReasoning.copy(
-                                    reasoning =
-                                        oversizedReasoning,
-                                    reasoningSha256 =
-                                        sha256(
-                                            oversizedReasoning,
-                                        ),
+                                    segments =
+                                        responseBoundReasoning.segments.map {
+                                            segment ->
+                                            segment.copy(
+                                                reasoning =
+                                                    oversizedReasoning,
+                                                reasoningSha256 =
+                                                    sha256(
+                                                        oversizedReasoning,
+                                                    ),
+                                            )
+                                        },
                                 ),
                             memoryAvailabilityContext =
                                 null,
