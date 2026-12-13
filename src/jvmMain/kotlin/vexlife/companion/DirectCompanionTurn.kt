@@ -663,6 +663,12 @@ object DirectCompanionTurn {
          * realization; Partner epilogue generation remains held in this first live slice.
          */
         val turnEpilogueEnabled: Boolean = false,
+        val turnEpilogueScheduler: (
+            task: () -> Unit,
+        ) -> Unit = {
+            task ->
+            task()
+        },
         val promptPreparation: VexLifePromptPreparation? =
             null,
         /** How capability owners reach the web/Home/Memory; replaced in tests. */
@@ -894,6 +900,17 @@ object DirectCompanionTurn {
                     partnerTextTurn = partnerTextTurn,
                     turnEpilogueEnabled =
                         partnerTextTurn == null,
+                    turnEpilogueScheduler = {
+                        task ->
+                        Thread.ofVirtual()
+                            .name(
+                                "vexlife-turn-epilogue",
+                            )
+                            .start(
+                                task,
+                            )
+                        Unit
+                    },
                     promptPreparation =
                         promptPreparation,
                     currentWorkspaceCheckRuntimeRef = {
@@ -1570,11 +1587,17 @@ object DirectCompanionTurn {
             ?.let {
                 epilogue ->
                 runCatching {
-                    recordTurnEpilogueAfterCompletedLocalTurn(
-                        productHome = productHome,
-                        contextStore = contextStore,
-                        pending = epilogue,
-                        hooks = hooks,
+                    hooks.turnEpilogueScheduler(
+                        {
+                            runCatching {
+                                recordTurnEpilogueAfterCompletedLocalTurn(
+                                    productHome = productHome,
+                                    contextStore = contextStore,
+                                    pending = epilogue,
+                                    hooks = hooks,
+                                )
+                            }
+                        },
                     )
                 }
             }
