@@ -14,7 +14,7 @@
     {
       "id": "privacy-security",
       "title": "Open Privacy & Security",
-      "body": "Open Privacy & Security, find the VexLife security message, then choose Open Anyway.",
+      "body": "Open Privacy & Security, find the VexLife security message, then choose Open Anyway. If the direct button does not open from your browser, use Apple menu → System Settings → Privacy & Security.",
       "image": "https://raw.githubusercontent.com/vgong24/Vextreme-Assets/30d7706c592dc1b4dd28cbd5eae05f9f88cb0be9/preservations/vexlife-arrival-guide/mac-privacy-security.webp",
       "alt": "macOS Privacy & Security showing VexLife blocked with an Open Anyway button.",
       "action": {
