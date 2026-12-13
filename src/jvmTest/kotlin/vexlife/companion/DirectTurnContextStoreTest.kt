@@ -1183,7 +1183,9 @@ class DirectTurnContextStoreTest {
                 ),
                 epilogue.sourceRefs,
             )
+            assertFalse(epilogue.rawProviderResponsePersisted)
             assertFalse(epilogue.rawReasoningPersisted)
+            assertFalse(epilogue.factAuthorityGranted)
             assertFalse(epilogue.semanticAcceptanceGranted)
             assertFalse(epilogue.memoryWriteAuthorityGranted)
             assertEquals(
