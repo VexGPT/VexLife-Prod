@@ -999,13 +999,26 @@ class DirectTurnContextStoreTest {
             home(
                 productHome,
             )
+            val threadRef =
+                "thread.self-development.context-epilogue-alt"
+            val channelRef =
+                "channel.self-development.context-epilogue-alt"
             val conversation =
                 DirectConversationStore(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
+                    channelRef = channelRef,
                 )
+            conversation.materializeAddress(
+                formedAt =
+                    Instant.parse(
+                        "2026-12-13T17:39:59Z",
+                    ),
+            )
             val context =
                 DirectTurnContextStore(
-                    productHome,
+                    productHome = productHome,
+                    threadRef = threadRef,
                 )
 
             conversation.withWriterLease {
@@ -1200,8 +1213,8 @@ class DirectTurnContextStoreTest {
                         productHome.resolve(
                             "context/" +
                                 "companion-lineage.vexlife.context-lineage/" +
-                                "thread.self-development.open-conversation/" +
-                                "epilogue/" +
+                                threadRef +
+                                "/epilogue/" +
                                 request.turnRef +
                                 ".json",
                         ),
