@@ -197,6 +197,68 @@ class DirectTurnContextStore(
 
 
     @Serializable
+    private data class ResponseReasoningEvidenceCore(
+        val schemaVersion: String,
+        val truthClass: String,
+        val turnRef: String,
+        val threadRef: String,
+        val requestEventRef: String,
+        val requestEventSha256: String,
+        val responseEventRef: String,
+        val responseEventSha256: String,
+        val contextSha256: String,
+        val runtimeObservationRef: String,
+        val originatingModelRef: String,
+        val originatingProfileRef: String,
+        val reasoning: String,
+        val reasoningSha256: String,
+        val reasoningCharacterCount: Int,
+        val sourceRefs: List<String>,
+        val factAuthorityGranted: Boolean,
+        val semanticAcceptanceGranted: Boolean,
+        val memoryWriteAuthorityGranted: Boolean,
+        val effectAuthorityGranted: Boolean,
+        val trainingAuthorityGranted: Boolean,
+        val publicationAuthorityGranted: Boolean,
+        val formedAt: String,
+    )
+
+    /**
+     * Exact reasoning exposed by one Local model response and privately retained with that turn.
+     *
+     * This is response-bound self-context. It is not canonical Conversation, accepted Memory,
+     * Foundation, effect authority, training data or publication material.
+     */
+    @Serializable
+    data class ResponseReasoningEvidence(
+        val schemaVersion: String,
+        val truthClass: String,
+        val turnRef: String,
+        val threadRef: String,
+        val requestEventRef: String,
+        val requestEventSha256: String,
+        val responseEventRef: String,
+        val responseEventSha256: String,
+        val contextSha256: String,
+        val runtimeObservationRef: String,
+        val originatingModelRef: String,
+        val originatingProfileRef: String,
+        val reasoning: String,
+        val reasoningSha256: String,
+        val reasoningCharacterCount: Int,
+        val sourceRefs: List<String>,
+        val factAuthorityGranted: Boolean,
+        val semanticAcceptanceGranted: Boolean,
+        val memoryWriteAuthorityGranted: Boolean,
+        val effectAuthorityGranted: Boolean,
+        val trainingAuthorityGranted: Boolean,
+        val publicationAuthorityGranted: Boolean,
+        val formedAt: String,
+        val evidenceRef: String,
+        val evidenceSha256: String,
+    )
+
+    @Serializable
     private data class TurnEpilogueEvidenceCore(
         val schemaVersion: String,
         val truthClass: String,
@@ -276,6 +338,7 @@ class DirectTurnContextStore(
         val providerMeasurement: ProviderMeasurement?,
         val sourceReturnTrace: DirectConversationSourceReturn.Trace?,
         val capabilityTrace: VexLifeCapabilityBridge.Trace? = null,
+        val responseReasoningEvidence: ResponseReasoningEvidence? = null,
         val rawProviderResponsePersisted: Boolean,
         val rawReasoningPersisted: Boolean,
         val rawReportedModelPersisted: Boolean,
@@ -489,6 +552,7 @@ class DirectTurnContextStore(
         sourceReturnTrace: DirectConversationSourceReturn.Trace? =
             null,
         capabilityTrace: VexLifeCapabilityBridge.Trace? = null,
+        responseReasoning: String? = null,
         formedAt: Instant = Instant.now(),
     ): Record {
         VexOwnedPath.ensureParent(
@@ -627,6 +691,23 @@ class DirectTurnContextStore(
                 "canonical turn context address already contains different evidence"
             }
         }
+
+        responseReasoning
+            ?.let {
+                reasoning ->
+                val responseReasoningEvidence =
+                    formResponseReasoningEvidence(
+                        request = request,
+                        response = response,
+                        contextSha256 = canonical.serializedContextSha256,
+                        runtimeObservation = runtimeObservation,
+                        reasoning = reasoning,
+                        formedAt = formedAt,
+                    )
+                writeResponseReasoningEvidence(
+                    responseReasoningEvidence,
+                )
+            }
 
         return requireNotNull(
             read(
@@ -922,6 +1003,7 @@ class DirectTurnContextStore(
                 providerMeasurement = evidence.providerMeasurement,
                 sourceReturnTrace = null,
                 capabilityTrace = null,
+                responseReasoningEvidence = null,
                 rawProviderResponsePersisted = evidence.rawProviderResponsePersisted,
                 rawReasoningPersisted = evidence.rawReasoningPersisted,
                 rawReportedModelPersisted = evidence.rawReportedModelPersisted,
@@ -992,6 +1074,16 @@ class DirectTurnContextStore(
                 providerMeasurement = evidence.providerMeasurement,
                 sourceReturnTrace = evidence.sourceReturnTrace,
                 capabilityTrace = evidence.capabilityTrace,
+                responseReasoningEvidence =
+                    readResponseReasoningEvidenceBound(
+                        turnRef = canonical.turnRef,
+                        contextSha256 = canonical.serializedContextSha256,
+                        runtimeObservation = evidence.runtimeObservation,
+                        requestEventRef = evidence.requestEventRef,
+                        requestEventSha256 = evidence.requestEventHash,
+                        responseEventRef = evidence.responseEventRef,
+                        responseEventSha256 = evidence.responseEventHash,
+                    ),
                 rawProviderResponsePersisted = evidence.rawProviderResponsePersisted,
                 rawReasoningPersisted = evidence.rawReasoningPersisted,
                 rawReportedModelPersisted = evidence.rawReportedModelPersisted,
@@ -999,6 +1091,293 @@ class DirectTurnContextStore(
                 formedAt = canonical.formedAt,
             )
         }
+    }
+
+    private fun formResponseReasoningEvidence(
+        request: DirectConversationStore.Event,
+        response: DirectConversationStore.Event,
+        contextSha256: String,
+        runtimeObservation: DirectCompanionConnection.RuntimeObservation,
+        reasoning: String,
+        formedAt: Instant,
+    ): ResponseReasoningEvidence {
+        require(
+            reasoning.isNotEmpty() &&
+                runtimeObservation.reasoningTrace.present &&
+                runtimeObservation.reasoningTrace.contentSha256 != null &&
+                runtimeObservation.reasoningTrace.characterCount ==
+                reasoning.codePointCount(
+                    0,
+                    reasoning.length,
+                ) &&
+                runtimeObservation.reasoningTrace.contentSha256 ==
+                sha256(
+                    reasoning,
+                ),
+        ) {
+            "response-bound reasoning must exactly match the exposed Local runtime reasoning"
+        }
+        val sourceRefs =
+            listOf(
+                request.eventRef,
+                response.eventRef,
+                runtimeObservation.observationRef,
+            )
+                .distinct()
+                .sorted()
+        val core =
+            ResponseReasoningEvidenceCore(
+                schemaVersion =
+                    "vexlife-prod.response-reasoning-evidence/v1",
+                truthClass =
+                    "RESPONSE_BOUND_EXPOSED_REASONING",
+                turnRef = request.turnRef,
+                threadRef = request.threadRef,
+                requestEventRef = request.eventRef,
+                requestEventSha256 = request.eventHash,
+                responseEventRef = response.eventRef,
+                responseEventSha256 = response.eventHash,
+                contextSha256 = contextSha256,
+                runtimeObservationRef = runtimeObservation.observationRef,
+                originatingModelRef = runtimeObservation.modelRef,
+                originatingProfileRef = runtimeObservation.modelProfileRef,
+                reasoning = reasoning,
+                reasoningSha256 = requireNotNull(runtimeObservation.reasoningTrace.contentSha256),
+                reasoningCharacterCount = runtimeObservation.reasoningTrace.characterCount,
+                sourceRefs = sourceRefs,
+                factAuthorityGranted = false,
+                semanticAcceptanceGranted = false,
+                memoryWriteAuthorityGranted = false,
+                effectAuthorityGranted = false,
+                trainingAuthorityGranted = false,
+                publicationAuthorityGranted = false,
+                formedAt = formedAt.toString(),
+            )
+        val hash =
+            semanticHash(
+                core,
+            )
+        return ResponseReasoningEvidence(
+            schemaVersion = core.schemaVersion,
+            truthClass = core.truthClass,
+            turnRef = core.turnRef,
+            threadRef = core.threadRef,
+            requestEventRef = core.requestEventRef,
+            requestEventSha256 = core.requestEventSha256,
+            responseEventRef = core.responseEventRef,
+            responseEventSha256 = core.responseEventSha256,
+            contextSha256 = core.contextSha256,
+            runtimeObservationRef = core.runtimeObservationRef,
+            originatingModelRef = core.originatingModelRef,
+            originatingProfileRef = core.originatingProfileRef,
+            reasoning = core.reasoning,
+            reasoningSha256 = core.reasoningSha256,
+            reasoningCharacterCount = core.reasoningCharacterCount,
+            sourceRefs = core.sourceRefs,
+            factAuthorityGranted = core.factAuthorityGranted,
+            semanticAcceptanceGranted = core.semanticAcceptanceGranted,
+            memoryWriteAuthorityGranted = core.memoryWriteAuthorityGranted,
+            effectAuthorityGranted = core.effectAuthorityGranted,
+            trainingAuthorityGranted = core.trainingAuthorityGranted,
+            publicationAuthorityGranted = core.publicationAuthorityGranted,
+            formedAt = core.formedAt,
+            evidenceRef =
+                "evidence.vexlife-prod.response-reasoning." +
+                    hash.take(
+                        32,
+                    ),
+            evidenceSha256 = hash,
+        )
+            .let(
+                ::validateResponseReasoningEvidence,
+            )
+    }
+
+    private fun writeResponseReasoningEvidence(
+        value: ResponseReasoningEvidence,
+    ) {
+        val path =
+            responseReasoningEvidencePath(
+                value.turnRef,
+            )
+        VexOwnedPath.ensureParent(
+            productHome,
+            path,
+        )
+        val existing =
+            VexDurableContractFile.read<ResponseReasoningEvidence>(
+                ownedRoot = productHome,
+                path = path,
+            )
+        if (
+            existing ==
+                null
+        ) {
+            VexDurableContractFile.write(
+                ownedRoot = productHome,
+                path = path,
+                value = value,
+            )
+        } else {
+            validateResponseReasoningEvidence(
+                existing,
+            )
+            require(
+                existing ==
+                    value,
+            ) {
+                "response-bound reasoning address already contains different evidence"
+            }
+        }
+    }
+
+    fun readResponseReasoning(
+        turnRef: String,
+    ): ResponseReasoningEvidence? =
+        read(
+            turnRef,
+        )
+            ?.responseReasoningEvidence
+
+    private fun readResponseReasoningEvidenceBound(
+        turnRef: String,
+        contextSha256: String,
+        runtimeObservation: DirectCompanionConnection.RuntimeObservation,
+        requestEventRef: String,
+        requestEventSha256: String,
+        responseEventRef: String,
+        responseEventSha256: String,
+    ): ResponseReasoningEvidence? {
+        val text =
+            VexDurableContractFile.readText(
+                ownedRoot = productHome,
+                path =
+                    responseReasoningEvidencePath(
+                        turnRef,
+                    ),
+            )
+                ?: return null
+        val evidence =
+            VexContractJson.decode<ResponseReasoningEvidence>(
+                text,
+            )
+                .let(
+                    ::validateResponseReasoningEvidence,
+                )
+        require(
+            evidence.turnRef ==
+                turnRef &&
+                evidence.threadRef ==
+                threadRef &&
+                evidence.requestEventRef ==
+                requestEventRef &&
+                evidence.requestEventSha256 ==
+                requestEventSha256 &&
+                evidence.responseEventRef ==
+                responseEventRef &&
+                evidence.responseEventSha256 ==
+                responseEventSha256 &&
+                evidence.contextSha256 ==
+                contextSha256 &&
+                evidence.runtimeObservationRef ==
+                runtimeObservation.observationRef &&
+                evidence.originatingModelRef ==
+                runtimeObservation.modelRef &&
+                evidence.originatingProfileRef ==
+                runtimeObservation.modelProfileRef &&
+                runtimeObservation.reasoningTrace.present &&
+                runtimeObservation.reasoningTrace.contentSha256 ==
+                evidence.reasoningSha256 &&
+                runtimeObservation.reasoningTrace.characterCount ==
+                evidence.reasoningCharacterCount,
+        ) {
+            "response-bound reasoning does not bind the exact completed Local turn"
+        }
+        return evidence
+    }
+
+    private fun validateResponseReasoningEvidence(
+        value: ResponseReasoningEvidence,
+    ): ResponseReasoningEvidence {
+        require(
+            value.schemaVersion ==
+                "vexlife-prod.response-reasoning-evidence/v1" &&
+                value.truthClass ==
+                "RESPONSE_BOUND_EXPOSED_REASONING" &&
+                value.threadRef ==
+                threadRef &&
+                value.reasoning.isNotEmpty() &&
+                value.reasoningSha256 ==
+                sha256(
+                    value.reasoning,
+                ) &&
+                value.reasoningCharacterCount ==
+                value.reasoning.codePointCount(
+                    0,
+                    value.reasoning.length,
+                ) &&
+                value.sourceRefs ==
+                value.sourceRefs
+                    .distinct()
+                    .sorted() &&
+                value.sourceRefs.contains(
+                    value.requestEventRef,
+                ) &&
+                value.sourceRefs.contains(
+                    value.responseEventRef,
+                ) &&
+                value.sourceRefs.contains(
+                    value.runtimeObservationRef,
+                ) &&
+                !value.factAuthorityGranted &&
+                !value.semanticAcceptanceGranted &&
+                !value.memoryWriteAuthorityGranted &&
+                !value.effectAuthorityGranted &&
+                !value.trainingAuthorityGranted &&
+                !value.publicationAuthorityGranted,
+        ) {
+            "response-bound reasoning evidence identity/authority boundary is invalid"
+        }
+        val core =
+            ResponseReasoningEvidenceCore(
+                schemaVersion = value.schemaVersion,
+                truthClass = value.truthClass,
+                turnRef = value.turnRef,
+                threadRef = value.threadRef,
+                requestEventRef = value.requestEventRef,
+                requestEventSha256 = value.requestEventSha256,
+                responseEventRef = value.responseEventRef,
+                responseEventSha256 = value.responseEventSha256,
+                contextSha256 = value.contextSha256,
+                runtimeObservationRef = value.runtimeObservationRef,
+                originatingModelRef = value.originatingModelRef,
+                originatingProfileRef = value.originatingProfileRef,
+                reasoning = value.reasoning,
+                reasoningSha256 = value.reasoningSha256,
+                reasoningCharacterCount = value.reasoningCharacterCount,
+                sourceRefs = value.sourceRefs,
+                factAuthorityGranted = value.factAuthorityGranted,
+                semanticAcceptanceGranted = value.semanticAcceptanceGranted,
+                memoryWriteAuthorityGranted = value.memoryWriteAuthorityGranted,
+                effectAuthorityGranted = value.effectAuthorityGranted,
+                trainingAuthorityGranted = value.trainingAuthorityGranted,
+                publicationAuthorityGranted = value.publicationAuthorityGranted,
+                formedAt = value.formedAt,
+            )
+        require(
+            semanticHash(
+                core,
+            ) ==
+                value.evidenceSha256 &&
+                value.evidenceRef ==
+                "evidence.vexlife-prod.response-reasoning." +
+                value.evidenceSha256.take(
+                    32,
+                ),
+        ) {
+            "response-bound reasoning evidence fingerprint is invalid"
+        }
+        return value
     }
 
     /**
@@ -2237,6 +2616,25 @@ class DirectTurnContextStore(
             "/" +
             turnRef +
             ".json"
+    }
+
+    private fun responseReasoningEvidencePath(
+        turnRef: String,
+    ): Path {
+        requireSafeRef(
+            turnRef,
+            "turnRef",
+        )
+        return VexOwnedPath.resolveInside(
+            productHome,
+            "context/" +
+                manifest.currentCompanionLineageRef +
+                "/" +
+                threadRef +
+                "/reasoning/" +
+                turnRef +
+                ".json",
+        )
     }
 
     private fun turnEpilogueEvidencePath(
