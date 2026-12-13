@@ -21,6 +21,7 @@ import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.capability.VexLifeCapabilityRequest
 import vexlife.capability.VexLifeReachDefinitions
 import vexlife.capability.VexLifeWorkingFocusDefinitions
+import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.continuity.VexLifeContinuitySourceLocator
 import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocus
@@ -5554,6 +5555,457 @@ class DirectCompanionTurnTest {
                         "Working Focus changed after observation",
                     ) ==
                     true,
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun completedLocalTurnRecordsEpilogueAndNextLocalSendReceivesBoundedLesson() {
+        val home =
+            productHome()
+        val lesson =
+            "Keep the current correction without carrying the older response trajectory."
+        val salience =
+            VexLifeConsiderationContract.Salience(
+                selfAttributedVantage =
+                    VexLifeConsiderationContract.SelfAttributedVantage(
+                        feltImportance =
+                            VexLifeConsiderationContract.Level.HIGH,
+                        feltUncertainty =
+                            VexLifeConsiderationContract.Level.LOW,
+                        feltRelationshipShift =
+                            VexLifeConsiderationContract.RelationshipShift.CORRECTION,
+                        feltNeedToReturn =
+                            VexLifeConsiderationContract.ReturnNeed.MAYBE,
+                    ),
+                continuitySignals =
+                    VexLifeConsiderationContract.ContinuitySignals(
+                        olderSharedContextWasNeeded = true,
+                        currentExternalTruthWasNeeded = false,
+                        humanCorrectionObserved = true,
+                        explicitHumanMemoryIntent = false,
+                        futureUsefulness =
+                            VexLifeConsiderationContract.Level.HIGH,
+                        unresolvedOpenLoop = false,
+                    ),
+                memoryCandidate =
+                    VexLifeConsiderationContract.MemoryCandidate(
+                        disposition =
+                            VexLifeConsiderationContract.MemoryCandidateDisposition.NONE,
+                    ),
+                responseBoundLesson =
+                    lesson,
+            )
+        val epilogueJson =
+            VexContractJson.compactEncode(
+                salience,
+            )
+        val secondHumanRequest =
+            "Given that correction, what should I do next?"
+        var calls =
+            0
+        val providerBodies =
+            mutableListOf<String>()
+        val transport =
+            DirectCompanionConnection.Transport {
+                call ->
+                calls +=
+                    1
+                providerBodies +=
+                    call.body
+                val content =
+                    when (
+                        calls
+                    ) {
+                        1 ->
+                            "The correction is current; the older assumption remains historical."
+
+                        2 -> {
+                            assertTrue(
+                                call.body.contains(
+                                    "VEXLIFE_TURN_EPILOGUE_PROVIDER/v1",
+                                ),
+                            )
+                            assertTrue(
+                                call.body.contains(
+                                    "The correction is current; the older assumption remains historical.",
+                                ),
+                            )
+                            assertFalse(
+                                call.body.contains(
+                                    "reasoning_content",
+                                ),
+                            )
+                            epilogueJson
+                        }
+
+                        3 -> {
+                            val request =
+                                Json.parseToJsonElement(
+                                    call.body,
+                                )
+                                    .jsonObject
+                            val messages =
+                                request
+                                    .getValue(
+                                        "messages",
+                                    )
+                                    .jsonArray
+                            assertTrue(
+                                messages.any {
+                                    it.jsonObject
+                                        .getValue(
+                                            "content",
+                                        )
+                                        .jsonPrimitive
+                                        .content
+                                        .contains(
+                                            DirectPromptContext.ResponseBoundLessonHeader,
+                                        )
+                                },
+                            )
+                            assertTrue(
+                                call.body.contains(
+                                    lesson,
+                                ),
+                            )
+                            assertEquals(
+                                secondHumanRequest,
+                                messages
+                                    .last()
+                                    .jsonObject
+                                    .getValue(
+                                        "content",
+                                    )
+                                    .jsonPrimitive
+                                    .content,
+                                "the current human request must remain the final provider message",
+                            )
+                            "Use the current correction as context, but answer this new request on its own evidence."
+                        }
+
+                        4 ->
+                            "not-json"
+
+                        else ->
+                            error(
+                                "unexpected provider call $calls",
+                            )
+                    }
+                DirectCompanionConnection.HttpResult(
+                    status =
+                        200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": ${JsonPrimitive(content)}
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+        val hooks =
+            DirectCompanionTurn.Hooks(
+                transport =
+                    transport,
+                turnEpilogueEnabled =
+                    true,
+            )
+
+        try {
+            val first =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-live.001",
+                            content =
+                                "Keep the current correction separate from the older assumption.",
+                        ),
+                    hooks =
+                        hooks,
+                )
+
+            assertEquals(
+                "TURN_COMPLETED",
+                first.state,
+            )
+            assertEquals(
+                2,
+                calls,
+                "the completed human answer is followed by one optional epilogue stage",
+            )
+            val evidence =
+                assertNotNull(
+                    DirectTurnContextStore(
+                        productHome =
+                            home,
+                        threadRef =
+                            DirectConversationIdentity.ThreadRef,
+                    )
+                        .readTurnEpilogue(
+                            first.turnRef,
+                        ),
+                )
+            assertEquals(
+                lesson,
+                evidence.salience.responseBoundLesson,
+            )
+            assertFalse(
+                evidence.rawReasoningPersisted,
+            )
+            assertFalse(
+                evidence.factAuthorityGranted,
+            )
+            assertFalse(
+                evidence.semanticAcceptanceGranted,
+            )
+            assertFalse(
+                evidence.memoryWriteAuthorityGranted,
+            )
+
+            val second =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-live.002",
+                            content =
+                                secondHumanRequest,
+                        ),
+                    hooks =
+                        hooks,
+                )
+
+            assertEquals(
+                "TURN_COMPLETED",
+                second.state,
+            )
+            assertEquals(
+                4,
+                calls,
+            )
+            assertTrue(
+                second.promptContextReceipt.contextComponents.any {
+                    it.componentRef ==
+                        DirectPromptContext.ComponentRefs.ResponseBoundLesson
+                },
+            )
+            assertTrue(
+                providerBodies[
+                    2
+                ]
+                    .contains(
+                        DirectPromptContext.ResponseBoundLessonHeader,
+                    ),
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun epilogueProviderFailureCannotRetroactivelyFailCompletedHumanSend() {
+        val home =
+            productHome()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                if (
+                    calls ==
+                        2
+                ) {
+                    error(
+                        "synthetic optional epilogue provider failure",
+                    )
+                }
+                DirectCompanionConnection.HttpResult(
+                    status =
+                        200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": "Human-facing answer is already complete."
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-provider-failure.001",
+                            content =
+                                "Complete this response even if later self-attribution fails.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                transport,
+                            turnEpilogueEnabled =
+                                true,
+                        ),
+                )
+
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                "Human-facing answer is already complete.",
+                result.content,
+            )
+            assertEquals(
+                2,
+                calls,
+            )
+            assertNull(
+                DirectTurnContextStore(
+                    productHome =
+                        home,
+                    threadRef =
+                        DirectConversationIdentity.ThreadRef,
+                )
+                    .readTurnEpilogue(
+                        result.turnRef,
+                    ),
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun runtimeChangeAfterCompletedAnswerDiscardsEpilogueWithoutSecondProviderCall() {
+        val home =
+            productHome()
+        var calls =
+            0
+        val transport =
+            DirectCompanionConnection.Transport {
+                _ ->
+                calls +=
+                    1
+                DirectCompanionConnection.HttpResult(
+                    status =
+                        200,
+                    body =
+                        """
+                        {
+                          "model": "default_model",
+                          "choices": [
+                            {
+                              "message": {
+                                "role": "assistant",
+                                "content": "Completed before runtime replacement."
+                              }
+                            }
+                          ]
+                        }
+                        """.trimIndent(),
+                )
+            }
+
+        try {
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup =
+                        setup(
+                            home = home,
+                            model =
+                                HereticModelCatalog.Models.Qwen4B,
+                        ),
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.turn-epilogue-runtime-change.001",
+                            content =
+                                "Do not move this completed answer to a replacement model.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                transport,
+                            turnEpilogueEnabled =
+                                true,
+                            reobserveSameRuntimeEvidence = {
+                                expected ->
+                                expected.copy(
+                                    runtimeReceiptRef =
+                                        "receipt.vexlife-prod.heretic.turn.changed",
+                                )
+                            },
+                        ),
+                )
+
+            assertEquals(
+                "TURN_COMPLETED",
+                result.state,
+            )
+            assertEquals(
+                1,
+                calls,
+                "runtime replacement must be detected before an epilogue provider call",
+            )
+            assertNull(
+                DirectTurnContextStore(
+                    productHome =
+                        home,
+                    threadRef =
+                        DirectConversationIdentity.ThreadRef,
+                )
+                    .readTurnEpilogue(
+                        result.turnRef,
+                    ),
             )
         } finally {
             home.parent
