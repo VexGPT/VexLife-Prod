@@ -14,6 +14,7 @@ plugins {
     id("jvm-toolchains")
     id("org.jetbrains.kotlin.multiplatform")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.diffplug.spotless")
 }
 
 // The P1 browser runtime is authored as owner-named JavaScript fragments and compiled into
@@ -55,6 +56,147 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             }
         }
+    }
+}
+
+
+// Kotlin source form is ktfmt --kotlinlang-style (docs/CULTURE.md#source-form). Only files changed
+// against the base ref are checked, so a file is formatted when it is meaningfully changed rather
+// than in bulk. Fix: ./gradlew spotlessApply. Check: ./gradlew spotlessCheck.
+spotless {
+    ratchetFrom(providers.gradleProperty("vexlifeFormatBase").getOrElse("origin/main"))
+    isEnforceCheck = false
+    kotlin {
+        target("src/**/*.kt", "reference/**/*.kt")
+        targetExclude("**/build/**")
+        // ktfmt keeps a list broken when it already holds line breaks or a trailing comma, so
+        // one-token-per-line code would pass. Join those spans first; ktfmt re-breaks by width.
+        custom("joinMultilineArgs", JoinMultilineArgs)
+        ktfmt("0.64").kotlinlangStyle()
+    }
+}
+
+/**
+ * Kotlin port of tools/kotlin-format/join_multiline_args.py (kept byte-for-byte equivalent).
+ * Collapses multi-line (...) spans that hold no braces, comments or raw strings; string and char
+ * literals, including ${} templates, are skipped exactly.
+ */
+object JoinMultilineArgs : com.diffplug.spotless.FormatterFunc, java.io.Serializable {
+    private fun readResolve(): Any = JoinMultilineArgs
+
+    override fun apply(source: String): String {
+        var text = source
+        repeat(50) {
+            val spans = joinableParenSpans(text)
+            if (spans.isEmpty()) return text
+            // innermost spans never overlap each other, so joining them from the end keeps indices valid
+            val innermost =
+                spans.filter { a -> spans.none { b -> b != a && a.first < b.first && b.second < a.second } }
+            for ((start, end) in innermost.sortedByDescending { it.first }) {
+                text = joinParenSpan(text, start, end)
+            }
+        }
+        return text
+    }
+
+    private class ParenFrame(val start: Int, var joinable: Boolean = true, var multiline: Boolean = false)
+
+    private fun joinableParenSpans(s: String): List<Pair<Int, Int>> {
+        val spans = mutableListOf<Pair<Int, Int>>()
+        val stack = mutableListOf<ParenFrame>()
+        val n = s.length
+        var i = 0
+        fun markUnjoinable() = stack.forEach { it.joinable = false }
+        while (i < n) {
+            val c = s[i]
+            if (s.startsWith("//", i)) {
+                markUnjoinable()
+                val j = s.indexOf('\n', i)
+                i = if (j < 0) n else j
+                continue
+            }
+            if (s.startsWith("/*", i)) {
+                markUnjoinable()
+                val j = s.indexOf("*/", i + 2)
+                i = if (j < 0) n else j + 2
+                continue
+            }
+            if (s.startsWith("\"\"\"", i)) {
+                markUnjoinable()
+                val j = s.indexOf("\"\"\"", i + 3)
+                i = if (j < 0) n else j + 3
+                continue
+            }
+            if (c == '"') {
+                i++
+                while (i < n) {
+                    if (s[i] == '\\') {
+                        i += 2
+                        continue
+                    }
+                    if (s.startsWith("\${", i)) {
+                        var depth = 1
+                        i += 2
+                        while (i < n && depth > 0) {
+                            when (s[i]) {
+                                '{' -> depth++
+                                '}' -> depth--
+                                '"' -> {
+                                    i++
+                                    while (i < n && s[i] != '"') {
+                                        if (s[i] == '\\') i++
+                                        i++
+                                    }
+                                }
+                            }
+                            i++
+                        }
+                        continue
+                    }
+                    if (s[i] == '"') {
+                        i++
+                        break
+                    }
+                    if (s[i] == '\n') {
+                        markUnjoinable()
+                        break
+                    }
+                    i++
+                }
+                continue
+            }
+            if (c == '\'') {
+                var j = i + 1
+                if (j < n && s[j] == '\\') j++
+                val k = s.indexOf('\'', j + 1)
+                if (k != -1 && k - i <= 8) {
+                    i = k + 1
+                    continue
+                }
+            }
+            when (c) {
+                '{', '}' -> markUnjoinable()
+                '(' -> stack.add(ParenFrame(i))
+                ')' ->
+                    if (stack.isNotEmpty()) {
+                        val frame = stack.removeAt(stack.lastIndex)
+                        if (frame.joinable && frame.multiline) spans.add(frame.start to i)
+                    }
+                '\n' -> stack.forEach { it.multiline = true }
+            }
+            i++
+        }
+        return spans
+    }
+
+    private fun joinParenSpan(s: String, start: Int, end: Int): String {
+        var inner = s.substring(start + 1, end)
+        inner = Regex(",\\s*$").replace(inner, "")
+        inner = Regex("^\\s*\n\\s*").replace(inner, "")
+        inner = Regex("\\s*\n\\s*$").replace(inner, "")
+        inner = Regex("\\s*\n\\s*").replace(inner, " ")
+        inner = Regex("\\(\\s+").replace(inner, "(")
+        return s.substring(0, start + 1) + inner + s.substring(end)
     }
 }
 

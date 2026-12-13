@@ -8,6 +8,20 @@ ktfmt keeps any argument list that already contains a line break broken, so file
 one-token-per-line layout need a pre-pass that joins those lists; ktfmt then re-breaks only what
 exceeds 100 columns.
 
+## Gradle route (use this)
+
+`./gradlew spotlessApply` runs the same recipe on every Kotlin file changed against `origin/main`
+(override with `-PvexlifeFormatBase=<ref>`): the join pre-pass, then ktfmt 0.64 `--kotlinlang-style`.
+`./gradlew spotlessCheck` fails with a diff when a changed file is not in form. The pre-pass runs as
+the `JoinMultilineArgs` step in `build.gradle.kts`, a Kotlin port that is byte-identical to
+`join_multiline_args.py` on every Kotlin file in this repository at the time it was added. It runs
+on any platform with a JDK, so Windows builds need no Python.
+
+If you change `join_multiline_args.py`, change `JoinMultilineArgs` the same way and re-prove the two
+agree on every file.
+
+## Manual route
+
 ~~~bash
 # ktfmt 0.64 from Maven Central
 curl -fsSLo /tmp/ktfmt.jar \
