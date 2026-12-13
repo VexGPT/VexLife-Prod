@@ -224,7 +224,6 @@ class DirectTurnContextStore(
         val requestEventSha256: String,
         val responseEventRef: String,
         val responseEventSha256: String,
-        val contextSha256: String,
         val segments: List<ResponseReasoningSegment>,
         val sourceRefs: List<String>,
         val factAuthorityGranted: Boolean,
@@ -255,7 +254,6 @@ class DirectTurnContextStore(
         val requestEventSha256: String,
         val responseEventRef: String,
         val responseEventSha256: String,
-        val contextSha256: String,
         val segments: List<ResponseReasoningSegment>,
         val sourceRefs: List<String>,
         val factAuthorityGranted: Boolean,
@@ -608,12 +606,33 @@ class DirectTurnContextStore(
             evidence,
         )
 
+        val responseReasoningEvidence =
+            responseReasoning
+                .takeIf {
+                    it.isNotEmpty()
+                }
+                ?.let {
+                    reasoning ->
+                    formResponseReasoningEvidence(
+                        request = request,
+                        response = response,
+                        finalRuntimeObservation = runtimeObservation,
+                        reasoning = reasoning,
+                        formedAt = formedAt,
+                    )
+                }
+
         val sourceRefs =
             canonicalContextSourceRefs(
                 promptContext = promptContext,
                 runtimeEvidenceRef = evidence.evidenceRef,
                 requestEventRef = request.eventRef,
                 responseEventRef = response.eventRef,
+                additionalSourceRefs =
+                    listOfNotNull(
+                        responseReasoningEvidence
+                            ?.evidenceRef,
+                    ),
             )
         val promptJson =
             VexContractJson.Strict
@@ -703,25 +722,10 @@ class DirectTurnContextStore(
             }
         }
 
-        responseReasoning
-            .takeIf {
-                it.isNotEmpty()
-            }
-            ?.let {
-                reasoning ->
-                val responseReasoningEvidence =
-                    formResponseReasoningEvidence(
-                        request = request,
-                        response = response,
-                        contextSha256 = canonical.serializedContextSha256,
-                        finalRuntimeObservation = runtimeObservation,
-                        reasoning = reasoning,
-                        formedAt = formedAt,
-                    )
-                writeResponseReasoningEvidence(
-                    responseReasoningEvidence,
-                )
-            }
+        responseReasoningEvidence
+            ?.let(
+                ::writeResponseReasoningEvidence,
+            )
 
         return requireNotNull(
             read(
@@ -928,6 +932,19 @@ class DirectTurnContextStore(
         ) {
             "product-created canonical turn context must reference exactly one runtime evidence sidecar"
         }
+        val responseReasoningEvidenceRefs =
+            canonical.contextSourceRefs
+                .filter {
+                    it.startsWith(
+                        "evidence.vexlife-prod.response-reasoning.",
+                    )
+                }
+        require(
+            responseReasoningEvidenceRefs.size <=
+                1
+        ) {
+            "product-created canonical turn context may reference at most one response-reasoning sidecar"
+        }
 
         val evidenceText =
             requireNotNull(
@@ -967,6 +984,11 @@ class DirectTurnContextStore(
             validateProviderRuntimeEvidenceV5(
                 evidence,
             )
+            require(
+                responseReasoningEvidenceRefs.isEmpty(),
+            ) {
+                "Partner turn Context must not bind private Local response reasoning"
+            }
             require(
                 evidence.turnRef ==
                     canonical.turnRef &&
@@ -1089,15 +1111,26 @@ class DirectTurnContextStore(
                 sourceReturnTrace = evidence.sourceReturnTrace,
                 capabilityTrace = evidence.capabilityTrace,
                 responseReasoningEvidence =
-                    readResponseReasoningEvidenceBound(
-                        turnRef = canonical.turnRef,
-                        contextSha256 = canonical.serializedContextSha256,
-                        runtimeObservation = evidence.runtimeObservation,
-                        requestEventRef = evidence.requestEventRef,
-                        requestEventSha256 = evidence.requestEventHash,
-                        responseEventRef = evidence.responseEventRef,
-                        responseEventSha256 = evidence.responseEventHash,
-                    ),
+                    responseReasoningEvidenceRefs
+                        .singleOrNull()
+                        ?.let {
+                            reasoningEvidenceRef ->
+                            readResponseReasoningEvidenceBound(
+                                turnRef = canonical.turnRef,
+                                expectedEvidenceRef =
+                                    reasoningEvidenceRef,
+                                runtimeObservation =
+                                    evidence.runtimeObservation,
+                                requestEventRef =
+                                    evidence.requestEventRef,
+                                requestEventSha256 =
+                                    evidence.requestEventHash,
+                                responseEventRef =
+                                    evidence.responseEventRef,
+                                responseEventSha256 =
+                                    evidence.responseEventHash,
+                            )
+                        },
                 rawProviderResponsePersisted = evidence.rawProviderResponsePersisted,
                 rawReasoningPersisted = evidence.rawReasoningPersisted,
                 rawReportedModelPersisted = evidence.rawReportedModelPersisted,
@@ -1110,7 +1143,6 @@ class DirectTurnContextStore(
     private fun formResponseReasoningEvidence(
         request: DirectConversationStore.Event,
         response: DirectConversationStore.Event,
-        contextSha256: String,
         finalRuntimeObservation: DirectCompanionConnection.RuntimeObservation,
         reasoning: List<ResponseReasoningInput>,
         formedAt: Instant,
@@ -1209,8 +1241,6 @@ class DirectTurnContextStore(
                     response.eventRef,
                 responseEventSha256 =
                     response.eventHash,
-                contextSha256 =
-                    contextSha256,
                 segments =
                     segments,
                 sourceRefs =
@@ -1251,8 +1281,6 @@ class DirectTurnContextStore(
                 core.responseEventRef,
             responseEventSha256 =
                 core.responseEventSha256,
-            contextSha256 =
-                core.contextSha256,
             segments =
                 core.segments,
             sourceRefs =
@@ -1332,7 +1360,7 @@ class DirectTurnContextStore(
 
     private fun readResponseReasoningEvidenceBound(
         turnRef: String,
-        contextSha256: String,
+        expectedEvidenceRef: String,
         runtimeObservation: DirectCompanionConnection.RuntimeObservation,
         requestEventRef: String,
         requestEventSha256: String,
@@ -1368,8 +1396,8 @@ class DirectTurnContextStore(
                 responseEventRef &&
                 evidence.responseEventSha256 ==
                 responseEventSha256 &&
-                evidence.contextSha256 ==
-                contextSha256 &&
+                evidence.evidenceRef ==
+                expectedEvidenceRef &&
                 evidence.segments.all {
                     segment ->
                     segment.runtimeReceiptRef ==
@@ -1465,8 +1493,6 @@ class DirectTurnContextStore(
                     value.responseEventRef,
                 responseEventSha256 =
                     value.responseEventSha256,
-                contextSha256 =
-                    value.contextSha256,
                 segments =
                     value.segments,
                 sourceRefs =
@@ -2665,6 +2691,7 @@ class DirectTurnContextStore(
         runtimeEvidenceRef: String,
         requestEventRef: String,
         responseEventRef: String,
+        additionalSourceRefs: List<String> = emptyList(),
     ): List<String> {
         val preceding =
             (
@@ -2686,7 +2713,8 @@ class DirectTurnContextStore(
                     listOf(
                         promptContext.receiptRef,
                         runtimeEvidenceRef,
-                    )
+                    ) +
+                    additionalSourceRefs
             )
                 .filter {
                     it !=
