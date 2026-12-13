@@ -1025,15 +1025,9 @@ object DirectCompanionTurn {
                     conversationAddress.threadRef,
             )
 
-        if (
-            hooks.partnerTextTurn ==
-                null
-        ) {
-            DirectTurnEpilogueRuntime.cancelActive(
-                productHome = productHome,
-                threadRef = conversationAddress.threadRef,
-            )
-        }
+        DirectTurnEpilogueRuntime.cancelActive(
+            productHome = productHome,
+        )
 
         var pendingTurnEpilogue: PendingTurnEpilogue? =
             null
