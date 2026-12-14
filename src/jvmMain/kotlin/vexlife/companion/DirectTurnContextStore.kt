@@ -66,6 +66,15 @@ class DirectTurnContextStore(
         /** Provider-neutral evidence for one deterministic external Partner text turn. */
         const val ProviderRuntimeEvidenceSchemaV5 =
             "vexlife-prod.turn-provider-evidence/v5"
+
+        /**
+         * Exact response-bound reasoning exists only to become eligible prompt self-context later.
+         * Do not retain more raw reasoning than the Product's maximum ordinary input context could
+         * ever admit. This is a custody ceiling, not a promise that all reasoning below it will fit:
+         * current Conversation, Memory, Foundation and other current context still take priority.
+         */
+        const val MaximumResponseReasoningCustodyEstimatedTokens =
+            DirectPromptContext.InputTokenBudget
     }
 
     @OptIn(
@@ -1151,7 +1160,7 @@ class DirectTurnContextStore(
         finalRuntimeObservation: DirectCompanionConnection.RuntimeObservation,
         reasoning: List<ResponseReasoningInput>,
         formedAt: Instant,
-    ): ResponseReasoningEvidence {
+    ): ResponseReasoningEvidence? {
         require(
             reasoning.isNotEmpty() &&
                 reasoning.map(
@@ -1216,6 +1225,29 @@ class DirectTurnContextStore(
                         observation.reasoningTrace.characterCount,
                 )
             }
+        val custodyEstimatedTokens =
+            segments.fold(
+                0L,
+            ) {
+                total,
+                segment,
+                ->
+                total +
+                    DirectPromptContext
+                        .estimatedMessageTokens(
+                            segment.reasoning,
+                        )
+                        .toLong()
+            }
+        if (
+            custodyEstimatedTokens >
+            MaximumResponseReasoningCustodyEstimatedTokens
+        ) {
+            // Exact-or-omit: a response that can never fit inside the Product's maximum prompt
+            // input is not useful self-context custody. The completed response remains valid; raw
+            // reasoning is not truncated into a different thought merely to force persistence.
+            return null
+        }
         val sourceRefs =
             (
                 listOf(
@@ -1471,6 +1503,20 @@ class DirectTurnContextStore(
                         it.runtimeObservationRef,
                     )
                 } &&
+                value.segments.fold(
+                    0L,
+                ) {
+                    total,
+                    segment,
+                    ->
+                    total +
+                        DirectPromptContext
+                            .estimatedMessageTokens(
+                                segment.reasoning,
+                            )
+                            .toLong()
+                } <=
+                MaximumResponseReasoningCustodyEstimatedTokens &&
                 !value.factAuthorityGranted &&
                 !value.semanticAcceptanceGranted &&
                 !value.memoryWriteAuthorityGranted &&
