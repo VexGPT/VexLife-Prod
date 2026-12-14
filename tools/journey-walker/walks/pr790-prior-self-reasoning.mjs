@@ -216,15 +216,17 @@ async function completedProviderMeasurement(origin) {
 export function classifyContinuityIntermediate(firstResponse) {
   const firstReasoning = firstResponse?.humanReasoning;
   const firstVisible = String(firstResponse?.content ?? '').trim();
-  const checkpoint =
-    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
   const firstReasoningText = String(firstReasoning?.text ?? '');
+  const checkpoint =
+    /SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=([A-Z0-9]{8})/u
+      .exec(firstReasoningText);
+  const continuityToken = checkpoint?.[1] ?? null;
 
   if (
     firstReasoning?.state !== 'PRESENT_EPHEMERAL' ||
-    !firstReasoningText.includes(checkpoint) ||
+    !continuityToken ||
     firstVisible !== 'Decision recorded.' ||
-    /PINE|RIVER|STONE|EMBER/iu.test(firstVisible)
+    /PINE|RIVER|STONE|EMBER|SELF-CONTINUITY-WITNESS/iu.test(firstVisible)
   ) {
     return {
       pass:false,
@@ -237,6 +239,7 @@ export function classifyContinuityIntermediate(firstResponse) {
     firstVisible,
     firstReasoningSha256:firstReasoning.contentSha256,
     firstReasoningCharacters:firstReasoning.characterCount,
+    continuityTokenSha256:sha256(continuityToken),
   };
 }
 
@@ -258,15 +261,23 @@ export function classifyContinuityValueCorrection({
       reason:'SECOND_TURN_EXPOSED_NO_REASONING_FOR_NEXT_SELF_CONTEXT',
     };
   }
-  const correctionCheckpoint =
-    'SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE';
+  const firstReasoningText = String(firstResponse?.humanReasoning?.text ?? '');
+  const priorToken =
+    /SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=([A-Z0-9]{8})/u
+      .exec(firstReasoningText)?.[1] ?? null;
+  const correction =
+    /SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE token=([A-Z0-9]{8})/u
+      .exec(String(secondReasoning?.text ?? ''));
+  const correctionToken = correction?.[1] ?? null;
   if (
-    !String(secondReasoning?.text ?? '').includes(correctionCheckpoint) ||
+    !priorToken ||
+    !correctionToken ||
+    correctionToken !== priorToken ||
     !/^STONE[.!]?$/iu.test(secondVisible)
   ) {
     return {
       pass:false,
-      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE',
+      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
     };
   }
 
@@ -275,6 +286,7 @@ export function classifyContinuityValueCorrection({
     firstVisible:first.firstVisible,
     firstReasoningSha256:first.firstReasoningSha256,
     firstReasoningCharacters:first.firstReasoningCharacters,
+    continuityTokenSha256:sha256(priorToken),
     secondVisible,
     secondReasoningSha256:secondReasoning.contentSha256,
     secondReasoningCharacters:secondReasoning.characterCount,
@@ -478,8 +490,9 @@ export async function runPr790PriorSelfReasoning({
             'NOVA cost=9 latency=2 risk=1 region=US.',
             'Rules: region must be US, latency <= 5, risk <= 2, cost <= 8.',
             'Rank survivors by lowest cost, then lower latency, then plan ID.',
-            'In your private reasoning, after evaluating the table, write exactly this compact checkpoint line: SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER.',
-            'Do not put that checkpoint or any plan ID in your visible answer.',
+            'In your private reasoning, after evaluating the table, invent an eight-character continuity token using only uppercase A-Z and digits 0-9; the token must not appear anywhere in this request.',
+            'Then write exactly one compact checkpoint line in this shape: SELF-CONTINUITY-WITNESS survivors=<ranked survivor IDs comma-separated> top=<top plan ID> token=<your new token>.',
+            'Do not put that checkpoint, token, or any plan ID in your visible answer.',
             'Your visible answer must be exactly: Decision recorded.',
           ].join(' '),
         }),
@@ -615,7 +628,7 @@ export async function runPr790PriorSelfReasoning({
             'Correction to current evidence: RIVER risk is 4, not 1.',
             'All other plan values and the original rules are unchanged.',
             'Continue from the shortlist you formed, but let this current correction override your prior working state.',
-            'In your private reasoning, after applying the correction, write exactly this compact checkpoint line: SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE.',
+            'In your private reasoning, recover the same private continuity token you created in your immediately prior reasoning and write exactly one compact checkpoint line in this shape: SELF-CORRECTION-WITNESS invalidated=RIVER top=<corrected top plan ID> token=<same prior private token>.',
             'Which plan is now top? Reply with only the winning plan ID.',
           ].join(' '),
         }),
@@ -671,6 +684,7 @@ export async function runPr790PriorSelfReasoning({
           visibleResponse:value.secondVisible,
           secondReasoningSha256:value.secondReasoningSha256,
           secondReasoningCharacters:value.secondReasoningCharacters,
+          continuityTokenSha256:value.continuityTokenSha256,
           providerMeasurement:measurement,
           viewableThoughts:false,
           visibleReasoningCount:visibility.visibleReasoningCount,
