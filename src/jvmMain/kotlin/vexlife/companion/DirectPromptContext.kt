@@ -2495,8 +2495,6 @@ object DirectPromptContext {
             verifyTurnContext(
                 prior = prior,
                 currentRequest = currentRequest,
-                responseBoundReasoning =
-                    responseBoundReasoning,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 workingContinuityContext =
