@@ -82,7 +82,7 @@ export function classifyCleanupProjection({ projection, original, created }) {
   };
 }
 
-async function waitCleanupProjection({
+export async function waitCleanupProjection({
   origin,
   original,
   created,
