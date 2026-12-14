@@ -227,11 +227,30 @@ That choice is intentionally **not** stored in the portable Context Profile, not
 evidence and not changed by importing somebody else's profile. It answers a human-presentation
 question rather than the Family's question about how the next Vex turn is constructed.
 
-Both modes remain ephemeral browser-session policies. They do not make raw reasoning durable, feed it
-back into a later prompt, or promote it into Memory. Durable turn evidence still says raw reasoning is
-not persisted.
+Both modes remain ephemeral browser-session **presentation** policies. They do not decide whether
+response-bound self-context exists, and they never promote reasoning into Memory.
 
-`PREVIOUS_TURN` bounds the browser-session process projection to the most recently completed turn.
+A successfully completed **Local** response may separately retain the exact reasoning VexLife already
+received/exposed in private response-bound Turn Context custody. That custody is not browser state and
+does not make the reasoning canonical Conversation, accepted Memory or Foundation. When the exact
+immediate-prior RESPONSE is itself selected for the next eligible Local prompt and the full reasoning
+artifact fits remaining attention, DirectPromptContext may supply those exact prior thoughts back to
+Vex as its own prior working context.
+
+~~~text
+VIEWABLE / PROCESS PRESENTATION
+!= SELF-CONTEXT CUSTODY
+
+BROWSER RELOAD
+!= DELETE PRIOR SELF-CONTEXT
+
+PRIOR SELF-CONTEXT
+!= MEMORY
+!= FOUNDATION
+!= HUMAN MESSAGE
+~~~
+
+`PREVIOUS_TURN` bounds only the browser-session process projection to the most recently completed turn.
 
 ## Context changes
 
