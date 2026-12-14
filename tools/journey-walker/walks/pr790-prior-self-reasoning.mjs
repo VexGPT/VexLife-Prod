@@ -48,7 +48,10 @@ function sha256(value) {
 
 export function parseSseEvents(text) {
   const events = [];
-  for (const block of String(text ?? '').split(/\r?\n\r?\n/u)) {
+  // Cancellation after COMPLETED may leave an unfinished trailing event. Only
+  // blank-line-terminated events were delivered; never invent the missing frame.
+  const blocks = String(text ?? '').split(/\r?\n\r?\n/u);
+  for (const block of blocks.slice(0, -1)) {
     const data = block
       .split(/\r?\n/u)
       .filter((line) => line.startsWith('data:'))
@@ -858,3 +861,4 @@ export async function runPr790PriorSelfReasoning({
     }
   }
 }
+
