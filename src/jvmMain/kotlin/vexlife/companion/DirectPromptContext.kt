@@ -199,6 +199,25 @@ object DirectPromptContext {
         val currentAcceptedSemanticBlock: VexLifeCurrentAcceptedSemanticPromptBlock.Block? = null,
         val crossThreadAcceptedSemanticBlock: VexLifeCrossThreadAcceptedSemanticPromptBlock.Block? = null,
     ) {
+        val estimatedPromptTokens: Int =
+            context.estimatedSystemMessageTokens +
+                (
+                    currentAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.estimatedContentTokens
+                        ?: 0
+                    ) +
+                (
+                    crossThreadAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.estimatedContentTokens
+                        ?: 0
+                    )
+
         val promptResidentStatementRefs: Set<String> =
             buildSet {
                 if (context.included) {
@@ -2791,29 +2810,14 @@ object DirectPromptContext {
             "direct continuity exact Conversation selection exceeds remaining prompt attention"
         }
 
-        val responseBoundReasoningProjection =
-            responseBoundReasoning
-                ?.let {
-                    projectResponseBoundReasoning(
-                        value = it,
-                        prior = prior,
-                        selectedConversationRefs = selectedConversationRefs,
-                        availableTokens =
-                            afterSourceReturn -
-                                selectedConversationTokens,
-                    )
-                }
-        val responseBoundReasoningTokens =
-            responseBoundReasoningProjection
-                ?.estimatedTokens
-                ?: 0
-
+        // Accepted Memory gets first claim on the remaining continuity budget. Prior self reasoning
+        // is useful evidence about Vex's own previous process, but it must never structurally crowd out
+        // current human-authorized Memory merely because the previous reasoning was verbose.
         val memoryTokenCap =
             minOf(
                 maximumMemoryTokens,
                 afterSourceReturn -
-                    selectedConversationTokens -
-                    responseBoundReasoningTokens,
+                    selectedConversationTokens,
             )
         val memory =
             turnContext.memoryAvailability
@@ -2884,6 +2888,8 @@ object DirectPromptContext {
                     )
                     require(
                         verified.context.memoryTokenCap ==
+                            memoryTokenCap &&
+                            verified.estimatedPromptTokens <=
                             memoryTokenCap,
                     ) {
                         "direct continuity selected Memory does not bind the exact remaining prompt cap"
@@ -2902,6 +2908,24 @@ object DirectPromptContext {
         ) {
             "direct continuity Memory availability/selection relationship is inconsistent"
         }
+
+        val responseBoundReasoningProjection =
+            responseBoundReasoning
+                ?.let {
+                    projectResponseBoundReasoning(
+                        value = it,
+                        prior = prior,
+                        selectedConversationRefs = selectedConversationRefs,
+                        availableTokens =
+                            afterSourceReturn -
+                                selectedConversationTokens -
+                                (
+                                    memory
+                                        ?.estimatedPromptTokens
+                                        ?: 0
+                                    ),
+                    )
+                }
 
         return formMaterialization(
             prior = prior,
