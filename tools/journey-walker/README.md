@@ -430,7 +430,8 @@ It proves the owner circuit directly, then continues into a value/correction wit
 ```text
 turn 1: real Local Send
 -> Vex privately evaluates a bounded plan table
--> exposed reasoning contains one exact self-generated continuity checkpoint
+-> Vex invents one opaque eight-character continuity token absent from the human request
+-> exposed reasoning binds that token to the ranked survivor/top-choice checkpoint
 -> visible response deliberately compresses the working path
 -> Viewable Thoughts remains OFF
 
@@ -441,8 +442,9 @@ browser reload
 turn 2: current evidence corrects one prior plan fact
 -> Prompt Context contains component.vexlife-prod.prompt.prior-self-reasoning
 -> exact ephemeral provider request contains turn 1 reasoning bytes
+-> Vex must recover the same opaque token from prior self-reasoning
 -> Vex must invalidate the prior top choice and select the corrected winner
--> exposed reasoning records one exact correction checkpoint
+-> exposed reasoning records one exact correction checkpoint with that same token
 -> /api/v1/context binds the same prompt component durably
 
 turn 3: unrelated current request
@@ -465,8 +467,9 @@ node tools/journey-walker/run-pr790.mjs \
 ```
 
 A selected Local model that exposes no reasoning is a typed HELD outcome, not a fabricated failure
-or proof. A model that does not form the exact private continuity/correction checkpoints is also HELD
-rather than being credited with value it did not demonstrate. Raw reasoning is used only ephemerally
+or proof. A model that does not form the exact private continuity/correction checkpoints, does not
+recover the same private token, or lets prior trajectory override an unrelated current request is
+also HELD rather than being credited with value it did not demonstrate. Raw reasoning is used only ephemerally
 inside the host run to compare exact bytes; the Walker result records hashes/counts/refs and existing
 provider measurements rather than copying reasoning text into its durable evidence.
 
