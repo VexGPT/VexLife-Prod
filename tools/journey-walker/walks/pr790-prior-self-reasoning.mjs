@@ -278,44 +278,53 @@ export function classifyContinuityValueCorrection({
 
   const secondReasoning = secondResponse?.humanReasoning;
   const secondVisible = String(secondResponse?.content ?? '').trim();
-  if (
-    secondReasoning?.state !== 'PRESENT_EPHEMERAL' ||
-    !String(secondReasoning?.text ?? '').trim()
-  ) {
-    return {
-      pass:false,
-      reason:'SECOND_TURN_EXPOSED_NO_REASONING_FOR_NEXT_SELF_CONTEXT',
-    };
-  }
+  const secondReasoningText = String(secondReasoning?.text ?? '');
+  const secondReasoningPresent =
+    secondReasoning?.state === 'PRESENT_EPHEMERAL' &&
+    secondReasoningText.trim().length > 0;
   const firstReasoningText = String(firstResponse?.humanReasoning?.text ?? '');
   const priorToken =
     /SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=([A-Z0-9]{8})/u
       .exec(firstReasoningText)?.[1] ?? null;
   const correction =
-    /SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE token=([A-Z0-9]{8})/u
-      .exec(String(secondReasoning?.text ?? ''));
-  const correctionToken = correction?.[1] ?? null;
-  if (
-    !priorToken ||
-    !correctionToken ||
-    correctionToken !== priorToken ||
-    !/^STONE[.!]?$/iu.test(secondVisible)
-  ) {
-    return {
-      pass:false,
-      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
-    };
-  }
+    /SELF-CORRECTION-WITNESS invalidated=([A-Z]+) top=([A-Z]+) token=([A-Z0-9]{8})/u
+      .exec(secondReasoningText);
+  const predicates = {
+    secondReasoningPresent,
+    secondReasoningExact:
+      secondReasoningPresent &&
+      typeof secondReasoning.text === 'string' &&
+      secondReasoning.persisted === false &&
+      sha256(secondReasoningText) === secondReasoning.contentSha256 &&
+      [...secondReasoningText].length === secondReasoning.characterCount,
+    correctionCheckpointPresent:Boolean(correction),
+    priorTopInvalidated:correction?.[1] === 'RIVER',
+    privateTokenMatched:Boolean(priorToken) && correction?.[3] === priorToken,
+    checkpointWinnerCorrect:correction?.[2] === 'STONE',
+    visibleWinnerCorrect:/^STONE[.!]?$/iu.test(secondVisible),
+  };
+  const pass = Object.values(predicates).every(Boolean);
 
   return {
-    pass:true,
+    pass,
+    ...(!pass ? {
+      reason:!secondReasoningPresent
+        ? 'SECOND_TURN_EXPOSED_NO_REASONING_FOR_NEXT_SELF_CONTEXT'
+        : !predicates.secondReasoningExact
+          ? 'SECOND_EXPOSED_REASONING_NOT_EXACT'
+          : 'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
+    } : {}),
+    predicates,
+    expectedWinner:'STONE',
+    checkpointInvalidated:correction?.[1] ?? null,
+    checkpointWinner:correction?.[2] ?? null,
     firstVisible:first.firstVisible,
     firstReasoningSha256:first.firstReasoningSha256,
     firstReasoningCharacters:first.firstReasoningCharacters,
     continuityTokenSha256:sha256(priorToken),
     secondVisible,
-    secondReasoningSha256:secondReasoning.contentSha256,
-    secondReasoningCharacters:secondReasoning.characterCount,
+    secondReasoningSha256:secondReasoning?.contentSha256 ?? null,
+    secondReasoningCharacters:secondReasoning?.characterCount ?? null,
   };
 }
 
@@ -647,6 +656,7 @@ export async function runPr790PriorSelfReasoning({
       driver.networkSummary().map((entry) => entry.requestId),
     );
     let secondCompleted = null;
+    let secondObserved = null;
     const second = await run.step({
       ref:'self-reasoning.second-local-send-after-reload',
       edgeRefs:SEND_EDGES,
@@ -684,12 +694,6 @@ export async function runPr790PriorSelfReasoning({
           firstResponse,
           secondResponse:completed.response,
         });
-        if (!value.pass) {
-          throw new JourneyHeld(
-            'HELD_SELF_REASONING_VALUE_CORRECTION_NOT_PROVED',
-            JSON.stringify({ reason:value.reason }),
-          );
-        }
         const visibility = await ui.thoughtVisibilitySnapshot();
         if (visibility.checked || visibility.visibleReasoningCount !== 0) {
           throw new Error(
@@ -697,12 +701,13 @@ export async function runPr790PriorSelfReasoning({
           );
         }
         const measurement = await completedProviderMeasurement(origin);
-        return {
+        secondObserved = {
           afterHead:settled.afterHead,
           admissionState:settled.admissionState,
           admissionObservations:settled.admissionObservations,
           modelRef:serving.modelRef,
           modelHandle:serving.handle,
+          priorSelfReasoningCarriage:true,
           firstReasoningSha256:classified.firstReasoningSha256,
           firstReasoningCharacters:classified.firstReasoningCharacters,
           firstResponseEventRef:classified.firstResponseEventRef,
@@ -716,14 +721,33 @@ export async function runPr790PriorSelfReasoning({
           secondReasoningSha256:value.secondReasoningSha256,
           secondReasoningCharacters:value.secondReasoningCharacters,
           continuityTokenSha256:value.continuityTokenSha256,
+          continuityValueCorrection:value,
           providerMeasurement:measurement,
           viewableThoughts:false,
           visibleReasoningCount:visibility.visibleReasoningCount,
         };
+        if (!value.pass) {
+          throw new JourneyHeld(
+            'HELD_SELF_REASONING_VALUE_CORRECTION_NOT_PROVED',
+            JSON.stringify({ reason:value.reason, observed:secondObserved }),
+          );
+        }
+        return secondObserved;
       },
     });
 
-    if (second.status === 'HELD') {
+    const correctionPredicates = secondObserved?.continuityValueCorrection?.predicates;
+    const continueAfterWrongWinner =
+      second.status === 'HELD' &&
+      second.error?.code === 'HELD_SELF_REASONING_VALUE_CORRECTION_NOT_PROVED' &&
+      Boolean(secondCompleted?.response) &&
+      secondObserved?.priorSelfReasoningCarriage === true &&
+      correctionPredicates?.secondReasoningExact === true &&
+      correctionPredicates.correctionCheckpointPresent === true &&
+      correctionPredicates.priorTopInvalidated === true &&
+      correctionPredicates.privateTokenMatched === true &&
+      (!correctionPredicates.checkpointWinnerCorrect || !correctionPredicates.visibleWinnerCorrect);
+    if (second.status === 'HELD' && !continueAfterWrongWinner) {
       return {
         original,
         created,
@@ -733,6 +757,7 @@ export async function runPr790PriorSelfReasoning({
           sourceKind:serving.sourceKind,
         },
         firstReasoningSha256:firstStep.observed.humanReasoningSha256,
+        secondObservation:secondObserved,
         held:second.error?.code ?? 'HELD_SECOND_LOCAL_SEND',
       };
     }
@@ -823,8 +848,11 @@ export async function runPr790PriorSelfReasoning({
           sourceKind:serving.sourceKind,
         },
         firstReasoningSha256:firstStep.observed.humanReasoningSha256,
-        secondPromptReceiptRef:second.observed.secondPromptReceiptRef,
-        held:third.error?.code ?? 'HELD_THIRD_LOCAL_SEND',
+        secondPromptReceiptRef:secondObserved.secondPromptReceiptRef,
+        secondObservation:secondObserved,
+        correctionWitness:secondObserved.continuityValueCorrection.pass,
+        currentRequestPriorityWitness:false,
+        held:second.error?.code ?? third.error?.code ?? 'HELD_THIRD_LOCAL_SEND',
       };
     }
 
@@ -837,16 +865,18 @@ export async function runPr790PriorSelfReasoning({
         sourceKind:serving.sourceKind,
       },
       firstReasoningSha256:firstStep.observed.humanReasoningSha256,
-      secondPromptReceiptRef:second.observed.secondPromptReceiptRef,
+      secondPromptReceiptRef:secondObserved.secondPromptReceiptRef,
       thirdPromptReceiptRef:third.observed.thirdPromptReceiptRef,
-      continuityValueWitness:true,
-      correctionWitness:true,
+      secondObservation:secondObserved,
+      continuityValueWitness:secondObserved.continuityValueCorrection.pass,
+      correctionWitness:secondObserved.continuityValueCorrection.pass,
       currentRequestPriorityWitness:true,
+      ...(second.status === 'HELD' ? { held:second.error.code } : {}),
       browserReloadedBetweenTurns:true,
       viewableThoughts:false,
       providerMeasurements:{
         first:firstStep.observed.providerMeasurement,
-        second:second.observed.providerMeasurement,
+        second:secondObserved.providerMeasurement,
         third:third.observed.providerMeasurement,
       },
     };
