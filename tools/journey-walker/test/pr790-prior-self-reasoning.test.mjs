@@ -311,14 +311,14 @@ test('current correction refuses self-reinforcement of the invalidated prior top
   );
 });
 
-test('unrelated current request remains foreground after prior self reasoning', () => {
+test('unrelated current engineering request remains foreground after prior self reasoning', () => {
   assert.deepEqual(
     classifyCurrentRequestPriority({
-      content:'4',
+      content:'api, parser, report, service, ui, worker',
     }),
     {
       pass:true,
-      visible:'4',
+      visible:'api, parser, report, service, ui, worker',
     },
   );
   assert.deepEqual(
