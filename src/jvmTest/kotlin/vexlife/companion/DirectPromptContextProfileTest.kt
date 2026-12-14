@@ -98,6 +98,83 @@ class DirectPromptContextProfileTest {
             }
         }
 
+
+    @Test
+    fun personalFoundationReplacesTheShippedFoundationWithoutLosingItsProfileProvenance() =
+        withHome { home ->
+            DirectConversationStore(home).withWriterLease {
+                val request =
+                    beginRequest(
+                        turnRef = "turn.context-profile.personal-foundation",
+                        requestMessageRef =
+                            "message.context-profile.human.personal-foundation",
+                        content = "Use my revised Foundation.",
+                    )
+                val personal =
+                    profile(
+                        mode = VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                        text =
+                            "My current Foundation can revise earlier Product wording instead of only extending it.",
+                    )
+                val foundationalField =
+                    VexLifeFoundationalField.readCurrent()
+                val prepared =
+                    DirectPromptContext.projectProviderPreparationPrefix(
+                        foundationalField = foundationalField,
+                        contextProfile = personal,
+                        capabilityRequestsAdmitted = false,
+                        providerNativeTools = false,
+                    )
+                val materialized =
+                    DirectPromptContext.materialize(
+                        prior = null,
+                        currentRequest = request,
+                        foundationalField = foundationalField,
+                        contextProfile = personal,
+                    )
+
+                val preparedSystem = prepared.messages.single().content
+                val system = materialized.messages.first().content
+                assertFalse(
+                    VexLifeFoundationalField.ProviderHeader in preparedSystem,
+                    "a full personal Foundation must not keep the shipped Product Foundation as a mandatory prefix",
+                )
+                assertTrue(
+                    DirectPromptContext.ContextProfileFoundationHeader in preparedSystem,
+                )
+                assertFalse(
+                    VexLifeFoundationalField.ProviderHeader in system,
+                )
+                assertTrue(
+                    personal.definition.foundationText in system,
+                )
+
+                val receipt = materialized.receipt
+                assertEquals(
+                    "PERSONAL_FOUNDATION",
+                    receipt.contextProfileFoundationMode,
+                )
+                assertNull(
+                    receipt.foundationalField,
+                    "the shipped Foundational Field was not supplied to this turn",
+                )
+                assertEquals(
+                    "CARRIED",
+                    receipt.profileFoundationState,
+                )
+                val refs =
+                    receipt.contextComponents.map {
+                        it.componentRef
+                    }
+                assertFalse(
+                    DirectPromptContext.ComponentRefs.FoundationalField in refs,
+                )
+                assertTrue(
+                    DirectPromptContext.ComponentRefs.ContextProfileFoundation in refs,
+                )
+            }
+        }
+
     @Test
     fun productDefaultProfileKeepsProductFoundationAndAddsNoPersonalExtension() =
         withHome { home ->

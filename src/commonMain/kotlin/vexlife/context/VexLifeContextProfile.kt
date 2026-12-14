@@ -13,9 +13,11 @@ import kotlinx.serialization.Serializable
  */
 object VexLifeContextProfile {
     const val LegacySchema = "vexlife-prod.context-profile/v1"
-    const val Schema = "vexlife-prod.context-profile/v2"
+    const val PreviousSchema = "vexlife-prod.context-profile/v2"
+    const val Schema = "vexlife-prod.context-profile/v3"
     const val LegacyPortableSchema = "vexlife-prod.context-profile-portable/v1"
-    const val PortableSchema = "vexlife-prod.context-profile-portable/v2"
+    const val PreviousPortableSchema = "vexlife-prod.context-profile-portable/v2"
+    const val PortableSchema = "vexlife-prod.context-profile-portable/v3"
     const val ProductDefaultRef = "profile.vexlife.context.product-default"
 
     const val MaximumNameCharacters = 80
@@ -28,6 +30,14 @@ object VexLifeContextProfile {
 
         /** Keep the Product field and append the person's portable foundation extension after it. */
         EXTEND_PRODUCT_DEFAULT,
+
+        /**
+         * Use the person's saved Foundation as the complete effective Foundation for this profile.
+         *
+         * The shipped Product Foundation remains provenance and a restore/seed point; it is not
+         * prepended to this mode's provider context.
+         */
+        PERSONAL_FOUNDATION,
     }
 
     @Serializable
@@ -63,7 +73,7 @@ object VexLifeContextProfile {
         val inputTokenBudget: Int? = null,
     ) {
         init {
-            require(schemaVersion in setOf(LegacySchema, Schema)) {
+            require(schemaVersion in setOf(LegacySchema, PreviousSchema, Schema)) {
                 "context profile schema is not supported"
             }
             require(schemaVersion != LegacySchema || inputTokenBudget == null) {
@@ -93,6 +103,15 @@ object VexLifeContextProfile {
                     require(foundationText.isNotBlank()) {
                         "foundation extension mode requires personal foundation text"
                     }
+
+                FoundationMode.PERSONAL_FOUNDATION -> {
+                    require(schemaVersion == Schema) {
+                        "full personal Foundation requires the current context profile schema"
+                    }
+                    require(foundationText.isNotBlank()) {
+                        "personal Foundation mode requires Foundation text"
+                    }
+                }
             }
         }
     }
@@ -147,11 +166,24 @@ object VexLifeContextProfile {
         val basedOnProductFoundation: ProductFoundationIdentity,
     ) {
         init {
-            require(schemaVersion in setOf(LegacyPortableSchema, PortableSchema)) {
+            require(
+                schemaVersion in
+                    setOf(
+                        LegacyPortableSchema,
+                        PreviousPortableSchema,
+                        PortableSchema,
+                    ),
+            ) {
                 "portable context profile schema is not supported"
             }
             require(schemaVersion != LegacyPortableSchema || inputTokenBudget == null) {
                 "legacy portable context profile schema cannot carry input token budget"
+            }
+            require(
+                foundationMode != FoundationMode.PERSONAL_FOUNDATION ||
+                    schemaVersion == PortableSchema,
+            ) {
+                "full personal Foundation requires the current portable context profile schema"
             }
             definition()
         }

@@ -210,6 +210,123 @@ class VexLifeContextProfileStoreTest {
         }
     }
 
+
+    @Test
+    fun personalFoundationKeepsImmutableRevisionsAndPortableMeaning() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-context-profile-personal-foundation-",
+            )
+                .toAbsolutePath()
+        val home = parent.resolve(".vexlife")
+
+        try {
+            CanonicalVexLifeHomeFixture.form(home)
+            val store = VexLifeContextProfileStore(home)
+            val first =
+                store.save(
+                    profileRef = null,
+                    definition =
+                        VexLifeContextProfile.Definition(
+                            name = "My evolving Foundation",
+                            foundationMode =
+                                VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                            foundationText =
+                                "This is the whole Foundation I want Vex to receive.",
+                        ),
+                    productFoundation = productFoundation,
+                    formedAt = Instant.parse("2026-12-13T20:00:00Z"),
+                )
+            val firstRevision =
+                home.resolve(
+                    VexLifeContextProfileStore.RootRelativePath +
+                        "/profiles/" +
+                        first.profileRef +
+                        "/revisions/" +
+                        first.fingerprint +
+                        ".json",
+                )
+            val firstBytes = Files.readString(firstRevision)
+
+            val second =
+                store.save(
+                    profileRef = first.profileRef,
+                    definition =
+                        first.definition.copy(
+                            foundationText =
+                                "This is the revised whole Foundation Vex should receive next.",
+                        ),
+                    productFoundation = productFoundation,
+                    formedAt = Instant.parse("2026-12-13T20:05:00Z"),
+                )
+
+            assertEquals(2, second.revision)
+            assertEquals(
+                VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                second.definition.foundationMode,
+            )
+            assertEquals(firstBytes, Files.readString(firstRevision))
+            assertNotEquals(first.fingerprint, second.fingerprint)
+
+            val portable = store.portable(second)
+            assertEquals(
+                VexLifeContextProfile.PortableSchema,
+                portable.schemaVersion,
+            )
+            assertEquals(
+                VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                portable.foundationMode,
+            )
+            assertEquals(
+                second.definition.foundationText,
+                portable.foundationText,
+            )
+            assertEquals(
+                productFoundation,
+                portable.basedOnProductFoundation,
+            )
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun previousV2ProfilesRemainReadableButCannotBackdatePersonalFoundationMeaning() {
+        val previous =
+            VexLifeContextProfile.Definition(
+                schemaVersion = VexLifeContextProfile.PreviousSchema,
+                name = "Previous extension",
+                foundationMode =
+                    VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT,
+                foundationText = "Keep the old extension semantics.",
+                inputTokenBudget = 64_000,
+            )
+        assertEquals(
+            VexLifeContextProfile.PreviousSchema,
+            previous.schemaVersion,
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeContextProfile.Definition(
+                schemaVersion = VexLifeContextProfile.PreviousSchema,
+                name = "Backdated full Foundation",
+                foundationMode =
+                    VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                foundationText = "This meaning did not exist in v2.",
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            VexLifeContextProfile.Portable(
+                schemaVersion = VexLifeContextProfile.PreviousPortableSchema,
+                name = "Backdated portable full Foundation",
+                foundationMode =
+                    VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                foundationText = "This meaning did not exist in portable v2.",
+                basedOnProductFoundation = productFoundation,
+            )
+        }
+    }
+
 }
 
 // [VXG RealForever]

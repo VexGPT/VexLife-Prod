@@ -47,14 +47,17 @@
 
   const currentContextProfile = () => state.contextProfiles?.active ?? null;
 
+  const currentProductFoundationText = () =>
+    String(state.foundationalField?.kernelText ?? '').trim();
+
   const profileDefinitionFromForm = () => {
     const mode = String(ui.contextProfileFoundationMode.value || 'PRODUCT_DEFAULT');
     const foundationText =
-      mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
-        ? String(ui.contextProfileFoundationText.value ?? '').trim()
-        : '';
+      mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
+        ? ''
+        : String(ui.contextProfileFoundationText.value ?? '').trim();
     return {
-      schemaVersion: 'vexlife-prod.context-profile/v1',
+      schemaVersion: 'vexlife-prod.context-profile/v3',
       name: String(ui.contextProfileName.value ?? '').trim() || workspaceText('workspace.label.context-profile-new-name-default'),
       description: '',
       foundationMode: mode,
@@ -88,19 +91,23 @@
     ui.contextProfileBadge.textContent = resolveText(projection.display.label);
     ui.contextProfileSummary.textContent = resolveText(projection.display.detail);
     ui.contextProfileRestore.hidden = active.productDefault;
-    ui.contextProfileSave.disabled = active.productDefault || state.contextProfileInFlight;
+    ui.contextProfileSave.disabled = state.contextProfileInFlight;
     ui.contextProfileSaveAs.disabled = state.contextProfileInFlight;
     ui.contextProfileRestore.disabled = state.contextProfileInFlight;
     ui.contextProfileHome.disabled = state.contextProfileInFlight;
-    ui.contextProfileFoundationField.hidden =
-      ui.contextProfileFoundationMode.value !== {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}};
+    ui.contextProfileFoundationField.hidden = false;
     ui.contextProcessRetentionSelect.value = state.contextProcessRetention;
     if (!state.contextProfileDirty) {
       ui.contextProfileName.value = active.definition.name;
       ui.contextProfileFoundationMode.value = active.definition.foundationMode;
-      ui.contextProfileFoundationText.value = active.definition.foundationText || '';
-      ui.contextProfileFoundationField.hidden =
-        active.definition.foundationMode !== {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}};
+      ui.contextProfileFoundationMode.dataset.previousValue = active.definition.foundationMode;
+      ui.contextProfileFoundationText.value =
+        active.productDefault ||
+        active.definition.foundationMode ===
+          {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
+          ? currentProductFoundationText()
+          : active.definition.foundationText || '';
+      ui.contextProfileFoundationField.hidden = false;
       ui.contextProfileNote.textContent =
         active.productDefault
           ? workspaceText('workspace.description.context-profile-default-note')

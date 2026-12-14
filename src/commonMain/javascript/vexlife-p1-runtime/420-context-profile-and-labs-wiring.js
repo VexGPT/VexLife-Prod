@@ -22,7 +22,18 @@
       .catch((error) => notify(error instanceof Error ? error.message : workspaceText('workspace.status.context-profile-select-failed')));
   });
   ui.contextProfileName.addEventListener('input', markContextProfileDirty);
-  ui.contextProfileFoundationText.addEventListener('input', markContextProfileDirty);
+  ui.contextProfileFoundationText.addEventListener('input', () => {
+    if (
+      ui.contextProfileFoundationMode.value ===
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
+    ) {
+      ui.contextProfileFoundationMode.value =
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}};
+      ui.contextProfileFoundationMode.dataset.previousValue =
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}};
+    }
+    markContextProfileDirty();
+  });
   ui.contextProcessRetentionSelect.addEventListener('change', () => {
     state.contextProcessRetention =
       ui.contextProcessRetentionSelect.value === 'PREVIOUS_TURN'
@@ -31,9 +42,44 @@
     renderVexContext();
   });
   ui.contextProfileFoundationMode.addEventListener('change', () => {
+    const previousMode =
+      ui.contextProfileFoundationMode.dataset.previousValue ||
+      currentContextProfile()?.definition?.foundationMode ||
+      {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}};
+    const nextMode = ui.contextProfileFoundationMode.value;
+    const productFoundation = currentProductFoundationText();
+    const draft = String(ui.contextProfileFoundationText.value ?? '').trim();
+
+    if (
+      nextMode ===
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}}
+    ) {
+      if (
+        previousMode ===
+          {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
+      ) {
+        ui.contextProfileFoundationText.value =
+          [productFoundation, draft].filter(Boolean).join('\n\n');
+      } else if (!draft) {
+        ui.contextProfileFoundationText.value = productFoundation;
+      }
+    } else if (
+      nextMode ===
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
+    ) {
+      ui.contextProfileFoundationText.value = productFoundation;
+    } else if (
+      nextMode ===
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}} &&
+      previousMode !==
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
+    ) {
+      ui.contextProfileFoundationText.value = '';
+    }
+
+    ui.contextProfileFoundationMode.dataset.previousValue = nextMode;
     state.contextProfileDirty = true;
-    ui.contextProfileFoundationField.hidden =
-      ui.contextProfileFoundationMode.value !== {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}};
+    ui.contextProfileFoundationField.hidden = false;
     renderContextProfile();
   });
   ui.contextProfileSave.addEventListener('click', () => void saveContextProfile(false));

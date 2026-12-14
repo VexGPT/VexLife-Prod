@@ -1224,8 +1224,17 @@ object DirectPromptContext {
                     memoryContext,
                 )
 
+        val foundationMode =
+            contextProfile
+                ?.definition
+                ?.foundationMode
+                ?: VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT
         val productFoundation =
             foundationalField
+                ?.takeUnless {
+                    foundationMode ==
+                        VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION
+                }
                 ?.let {
                     VexLifeFoundationalField.project(
                         reading = it,
@@ -1244,23 +1253,33 @@ object DirectPromptContext {
         val profileFoundation =
             contextProfile
                 ?.takeIf {
-                    it.definition.foundationMode ==
-                        VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT
+                    foundationMode in
+                        setOf(
+                            VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT,
+                            VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                        )
                 }
                 ?.let {
                     projectProfileFoundation(
                         profile = it,
                         availableTokens =
-                            maxOf(
-                                0,
-                                DirectTurnInputTokenBudget -
-                                    (
-                                        productFoundation
-                                            ?.evidence
-                                            ?.estimatedSystemMessageTokens
-                                            ?: 0
-                                    ),
-                            ),
+                            if (
+                                foundationMode ==
+                                    VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION
+                            ) {
+                                DirectTurnInputTokenBudget
+                            } else {
+                                maxOf(
+                                    0,
+                                    DirectTurnInputTokenBudget -
+                                        (
+                                            productFoundation
+                                                ?.evidence
+                                                ?.estimatedSystemMessageTokens
+                                                ?: 0
+                                        ),
+                                )
+                            },
                     )
                 }
 
@@ -3821,6 +3840,10 @@ object DirectPromptContext {
                 ?: VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT
         val foundational =
             foundationalField
+                ?.takeUnless {
+                    foundationMode ==
+                        VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION
+                }
                 ?.let { reading ->
                     VexLifeFoundationalField.project(
                         reading = reading,
@@ -3837,13 +3860,24 @@ object DirectPromptContext {
         val profileFoundation =
             contextProfile
                 ?.takeIf {
-                    foundationMode ==
-                        VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT
+                    foundationMode in
+                        setOf(
+                            VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT,
+                            VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                        )
                 }
                 ?.let {
                     projectProfileFoundation(
                         profile = it,
-                        availableTokens = afterProductFoundation,
+                        availableTokens =
+                            if (
+                                foundationMode ==
+                                    VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION
+                            ) {
+                                foundationRoom
+                            } else {
+                                afterProductFoundation
+                            },
                     )
                 }
         val baseFixedEstimate =

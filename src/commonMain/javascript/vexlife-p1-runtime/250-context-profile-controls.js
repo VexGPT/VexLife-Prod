@@ -104,7 +104,7 @@
     }
     const definition = {
       ...active.definition,
-      schemaVersion: 'vexlife-prod.context-profile/v2',
+      schemaVersion: 'vexlife-prod.context-profile/v3',
       inputTokenBudget: Number(draft.inputTokenBudget)
     };
     const saveAs = Boolean(active.productDefault);
@@ -190,13 +190,15 @@
   const saveContextProfile = async (saveAs) => {
     const definition = profileDefinitionFromForm();
     if (
-      definition.foundationMode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}} &&
+      definition.foundationMode !== {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}} &&
       !definition.foundationText
     ) {
       notify(workspaceText('workspace.status.context-profile-foundation-required'));
       return;
     }
-    if (saveAs) {
+    const active = currentContextProfile();
+    const createNew = Boolean(saveAs || active?.productDefault);
+    if (createNew) {
       const name = window.prompt(
         workspaceText('workspace.description.context-profile-name-prompt'),
         definition.name === 'VexLife Default'
@@ -207,12 +209,11 @@
       definition.name = name.trim();
     }
     try {
-      const active = currentContextProfile();
       const result = await contextProfileControl(
-        saveAs ? 'SAVE_AS' : 'SAVE',
-        saveAs
+        createNew ? 'SAVE_AS' : 'SAVE',
+        createNew
           ? { definition }
-          : { profileRef: active?.productDefault ? null : active?.profileRef, definition }
+          : { profileRef: active?.profileRef, definition }
       );
       if (!result) return;
       const profile = result.profiles.active;
