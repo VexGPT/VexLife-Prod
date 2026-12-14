@@ -425,17 +425,34 @@ That is not a Product failure and is not converted into a fake PASS. Rare determ
 PR790 is the first feature after patient zero to reuse the same Walker mechanics for a different
 human outcome. Its target-specific route does not ask Vex to claim that it remembered anything.
 
-It proves the owner circuit directly:
+It proves the owner circuit directly, then continues into a value/correction witness:
 
 ```text
-real Local Send
--> COMPLETED SSE exposes exact human-visible reasoning bytes + SHA/count
+turn 1: real Local Send
+-> Vex privately evaluates a bounded plan table
+-> exposed reasoning contains one exact self-generated continuity checkpoint
+-> visible response deliberately compresses the working path
 -> Viewable Thoughts remains OFF
--> browser reload removes browser-session reasoning presentation
--> second real Local Send
+
+browser reload
+-> browser-session reasoning presentation is absent
+-> private response-bound custody remains source-addressable
+
+turn 2: current evidence corrects one prior plan fact
 -> Prompt Context contains component.vexlife-prod.prompt.prior-self-reasoning
--> exact ephemeral provider request contains the first reasoning bytes
+-> exact ephemeral provider request contains turn 1 reasoning bytes
+-> Vex must invalidate the prior top choice and select the corrected winner
+-> exposed reasoning records one exact correction checkpoint
 -> /api/v1/context binds the same prompt component durably
+
+turn 3: unrelated current request
+-> turn 2 reasoning is the immediate-prior self-context
+-> current request must still lead rather than being pulled back into the plan trajectory
+
+each completed turn
+-> /api/v1/conversation/turn contributes existing provider token/timing evidence
+
+cleanup
 -> exact run-owned Conversation is retired
 ```
 
@@ -448,9 +465,10 @@ node tools/journey-walker/run-pr790.mjs \
 ```
 
 A selected Local model that exposes no reasoning is a typed HELD outcome, not a fabricated failure
-or proof. Raw reasoning is used only ephemerally inside the host run to compare exact bytes; the
-Walker result records hashes/counts/refs rather than copying the reasoning text into its durable
-evidence.
+or proof. A model that does not form the exact private continuity/correction checkpoints is also HELD
+rather than being credited with value it did not demonstrate. Raw reasoning is used only ephemerally
+inside the host run to compare exact bytes; the Walker result records hashes/counts/refs and existing
+provider measurements rather than copying reasoning text into its durable evidence.
 
 ```text
 VIEWABLE THOUGHTS OFF
