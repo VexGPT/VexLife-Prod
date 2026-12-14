@@ -1538,6 +1538,7 @@ class DirectTurnContextStoreTest {
                                 "2026-12-13T23:10:02Z",
                             ),
                     )
+                }
 
                 // Crash-order safety: the sidecar is custody only. Without its canonical Turn
                 // Context reference, discovering the file by path must not manufacture self-context.
