@@ -5021,7 +5021,7 @@ class DirectPromptContextTest {
                     )
                     assertContains(
                         selfReasoningMessage.content,
-                        "not a new message from the person",
+                        "not new messages from the person",
                     )
                     assertEquals(
                         currentRequest.content,
@@ -5048,6 +5048,47 @@ class DirectPromptContextTest {
                             reasoningIndex >
                             priorResponseIndex,
                         "prior self reasoning may follow only the exact prior response it belongs to",
+                    )
+
+                    DirectPromptContext.reverifyContinuityAt(
+                        materialization =
+                            materialized,
+                        conversationOwner =
+                            this,
+                        prior =
+                            prior,
+                        currentRequest =
+                            currentRequest,
+                        responseBoundReasoning =
+                            responseBoundReasoning,
+                        memoryAvailabilityContext =
+                            null,
+                        memoryContextAtCap =
+                            null,
+                        workingContinuityContext =
+                            null,
+                        browserContext =
+                            null,
+                        personContext =
+                            null,
+                        runtimeEvidence =
+                            null,
+                        sourceReturnProtocolEnabled =
+                            false,
+                        sourceReturnDiscovery =
+                            null,
+                        foundationalField =
+                            null,
+                        contextProfile =
+                            null,
+                        conversationExtentIncluded =
+                            false,
+                        capabilityRequestsAdmitted =
+                            false,
+                        providerNativeTools =
+                            false,
+                        experimentEffectiveInputTokenBudget =
+                            null,
                     )
 
                     assertFailsWith<IllegalArgumentException> {
