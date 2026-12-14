@@ -1047,6 +1047,70 @@ class VexLabsNativeTestTest {
     }
 
     @Test
+    fun scratchHomeIsOwnedByCanonicalHomeAndCleansOnlyItsChildren() {
+        val (parent, home) = newAddressedHome()
+        val scratchParent = home.resolve("runtime/vexlife-prod/labs")
+        val sibling = scratchParent.resolve("unrelated-sibling.txt")
+        val siblingText = "This sibling is not owned by the active Lab scratch."
+        val canonicalManifest = home.resolve(VexLifeProdHome.HomeManifestRelativePath)
+        val manifestBefore = Files.readAllBytes(canonicalManifest)
+        val requests = mutableListOf<String>()
+        val formedRoots = mutableListOf<Path>()
+        try {
+            assertFalse(Files.exists(scratchParent, LinkOption.NOFOLLOW_LINKS))
+            addressedLab(home, requestBodies = requests).use {
+                labs ->
+                assertEquals("EMPTY", labs.projection().conversationPreset)
+                val initial = scratchRootsFor(home).single()
+                formedRoots.add(initial)
+                assertEquals(scratchParent, initial.parent)
+                assertTrue(initial.startsWith(home))
+                assertTrue(
+                    manifestBefore.contentEquals(
+                        Files.readAllBytes(initial.resolve(VexLifeProdHome.HomeManifestRelativePath)),
+                    ),
+                )
+                Files.writeString(sibling, siblingText)
+
+                val cleared =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlClearConversation,
+                        ),
+                    ).projection
+                val afterClear = scratchRootsFor(home).single()
+                formedRoots.add(afterClear)
+                assertEquals("EMPTY", cleared.conversationPreset)
+                assertEquals(scratchParent, afterClear.parent)
+                assertFalse(Files.exists(initial, LinkOption.NOFOLLOW_LINKS))
+                assertEquals(siblingText, Files.readString(sibling))
+
+                val restored =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlRestoreDefaults,
+                        ),
+                    ).projection
+                val afterRestore = scratchRootsFor(home).single()
+                formedRoots.add(afterRestore)
+                assertEquals("EMPTY", restored.conversationPreset)
+                assertEquals("NONE", restored.memoryMode)
+                assertEquals(scratchParent, afterRestore.parent)
+                assertFalse(Files.exists(afterClear, LinkOption.NOFOLLOW_LINKS))
+                assertEquals(siblingText, Files.readString(sibling))
+            }
+            assertEquals(3, formedRoots.toSet().size)
+            assertTrue(formedRoots.none { Files.exists(it, LinkOption.NOFOLLOW_LINKS) })
+            assertTrue(scratchRootsFor(home).isEmpty())
+            assertEquals(siblingText, Files.readString(sibling))
+            assertTrue(manifestBefore.contentEquals(Files.readAllBytes(canonicalManifest)))
+            assertTrue(requests.isEmpty(), "forming, clearing and restoring scratch must not send a model request")
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun retiredLegacyConversationDoesNotBlockFreshLabClearOrRestoreDefaults() {
         val (parent, home) = newAddressedHome()
         val legacy = VexLifeConversationSelection.LegacyDirect
@@ -1563,7 +1627,9 @@ class VexLabsNativeTestTest {
 
     private fun scratchRootsFor(home: Path): Set<Path> {
         val homeRef = requireNotNull(VexLifeProdHomeFiles.observeExisting(home)).manifest.homeRef
-        return Files.list(Path.of(System.getProperty("java.io.tmpdir"))).use {
+        val scratchParent = home.resolve("runtime/vexlife-prod/labs")
+        if (!Files.exists(scratchParent, LinkOption.NOFOLLOW_LINKS)) return emptySet()
+        return Files.list(scratchParent).use {
             paths ->
             paths.filter {
                 Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) &&

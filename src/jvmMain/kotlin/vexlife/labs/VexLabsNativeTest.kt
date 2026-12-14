@@ -889,8 +889,17 @@ class VexLabsNativeTest(
         val scratchAddress =
             sourceAddress
                 ?: VexLifeConversationSelection.LegacyDirect
+        val scratchParent =
+            VexOwnedPath.ensureDirectory(
+                productHome,
+                VexOwnedPath.resolveInside(
+                    productHome,
+                    "runtime/vexlife-prod/labs",
+                ),
+            )
         val root =
             Files.createTempDirectory(
+                scratchParent,
                 "vexlife-labs-native-test-",
             )
                 .toAbsolutePath()
