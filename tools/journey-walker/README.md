@@ -420,6 +420,51 @@ HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION
 
 That is not a Product failure and is not converted into a fake PASS. Rare deterministic transport/race branches remain the job of the existing pressure harness / future `DETERMINISTIC_PRESSURE_WALK` consumer.
 
+## Second consumer — PR790 prior self-reasoning
+
+PR790 is the first feature after patient zero to reuse the same Walker mechanics for a different
+human outcome. Its target-specific route does not ask Vex to claim that it remembered anything.
+
+It proves the owner circuit directly:
+
+```text
+real Local Send
+-> COMPLETED SSE exposes exact human-visible reasoning bytes + SHA/count
+-> Viewable Thoughts remains OFF
+-> browser reload removes browser-session reasoning presentation
+-> second real Local Send
+-> Prompt Context contains component.vexlife-prod.prompt.prior-self-reasoning
+-> exact ephemeral provider request contains the first reasoning bytes
+-> /api/v1/context binds the same prompt component durably
+-> exact run-owned Conversation is retired
+```
+
+The runner requires an exact source SHA and may additionally require one exact Local model ref:
+
+```bash
+node tools/journey-walker/run-pr790.mjs \
+  --expected-source-sha <exact-40-char-head> \
+  --expected-model-ref model.devex.heretic.qwen3.8-27b.mlx4.329658ee8f27
+```
+
+A selected Local model that exposes no reasoning is a typed HELD outcome, not a fabricated failure
+or proof. Raw reasoning is used only ephemerally inside the host run to compare exact bytes; the
+Walker result records hashes/counts/refs rather than copying the reasoning text into its durable
+evidence.
+
+```text
+VIEWABLE THOUGHTS OFF
+!= VEX SELF-CONTEXT OFF
+
+MODEL SAYS "I REMEMBER"
+!= OWNER EVIDENCE
+
+BROWSER RELOAD SURVIVES
+!= FULL SERVICE-RESTART PROOF
+```
+
+Full service-restart custody remains a separate host semantic-model predicate.
+
 ## Authoring another journey
 
 Keep the first reusable authoring language ordinary and source-readable:
