@@ -3657,6 +3657,8 @@ object VexLifeProdServiceContract {
         val schemaVersion: String,
         val foundationalField: FoundationalFieldProjection,
         val kernelText: String?,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val personalFoundationSeedText: String? = null,
         val unavailableDetail: String?,
         val purpose: String?,
         val parts: List<FoundationalFieldPartProjection>,

@@ -165,6 +165,13 @@ no fact or effect authority.
 The narrower held question—whether a person's Home should directly rewrite *this Product-owned body*—
 therefore remains held; direct personal Foundation evolution does not need to take that ownership.
 
+For Vex Context authoring, this owner also exposes a **personal-Foundation seed projection** from the
+current body: preamble + module titles + kernel paragraphs in source order, but without the provider
+header, module refs, provenance/source metadata or unresolved metadata. This is not a second
+Foundation owner and not prompt evidence. It exists so copying the current Product relationship into
+an editable personal draft cannot leave stale Product-source identity markers inside words the person
+then changes.
+
 It is not placed inside the WorkingSet, Memory, Person Context or the capability frame, and the
 working-continuity packet does not name it.
 

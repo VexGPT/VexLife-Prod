@@ -194,6 +194,33 @@ object VexLifeFoundationalField {
     fun readCurrent(): Reading = shipped
 
     /**
+     * Source-owned words suitable for starting a person's own full Foundation.
+     *
+     * This is deliberately not provider evidence: it omits [ProviderHeader], module refs, provenance,
+     * standing, source refs and unresolved metadata so an edited personal revision cannot masquerade
+     * as the shipped Product field. The relational words themselves remain source-authored and in
+     * source order.
+     */
+    fun personalFoundationSeedText(
+        reading: Reading,
+    ): String? =
+        when (reading) {
+            is Reading.Unavailable ->
+                null
+
+            is Reading.Current ->
+                buildList {
+                    addAll(reading.body.preamble)
+                    reading.body.modules.forEach {
+                        module ->
+                        add(module.title)
+                        addAll(module.kernel)
+                    }
+                }
+                    .joinToString("\n\n")
+        }
+
+    /**
      * Forms a Reading from exact source text. A missing, undecodable, invalid or oversized body, or
      * one whose latest recorded revision does not name these exact bytes' meaning, is Unavailable
      * with its reason. Nothing is repaired or substituted.

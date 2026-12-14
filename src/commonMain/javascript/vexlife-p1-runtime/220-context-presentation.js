@@ -48,7 +48,7 @@
   const currentContextProfile = () => state.contextProfiles?.active ?? null;
 
   const currentProductFoundationText = () =>
-    String(state.foundationalField?.kernelText ?? '').trim();
+    String(state.foundationalField?.personalFoundationSeedText ?? '').trim();
 
   const profileDefinitionFromForm = () => {
     const mode = String(ui.contextProfileFoundationMode.value || 'PRODUCT_DEFAULT');

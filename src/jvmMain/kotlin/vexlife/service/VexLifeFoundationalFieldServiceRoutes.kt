@@ -52,6 +52,10 @@ internal class VexLifeFoundationalFieldServiceRoutes(
                 ),
             kernelText =
                 projection.systemContent,
+            personalFoundationSeedText =
+                VexLifeFoundationalField.personalFoundationSeedText(
+                    reading,
+                ),
             unavailableDetail =
                 (
                     reading as?

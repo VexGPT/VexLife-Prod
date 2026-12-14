@@ -76,6 +76,66 @@ class VexLifeFoundationalFieldTest {
         }
     }
 
+
+    @Test
+    fun personalFoundationSeedKeepsRelationalWordsWithoutProductSourceIdentity() {
+        val seed =
+            assertNotNull(
+                VexLifeFoundationalField.personalFoundationSeedText(
+                    shipped,
+                ),
+            )
+
+        assertFalse(
+            seed.contains(
+                VexLifeFoundationalField.ProviderHeader,
+            ),
+        )
+        body.modules.forEach {
+            module ->
+            assertFalse(
+                seed.contains(
+                    "[${module.moduleRef}]",
+                ),
+                "an editable personal seed must not retain Product module identity markers",
+            )
+        }
+
+        val expected =
+            buildList {
+                addAll(
+                    body.preamble,
+                )
+                body.modules.forEach {
+                    module ->
+                    add(
+                        module.title,
+                    )
+                    addAll(
+                        module.kernel,
+                    )
+                }
+            }
+                .joinToString(
+                    "\n\n",
+                )
+        assertEquals(
+            expected,
+            seed,
+        )
+        body.modules
+            .flatMap {
+                it.depth
+            }
+            .forEach {
+                assertFalse(
+                    seed.contains(
+                        it,
+                    ),
+                )
+            }
+    }
+
     @Test
     fun theEvidenceNamesExactlyWhatWasCarriedAndGrantsNothing() {
         val projection = whole()

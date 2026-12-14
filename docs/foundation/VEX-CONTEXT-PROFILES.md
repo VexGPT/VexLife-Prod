@@ -130,10 +130,15 @@ continues to mean Product + extension; it is not silently reinterpreted as a ful
 full-Foundation meaning is v3-only so old saved/exported profiles do not change under an upgrade.
 
 The current Product Foundation kernel fits the existing 16,000-character profile Foundation
-contract, so Vex Context can seed the editor from the exact current kernel without truncation.
+contract. Vex Context does **not** copy the provider/source envelope into a personal draft: the
+Foundational Field owner projects a separate editable seed containing the source-authored preamble,
+module titles and kernel paragraphs in order, without `VEXLIFE_FOUNDATIONAL_FIELD/v1`, module refs,
+provenance or source metadata. That keeps the words available for direct evolution without letting an
+edited personal revision masquerade as Product source.
+
 Changing a Product-default draft converts it to `PERSONAL_FOUNDATION`; converting an old extension
-to a full Foundation starts from Product kernel + extension so the person's currently effective
-meaning is not silently discarded.
+to a full Foundation starts from that source-owned editable Product seed + extension so the person's
+currently effective meaning is not silently discarded.
 
 A custom Foundation remains all-or-held. When it does not fit its available prompt room, the receipt
 records `HELD / TOKEN_BUDGET`; the Product does not silently truncate the person's text into a
