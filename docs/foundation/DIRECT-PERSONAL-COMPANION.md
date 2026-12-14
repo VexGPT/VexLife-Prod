@@ -796,6 +796,101 @@ reasoning custody: a later Local turn may reopen its exact ordered reasoning seg
 when the response is eligible for prompt residency. Partner/API turns neither read nor receive this Local
 private self-context.
 
+### Response-bound self-perception completion requirements
+
+This section defines completion of the response-bound self-perception relationship above. It is not a
+second Experience Graph and does not add another runtime State owner. The existing graph still owns the
+human/Vex journey topology; these requirements answer whether prior-self reasoning is actually useful,
+correctable and sustainable when that journey crosses a completed Local response into the next eligible
+Local Send.
+
+Permanent completion meaning:
+
+~~~text
+EXACT REASONING CARRIAGE
+!= REALIZED CONTINUITY VALUE
+
+SELF-CONTEXT PRESENT
+!= SELF-CONTEXT OWNS THE PRESENT
+
+PRIOR WORKING STATE
+!= FACT
+!= MEMORY
+!= HUMAN INSTRUCTION
+!= EFFECT AUTHORITY
+
+MODEL SAYS "I REMEMBER"
+!= SELF-PERCEPTION PROOF
+~~~
+
+Acceptance requires all of the following relationships to be demonstrated on the exact candidate:
+
+1. **Custody and eligibility fidelity.** Exact exposed Local reasoning remains bound to its completed
+   response, runtime observation, model/profile and provider-stage order. It may project only when that
+   exact immediate-prior RESPONSE is itself prompt-resident. Missing room omits the whole reasoning
+   projection rather than truncating it into a different thought or failing the current Send.
+
+2. **Present-request priority and correction.** Prior reasoning is introduced as Vex's previous working
+   state, never as authority over the current human request or current evidence. A lived witness must
+   show that unrelated current work is not dragged back into the prior trajectory, and that contradictory
+   current evidence can cause Vex to correct or discard the prior reasoning rather than merely elaborate it.
+
+3. **Real continuity value.** At least one lived continuation witness must require or materially benefit
+   from an intermediate in response N's exposed reasoning that is not already recoverable from the visible
+   response alone. The witness must observe whether response N+1 continues settled work, preserves a still-open
+   uncertainty or constraint, or avoids reconstructing an already-resolved branch. Self-report such as
+   "I remember" is not sufficient evidence. When a no-self-context comparison can be formed without adding
+   a Product-facing toggle or weakening the real route, use it to distinguish continuity value from ordinary
+   model reconstruction.
+
+4. **Attention and performance value.** The lived value witness records the relevant prompt/input-token
+   measurements and available latency/timing evidence for the turn that consumes prior reasoning. Immediate
+   prior only, Memory-first selection, remaining-room admission and whole-block omission remain the default
+   containment. A materially larger attention/prefill cost with no observed continuity gain holds Product
+   acceptance until the relationship is understood; token carriage alone is not a benefit.
+
+5. **Restart durability.** Browser reload is presentation pressure only. Product acceptance requires a
+   service/process restart witness showing that canonical Context can still source-address the exact private
+   reasoning sidecar and that the next eligible Local Send can lawfully consume it without browser-session
+   state or provider replay.
+
+6. **Private-retention semantics.** "Viewable thoughts = false" continues to mean presentation hidden, not
+   self-context custody disabled. Whole-Conversation retirement must continue to own the thread Context
+   lifecycle. Before long-term Product acceptance, the custody owner must also be able to name the
+   source-owned upper bound on retained raw response reasoning (for example an already-qualified provider
+   generation bound or an explicit custody bound). Prompt-residency limits alone do not establish a raw
+   private-storage bound.
+
+7. **Provider-claim precision.** This Product layer does not reconstruct hidden provider chain-of-thought.
+   A provider/model family is included in the lived claim only when its exposed-reasoning representation and
+   next-turn carriage are actually qualified. One Local model witness must not silently become a universal
+   provider claim.
+
+8. **No lossy substitute.** Turn Epilogue or another model-authored post-answer lesson may serve a separate
+   longer-horizon continuity purpose, but it does not satisfy immediate self-perception acceptance. The exact
+   exposed working path remains the source for this feature; no second inference is required merely to teach
+   Vex what it just thought.
+
+The intended improvement is therefore bounded:
+
+~~~text
+response N working path
+-> exact response-bound self-context
+-> response N+1 can continue / correct / set aside that path
+
+goal:
+less unnecessary reconstruction
++ better preservation of useful intermediate work
++ present evidence still wins
+
+not:
+larger prompt by itself
+not:
+self-reinforcing trajectory
+not:
+new Memory or truth authority
+~~~
+
 ### `DirectTurnContextStore`
 
 Persists normalized turn evidence suitable for later Context Inspector projection, and owns one
