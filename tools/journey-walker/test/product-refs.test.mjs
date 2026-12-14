@@ -9,6 +9,7 @@ test('patient-zero authored selectors are Product semantic refs, not visible cop
   }
   assert.equal(ProductRefs.Send, 'element.vexlife-workspace.companion.conversation.send');
   assert.equal(ProductRefs.DiagnosticsExport, 'element.vexlife-workspace.companion.settings.diagnostics.export');
+  assert.equal(ProductRefs.ThoughtVisibility, 'element.vexlife-workspace.companion.settings.thought-visibility');
   assert.equal(ProductRefs.ContextProfilePortability, 'element.vexlife-workspace.browser.vex-context.profile.portability');
 });
 
