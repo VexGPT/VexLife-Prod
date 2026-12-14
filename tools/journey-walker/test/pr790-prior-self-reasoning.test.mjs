@@ -5,6 +5,7 @@ import {
   PriorSelfReasoningComponent,
   PriorSelfReasoningHeader,
   ResponseReasoningEvidencePrefix,
+  ContinuityValueWitnessFirstRequest,
   classifyContinuityIntermediate,
   classifyContinuityValueCorrection,
   classifyCurrentRequestPriority,
@@ -363,6 +364,30 @@ test('continuity correction rejects a different private token even when the corr
     {
       pass:false,
       reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
+    },
+  );
+});
+
+
+test('continuity token must be novel relative to the human request', () => {
+  const collision =
+    /([A-Z]{8})/u.exec(ContinuityValueWitnessFirstRequest.toUpperCase())?.[1] ?? 'DECISION';
+  const reasoning =
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=' + collision;
+  assert.deepEqual(
+    classifyContinuityIntermediate({
+      content:'Decision recorded.',
+      humanReasoning:{
+        state:'PRESENT_EPHEMERAL',
+        text:reasoning,
+        contentSha256:sha256(reasoning),
+        characterCount:[...reasoning].length,
+        persisted:false,
+      },
+    }),
+    {
+      pass:false,
+      reason:'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE',
     },
   );
 });
