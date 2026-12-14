@@ -1,7 +1,10 @@
 package vexlife.companion
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -10,6 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import vexlife.capability.VexLifeCapabilityBridge
 import vexlife.context.VexLifeContextProfile
+import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
 import vexlife.foundational.VexLifeFoundationalField
 import vexlife.home.CanonicalVexLifeHomeFixture
@@ -176,6 +180,150 @@ class DirectPromptContextProfileTest {
         }
 
     @Test
+    fun personalFoundationAndPriorSelfReasoningComposeWithoutImpersonatingEachOther() =
+        withHome { home ->
+            DirectConversationStore(home).withWriterLease {
+                val priorRequest =
+                    beginRequest(
+                        turnRef = "turn.context-profile.prior-self.prior",
+                        requestMessageRef = "message.context-profile.human.prior-self.prior",
+                        content = "Keep track of why you reached your answer.",
+                    )
+                val priorResponse =
+                    appendResponse(
+                        request = priorRequest,
+                        responseMessageRef = "message.context-profile.vex.prior-self.prior",
+                        content = "I reached a provisional answer.",
+                        model = "default_model",
+                        endpointOrigin = "http://127.0.0.1:8765",
+                        runtimeObservationRef = "observation.context-profile.prior-self.prior",
+                        invocationEvidenceRef = "evidence.context-profile.prior-self.prior",
+                    )
+                val priorContext =
+                    CanonicalLivedContextFixture.write(
+                        productHome = home,
+                        request = priorRequest,
+                        response = priorResponse,
+                        formedAt = Instant.parse("2026-12-13T23:20:00Z"),
+                    )
+                commitCompletedTurn(
+                    request = priorRequest,
+                    response = priorResponse,
+                    contextSha256 = priorContext.sha256,
+                )
+
+                val prior =
+                    requireNotNull(
+                        immediatePriorCompletedTurn(),
+                    )
+                val currentRequest =
+                    beginRequest(
+                        turnRef = "turn.context-profile.prior-self.current",
+                        requestMessageRef = "message.context-profile.human.prior-self.current",
+                        content = "Reconsider that answer using my current Foundation.",
+                    )
+                val reasoning =
+                    "The prior answer depended on one assumption that the present request now asks me to reconsider."
+                val evidenceRef =
+                    "evidence.vexlife-prod.context-profile.prior-self"
+                val observationRef =
+                    "observation.vexlife-prod.context-profile.prior-self"
+                val responseBoundReasoning =
+                    DirectPromptContext.ResponseBoundReasoning(
+                        turnRef = prior.head.turnRef,
+                        responseEventRef = prior.responseEvent.eventRef,
+                        evidenceRef = evidenceRef,
+                        segments =
+                            listOf(
+                                DirectPromptContext.ResponseBoundReasoningSegment(
+                                    stageIndex = 1,
+                                    runtimeObservationRef = observationRef,
+                                    reasoning = reasoning,
+                                    reasoningSha256 = sha256(reasoning),
+                                ),
+                            ),
+                        sourceRefs =
+                            listOf(
+                                evidenceRef,
+                                observationRef,
+                                prior.responseEvent.eventRef,
+                            ).sorted(),
+                    )
+                val personal =
+                    profile(
+                        mode =
+                            VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                        text =
+                            "My current Foundation asks Vex to stay open to revision while preserving why earlier conclusions were reached.",
+                        fingerprint = 'f',
+                    )
+
+                val materialized =
+                    DirectPromptContext.materializeContinuityAt(
+                        conversationOwner = this,
+                        prior = prior,
+                        currentRequest = currentRequest,
+                        responseBoundReasoning = responseBoundReasoning,
+                        memoryAvailabilityContext = null,
+                        memoryContextAtCap = null,
+                        workingContinuityContext = null,
+                        browserContext = null,
+                        personContext = null,
+                        runtimeEvidence = null,
+                        sourceReturnProtocolEnabled = false,
+                        sourceReturnDiscovery = null,
+                        foundationalField = VexLifeFoundationalField.readCurrent(),
+                        contextProfile = personal,
+                        conversationExtentIncluded = false,
+                        capabilityRequestsAdmitted = false,
+                        providerNativeTools = false,
+                        experimentEffectiveInputTokenBudget = null,
+                    )
+
+                val refs =
+                    materialized.receipt.contextComponents.map {
+                        it.componentRef
+                    }
+                assertEquals(
+                    "PERSONAL_FOUNDATION",
+                    materialized.receipt.contextProfileFoundationMode,
+                )
+                assertEquals(
+                    "CARRIED",
+                    materialized.receipt.profileFoundationState,
+                )
+                assertNull(
+                    materialized.receipt.foundationalField,
+                    "personal Foundation must replace rather than prepend the shipped Product Foundation",
+                )
+                assertTrue(
+                    DirectPromptContext.ComponentRefs.ContextProfileFoundation in refs,
+                )
+                assertTrue(
+                    DirectPromptContext.ComponentRefs.PriorSelfReasoning in refs,
+                )
+                assertFalse(
+                    DirectPromptContext.ComponentRefs.FoundationalField in refs,
+                )
+                assertTrue(
+                    materialized.messages.first().content.contains(
+                        personal.definition.foundationText,
+                    ),
+                    "the complete personal Foundation must ground the same inference that receives Vex's prior reasoning",
+                )
+                assertTrue(
+                    materialized.messages.any {
+                        it.content.startsWith(
+                            DirectPromptContext.PriorSelfReasoningHeader,
+                        ) &&
+                            reasoning in it.content
+                    },
+                    "eligible prior reasoning must remain separately perceivable beside the personal Foundation",
+                )
+            }
+        }
+
+    @Test
     fun productDefaultProfileKeepsProductFoundationAndAddsNoPersonalExtension() =
         withHome { home ->
             DirectConversationStore(home).withWriterLease {
@@ -284,6 +432,27 @@ class DirectPromptContextProfileTest {
                 }
             }
         }
+
+    private fun sha256(
+        value: String,
+    ): String =
+        MessageDigest
+            .getInstance(
+                "SHA-256",
+            )
+            .digest(
+                value.toByteArray(
+                    StandardCharsets.UTF_8,
+                ),
+            )
+            .joinToString(
+                "",
+            ) {
+                "%02x".format(
+                    it.toInt() and
+                        0xff,
+                )
+            }
 
 }
 
