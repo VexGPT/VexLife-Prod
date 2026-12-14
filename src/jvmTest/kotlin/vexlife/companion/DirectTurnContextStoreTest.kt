@@ -1538,7 +1538,33 @@ class DirectTurnContextStoreTest {
                                 "2026-12-13T23:10:02Z",
                             ),
                     )
-                }
+
+                // Crash-order safety: the sidecar is custody only. Without its canonical Turn
+                // Context reference, discovering the file by path must not manufacture self-context.
+                val canonicalContextPath =
+                    productHome.resolve(
+                        record.contextPath,
+                    )
+                assertTrue(
+                    Files.exists(
+                        reasoningPath,
+                    ),
+                )
+                Files.delete(
+                    canonicalContextPath,
+                )
+                assertTrue(
+                    Files.exists(
+                        reasoningPath,
+                    ),
+                    "an interrupted write may leave private custody bytes behind",
+                )
+                assertNull(
+                    context.readResponseReasoning(
+                        request.turnRef,
+                    ),
+                    "an orphan reasoning sidecar has no semantic meaning without canonical Turn Context",
+                )
             }
         } finally {
             parent
