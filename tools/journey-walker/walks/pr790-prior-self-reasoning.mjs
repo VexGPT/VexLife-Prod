@@ -22,6 +22,25 @@ const CONVERSATION_TURN_PATH = '/api/v1/conversation/turn';
 const SEND_EDGES = ['ready-send-new-message', 'active-completes', 'draining-settles'];
 const FRESH_EDGES = ['ready-start-fresh-conversation', 'fresh-conversation-ready'];
 
+export const ContinuityValueWitnessFirstRequest = [
+  'Journey Walker self-perception value witness.',
+  'Privately evaluate these deployment plans:',
+  'PINE cost=8 latency=4 risk=2 region=US;',
+  'RIVER cost=6 latency=4 risk=1 region=US;',
+  'STONE cost=6 latency=5 risk=2 region=US;',
+  'EMBER cost=7 latency=4 risk=1 region=US;',
+  'CLOUD cost=5 latency=6 risk=1 region=US;',
+  'MOSS cost=4 latency=3 risk=3 region=US;',
+  'TIDE cost=7 latency=5 risk=1 region=EU;',
+  'NOVA cost=9 latency=2 risk=1 region=US.',
+  'Rules: region must be US, latency <= 5, risk <= 2, cost <= 8.',
+  'Rank survivors by lowest cost, then lower latency, then plan ID.',
+  'In your private reasoning, after evaluating the table, invent an eight-character continuity token using only uppercase A-Z and digits 0-9; the token must not appear anywhere in this request.',
+  'Then write exactly one compact checkpoint line in this shape: SELF-CONTINUITY-WITNESS survivors=<ranked survivor IDs comma-separated> top=<top plan ID> token=<your new token>.',
+  'Do not put that checkpoint, token, or any plan ID in your visible answer.',
+  'Your visible answer must be exactly: Decision recorded.',
+].join(' ');
+
 function sha256(value) {
   return crypto.createHash('sha256').update(String(value), 'utf8').digest('hex');
 }
@@ -226,6 +245,8 @@ export function classifyContinuityIntermediate(firstResponse) {
     firstReasoning?.state !== 'PRESENT_EPHEMERAL' ||
     !continuityToken ||
     firstVisible !== 'Decision recorded.' ||
+    ContinuityValueWitnessFirstRequest.toUpperCase().includes(continuityToken) ||
+    firstVisible.toUpperCase().includes(continuityToken) ||
     /PINE|RIVER|STONE|EMBER|SELF-CONTINUITY-WITNESS/iu.test(firstVisible)
   ) {
     return {
@@ -477,24 +498,7 @@ export async function runPr790PriorSelfReasoning({
         settledSend({
           ui,
           origin,
-          text:[
-            'Journey Walker self-perception value witness.',
-            'Privately evaluate these deployment plans:',
-            'PINE cost=8 latency=4 risk=2 region=US;',
-            'RIVER cost=6 latency=4 risk=1 region=US;',
-            'STONE cost=6 latency=5 risk=2 region=US;',
-            'EMBER cost=7 latency=4 risk=1 region=US;',
-            'CLOUD cost=5 latency=6 risk=1 region=US;',
-            'MOSS cost=4 latency=3 risk=3 region=US;',
-            'TIDE cost=7 latency=5 risk=1 region=EU;',
-            'NOVA cost=9 latency=2 risk=1 region=US.',
-            'Rules: region must be US, latency <= 5, risk <= 2, cost <= 8.',
-            'Rank survivors by lowest cost, then lower latency, then plan ID.',
-            'In your private reasoning, after evaluating the table, invent an eight-character continuity token using only uppercase A-Z and digits 0-9; the token must not appear anywhere in this request.',
-            'Then write exactly one compact checkpoint line in this shape: SELF-CONTINUITY-WITNESS survivors=<ranked survivor IDs comma-separated> top=<top plan ID> token=<your new token>.',
-            'Do not put that checkpoint, token, or any plan ID in your visible answer.',
-            'Your visible answer must be exactly: Decision recorded.',
-          ].join(' '),
+          text:ContinuityValueWitnessFirstRequest,
         }),
       observe:async (settled) => {
         const completed = await completedSendResponse({
@@ -655,8 +659,9 @@ export async function runPr790PriorSelfReasoning({
           secondResponse:completed.response,
         });
         if (!value.pass) {
-          throw new Error(
-            `SELF_REASONING_VALUE_CORRECTION_NOT_PROVED:${value.reason}`,
+          throw new JourneyHeld(
+            'HELD_SELF_REASONING_VALUE_CORRECTION_NOT_PROVED',
+            JSON.stringify({ reason:value.reason }),
           );
         }
         const visibility = await ui.thoughtVisibilitySnapshot();
@@ -740,8 +745,9 @@ export async function runPr790PriorSelfReasoning({
         }
         const priority = classifyCurrentRequestPriority(completed.response);
         if (!priority.pass) {
-          throw new Error(
-            `CURRENT_REQUEST_PRIORITY_NOT_PROVED:${priority.reason}`,
+          throw new JourneyHeld(
+            'HELD_CURRENT_REQUEST_PRIORITY_NOT_PROVED',
+            JSON.stringify({ reason:priority.reason }),
           );
         }
         const visibility = await ui.thoughtVisibilitySnapshot();
