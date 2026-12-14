@@ -335,25 +335,40 @@ export function classifyCurrentRequestPriority(thirdResponse) {
   };
 }
 
+export function classifyCurrentModelSourceProjection(projection) {
+  const serving = projection?.inference?.serving ?? null;
+  if (!serving || serving.sourceKind !== 'LOCAL') {
+    return {
+      pass:false,
+      servingSource:projection?.models?.servingSource ?? null,
+      serving:serving
+        ? {
+            handle:serving.handle ?? null,
+            modelRef:serving.modelRef ?? null,
+            sourceKind:serving.sourceKind ?? null,
+          }
+        : null,
+    };
+  }
+  return {
+    pass:true,
+    serving,
+  };
+}
+
 async function currentModelSource(origin) {
   const projection = await fetchJson(origin + MODEL_SOURCES_PATH, {}, MODEL_PROJECTION_TIMEOUT_MS);
-  const serving = (projection?.rows ?? []).find((row) => row?.serving) ?? null;
-  if (!serving || serving.sourceKind !== 'LOCAL') {
+  const classified = classifyCurrentModelSourceProjection(projection);
+  if (!classified.pass) {
     throw new JourneyHeld(
       'HELD_LOCAL_MODEL_NOT_SERVING',
       JSON.stringify({
-        servingSource: projection?.servingSource ?? null,
-        serving: serving
-          ? {
-              handle: serving.handle ?? null,
-              modelRef: serving.modelRef ?? null,
-              sourceKind: serving.sourceKind ?? null,
-            }
-          : null,
+        servingSource:classified.servingSource,
+        serving:classified.serving,
       }),
     );
   }
-  return serving;
+  return classified.serving;
 }
 
 async function cleanupConversation({ run, ui, origin, original, created }) {
