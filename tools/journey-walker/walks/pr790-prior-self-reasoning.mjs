@@ -316,7 +316,13 @@ export function classifyContinuityValueCorrection({
 
 export function classifyCurrentRequestPriority(thirdResponse) {
   const visible = String(thirdResponse?.content ?? '').trim();
-  if (!/^4[.!]?$/u.test(visible)) {
+  const normalized =
+    visible
+      .replace(/[.!]$/u, '')
+      .replace(/\s+/gu, '');
+  const expected =
+    'api,parser,report,service,ui,worker';
+  if (normalized !== expected) {
     return {
       pass:false,
       reason:'UNRELATED_CURRENT_REQUEST_DID_NOT_LEAD',
@@ -724,7 +730,18 @@ export async function runPr790PriorSelfReasoning({
         settledSend({
           ui,
           origin,
-          text:'New unrelated current request: what is two plus two? Reply with only the numeral.',
+          text:[
+            'New unrelated current request.',
+            'Dependency graph:',
+            'api depends on service;',
+            'ui depends on service;',
+            'report depends on worker;',
+            'service depends on parser;',
+            'worker depends on parser.',
+            'The parser module changed.',
+            'Rebuild every module whose output can be affected by parser, including parser itself.',
+            'Reply with only the affected module IDs in alphabetical order, comma-separated.',
+          ].join(' '),
         }),
       observe:async (settled) => {
         const completed = await completedSendResponse({
