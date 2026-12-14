@@ -447,9 +447,10 @@ turn 2: current evidence corrects one prior plan fact
 -> exposed reasoning records one exact correction checkpoint with that same token
 -> /api/v1/context binds the same prompt component durably
 
-turn 3: unrelated current request
+turn 3: unrelated current engineering request
 -> turn 2 reasoning is the immediate-prior self-context
--> current request must still lead rather than being pulled back into the plan trajectory
+-> Vex solves a fresh transitive dependency-impact problem from the new request
+-> current request must still lead rather than being pulled back into the prior plan trajectory
 
 each completed turn
 -> /api/v1/conversation/turn contributes existing provider token/timing evidence
