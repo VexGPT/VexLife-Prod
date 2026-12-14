@@ -176,6 +176,8 @@ export async function waitFor(cdp, sessionId, expression, {
 }
 
 export class BrowserDriver {
+  #responseBodies = new Map();
+
   constructor({
     proc,
     cdp,
@@ -207,6 +209,9 @@ export class BrowserDriver {
         startedAt: new Date().toISOString(),
         status: null,
         mimeType: null,
+        loadingState: 'LOADING',
+        loadingError: null,
+        loadingCanceled: false,
       });
     });
     cdp.on('Network.responseReceived', (params, session) => {
@@ -217,6 +222,39 @@ export class BrowserDriver {
         status: params.response?.status ?? null,
         mimeType: params.response?.mimeType ?? null,
       });
+      // The Product cancels its Send reader after the terminal application event.
+      // Capture these POST streams while bytes arrive; a later getResponseBody
+      // need not have a complete cached body after that intentional cancellation.
+      // GET observation streams remain uncaptured and never accumulate here.
+      if (
+        prior.method === 'POST' &&
+        String(params.response?.mimeType ?? '').split(';')[0].trim().toLowerCase() ===
+          'text/event-stream'
+      ) {
+        this.#captureResponseBody(params.requestId);
+      }
+    });
+    cdp.on('Network.dataReceived', (params, session) => {
+      if (session !== sessionId || typeof params.data !== 'string') return;
+      const capture = this.#responseBodies.get(params.requestId);
+      if (!capture || capture.disposed) return;
+      capture.chunks.push(Buffer.from(params.data, 'base64'));
+    });
+    cdp.on('Network.loadingFinished', (params, session) => {
+      if (session !== sessionId) return;
+      const entry = this.network.get(params.requestId);
+      if (!entry) return;
+      if (entry.loadingState !== 'FAILED') entry.loadingState = 'FINISHED';
+      this.#finishResponseBody(params.requestId);
+    });
+    cdp.on('Network.loadingFailed', (params, session) => {
+      if (session !== sessionId) return;
+      const entry = this.network.get(params.requestId);
+      if (!entry) return;
+      entry.loadingState = 'FAILED';
+      entry.loadingError = params.errorText ?? null;
+      entry.loadingCanceled = Boolean(params.canceled);
+      this.#finishResponseBody(params.requestId);
     });
 
     cdp.on('Browser.downloadWillBegin', (params) => {
@@ -243,6 +281,51 @@ export class BrowserDriver {
       });
       this.#matchDownloadWaiters(entry);
     });
+  }
+
+  #captureResponseBody(requestId) {
+    if (this.#responseBodies.has(requestId)) return;
+    const capture = {
+      prefix: Buffer.alloc(0),
+      chunks: [],
+      error: null,
+      terminal: false,
+      disposed: false,
+      finish: null,
+      ready: null,
+    };
+    capture.finished = new Promise((resolve) => { capture.finish = resolve; });
+    this.#responseBodies.set(requestId, capture);
+    capture.ready = this.cdp.send(
+      'Network.streamResourceContent',
+      { requestId },
+      this.sessionId,
+      30_000,
+    ).then((value) => {
+      if (capture.disposed) return;
+      // dataReceived can arrive before this acknowledgement. Its chunks follow
+      // bufferedData, so keep the prefix separate until the bytes are consumed.
+      capture.prefix = Buffer.from(String(value?.bufferedData ?? ''), 'base64');
+    }).catch((error) => {
+      capture.error = error;
+    });
+  }
+
+  #finishResponseBody(requestId) {
+    const capture = this.#responseBodies.get(requestId);
+    if (!capture) return;
+    capture.terminal = true;
+    capture.finish();
+  }
+
+  #releaseResponseBody(requestId) {
+    const capture = this.#responseBodies.get(requestId);
+    if (!capture) return;
+    capture.disposed = true;
+    capture.prefix = Buffer.alloc(0);
+    capture.chunks = [];
+    capture.finish();
+    this.#responseBodies.delete(requestId);
   }
 
   #matchDownloadWaiters(entry) {
@@ -300,6 +383,48 @@ export class BrowserDriver {
     if (!this.network.has(requestId)) {
       throw new Error(`NETWORK_REQUEST_NOT_OBSERVED:${requestId}`);
     }
+    const capture = this.#responseBodies.get(requestId);
+    if (!capture) return this.#readResponseBody(requestId);
+
+    let timer = null;
+    try {
+      await capture.ready;
+      if (capture.error) {
+        // A fast response may finish before streaming is enabled. Reading the
+        // exact same observed request remains valid evidence; never re-send it.
+        try {
+          return await this.#readResponseBody(requestId);
+        } catch (error) {
+          throw new Error(
+            `NETWORK_RESPONSE_STREAM_CAPTURE_FAILED:${requestId}:` +
+            `${capture.error.message}:${error.message}`,
+          );
+        }
+      }
+      if (!capture.terminal && !capture.disposed) {
+        await Promise.race([
+          capture.finished,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              reject(new Error(`NETWORK_RESPONSE_STREAM_TERMINAL_TIMEOUT:${requestId}`));
+            }, 30_000);
+          }),
+        ]);
+      }
+      if (capture.disposed) {
+        throw new Error(`NETWORK_RESPONSE_CAPTURE_RELEASED:${requestId}`);
+      }
+      // A canceled transport can still have delivered the complete application
+      // event. Return only the observed bytes; the caller must validate that event.
+      // Decode once so UTF-8 characters split across network chunks stay exact.
+      return Buffer.concat([capture.prefix, ...capture.chunks]).toString('utf8');
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      this.#releaseResponseBody(requestId);
+    }
+  }
+
+  async #readResponseBody(requestId) {
     const value = await this.cdp.send(
       'Network.getResponseBody',
       { requestId },
@@ -329,6 +454,9 @@ export class BrowserDriver {
         await waitForProcessExit(this.proc, 5_000);
       }
     } finally {
+      for (const requestId of this.#responseBodies.keys()) {
+        this.#releaseResponseBody(requestId);
+      }
       if (this.chromeLogFd !== null) {
         try { fs.closeSync(this.chromeLogFd); } catch {}
         this.chromeLogFd = null;

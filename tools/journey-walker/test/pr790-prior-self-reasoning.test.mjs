@@ -441,3 +441,25 @@ test('continuity token must be novel relative to the human request', () => {
     },
   );
 });
+
+
+test('SSE parser retains a completed response before an incomplete canceled tail', () => {
+  const completed = 'data: {"type":"COMPLETED","response":{"turnRef":"turn.pr790"}}\r\n\r\n';
+  const partialTail = 'data: {"type":"DONE"';
+  assert.deepEqual(parseSseEvents(completed + partialTail), [
+    { type: 'COMPLETED', response: { turnRef: 'turn.pr790' } },
+  ]);
+});
+
+test('SSE parser does not promote an unterminated COMPLETED frame to an event', () => {
+  assert.deepEqual(
+    parseSseEvents('data: {"type":"COMPLETED","response":{"turnRef":"turn.pr790"}}'),
+    [],
+  );
+  assert.throws(
+    () => parseSseEvents('data: {"type":"COMPLETED"\n\n'),
+    SyntaxError,
+    'malformed complete frames must still fail',
+  );
+});
+
