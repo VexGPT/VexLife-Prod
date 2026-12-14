@@ -909,6 +909,8 @@ optional response reasoning sidecar
   exact runtime-observation + originating model/profile binding per segment
   evidenceRef carried by canonical Context source refs
   same thread Context lifecycle / retirement membrane
+  exact-or-omit custody ceiling = DirectPromptContext.InputTokenBudget (192,000 estimated tokens)
+  above ceiling -> response remains valid; no reasoning sidecar is formed
 ~~~
 
 When conditional source return occurs, the compact Trace binds the internal first-stage prompt/request/
@@ -937,9 +939,10 @@ A human turn may also carry capability requests (see
 [CAPABILITY-ATLAS-SELF-FRAME.md](CAPABILITY-ATLAS-SELF-FRAME.md#requestreturn-reach-2026-11-14)). The
 turn is a bounded stage loop: each stage is the same prompt base plus the request/result exchanges so
 far; a capability request is performed by its owner and its typed result is appended; a source-return
-request re-materializes the base exactly as before. At most four capability requests and one source
-return per turn. A fifth request is answered LIMIT_REACHED and explicitly closes the reach phase:
-Vex should answer from established truth, or—when material outside truth is still missing—share what
+request re-materializes the base exactly as before. Current reach is bounded by the Product-owned
+24,000-token capability exchange allowance rather than a fixed request quota, and source return may
+occur at most once per human turn. Once another capability exchange no longer fits that headroom, the
+reach is HELD_TOKEN_BUDGET and the model must continue from established truth or share what
 is currently understood, name the missing truth and ask the person for another message so the work
 can continue in a fresh human turn with a fresh bounded request budget. The limit is not a target and
 does not itself mean the human turn failed. Asking for another machine capability after that returned
@@ -1127,6 +1130,7 @@ Tests are source-formed for:
 - provider local-path model normalization;
 - raw provider-response and normalized runtime-evidence reasoning non-persistence;
 - exact Local response reasoning segments are retained only in response-bound private Turn Context custody and source-addressed by canonical Context;
+- cumulative multi-stage raw response reasoning above the Product's 192,000 estimated-token maximum usable input ceiling is omitted whole from private custody without failing the completed response;
 - qualified Direct Companion inference selects `stream=true` plus request-local `enable_thinking=true`;
 - streamed reasoning and content deltas preserve ordering before terminal completion;
 - the actual system streaming transport receives headers within the request bound and remains alive while the streamed body continues beyond that bound;
