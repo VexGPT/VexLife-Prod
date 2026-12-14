@@ -58,6 +58,7 @@ export function parseSseEvents(text) {
       .map((line) => line.slice(5).trim())
       .join('\n');
     if (!data) continue;
+    if (data === '[DONE]') break;
     events.push(JSON.parse(data));
   }
   return events;
