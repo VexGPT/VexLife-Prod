@@ -236,11 +236,13 @@
       const name = String(portable.name ?? workspaceText('workspace.label.context-profile-imported-fallback'));
       const mode = String(portable.foundationMode ?? '');
       const modeLabel =
-        mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
-          ? workspaceText('workspace.label.context-profile-foundation-extended')
-          : mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
-            ? workspaceText('workspace.label.context-profile-foundation-product')
-            : mode;
+        mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}}
+          ? workspaceText('workspace.label.context-profile-foundation-text')
+          : mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
+            ? workspaceText('workspace.label.context-profile-foundation-extended')
+            : mode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PRODUCT_DEFAULT.name)}}
+              ? workspaceText('workspace.label.context-profile-foundation-product')
+              : mode;
       if (!window.confirm(
         workspaceText('workspace.description.context-profile-import-confirm')
           .replace('{name}', name)

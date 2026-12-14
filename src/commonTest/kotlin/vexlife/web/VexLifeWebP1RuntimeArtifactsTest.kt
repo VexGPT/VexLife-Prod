@@ -3810,6 +3810,27 @@ class VexLifeWebP1RuntimeArtifactsTest {
                 bundle.javascript.contains("PERSONAL_FOUNDATION"),
             "the browser authoring path must emit the schema that owns full personal Foundation meaning",
         )
+
+    @Test
+    fun personalFoundationImportUsesHumanFacingModeLabel() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.javascript.contains(
+                "FoundationMode.PERSONAL_FOUNDATION.name",
+            ) ||
+                (
+                    bundle.javascript.contains("PERSONAL_FOUNDATION") &&
+                        bundle.javascript.contains(
+                            "workspace.label.context-profile-foundation-text",
+                        )
+                ),
+            "personal Foundation import confirmation should resolve to the existing human-facing Foundation label instead of exposing a raw enum",
+        )
+    }
+
     }
 
 
