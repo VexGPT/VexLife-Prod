@@ -271,6 +271,8 @@ class VexLifeProdLocalService private constructor(
             },
             personContext =
                 ::personContext,
+            currentProductConversationAddress =
+                ::selectedConversationAddressOrNull,
             currentProductConversationHead = {
                 selectedConversationAddressOrNull()
                     ?.let {

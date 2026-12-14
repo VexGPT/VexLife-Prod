@@ -79,7 +79,7 @@
         state.vexLabsDraft = {
           inputTokenBudget: Number(defaults.inputTokenBudget),
           maximumMemoryTokens: Number(defaults.maximumMemoryTokens),
-          memoryMode: String(defaults.memoryMode)
+          memoryMode: String(state.vexLabs.memoryMode ?? defaults.memoryMode)
         };
       }
       return result;

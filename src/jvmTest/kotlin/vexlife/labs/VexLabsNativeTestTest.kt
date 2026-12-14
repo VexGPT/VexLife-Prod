@@ -1,20 +1,38 @@
 package vexlife.labs
 
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.Instant
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonPrimitive
 import vexlife.companion.DirectCompanionConnection
+import vexlife.companion.DirectCompanionTurn
 import vexlife.companion.DirectPromptContext
+import vexlife.companion.DirectTurnContextStore
 import vexlife.context.VexLifeContextProfile
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
+import vexlife.conversation.VexLifeConversationNavigationFamily
+import vexlife.conversation.VexLifeConversationNavigationOwner
+import vexlife.conversation.VexLifeConversationRetirementFamily
+import vexlife.conversation.VexLifeConversationRetirementFrontier
+import vexlife.conversation.VexLifeConversationRetirementOwner
+import vexlife.conversation.VexLifeConversationRetirementPlan
+import vexlife.conversation.VexLifeConversationSelection
+import vexlife.conversation.VexLifeConversationSelectionStore
+import vexlife.conversation.VexLifeConversationTurnFamily
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.home.VexLifeProdHome
 import vexlife.home.VexLifeProdHomeFiles
+import vexlife.local.VexLifeProdRuntimeSession
 import vexlife.logging.VexLogger
 import vexlife.model.heretic.HereticModelCatalog
 import vexlife.model.heretic.HereticModelConfiguration
@@ -200,6 +218,9 @@ class VexLabsNativeTestTest {
                         privateConversations =
                             emptyList(),
                     )
+                },
+                currentProductConversationAddress = {
+                    VexLifeConversationSelection.LegacyDirect
                 },
                 currentProductConversationHead = {
                     conversation.current()
@@ -537,6 +558,9 @@ class VexLabsNativeTestTest {
                             emptyList(),
                     )
                 },
+                currentProductConversationAddress = {
+                    VexLifeConversationSelection.LegacyDirect
+                },
                 currentProductConversationHead = {
                     conversation.current()
                         .head
@@ -695,6 +719,9 @@ class VexLabsNativeTestTest {
                         privateConversations =
                             emptyList(),
                     )
+                },
+                currentProductConversationAddress = {
+                    VexLifeConversationSelection.LegacyDirect
                 },
                 currentProductConversationHead = {
                     conversation.current()
@@ -896,6 +923,9 @@ class VexLabsNativeTestTest {
                             emptyList(),
                     )
                 },
+                currentProductConversationAddress = {
+                    VexLifeConversationSelection.LegacyDirect
+                },
                 currentProductConversationHead = {
                     conversation.current()
                         .head
@@ -1015,6 +1045,539 @@ class VexLabsNativeTestTest {
                 .deleteRecursively()
         }
     }
+
+    @Test
+    fun retiredLegacyConversationDoesNotBlockFreshLabClearOrRestoreDefaults() {
+        val (parent, home) = newAddressedHome()
+        val legacy = VexLifeConversationSelection.LegacyDirect
+        val selected =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.selected",
+                "channel.vex-labs.selected",
+            )
+        try {
+            completeAddressedTurn(home, legacy, "legacy", "Retired legacy history.")
+            completeAddressedTurn(home, selected, "selected", "Canonical selected history.")
+            VexLifeConversationSelectionStore(home).select(selected)
+            val retiring =
+                VexLifeConversationRetirementFamily.Address(
+                    legacy.threadRef,
+                    legacy.channelRef,
+                )
+            val plan =
+                VexLifeConversationRetirementPlan.form(
+                    productHome = home,
+                    address = retiring,
+                )
+            VexLifeConversationRetirementOwner.beginNonSelected(
+                productHome = home,
+                plan = plan,
+                effect = VexLifeConversationRetirementFamily.Effect.Retire(retiring),
+                runtimeTurnState = VexLifeConversationTurnFamily.Ready,
+                instanceRef = "instance.vex-labs.retire-legacy",
+                retirementRef = "retirement.vex-labs.legacy",
+            )
+            val frontier =
+                assertNotNull(
+                    VexLifeConversationRetirementFrontier.readCurrent(home, legacy.threadRef),
+                )
+            assertFailsWith<IllegalArgumentException> {
+                DirectConversationStore(home).current()
+            }
+            val selectedHead = addressedHead(home, selected)
+            val requests = mutableListOf<String>()
+            addressedLab(home, requestBodies = requests).use {
+                labs ->
+                val initial = labs.projection()
+                assertEquals("READY", initial.state)
+                assertEquals("EMPTY", initial.conversationPreset)
+                assertEquals("NONE", initial.memoryMode)
+                assertEquals("EMPTY", initial.defaults.conversationPreset)
+                assertEquals("NONE", initial.defaults.memoryMode)
+                assertEquals(0, initial.scratchConversationMessageCount)
+                assertEquals(null, initial.seedConversationHeadSha256)
+
+                val sent = sendAddressedLab(labs, "Use only this fresh Lab request.")
+                assertEquals(2, sent.projection.scratchConversationMessageCount)
+                assertFalse(requests.single().contains("Retired legacy history."))
+                assertFalse(requests.single().contains("Canonical selected history."))
+
+                labs.control(
+                    VexLifeProdServiceContract.VexLabsControlRequest(
+                        VexLabsNativeTest.ControlUseCurrentMemory,
+                    ),
+                )
+                val cleared =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlClearConversation,
+                        ),
+                    ).projection
+                assertEquals("EMPTY", cleared.conversationPreset)
+                assertEquals("CURRENT", cleared.memoryMode, "Clear preserves the explicit Memory choice")
+                assertEquals(0, cleared.scratchConversationMessageCount)
+                val restored =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlRestoreDefaults,
+                        ),
+                    ).projection
+                assertEquals("EMPTY", restored.conversationPreset)
+                assertEquals("NONE", restored.memoryMode)
+                assertEquals("EMPTY", restored.defaults.conversationPreset)
+                assertEquals("NONE", restored.defaults.memoryMode)
+                assertEquals(0, restored.scratchConversationMessageCount)
+                assertTrue(restored.exchanges.isEmpty())
+            }
+            assertEquals(selected, selectedAddress(home))
+            assertEquals(selectedHead, addressedHead(home, selected))
+            assertEquals(
+                frontier,
+                VexLifeConversationRetirementFrontier.readCurrent(home, legacy.threadRef),
+                "forming or clearing the Lab must not restore retired Conversation source",
+            )
+            assertTrue(scratchRootsFor(home).isEmpty())
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reloadCopiesSelectedConversationAndContinuesThatAddressOnlyInsideScratch() {
+        val (parent, home) = newAddressedHome()
+        val selected =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.selected-snapshot",
+                "channel.vex-labs.selected-snapshot",
+            )
+        try {
+            val unrelatedReasoning =
+                "Unselected legacy reasoning must not enter the Lab snapshot."
+            val unrelatedTurn =
+                completeProductTurn(
+                    home = home,
+                    address = VexLifeConversationSelection.LegacyDirect,
+                    suffix = "unselected-legacy",
+                    content = "Unselected legacy text must not enter the Lab snapshot.",
+                    reasoning = unrelatedReasoning,
+                )
+            val selectedReasoning =
+                "Selected Product reasoning must remain available to the next Lab turn."
+            val selectedTurn =
+                completeProductTurn(
+                    home = home,
+                    address = selected,
+                    suffix = "selected-snapshot",
+                    content = "Selected source must enter the Lab snapshot.",
+                    reasoning = selectedReasoning,
+                )
+            assertEquals(selectedReasoning, selectedTurn.humanReasoning)
+            val sourceContext = DirectTurnContextStore(home, selected.threadRef)
+            val sourceReasoning =
+                assertNotNull(sourceContext.readResponseReasoning(selectedTurn.turnRef))
+            VexLifeConversationSelectionStore(home).select(selected)
+            val selectedHead = addressedHead(home, selected)
+            val requests = mutableListOf<String>()
+            addressedLab(home, requestBodies = requests).use {
+                labs ->
+                val reloaded =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlReloadCurrentConversation,
+                        ),
+                    ).projection
+                assertEquals("CURRENT_SNAPSHOT", reloaded.conversationPreset)
+                assertEquals("NONE", reloaded.memoryMode)
+                assertEquals(selectedHead, reloaded.seedConversationHeadSha256)
+                assertEquals(2, reloaded.scratchConversationMessageCount)
+                val scratchRoot = scratchRootsFor(home).single()
+                val scratchContext = DirectTurnContextStore(scratchRoot, selected.threadRef)
+                val sourceRuntime = sourceContext.retirementRuntimeEvidencePath(selectedTurn.turnRef)
+                val scratchRuntime = scratchContext.retirementRuntimeEvidencePath(selectedTurn.turnRef)
+                assertTrue(Files.readAllBytes(sourceRuntime).contentEquals(Files.readAllBytes(scratchRuntime)))
+                assertEquals(
+                    setOf(selectedTurn.turnRef + ".json"),
+                    Files.list(scratchRuntime.parent).use {
+                        paths -> paths.map { it.fileName.toString() }.toList().toSet()
+                    },
+                    "Reload may copy only runtime sidecars bound by the selected completed turns",
+                )
+                assertFalse(Files.exists(scratchContext.retirementRuntimeEvidencePath(unrelatedTurn.turnRef)))
+                assertEquals(sourceReasoning, scratchContext.readResponseReasoning(selectedTurn.turnRef))
+                val sent = sendAddressedLab(labs, "Continue the selected snapshot in this Lab only.")
+                assertEquals(4, sent.projection.scratchConversationMessageCount)
+                assertTrue(requests.single().contains("Selected source must enter the Lab snapshot."))
+                assertTrue(requests.single().contains(DirectPromptContext.PriorSelfReasoningHeader))
+                assertTrue(requests.single().contains(selectedReasoning))
+                assertFalse(requests.single().contains("Unselected legacy text must not enter the Lab snapshot."))
+                assertFalse(requests.single().contains(unrelatedReasoning))
+                assertEquals(selectedHead, addressedHead(home, selected))
+                assertEquals(
+                    2,
+                    DirectConversationStore(home, selected.threadRef, selected.channelRef)
+                        .current().canonicalEvents.size,
+                )
+                assertEquals(selected, selectedAddress(home))
+            }
+            assertTrue(scratchRootsFor(home).isEmpty())
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reloadWithoutCurrentSelectionLeavesFreshLabIntactAndDoesNotFallBackToLegacy() {
+        val (parent, home) = newAddressedHome()
+        try {
+            completeAddressedTurn(
+                home,
+                VexLifeConversationSelection.LegacyDirect,
+                "available-legacy",
+                "Existing legacy source is not a fallback for a missing selected Conversation.",
+            )
+            VexLifeConversationSelectionStore(home).select(
+                VexLifeConversationSelection.Address(
+                    "thread.vex-labs.not-present",
+                    "channel.vex-labs.not-present",
+                ),
+            )
+            assertEquals(null, selectedAddress(home))
+            addressedLab(home).use {
+                labs ->
+                sendAddressedLab(labs, "Keep this existing fresh Lab exchange.")
+                val before = labs.projection()
+                val rootsBefore = scratchRootsFor(home)
+                val error =
+                    assertFailsWith<IllegalArgumentException> {
+                        labs.control(
+                            VexLifeProdServiceContract.VexLabsControlRequest(
+                                VexLabsNativeTest.ControlReloadCurrentConversation,
+                            ),
+                        )
+                    }
+                assertTrue(error.message.orEmpty().contains("selected current Conversation"))
+                val after = labs.projection()
+                assertEquals("EMPTY", after.conversationPreset)
+                assertEquals(before.exchanges, after.exchanges)
+                assertEquals(before.scratchConversationMessageCount, after.scratchConversationMessageCount)
+                assertEquals(rootsBefore, scratchRootsFor(home))
+                assertEquals(null, selectedAddress(home))
+            }
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun selectionChangeDuringSnapshotRejectsReplacementAndCleansItsScratch() {
+        val (parent, home) = newAddressedHome()
+        val selected =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.before-switch",
+                "channel.vex-labs.before-switch",
+            )
+        val other =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.after-switch",
+                "channel.vex-labs.after-switch",
+            )
+        try {
+            completeAddressedTurn(home, selected, "before-switch", "Selected source before a concurrent switch.")
+            completeAddressedTurn(home, other, "after-switch", "New source selected independently.")
+            VexLifeConversationSelectionStore(home).select(selected)
+            var sourceReads = 0
+            var rootsDuringCopy = emptySet<Path>()
+            addressedLab(
+                home = home,
+                sourceAddress = {
+                    sourceReads += 1
+                    if (sourceReads == 2) {
+                        rootsDuringCopy = scratchRootsFor(home)
+                        VexLifeConversationSelectionStore(home).select(other)
+                    }
+                    selectedAddress(home)
+                },
+            ).use {
+                labs ->
+                sendAddressedLab(labs, "Preserve this Lab if reloading becomes stale.")
+                val before = labs.projection()
+                val rootsBefore = scratchRootsFor(home)
+                val error =
+                    assertFailsWith<IllegalArgumentException> {
+                        labs.control(
+                            VexLifeProdServiceContract.VexLabsControlRequest(
+                                VexLabsNativeTest.ControlReloadCurrentConversation,
+                            ),
+                        )
+                    }
+                assertTrue(error.message.orEmpty().startsWith("selected Conversation changed"))
+                assertEquals(1, (rootsDuringCopy - rootsBefore).size, "the rejected candidate had already been copied")
+                assertEquals(rootsBefore, scratchRootsFor(home), "failed snapshot must remove only its candidate scratch")
+                val after = labs.projection()
+                assertEquals(before.conversationPreset, after.conversationPreset)
+                assertEquals(before.exchanges, after.exchanges)
+                assertEquals(before.scratchConversationMessageCount, after.scratchConversationMessageCount)
+                assertEquals(other, selectedAddress(home), "Lab failure must not undo the person's independent selection")
+            }
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sourceAdvanceDuringSnapshotRejectsReplacementAndKeepsExistingLab() {
+        val (parent, home) = newAddressedHome()
+        val selected =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.advancing-source",
+                "channel.vex-labs.advancing-source",
+            )
+        try {
+            completeAddressedTurn(home, selected, "before-advance", "Source before a concurrent completed turn.")
+            VexLifeConversationSelectionStore(home).select(selected)
+            val priorSourceHead = addressedHead(home, selected)
+            var sourceReads = 0
+            var rootsDuringCopy = emptySet<Path>()
+            addressedLab(
+                home = home,
+                sourceAddress = {
+                    sourceReads += 1
+                    if (sourceReads == 2) {
+                        rootsDuringCopy = scratchRootsFor(home)
+                        completeAddressedTurn(home, selected, "after-advance", "A new canonical turn arrived during snapshot.")
+                    }
+                    selectedAddress(home)
+                },
+            ).use {
+                labs ->
+                sendAddressedLab(labs, "Preserve this separate Lab exchange.")
+                val before = labs.projection()
+                val rootsBefore = scratchRootsFor(home)
+                val error =
+                    assertFailsWith<IllegalArgumentException> {
+                        labs.control(
+                            VexLifeProdServiceContract.VexLabsControlRequest(
+                                VexLabsNativeTest.ControlReloadCurrentConversation,
+                            ),
+                        )
+                    }
+                assertTrue(error.message.orEmpty().startsWith("real Conversation changed"))
+                assertEquals(1, (rootsDuringCopy - rootsBefore).size)
+                assertEquals(rootsBefore, scratchRootsFor(home))
+                val after = labs.projection()
+                assertEquals(before.conversationPreset, after.conversationPreset)
+                assertEquals(before.exchanges, after.exchanges)
+                assertEquals(before.scratchConversationMessageCount, after.scratchConversationMessageCount)
+                assertTrue(priorSourceHead != addressedHead(home, selected))
+                assertEquals(
+                    4,
+                    DirectConversationStore(home, selected.threadRef, selected.channelRef)
+                        .current().canonicalEvents.size,
+                )
+            }
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    private var fixtureTurnIndex = 0L
+
+    private fun newAddressedHome(): Pair<Path, Path> {
+        val parent = Files.createTempDirectory("vexlife-labs-addressed-test-")
+        val home = parent.resolve("VexLife-Prod")
+        val identity = UUID.randomUUID().toString()
+        CanonicalVexLifeHomeFixture.form(home, deviceSuffix = identity, lineageSuffix = identity)
+        return parent to home
+    }
+
+    private fun selectedAddress(home: Path): VexLifeConversationSelection.Address? =
+        (VexLifeConversationNavigationOwner.observe(home) as? VexLifeConversationNavigationFamily.Current)
+            ?.address?.selection()
+
+    private fun addressedHead(
+        home: Path,
+        address: VexLifeConversationSelection.Address,
+    ): String? =
+        DirectConversationStore(home, address.threadRef, address.channelRef)
+            .currentHeadCoordinate()?.conversationHeadSha256
+
+    private fun addressedLab(
+        home: Path,
+        sourceAddress: () -> VexLifeConversationSelection.Address? = { selectedAddress(home) },
+        requestBodies: MutableList<String> = mutableListOf(),
+    ): VexLabsNativeTest =
+        VexLabsNativeTest(
+            productHome = home,
+            currentRuntimeEvidence = ::runtimeEvidence,
+            activeContextProfile = ::activeProfile,
+            personContext = {
+                DirectPromptContext.PersonContext(
+                    replyLanguage = "en",
+                    replyLanguageName = "English",
+                    privateConversations = emptyList(),
+                )
+            },
+            currentProductConversationAddress = sourceAddress,
+            currentProductConversationHead = {
+                selectedAddress(home)?.let { addressedHead(home, it) }
+            },
+            transport =
+                DirectCompanionConnection.Transport {
+                    call ->
+                    requestBodies += call.body
+                    DirectCompanionConnection.HttpResult(
+                        status = 200,
+                        body =
+                            """
+                            {
+                              "model": "default_model",
+                              "choices": [{
+                                "finish_reason": "stop",
+                                "message": {
+                                  "role": "assistant",
+                                  "content": "Disposable addressed Lab reply."
+                                }
+                              }]
+                            }
+                            """.trimIndent(),
+                    )
+                },
+            executionTopology = {
+                HereticExecutionTopology.project(
+                    model = HereticModelCatalog.Models.Qwen4B,
+                    exactModelConfig = qwenConfig,
+                    modelConfigSourceRef = "artifact.test.qwen4b.config",
+                )
+            },
+        )
+
+    private fun sendAddressedLab(
+        labs: VexLabsNativeTest,
+        content: String,
+    ): VexLifeProdServiceContract.VexLabsSendResult =
+        labs.send(
+            VexLifeProdServiceContract.VexLabsSendRequest(
+                content = content,
+                inputTokenBudget = 64_000,
+                maximumMemoryTokens = 0,
+                memoryMode = "NONE",
+            ),
+        )
+
+    private fun completeAddressedTurn(
+        home: Path,
+        address: VexLifeConversationSelection.Address,
+        suffix: String,
+        content: String,
+    ) {
+        val baseTime = Instant.parse("2026-12-14T12:00:00Z").plusSeconds(fixtureTurnIndex++ * 10)
+        DirectConversationStore(home, address.threadRef, address.channelRef).withWriterLease {
+            val request =
+                beginRequest(
+                    turnRef = "turn.vex-labs.$suffix",
+                    requestMessageRef = "message.vex-labs.human.$suffix",
+                    content = content,
+                    formedAt = baseTime,
+                )
+            val response =
+                appendResponse(
+                    request = request,
+                    responseMessageRef = "message.vex-labs.vex.$suffix",
+                    content = "Canonical source response for $suffix.",
+                    model = HereticProductIdentity.RequestModel,
+                    endpointOrigin = "http://127.0.0.1:8765",
+                    runtimeObservationRef = "observation.vex-labs.$suffix",
+                    invocationEvidenceRef = "evidence.vex-labs.$suffix",
+                    formedAt = baseTime.plusSeconds(1),
+                )
+            val context =
+                CanonicalLivedContextFixture.write(
+                    productHome = home,
+                    request = request,
+                    response = response,
+                    formedAt = baseTime.plusSeconds(2),
+                )
+            commitCompletedTurn(
+                request = request,
+                response = response,
+                contextSha256 = context.sha256,
+                formedAt = baseTime.plusSeconds(3),
+            )
+        }
+    }
+
+    private fun completeProductTurn(
+        home: Path,
+        address: VexLifeConversationSelection.Address,
+        suffix: String,
+        content: String,
+        reasoning: String,
+    ): DirectCompanionTurn.Result {
+        val runtime = runtimeEvidence()
+        return DirectCompanionTurn.performWithHooks(
+            setup =
+                VexLifeProdRuntimeSession.Foundation(
+                    state = VexLifeProdRuntimeSession.ReadyState,
+                    productHome = home.toString(),
+                    qualifiedRuntimeEvidence = runtime,
+                ),
+            intent =
+                DirectCompanionTurn.Intent(
+                    idempotencyKey = "send.vex-labs.product.$suffix",
+                    content = content,
+                    conversationAddress = address,
+                ),
+            hooks =
+                DirectCompanionTurn.Hooks(
+                    currentRuntimeEvidence = { runtime },
+                    reobserveSameRuntimeEvidence = { runtime },
+                    turnPolicy =
+                        DirectCompanionTurn.TurnPolicy(
+                            sourceReturnAllowed = false,
+                            capabilityRequestsAllowed = false,
+                            maximumMemoryTokens = 0,
+                        ),
+                    transport =
+                        DirectCompanionConnection.Transport {
+                            DirectCompanionConnection.HttpResult(
+                                status = 200,
+                                body =
+                                    """
+                                    {
+                                      "model": "default_model",
+                                      "choices": [{
+                                        "finish_reason": "stop",
+                                        "message": {
+                                          "role": "assistant",
+                                          "content": "Canonical Product source response.",
+                                          "reasoning": ${JsonPrimitive(reasoning)}
+                                        }
+                                      }]
+                                    }
+                                    """.trimIndent(),
+                            )
+                        },
+                ),
+        )
+    }
+
+    private fun scratchRootsFor(home: Path): Set<Path> {
+        val homeRef = requireNotNull(VexLifeProdHomeFiles.observeExisting(home)).manifest.homeRef
+        return Files.list(Path.of(System.getProperty("java.io.tmpdir"))).use {
+            paths ->
+            paths.filter {
+                Files.isDirectory(it, LinkOption.NOFOLLOW_LINKS) &&
+                    it.fileName.toString().startsWith("vexlife-labs-native-test-")
+            }.filter {
+                val manifest = it.resolve(VexLifeProdHome.HomeManifestRelativePath)
+                Files.isRegularFile(manifest, LinkOption.NOFOLLOW_LINKS) &&
+                    runCatching { Files.readString(manifest).contains(homeRef) }.getOrDefault(false)
+            }.map {
+                it.toAbsolutePath().normalize()
+            }.toList().toSet()
+        }
+    }
+
 }
 
 // [VXG RealForever]
