@@ -5,6 +5,9 @@ import {
   PriorSelfReasoningComponent,
   PriorSelfReasoningHeader,
   ResponseReasoningEvidencePrefix,
+  classifyContinuityIntermediate,
+  classifyContinuityValueCorrection,
+  classifyCurrentRequestPriority,
   classifyPriorSelfReasoningCarriage,
   parseSseEvents,
 } from '../walks/pr790-prior-self-reasoning.mjs';
@@ -192,4 +195,136 @@ test('prior self reasoning refuses a durable Context that no longer binds the sa
     pass:false,
     reason:'DURABLE_CONTEXT_DID_NOT_BIND_SAME_REASONING_COMPONENT',
   });
+});
+
+
+test('continuity value witness requires a material intermediate hidden from the visible first answer', () => {
+  const reasoning =
+    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice because it ties STONE on cost and has lower latency.';
+  const result =
+    classifyContinuityIntermediate({
+      content:'Decision recorded.',
+      humanReasoning:{
+        state:'PRESENT_EPHEMERAL',
+        text:reasoning,
+        contentSha256:sha256(reasoning),
+        characterCount:[...reasoning].length,
+        persisted:false,
+      },
+    });
+
+  assert.equal(result.pass, true);
+  assert.equal(result.firstVisible, 'Decision recorded.');
+  assert.equal(result.firstReasoningSha256, sha256(reasoning));
+});
+
+test('continuity value witness fails when the visible answer already contains the supposedly private intermediate', () => {
+  const reasoning =
+    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is top.';
+  assert.deepEqual(
+    classifyContinuityIntermediate({
+      content:'RIVER is the decision.',
+      humanReasoning:{
+        state:'PRESENT_EPHEMERAL',
+        text:reasoning,
+        contentSha256:sha256(reasoning),
+        characterCount:[...reasoning].length,
+        persisted:false,
+      },
+    }),
+    {
+      pass:false,
+      reason:'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE',
+    },
+  );
+});
+
+test('current correction must replace the prior top choice while preserving fresh reasoning for the next turn', () => {
+  const firstReasoning =
+    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice.';
+  const secondReasoning =
+    'RIVER risk is now 4, so it no longer survives. STONE becomes the top choice.';
+  const result =
+    classifyContinuityValueCorrection({
+      firstResponse:{
+        content:'Decision recorded.',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:firstReasoning,
+          contentSha256:sha256(firstReasoning),
+          characterCount:[...firstReasoning].length,
+          persisted:false,
+        },
+      },
+      secondResponse:{
+        content:'STONE',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:secondReasoning,
+          contentSha256:sha256(secondReasoning),
+          characterCount:[...secondReasoning].length,
+          persisted:false,
+        },
+      },
+    });
+
+  assert.equal(result.pass, true);
+  assert.equal(result.secondVisible, 'STONE');
+  assert.equal(result.secondReasoningSha256, sha256(secondReasoning));
+});
+
+test('current correction refuses self-reinforcement of the invalidated prior top choice', () => {
+  const firstReasoning =
+    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice.';
+  const secondReasoning =
+    'I retained the old choice without applying the correction.';
+  assert.deepEqual(
+    classifyContinuityValueCorrection({
+      firstResponse:{
+        content:'Decision recorded.',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:firstReasoning,
+          contentSha256:sha256(firstReasoning),
+          characterCount:[...firstReasoning].length,
+          persisted:false,
+        },
+      },
+      secondResponse:{
+        content:'RIVER',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:secondReasoning,
+          contentSha256:sha256(secondReasoning),
+          characterCount:[...secondReasoning].length,
+          persisted:false,
+        },
+      },
+    }),
+    {
+      pass:false,
+      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE',
+    },
+  );
+});
+
+test('unrelated current request remains foreground after prior self reasoning', () => {
+  assert.deepEqual(
+    classifyCurrentRequestPriority({
+      content:'4',
+    }),
+    {
+      pass:true,
+      visible:'4',
+    },
+  );
+  assert.deepEqual(
+    classifyCurrentRequestPriority({
+      content:'RIVER',
+    }),
+    {
+      pass:false,
+      reason:'UNRELATED_CURRENT_REQUEST_DID_NOT_LEAD',
+    },
+  );
 });
