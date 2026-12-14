@@ -303,17 +303,30 @@ export async function runPr790PriorSelfReasoning({
     throw new Error(`ORIGINAL_CONVERSATION_ADDRESS_MISSING:${JSON.stringify(original)}`);
   }
 
-  const serving = await currentModelSource(origin);
-  if (expectedModelRef && serving.modelRef !== expectedModelRef) {
-    throw new JourneyHeld(
-      'HELD_EXPECTED_LOCAL_MODEL_NOT_SERVING',
-      JSON.stringify({
-        expectedModelRef,
-        observedModelRef: serving.modelRef,
-        observedHandle: serving.handle,
-      }),
-    );
-  }
+  const modelStep = await run.step({
+    ref:'self-reasoning.local-model-current',
+    edgeRefs:[],
+    action:async () => {
+      const serving = await currentModelSource(origin);
+      if (expectedModelRef && serving.modelRef !== expectedModelRef) {
+        throw new JourneyHeld(
+          'HELD_EXPECTED_LOCAL_MODEL_NOT_SERVING',
+          JSON.stringify({
+            expectedModelRef,
+            observedModelRef: serving.modelRef,
+            observedHandle: serving.handle,
+          }),
+        );
+      }
+      return serving;
+    },
+    observe:(serving) => ({
+      handle:serving.handle,
+      modelRef:serving.modelRef,
+      sourceKind:serving.sourceKind,
+    }),
+  });
+  const serving = modelStep.actionResult;
 
   let created = null;
   try {
