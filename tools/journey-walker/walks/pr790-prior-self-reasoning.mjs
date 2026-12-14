@@ -363,6 +363,7 @@ export async function runPr790PriorSelfReasoning({
     const firstBeforeNetwork = new Set(
       driver.networkSummary().map((entry) => entry.requestId),
     );
+    let firstCompleted = null;
     const firstStep = await run.step({
       ref:'self-reasoning.first-local-send',
       edgeRefs:SEND_EDGES,
@@ -379,6 +380,7 @@ export async function runPr790PriorSelfReasoning({
           origin,
           beforeRequestIds:firstBeforeNetwork,
         });
+        firstCompleted = completed;
         const reasoning = completed.response?.humanReasoning;
         if (
           reasoning?.state !== 'PRESENT_EPHEMERAL' ||
@@ -433,11 +435,9 @@ export async function runPr790PriorSelfReasoning({
       };
     }
 
-    const firstCompleted = await completedSendResponse({
-      driver,
-      origin,
-      beforeRequestIds:firstBeforeNetwork,
-    });
+    if (!firstCompleted?.response) {
+      throw new Error('FIRST_COMPLETED_RESPONSE_NOT_RETAINED');
+    }
     const firstResponse = firstCompleted.response;
 
     await run.step({
@@ -526,6 +526,20 @@ export async function runPr790PriorSelfReasoning({
         };
       },
     });
+
+    if (second.status === 'HELD') {
+      return {
+        original,
+        created,
+        model:{
+          handle:serving.handle,
+          modelRef:serving.modelRef,
+          sourceKind:serving.sourceKind,
+        },
+        firstReasoningSha256:firstStep.observed.humanReasoningSha256,
+        held:second.error?.code ?? 'HELD_SECOND_LOCAL_SEND',
+      };
+    }
 
     return {
       original,
