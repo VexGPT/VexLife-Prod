@@ -151,6 +151,8 @@ test('SSE parser returns the terminal COMPLETED service response without inventi
       '',
       'data: {"type":"COMPLETED","response":{"turnRef":"turn.pr790"}}',
       '',
+      'data: [DONE]',
+      '',
       '',
     ].join('\n');
   assert.deepEqual(
@@ -463,3 +465,7 @@ test('SSE parser does not promote an unterminated COMPLETED frame to an event', 
   );
 });
 
+
+test('the Product DONE sentinel ends transport without inventing a completed response', () => {
+  assert.deepEqual(parseSseEvents('data: [DONE]\n\n'), []);
+});
