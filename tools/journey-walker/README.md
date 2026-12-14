@@ -425,7 +425,9 @@ That is not a Product failure and is not converted into a fake PASS. Rare determ
 PR790 is the first feature after patient zero to reuse the same Walker mechanics for a different
 human outcome. Its target-specific route does not ask Vex to claim that it remembered anything.
 
-It proves the owner circuit directly, then continues into a value/correction witness:
+It proves the owner circuit directly, then uses one **proof-local isolation/correction specimen**.
+The plan names, opaque token, checkpoint strings and unrelated dependency problem are disposable
+fixtures; they are not Product requirements and are not a benchmark of long-term Vex intelligence.
 
 ```text
 turn 1: real Local Send
@@ -468,11 +470,32 @@ node tools/journey-walker/run-pr790.mjs \
 ```
 
 A selected Local model that exposes no reasoning is a typed HELD outcome, not a fabricated failure
-or proof. A model that does not form the exact private continuity/correction checkpoints, does not
-recover the same private token, or lets prior trajectory override an unrelated current request is
-also HELD rather than being credited with value it did not demonstrate. Raw reasoning is used only ephemerally
-inside the host run to compare exact bytes; the Walker result records hashes/counts/refs and existing
-provider measurements rather than copying reasoning text into its durable evidence.
+or proof. A model that does not satisfy this specimen's private continuity/correction/current-request
+predicate is also HELD rather than being credited with a witness it did not demonstrate. That HOLD is
+about this specimen, not a declaration that Vex lacks long-term value. Raw reasoning is used only
+ephemerally inside the host run to compare exact bytes; the Walker result records hashes/counts/refs
+and existing provider measurements rather than copying reasoning text into its durable evidence.
+
+What this specimen can establish:
+
+```text
+exact prior self-context reached the next provider request
++ information absent from visible Conversation participated across turns
++ current contradictory evidence can override prior reasoning
++ a new present can regain foreground
+```
+
+What it cannot establish by itself:
+
+```text
+Vex is meaningfully better over sustained real work
+Vex avoids important rediscovery across a real engineering/research trajectory
+Vex preserves the right unfinished edge over hours/days/restarts
+the additional attention cost is worthwhile in normal use
+```
+
+Those are lived Product-value questions. They require substantive work whose continuation matters,
+not permanent optimization around this synthetic fixture.
 
 ```text
 VIEWABLE THOUGHTS OFF
