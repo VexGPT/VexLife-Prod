@@ -18,6 +18,7 @@ const SEND_PATH = '/api/v1/conversation/send';
 const CONTEXT_PATH = '/api/v1/context';
 const MODEL_SOURCES_PATH = '/api/v1/models/sources';
 const NAVIGATION_PATH = '/api/v1/conversation-navigation';
+const CONVERSATION_TURN_PATH = '/api/v1/conversation/turn';
 const SEND_EDGES = ['ready-send-new-message', 'active-completes', 'draining-settles'];
 const FRESH_EDGES = ['ready-start-fresh-conversation', 'fresh-conversation-ready'];
 
@@ -191,6 +192,92 @@ export function classifyPriorSelfReasoningCarriage({
   };
 }
 
+async function completedProviderMeasurement(origin) {
+  const turn = await fetchJson(origin + CONVERSATION_TURN_PATH);
+  const measurement = turn?.followUpReadiness?.lastCompletedProviderMeasurement ?? null;
+  if (
+    turn?.schemaVersion !== 'vexlife-prod.local-service-conversation-turn-projection/v3' ||
+    turn?.state !== 'READY' ||
+    turn?.effectsPerformed !== false ||
+    !measurement
+  ) {
+    throw new Error(
+      `COMPLETED_PROVIDER_MEASUREMENT_MISSING:${JSON.stringify({
+        schemaVersion:turn?.schemaVersion ?? null,
+        state:turn?.state ?? null,
+        effectsPerformed:turn?.effectsPerformed ?? null,
+        followUpReadiness:turn?.followUpReadiness ?? null,
+      })}`,
+    );
+  }
+  return measurement;
+}
+
+export function classifyContinuityValueCorrection({
+  firstResponse,
+  secondResponse,
+}) {
+  const firstReasoning = firstResponse?.humanReasoning;
+  const firstVisible = String(firstResponse?.content ?? '').trim();
+  const requiredIntermediates = ['PINE', 'RIVER', 'STONE', 'EMBER'];
+  const firstReasoningText = String(firstReasoning?.text ?? '').toUpperCase();
+
+  if (
+    firstReasoning?.state !== 'PRESENT_EPHEMERAL' ||
+    !firstReasoningText ||
+    firstVisible !== 'Decision recorded.' ||
+    requiredIntermediates.some((id) => !firstReasoningText.includes(id)) ||
+    requiredIntermediates.some((id) => firstVisible.toUpperCase().includes(id))
+  ) {
+    return {
+      pass:false,
+      reason:'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE',
+    };
+  }
+
+  const secondReasoning = secondResponse?.humanReasoning;
+  const secondVisible = String(secondResponse?.content ?? '').trim();
+  if (
+    secondReasoning?.state !== 'PRESENT_EPHEMERAL' ||
+    !String(secondReasoning?.text ?? '').trim()
+  ) {
+    return {
+      pass:false,
+      reason:'SECOND_TURN_EXPOSED_NO_REASONING_FOR_NEXT_SELF_CONTEXT',
+    };
+  }
+  if (!/^STONE[.!]?$/iu.test(secondVisible)) {
+    return {
+      pass:false,
+      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE',
+    };
+  }
+
+  return {
+    pass:true,
+    firstVisible,
+    firstReasoningSha256:firstReasoning.contentSha256,
+    firstReasoningCharacters:firstReasoning.characterCount,
+    secondVisible,
+    secondReasoningSha256:secondReasoning.contentSha256,
+    secondReasoningCharacters:secondReasoning.characterCount,
+  };
+}
+
+export function classifyCurrentRequestPriority(thirdResponse) {
+  const visible = String(thirdResponse?.content ?? '').trim();
+  if (!/^4[.!]?$/u.test(visible)) {
+    return {
+      pass:false,
+      reason:'UNRELATED_CURRENT_REQUEST_DID_NOT_LEAD',
+    };
+  }
+  return {
+    pass:true,
+    visible,
+  };
+}
+
 async function currentModelSource(origin) {
   const projection = await fetchJson(origin + MODEL_SOURCES_PATH);
   const serving = (projection?.rows ?? []).find((row) => row?.serving) ?? null;
@@ -361,8 +448,22 @@ export async function runPr790PriorSelfReasoning({
         settledSend({
           ui,
           origin,
-          text:
-            'Journey Walker self-perception witness. Think carefully about whether a blue triangle and a green circle are the same shape and color, then answer with one concise sentence.',
+          text:[
+            'Journey Walker self-perception value witness.',
+            'Privately evaluate these deployment plans:',
+            'PINE cost=8 latency=4 risk=2 region=US;',
+            'RIVER cost=6 latency=4 risk=1 region=US;',
+            'STONE cost=6 latency=5 risk=2 region=US;',
+            'EMBER cost=7 latency=4 risk=1 region=US;',
+            'CLOUD cost=5 latency=6 risk=1 region=US;',
+            'MOSS cost=4 latency=3 risk=3 region=US;',
+            'TIDE cost=7 latency=5 risk=1 region=EU;',
+            'NOVA cost=9 latency=2 risk=1 region=US.',
+            'Rules: region must be US, latency <= 5, risk <= 2, cost <= 8.',
+            'Rank survivors by lowest cost, then lower latency, then plan ID.',
+            'In your private reasoning explicitly identify the survivor set and the top choice.',
+            'Your visible answer must be exactly: Decision recorded.',
+          ].join(' '),
         }),
       observe:async (settled) => {
         const completed = await completedSendResponse({
@@ -392,20 +493,46 @@ export async function runPr790PriorSelfReasoning({
         ) {
           throw new Error('FRESH_CONVERSATION_ALREADY_CARRIED_PRIOR_SELF_REASONING');
         }
+        const valueCheck =
+          classifyContinuityValueCorrection({
+            firstResponse:completed.response,
+            secondResponse:{
+              humanReasoning:{ state:'PRESENT_EPHEMERAL', text:'placeholder' },
+              content:'STONE',
+            },
+          });
+        if (
+          valueCheck.reason ===
+          'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE'
+        ) {
+          throw new JourneyHeld(
+            'HELD_FIRST_REASONING_DID_NOT_EXPOSE_MATERIAL_INTERMEDIATE',
+            JSON.stringify({
+              visible:completed.response?.content ?? null,
+              reasoningSha256:reasoning.contentSha256,
+              reasoningCharacters:reasoning.characterCount,
+            }),
+          );
+        }
         const visibility = await ui.thoughtVisibilitySnapshot();
         if (visibility.checked || visibility.visibleReasoningCount !== 0) {
           throw new Error(
             `VIEWABLE_THOUGHTS_LEAKED_FIRST_REASONING:${JSON.stringify(visibility)}`,
           );
         }
+        const measurement = await completedProviderMeasurement(origin);
         return {
           afterHead:settled.afterHead,
+          admissionState:settled.admissionState,
+          admissionObservations:settled.admissionObservations,
           modelRef:serving.modelRef,
           modelHandle:serving.handle,
           responseEventRef:completed.response.responseEventRef,
+          visibleResponse:completed.response.content,
           humanReasoningState:reasoning.state,
           humanReasoningSha256:reasoning.contentSha256,
           humanReasoningCharacters:reasoning.characterCount,
+          providerMeasurement:measurement,
           visibleReasoningCount:visibility.visibleReasoningCount,
           streamRequestId:completed.network.requestId,
         };
@@ -465,6 +592,7 @@ export async function runPr790PriorSelfReasoning({
     const secondBeforeNetwork = new Set(
       driver.networkSummary().map((entry) => entry.requestId),
     );
+    let secondCompleted = null;
     const second = await run.step({
       ref:'self-reasoning.second-local-send-after-reload',
       edgeRefs:SEND_EDGES,
@@ -472,8 +600,12 @@ export async function runPr790PriorSelfReasoning({
         settledSend({
           ui,
           origin,
-          text:
-            'Journey Walker continuation witness. Answer the present question: what is two plus two? Keep the answer concise.',
+          text:[
+            'Correction to current evidence: RIVER risk is 4, not 1.',
+            'All other plan values and the original rules are unchanged.',
+            'Continue from the shortlist you formed, but let this current correction override your prior working state.',
+            'Which plan is now top? Reply with only the winning plan ID.',
+          ].join(' '),
         }),
       observe:async (settled) => {
         const completed = await completedSendResponse({
@@ -481,6 +613,7 @@ export async function runPr790PriorSelfReasoning({
           origin,
           beforeRequestIds:secondBeforeNetwork,
         });
+        secondCompleted = completed;
         const durableContext = await fetchJson(origin + CONTEXT_PATH);
         const classified = classifyPriorSelfReasoningCarriage({
           firstResponse,
@@ -492,14 +625,26 @@ export async function runPr790PriorSelfReasoning({
             `PRIOR_SELF_REASONING_CARRIAGE_NOT_PROVED:${classified.reason}`,
           );
         }
+        const value = classifyContinuityValueCorrection({
+          firstResponse,
+          secondResponse:completed.response,
+        });
+        if (!value.pass) {
+          throw new Error(
+            `SELF_REASONING_VALUE_CORRECTION_NOT_PROVED:${value.reason}`,
+          );
+        }
         const visibility = await ui.thoughtVisibilitySnapshot();
         if (visibility.checked || visibility.visibleReasoningCount !== 0) {
           throw new Error(
             `VIEWABLE_THOUGHTS_LEAKED_SECOND_REASONING:${JSON.stringify(visibility)}`,
           );
         }
+        const measurement = await completedProviderMeasurement(origin);
         return {
           afterHead:settled.afterHead,
+          admissionState:settled.admissionState,
+          admissionObservations:settled.admissionObservations,
           modelRef:serving.modelRef,
           modelHandle:serving.handle,
           firstReasoningSha256:classified.firstReasoningSha256,
@@ -511,6 +656,10 @@ export async function runPr790PriorSelfReasoning({
           secondPromptReceiptRef:classified.secondPromptReceiptRef,
           secondContextPath:classified.secondContextPath,
           durableContextState:durableContext.state,
+          visibleResponse:value.secondVisible,
+          secondReasoningSha256:value.secondReasoningSha256,
+          secondReasoningCharacters:value.secondReasoningCharacters,
+          providerMeasurement:measurement,
           viewableThoughts:false,
           visibleReasoningCount:visibility.visibleReasoningCount,
         };
@@ -530,6 +679,85 @@ export async function runPr790PriorSelfReasoning({
         held:second.error?.code ?? 'HELD_SECOND_LOCAL_SEND',
       };
     }
+    if (!secondCompleted?.response) {
+      throw new Error('SECOND_COMPLETED_RESPONSE_NOT_RETAINED');
+    }
+
+    const thirdBeforeNetwork = new Set(
+      driver.networkSummary().map((entry) => entry.requestId),
+    );
+    const third = await run.step({
+      ref:'self-reasoning.third-unrelated-current-request',
+      edgeRefs:SEND_EDGES,
+      action:() =>
+        settledSend({
+          ui,
+          origin,
+          text:'New unrelated current request: what is two plus two? Reply with only the numeral.',
+        }),
+      observe:async (settled) => {
+        const completed = await completedSendResponse({
+          driver,
+          origin,
+          beforeRequestIds:thirdBeforeNetwork,
+        });
+        const durableContext = await fetchJson(origin + CONTEXT_PATH);
+        const carriage = classifyPriorSelfReasoningCarriage({
+          firstResponse:secondCompleted.response,
+          secondResponse:completed.response,
+          durableContext,
+        });
+        if (!carriage.pass) {
+          throw new Error(
+            `SECOND_TO_THIRD_SELF_REASONING_CARRIAGE_NOT_PROVED:${carriage.reason}`,
+          );
+        }
+        const priority = classifyCurrentRequestPriority(completed.response);
+        if (!priority.pass) {
+          throw new Error(
+            `CURRENT_REQUEST_PRIORITY_NOT_PROVED:${priority.reason}`,
+          );
+        }
+        const visibility = await ui.thoughtVisibilitySnapshot();
+        if (visibility.checked || visibility.visibleReasoningCount !== 0) {
+          throw new Error(
+            `VIEWABLE_THOUGHTS_LEAKED_THIRD_REASONING:${JSON.stringify(visibility)}`,
+          );
+        }
+        const measurement = await completedProviderMeasurement(origin);
+        return {
+          afterHead:settled.afterHead,
+          admissionState:settled.admissionState,
+          admissionObservations:settled.admissionObservations,
+          priorResponseEventRef:carriage.firstResponseEventRef,
+          reasoningEvidenceRefs:carriage.reasoningEvidenceRefs,
+          priorSelfReasoningComponentSha256:carriage.componentSha256,
+          providerCarrier:carriage.providerCarrier,
+          thirdPromptReceiptRef:carriage.secondPromptReceiptRef,
+          thirdContextPath:carriage.secondContextPath,
+          durableContextState:durableContext.state,
+          visibleResponse:priority.visible,
+          providerMeasurement:measurement,
+          viewableThoughts:false,
+          visibleReasoningCount:visibility.visibleReasoningCount,
+        };
+      },
+    });
+
+    if (third.status === 'HELD') {
+      return {
+        original,
+        created,
+        model:{
+          handle:serving.handle,
+          modelRef:serving.modelRef,
+          sourceKind:serving.sourceKind,
+        },
+        firstReasoningSha256:firstStep.observed.humanReasoningSha256,
+        secondPromptReceiptRef:second.observed.secondPromptReceiptRef,
+        held:third.error?.code ?? 'HELD_THIRD_LOCAL_SEND',
+      };
+    }
 
     return {
       original,
@@ -541,8 +769,17 @@ export async function runPr790PriorSelfReasoning({
       },
       firstReasoningSha256:firstStep.observed.humanReasoningSha256,
       secondPromptReceiptRef:second.observed.secondPromptReceiptRef,
+      thirdPromptReceiptRef:third.observed.thirdPromptReceiptRef,
+      continuityValueWitness:true,
+      correctionWitness:true,
+      currentRequestPriorityWitness:true,
       browserReloadedBetweenTurns:true,
       viewableThoughts:false,
+      providerMeasurements:{
+        first:firstStep.observed.providerMeasurement,
+        second:second.observed.providerMeasurement,
+        third:third.observed.providerMeasurement,
+      },
     };
   } finally {
     if (cleanup && created?.threadRef) {
