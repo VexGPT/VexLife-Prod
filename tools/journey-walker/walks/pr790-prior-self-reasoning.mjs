@@ -17,6 +17,7 @@ export const ResponseReasoningEvidencePrefix =
 const SEND_PATH = '/api/v1/conversation/send';
 const CONTEXT_PATH = '/api/v1/context';
 const MODEL_SOURCES_PATH = '/api/v1/models/sources';
+const MODEL_PROJECTION_TIMEOUT_MS = 180_000;
 const NAVIGATION_PATH = '/api/v1/conversation-navigation';
 const CONVERSATION_TURN_PATH = '/api/v1/conversation/turn';
 const SEND_EDGES = ['ready-send-new-message', 'active-completes', 'draining-settles'];
@@ -335,7 +336,7 @@ export function classifyCurrentRequestPriority(thirdResponse) {
 }
 
 async function currentModelSource(origin) {
-  const projection = await fetchJson(origin + MODEL_SOURCES_PATH);
+  const projection = await fetchJson(origin + MODEL_SOURCES_PATH, {}, MODEL_PROJECTION_TIMEOUT_MS);
   const serving = (projection?.rows ?? []).find((row) => row?.serving) ?? null;
   if (!serving || serving.sourceKind !== 'LOCAL') {
     throw new JourneyHeld(
