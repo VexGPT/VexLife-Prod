@@ -1,7 +1,11 @@
 import crypto from 'node:crypto';
 import { JourneyHeld } from '../lib/evidence.mjs';
 import { AppKeys, ProductRefs, VexLifeUi } from '../lib/vexlife-ui.mjs';
-import { fetchJson, settledSend } from './pr767-conversation-reliability.mjs';
+import {
+  fetchJson,
+  settledSend,
+  waitCleanupProjection,
+} from './pr767-conversation-reliability.mjs';
 
 export const PriorSelfReasoningComponent =
   'component.vexlife-prod.prompt.prior-self-reasoning';
@@ -229,27 +233,13 @@ async function cleanupConversation({ run, ui, origin, original, created }) {
         entry?.channelRef === created.channelRef,
     );
     if (present) await ui.retireConversation(created);
-    navigation = await fetchJson(origin + NAVIGATION_PATH);
-    const residue = (navigation?.conversations ?? []).some(
-      (entry) =>
-        entry?.threadRef === created.threadRef &&
-        entry?.channelRef === created.channelRef,
-    );
-    if (
-      residue ||
-      navigation?.selectedThreadRef !== original.threadRef ||
-      navigation?.selectedChannelRef !== original.channelRef
-    ) {
-      throw new Error(
-        `PR790_CLEANUP_DID_NOT_CONVERGE:${JSON.stringify({
-          original,
-          created,
-          selectedThreadRef: navigation?.selectedThreadRef ?? null,
-          selectedChannelRef: navigation?.selectedChannelRef ?? null,
-          residue,
-        })}`,
-      );
-    }
+    const cleanup =
+      await waitCleanupProjection({
+        origin,
+        original,
+        created:[created],
+      });
+    navigation = cleanup.projection;
   } catch (error) {
     failure = error;
   }
