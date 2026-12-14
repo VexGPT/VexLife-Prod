@@ -2495,8 +2495,6 @@ object DirectPromptContext {
             verifyTurnContext(
                 prior = prior,
                 currentRequest = currentRequest,
-                responseBoundReasoning =
-                    responseBoundReasoning,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 workingContinuityContext =
@@ -3085,6 +3083,8 @@ object DirectPromptContext {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundReasoning =
+                    responseBoundReasoning,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 memoryContextAtCap =
