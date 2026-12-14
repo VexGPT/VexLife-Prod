@@ -3802,6 +3802,7 @@ class VexLifeWebP1RuntimeArtifactsTest {
         assertTrue(
             bundle.html.contains("value=\"PERSONAL_FOUNDATION\"") &&
                 bundle.javascript.contains("const currentProductFoundationText = () =>") &&
+                bundle.javascript.contains("personalFoundationSeedText") &&
                 bundle.javascript.contains("personalFoundationCarried"),
             "Vex Context should expose full personal Foundation authoring and render it as carried Foundation rather than missing Product source",
         )
