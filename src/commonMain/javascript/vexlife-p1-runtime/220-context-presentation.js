@@ -57,9 +57,9 @@
         ? ''
         : String(ui.contextProfileFoundationText.value ?? '').trim();
     return {
+      ...(currentContextProfile()?.definition ?? { description: '' }),
       schemaVersion: 'vexlife-prod.context-profile/v3',
       name: String(ui.contextProfileName.value ?? '').trim() || workspaceText('workspace.label.context-profile-new-name-default'),
-      description: '',
       foundationMode: mode,
       foundationText
     };
