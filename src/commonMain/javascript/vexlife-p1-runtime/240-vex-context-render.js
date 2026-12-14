@@ -229,15 +229,21 @@
     }
     ui.contextChangesList.replaceChildren(...changes);
 
-    // Foundation: Product source remains present; a profile may add a personal extension.
+    // Foundation: the exact prompt may use Product default, Product + extension, or one full personal revision.
     ui.contextFoundationBody.replaceChildren();
     const productField = prompt.foundationalField;
     const profileMode = prompt.contextProfileFoundationMode ?? 'PRODUCT_DEFAULT';
+    const personalFoundationCarried =
+      profileMode ===
+        {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}} &&
+      prompt.profileFoundationState === 'CARRIED';
     ui.contextFoundationStatus.textContent =
-      productField?.state === 'CARRIED' || productField?.state === 'CARRIED_PARTIAL'
-        ? workspaceText('workspace.status.context-foundation-carried')
-            .replace('{version}', String(productField.fieldVersion ?? ''))
-        : workspaceText('workspace.status.context-foundation-unavailable');
+      personalFoundationCarried
+        ? workspaceText('workspace.label.context-foundation-personal')
+        : productField?.state === 'CARRIED' || productField?.state === 'CARRIED_PARTIAL'
+          ? workspaceText('workspace.status.context-foundation-carried')
+              .replace('{version}', String(productField.fieldVersion ?? ''))
+          : workspaceText('workspace.status.context-foundation-unavailable');
     if (productField) {
       const omittedFoundationParts = Number(productField.omittedModuleRefs?.length ?? 0);
       contextLine(
@@ -271,9 +277,11 @@
     if (prompt.contextProfileRef) {
       contextLine(
         ui.contextFoundationBody,
-        profileMode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
-          ? keyedText('workspace.description.context-foundation-profile-extension')
-          : keyedText('workspace.description.context-foundation-product-only'),
+        profileMode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION.name)}}
+          ? keyedText('workspace.label.context-foundation-personal')
+          : profileMode === {{kotlin:jsString(vexlife.context.VexLifeContextProfile.FoundationMode.EXTEND_PRODUCT_DEFAULT.name)}}
+            ? keyedText('workspace.description.context-foundation-profile-extension')
+            : keyedText('workspace.description.context-foundation-product-only'),
         keyedText('workspace.label.context-foundation-profile-for-reply')
       );
     }

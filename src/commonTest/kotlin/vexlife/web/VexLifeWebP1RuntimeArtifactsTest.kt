@@ -3793,6 +3793,25 @@ class VexLifeWebP1RuntimeArtifactsTest {
         )
     }
 
+    @Test
+    fun vexContextKeepsFullPersonalFoundationDistinctFromUnavailableProductFoundation() {
+        val bundle =
+            VexLifeWebP1RuntimeArtifacts
+                .generate()
+
+        assertTrue(
+            bundle.html.contains("value=\"PERSONAL_FOUNDATION\"") &&
+                bundle.javascript.contains("const currentProductFoundationText = () =>") &&
+                bundle.javascript.contains("personalFoundationCarried"),
+            "Vex Context should expose full personal Foundation authoring and render it as carried Foundation rather than missing Product source",
+        )
+        assertTrue(
+            bundle.javascript.contains("vexlife-prod.context-profile/v3") &&
+                bundle.javascript.contains("PERSONAL_FOUNDATION"),
+            "the browser authoring path must emit the schema that owns full personal Foundation meaning",
+        )
+    }
+
 
 }
 // [VXG RealForever]
