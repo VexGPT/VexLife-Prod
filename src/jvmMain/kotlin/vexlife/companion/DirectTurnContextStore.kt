@@ -622,6 +622,16 @@ class DirectTurnContextStore(
                     )
                 }
 
+        // The private sidecar must reach durable custody before canonical Context names it.
+        // A crash after this write but before Context formation can leave only an unreferenced
+        // sidecar; readResponseReasoning() still enters through canonical Context, so that orphan
+        // carries no self-context meaning. The inverse ordering could leave canonical Context
+        // pointing at evidence that never reached disk.
+        responseReasoningEvidence
+            ?.let(
+                ::writeResponseReasoningEvidence,
+            )
+
         val sourceRefs =
             canonicalContextSourceRefs(
                 promptContext = promptContext,
@@ -721,11 +731,6 @@ class DirectTurnContextStore(
                 "canonical turn context address already contains different evidence"
             }
         }
-
-        responseReasoningEvidence
-            ?.let(
-                ::writeResponseReasoningEvidence,
-            )
 
         return requireNotNull(
             read(
