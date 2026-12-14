@@ -213,10 +213,7 @@ async function completedProviderMeasurement(origin) {
   return measurement;
 }
 
-export function classifyContinuityValueCorrection({
-  firstResponse,
-  secondResponse,
-}) {
+export function classifyContinuityIntermediate(firstResponse) {
   const firstReasoning = firstResponse?.humanReasoning;
   const firstVisible = String(firstResponse?.content ?? '').trim();
   const requiredIntermediates = ['PINE', 'RIVER', 'STONE', 'EMBER'];
@@ -234,6 +231,21 @@ export function classifyContinuityValueCorrection({
       reason:'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE',
     };
   }
+
+  return {
+    pass:true,
+    firstVisible,
+    firstReasoningSha256:firstReasoning.contentSha256,
+    firstReasoningCharacters:firstReasoning.characterCount,
+  };
+}
+
+export function classifyContinuityValueCorrection({
+  firstResponse,
+  secondResponse,
+}) {
+  const first = classifyContinuityIntermediate(firstResponse);
+  if (!first.pass) return first;
 
   const secondReasoning = secondResponse?.humanReasoning;
   const secondVisible = String(secondResponse?.content ?? '').trim();
@@ -255,9 +267,9 @@ export function classifyContinuityValueCorrection({
 
   return {
     pass:true,
-    firstVisible,
-    firstReasoningSha256:firstReasoning.contentSha256,
-    firstReasoningCharacters:firstReasoning.characterCount,
+    firstVisible:first.firstVisible,
+    firstReasoningSha256:first.firstReasoningSha256,
+    firstReasoningCharacters:first.firstReasoningCharacters,
     secondVisible,
     secondReasoningSha256:secondReasoning.contentSha256,
     secondReasoningCharacters:secondReasoning.characterCount,
@@ -494,17 +506,10 @@ export async function runPr790PriorSelfReasoning({
           throw new Error('FRESH_CONVERSATION_ALREADY_CARRIED_PRIOR_SELF_REASONING');
         }
         const valueCheck =
-          classifyContinuityValueCorrection({
-            firstResponse:completed.response,
-            secondResponse:{
-              humanReasoning:{ state:'PRESENT_EPHEMERAL', text:'placeholder' },
-              content:'STONE',
-            },
-          });
-        if (
-          valueCheck.reason ===
-          'FIRST_TURN_DID_NOT_HIDE_A_MATERIAL_WORKING_INTERMEDIATE'
-        ) {
+          classifyContinuityIntermediate(
+            completed.response,
+          );
+        if (!valueCheck.pass) {
           throw new JourneyHeld(
             'HELD_FIRST_REASONING_DID_NOT_EXPOSE_MATERIAL_INTERMEDIATE',
             JSON.stringify({
