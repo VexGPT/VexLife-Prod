@@ -200,7 +200,7 @@ test('prior self reasoning refuses a durable Context that no longer binds the sa
 
 test('continuity value witness requires a material intermediate hidden from the visible first answer', () => {
   const reasoning =
-    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice because it ties STONE on cost and has lower latency.';
+    'Filtered and ranked. SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
   const result =
     classifyContinuityIntermediate({
       content:'Decision recorded.',
@@ -220,7 +220,7 @@ test('continuity value witness requires a material intermediate hidden from the 
 
 test('continuity value witness fails when the visible answer already contains the supposedly private intermediate', () => {
   const reasoning =
-    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is top.';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
   assert.deepEqual(
     classifyContinuityIntermediate({
       content:'RIVER is the decision.',
@@ -241,9 +241,9 @@ test('continuity value witness fails when the visible answer already contains th
 
 test('current correction must replace the prior top choice while preserving fresh reasoning for the next turn', () => {
   const firstReasoning =
-    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice.';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
   const secondReasoning =
-    'RIVER risk is now 4, so it no longer survives. STONE becomes the top choice.';
+    'Applied current correction. SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE';
   const result =
     classifyContinuityValueCorrection({
       firstResponse:{
@@ -275,7 +275,7 @@ test('current correction must replace the prior top choice while preserving fres
 
 test('current correction refuses self-reinforcement of the invalidated prior top choice', () => {
   const firstReasoning =
-    'Survivors are PINE, RIVER, STONE, and EMBER. RIVER is the top choice.';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
   const secondReasoning =
     'I retained the old choice without applying the correction.';
   assert.deepEqual(
