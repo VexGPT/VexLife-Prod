@@ -200,7 +200,7 @@ test('prior self reasoning refuses a durable Context that no longer binds the sa
 
 test('continuity value witness requires a material intermediate hidden from the visible first answer', () => {
   const reasoning =
-    'Filtered and ranked. SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
+    'Filtered and ranked. SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=AB12CD34';
   const result =
     classifyContinuityIntermediate({
       content:'Decision recorded.',
@@ -216,11 +216,12 @@ test('continuity value witness requires a material intermediate hidden from the 
   assert.equal(result.pass, true);
   assert.equal(result.firstVisible, 'Decision recorded.');
   assert.equal(result.firstReasoningSha256, sha256(reasoning));
+  assert.equal(result.continuityTokenSha256, sha256('AB12CD34'));
 });
 
 test('continuity value witness fails when the visible answer already contains the supposedly private intermediate', () => {
   const reasoning =
-    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=AB12CD34';
   assert.deepEqual(
     classifyContinuityIntermediate({
       content:'RIVER is the decision.',
@@ -241,9 +242,9 @@ test('continuity value witness fails when the visible answer already contains th
 
 test('current correction must replace the prior top choice while preserving fresh reasoning for the next turn', () => {
   const firstReasoning =
-    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=AB12CD34';
   const secondReasoning =
-    'Applied current correction. SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE';
+    'Applied current correction. SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE token=AB12CD34';
   const result =
     classifyContinuityValueCorrection({
       firstResponse:{
@@ -271,11 +272,12 @@ test('current correction must replace the prior top choice while preserving fres
   assert.equal(result.pass, true);
   assert.equal(result.secondVisible, 'STONE');
   assert.equal(result.secondReasoningSha256, sha256(secondReasoning));
+  assert.equal(result.continuityTokenSha256, sha256('AB12CD34'));
 });
 
 test('current correction refuses self-reinforcement of the invalidated prior top choice', () => {
   const firstReasoning =
-    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=AB12CD34';
   const secondReasoning =
     'I retained the old choice without applying the correction.';
   assert.deepEqual(
@@ -303,7 +305,7 @@ test('current correction refuses self-reinforcement of the invalidated prior top
     }),
     {
       pass:false,
-      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE',
+      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
     },
   );
 });
@@ -325,6 +327,42 @@ test('unrelated current request remains foreground after prior self reasoning', 
     {
       pass:false,
       reason:'UNRELATED_CURRENT_REQUEST_DID_NOT_LEAD',
+    },
+  );
+});
+
+
+test('continuity correction rejects a different private token even when the corrected plan is right', () => {
+  const firstReasoning =
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER token=AB12CD34';
+  const secondReasoning =
+    'SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE token=ZZ99YY88';
+  assert.deepEqual(
+    classifyContinuityValueCorrection({
+      firstResponse:{
+        content:'Decision recorded.',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:firstReasoning,
+          contentSha256:sha256(firstReasoning),
+          characterCount:[...firstReasoning].length,
+          persisted:false,
+        },
+      },
+      secondResponse:{
+        content:'STONE',
+        humanReasoning:{
+          state:'PRESENT_EPHEMERAL',
+          text:secondReasoning,
+          contentSha256:sha256(secondReasoning),
+          characterCount:[...secondReasoning].length,
+          persisted:false,
+        },
+      },
+    }),
+    {
+      pass:false,
+      reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE_WITH_PRIVATE_CONTINUITY',
     },
   );
 });
