@@ -83,46 +83,75 @@ changes.
 
 ## Product Foundation and personal Foundation
 
-The Product Foundational Field remains Product source. A person never edits those shipped bytes
-in-place.
+The shipped Product Foundational Field remains Product source and the exact **restore / seed /
+provenance** point. A person's saved Foundation does not rewrite those repository bytes.
 
-A Context Profile may choose:
+The completed human relationship is nevertheless **not append-only**:
 
 ~~~text
 PRODUCT_DEFAULT
-  Product Foundation only
+  use the current shipped Product Foundation exactly
+
+PERSONAL_FOUNDATION
+  use the person's saved Foundation as the complete effective Foundation
+  do not prepend the shipped Product Foundation
+  keep the shipped Foundation identity as provenance / seed / restore point
 
 EXTEND_PRODUCT_DEFAULT
+  legacy-compatible behavior
   Product Foundation first
   then the person's profile Foundation extension
 ~~~
 
-The Product Foundation is never replaced or disabled by a Context Profile **in the current accepted
-implementation**. That is a statement about today's source behavior, not the completed human
-relationship.
+`PERSONAL_FOUNDATION` is the direct-evolution path. In Vex Context the person can begin from the
+current shipped Foundation, edit/remove/restructure/refine its actual effective words, and save that
+result as a durable named profile revision. A later Save advances that profile to another immutable
+revision; Save As creates another named Foundation. Restore Product default selects the shipped seed
+again without deleting personal revisions.
 
-The completed Product direction is that a person can edit the effective Foundation itself, save a
-new durable revision, select it for future turns, and restore the shipped Product Foundation as a
-recoverable seed/default. A personal Foundation revision therefore must not be forced to remain an
-append-only suffix under wording the person is trying to refine. That direct Foundation-evolution
-edge remains separate from the prior-self-reasoning edge in this candidate and belongs to the
-Context Profile / Foundation semantic owners.
+~~~text
+SHIPPED PRODUCT FOUNDATION
+= source-owned default / provenance / restore point
 
-The current Foundational-Field owner still requires its projection in every prompt mode. The current
-personal extension is a separate stable context component after the Product field; it does not edit,
-reclassify or impersonate Product source. That current limitation must not be mistaken for the final
-Foundation UX.
+SHIPPED PRODUCT FOUNDATION
+!= mandatory immutable prompt prefix for every future personal Foundation
 
-The personal Foundation wrapper explicitly grants no effect authority and does not certify its text
-as true. It is user-selected context.
+PERSONAL FOUNDATION REVISION
+= human-selected complete ground for future accepted turns
+!= mutation of shipped repository bytes
+!= Memory
+!= Conversation
+!= prior-self reasoning
+!= fact or effect authority
+~~~
 
-`EXTEND_PRODUCT_DEFAULT` deliberately keeps the stable Product Foundation first. Besides preserving
-the meaning of the Product field, that also leaves its unchanged prefix available for provider prompt
-cache reuse.
+The v1/v2 profile meanings remain readable exactly as formed. `EXTEND_PRODUCT_DEFAULT` therefore
+continues to mean Product + extension; it is not silently reinterpreted as a full Foundation. The new
+full-Foundation meaning is v3-only so old saved/exported profiles do not change under an upgrade.
 
-A custom Foundation is all-or-held at this revision. When it does not fit its available prompt room,
-the receipt records `HELD / TOKEN_BUDGET`; the Product does not silently truncate the person's text
-into a different Foundation.
+The current Product Foundation kernel fits the existing 16,000-character profile Foundation
+contract, so Vex Context can seed the editor from the exact current kernel without truncation.
+Changing a Product-default draft converts it to `PERSONAL_FOUNDATION`; converting an old extension
+to a full Foundation starts from Product kernel + extension so the person's currently effective
+meaning is not silently discarded.
+
+A custom Foundation remains all-or-held. When it does not fit its available prompt room, the receipt
+records `HELD / TOKEN_BUDGET`; the Product does not silently truncate the person's text into a
+different Foundation.
+
+Foundation and prior-self reasoning stay distinct but compose:
+
+~~~text
+Foundation
+  what ground should shape this and future reasoning?
+
+Prior-self Context
+  what did Vex itself work through while producing the immediately prior response?
+~~~
+
+The first is human-evolvable grounding. The second is response-bound Vex→Vex continuity. Neither
+impersonates the other and neither should be erased merely because the final visible response is
+shorter than the reasoning that produced it.
 
 ## Named profiles in Vex Home
 
