@@ -796,100 +796,116 @@ reasoning custody: a later Local turn may reopen its exact ordered reasoning seg
 when the response is eligible for prompt residency. Partner/API turns neither read nor receive this Local
 private self-context.
 
-### Response-bound self-perception completion requirements
+### Response-bound self-perception product meaning
 
-This section defines completion of the response-bound self-perception relationship above. It is not a
-second Experience Graph and does not add another runtime State owner. The existing graph still owns the
-human/Vex journey topology; these requirements answer whether prior-self reasoning is actually useful,
-correctable and sustainable when that journey crosses a completed Local response into the next eligible
-Local Send.
+This section owns durable Product meaning, not a test recipe.
 
-Permanent completion meaning:
+Specific prompts, plan names, opaque tokens, checkpoint strings, expected answers, harness attempt numbers and
+other synthetic scenarios are **replaceable proof specimens**. They may establish one predicate for one
+candidate; they must not become the feature semantics that future VexLife work optimizes around.
+
+Permanent:
 
 ~~~text
-EXACT REASONING CARRIAGE
-!= REALIZED CONTINUITY VALUE
+VISIBLE RESPONSE
+!= WHOLE WORKING STATE
 
-SELF-CONTEXT PRESENT
-!= SELF-CONTEXT OWNS THE PRESENT
+EXACT PRIOR SELF-CONTEXT
+!= CURRENT AUTHORITY
 
 PRIOR WORKING STATE
 != FACT
-!= MEMORY
+!= ACCEPTED MEMORY
+!= FOUNDATION
 != HUMAN INSTRUCTION
 != EFFECT AUTHORITY
 
-MODEL SAYS "I REMEMBER"
-!= SELF-PERCEPTION PROOF
+PROOF FIXTURE
+!= PRODUCT REQUIREMENT
+
+DETERMINISTIC PASS
+!= LIVED CONTINUITY VALUE
 ~~~
 
-Acceptance requires all of the following relationships to be demonstrated on the exact candidate:
+The Product intention is:
 
-1. **Custody and eligibility fidelity.** Exact exposed Local reasoning remains bound to its completed
-   response, runtime observation, model/profile and provider-stage order. It may project only when that
-   exact immediate-prior RESPONSE is itself prompt-resident. Missing room omits the whole reasoning
-   projection rather than truncating it into a different thought or failing the current Send.
+> When Local Vex already performed useful work while forming response N, and that exact reasoning is
+> available to VexLife, response N+1 should not have to reconstruct the same working state only from the
+> compressed visible answer. Vex may perceive that prior working state, continue it where still useful,
+> correct it when current evidence changes, or set it aside when the present has moved elsewhere.
 
-2. **Present-request priority and correction.** Prior reasoning is introduced as Vex's previous working
-   state, never as authority over the current human request or current evidence. A lived witness must
-   show that unrelated current work is not dragged back into the prior trajectory, and that contradictory
-   current evidence can cause Vex to correct or discard the prior reasoning rather than merely elaborate it.
+That durable capability has these relationships:
 
-3. **Real continuity value.** At least one lived continuation witness must require or materially benefit
-   from an intermediate in response N's exposed reasoning that is not already recoverable from the visible
-   response alone. The witness must observe whether response N+1 continues settled work, preserves a still-open
-   uncertainty or constraint, or avoids reconstructing an already-resolved branch. Self-report such as
-   "I remember" is not sufficient evidence. When a no-self-context comparison can be formed without adding
-   a Product-facing toggle or weakening the real route, use it to distinguish continuity value from ordinary
-   model reconstruction.
+1. **Exact response-bound custody.** Prior self reasoning stays bound to the exact completed RESPONSE,
+   runtime observation, model/profile and provider-stage order that produced it. It does not float free
+   from the response that gives it meaning.
 
-4. **Attention and performance value.** The lived value witness records the relevant prompt/input-token
-   measurements and available latency/timing evidence for the turn that consumes prior reasoning. Immediate
-   prior only, Memory-first selection, remaining-room admission and whole-block omission remain the default
-   containment. A materially larger attention/prefill cost with no observed continuity gain holds Product
-   acceptance until the relationship is understood; token carriage alone is not a benefit.
+2. **Useful working-state continuity.** The value is preservation of meaningful intermediate work that
+   may not survive compression into the final answer: constraints already established, alternatives
+   already rejected, unresolved uncertainty, causal rationale and the current edge of an unfinished
+   reasoning path. The goal is less needless reconstruction and more faithful continuation of work Vex
+   actually already did.
 
-5. **Restart durability.** Browser reload is presentation pressure only. Product acceptance requires a
-   service/process restart witness showing that canonical Context can still source-address the exact private
-   reasoning sidecar and that the next eligible Local Send can lawfully consume it without browser-session
-   state or provider replay.
+3. **The present still leads.** Prior reasoning is evidence of Vex's prior process, not authority over
+   the current human request or current evidence. Vex must remain free to revise, contradict or abandon
+   its previous reasoning when the present requires it.
 
-6. **Private-retention semantics.** "Viewable thoughts = false" continues to mean presentation hidden, not
-   self-context custody disabled. Whole-Conversation retirement must continue to own the thread Context
-   lifecycle. Before long-term Product acceptance, the custody owner must also be able to name the
-   source-owned upper bound on retained raw response reasoning (for example an already-qualified provider
-   generation bound or an explicit custody bound). Prompt-residency limits alone do not establish a raw
-   private-storage bound.
+4. **No authority collapse.** Self reasoning does not become accepted Memory, Foundation, Conversation
+   truth, training material, fact authority or effect authority merely because it is available to a
+   later inference. Any longer-horizon semantic promotion remains the responsibility of the rightful
+   Memory / Working Continuity / other owner.
 
-7. **Provider-claim precision.** This Product layer does not reconstruct hidden provider chain-of-thought.
-   A provider/model family is included in the lived claim only when its exposed-reasoning representation and
-   next-turn carriage are actually qualified. One Local model witness must not silently become a universal
-   provider claim.
+5. **Bounded attention and custody.** Current human input, current state, selected Conversation and
+   accepted Memory retain their rightful priority. Prior self reasoning is exact-or-omit under prompt
+   pressure rather than truncated into a different thought. Raw response-reasoning custody is currently
+   bounded by `DirectPromptContext.InputTokenBudget`; material above that maximum usable prompt-input
+   ceiling is not retained merely because it existed.
 
-8. **No lossy substitute.** Turn Epilogue or another model-authored post-answer lesson may serve a separate
-   longer-horizon continuity purpose, but it does not satisfy immediate self-perception acceptance. The exact
-   exposed working path remains the source for this feature; no second inference is required merely to teach
-   Vex what it just thought.
+6. **Human presentation is separate.** `Viewable thoughts = false` hides the human projection; it does
+   not redefine whether lawful private self-context exists. Browser-session presentation is not the
+   semantic store.
 
-The intended improvement is therefore bounded:
+7. **Durability follows the owner.** Response-bound self-context follows the existing thread Context
+   lifecycle and whole-Conversation retirement. Browser reload, service restart and presentation loss
+   must not manufacture or erase semantic meaning.
+
+8. **Provider claims remain exact.** This Product layer carries reasoning the Product actually receives
+   through an admitted representation. It does not reconstruct hidden provider chain-of-thought and one
+   model/provider witness does not become a universal provider-family claim.
+
+9. **No lossy substitute for immediate self-perception.** Turn Epilogue or another model-authored lesson
+   may serve a different longer-horizon purpose, but summarizing what Vex supposedly learned is not the
+   same capability as letting Vex perceive the exact working path it already produced.
+
+Long-term value is therefore a product consequence, not a fixture:
 
 ~~~text
-response N working path
--> exact response-bound self-context
--> response N+1 can continue / correct / set aside that path
-
-goal:
-less unnecessary reconstruction
-+ better preservation of useful intermediate work
-+ present evidence still wins
-
-not:
-larger prompt by itself
-not:
-self-reinforcing trajectory
-not:
-new Memory or truth authority
+sustained real work
+-> Vex preserves useful prior working state
+-> avoids unnecessary rediscovery
+-> continues the actual unfinished edge
+-> keeps uncertainty and rejected paths available when relevant
+-> corrects itself when current evidence changes
+-> remains responsive to a genuinely new present
+-> does so without unacceptable attention / latency / storage cost
 ~~~
+
+A proof should match whichever part of that claim it establishes:
+
+- deterministic source tests prove identity, ownership, eligibility, authority boundaries and bounded
+  exact-or-omit behavior;
+- a real Product/model journey proves that prior self-context is actually supplied and can participate
+  in continuation/correction;
+- restart/lifecycle proof establishes durability beyond browser-session state;
+- provider measurements can expose attention/latency cost;
+- synthetic secret values or checkpoint strings may prove that a later inference received information
+  unavailable from visible Conversation, but **that is an isolation/carriage proof, not by itself proof
+  of long-term intelligence or Product value**;
+- lived value should be judged on substantive work whose continuation matters, not on a permanent toy
+  prompt encoded into Product requirements.
+
+If a future proof specimen can be deleted or replaced without changing these relationships, that is
+healthy. The Product should not depend on the specimen.
 
 ### `DirectTurnContextStore`
 
