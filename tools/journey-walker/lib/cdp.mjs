@@ -296,6 +296,22 @@ export class BrowserDriver {
     return [...this.network.values()].filter((entry) => entry.url);
   }
 
+  async responseBody(requestId) {
+    if (!this.network.has(requestId)) {
+      throw new Error(`NETWORK_REQUEST_NOT_OBSERVED:${requestId}`);
+    }
+    const value = await this.cdp.send(
+      'Network.getResponseBody',
+      { requestId },
+      this.sessionId,
+      30_000,
+    );
+    const body = String(value?.body ?? '');
+    return value?.base64Encoded
+      ? Buffer.from(body, 'base64').toString('utf8')
+      : body;
+  }
+
   async close() {
     if (this.closed) return;
 
