@@ -1575,6 +1575,190 @@ class DirectTurnContextStoreTest {
     }
 
     @Test
+    fun responseReasoningAboveMaximumPromptCustodyIsOmittedWhole() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-response-reasoning-custody-bound-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                "VexLife-Prod",
+            )
+        val perStageReasoningCharacters =
+            60_000
+        val stageCount =
+            13
+
+        try {
+            home(
+                productHome,
+            )
+            val conversation =
+                DirectConversationStore(
+                    productHome,
+                )
+            val context =
+                DirectTurnContextStore(
+                    productHome,
+                )
+
+            conversation.withWriterLease {
+                val request =
+                    beginRequest(
+                        turnRef =
+                            "turn.self-development.response-reasoning-custody-bound",
+                        requestMessageRef =
+                            "message.self-development.human.response-reasoning-custody-bound",
+                        content =
+                            "Keep exact response reasoning only when it remains useful future self-context.",
+                    )
+                val prompt =
+                    DirectPromptContext.materialize(
+                        prior = null,
+                        currentRequest = request,
+                    )
+                val inferences =
+                    (1..stageCount).map {
+                        stageIndex ->
+                        val reasoning =
+                            ("stage-" + stageIndex + " ") +
+                                "r".repeat(
+                                    perStageReasoningCharacters,
+                                )
+                        DirectCompanionConnection.invoke(
+                            runtime = runtime(),
+                            messages = prompt.messages,
+                            transport =
+                                DirectCompanionConnection.Transport {
+                                    DirectCompanionConnection.HttpResult(
+                                        status = 200,
+                                        body =
+                                            """
+                                            {
+                                              "model": "default_model",
+                                              "choices": [
+                                                {
+                                                  "message": {
+                                                    "role": "assistant",
+                                                    "content": "stage $stageIndex complete",
+                                                    "reasoning": ${JsonPrimitive(reasoning)}
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                            """.trimIndent(),
+                                    )
+                                },
+                            now = {
+                                Instant.parse(
+                                    "2026-12-13T23:20:00Z",
+                                )
+                            },
+                        )
+                    }
+                val finalInference =
+                    inferences.last()
+                val response =
+                    appendResponse(
+                        request = request,
+                        responseMessageRef =
+                            "message.self-development.companion.response-reasoning-custody-bound",
+                        content = finalInference.content,
+                        model = finalInference.model,
+                        endpointOrigin =
+                            finalInference.invocationEvidence.endpointOrigin,
+                        runtimeObservationRef =
+                            finalInference.runtimeObservation.observationRef,
+                        invocationEvidenceRef =
+                            finalInference.invocationEvidence.invocationRef,
+                    )
+                val reasoningInputs =
+                    inferences.mapIndexed {
+                        index,
+                        inference,
+                        ->
+                        DirectTurnContextStore.ResponseReasoningInput(
+                            stageIndex =
+                                index + 1,
+                            reasoning =
+                                assertNotNull(
+                                    inference.sealedHumanReasoning,
+                                ),
+                            runtimeObservation =
+                                inference.runtimeObservation,
+                        )
+                    }
+                val estimatedReasoningTokens =
+                    reasoningInputs.sumOf {
+                        DirectPromptContext.estimatedMessageTokens(
+                            it.reasoning,
+                        )
+                    }
+                assertTrue(
+                    estimatedReasoningTokens >
+                        DirectTurnContextStore.MaximumResponseReasoningCustodyEstimatedTokens,
+                    "fixture must exceed the source-owned raw reasoning custody ceiling",
+                )
+
+                val record =
+                    context.record(
+                        request = request,
+                        response = response,
+                        promptContext = prompt.receipt,
+                        runtimeObservation =
+                            finalInference.runtimeObservation,
+                        invocationEvidence =
+                            finalInference.invocationEvidence,
+                        providerMeasurement =
+                            finalInference.measurement,
+                        responseReasoning =
+                            reasoningInputs,
+                        formedAt =
+                            Instant.parse(
+                                "2026-12-13T23:20:01Z",
+                            ),
+                    )
+
+                assertNull(
+                    record.responseReasoningEvidence,
+                    "reasoning that cannot fit in the maximum Product prompt must not become private self-context custody",
+                )
+                assertFalse(
+                    record.contextSourceRefs.any {
+                        it.startsWith(
+                            "evidence.vexlife-prod.response-reasoning.",
+                        )
+                    },
+                    "canonical Context must not name an omitted oversized reasoning sidecar",
+                )
+                assertNull(
+                    context.readResponseReasoning(
+                        request.turnRef,
+                    ),
+                )
+                assertFalse(
+                    Files.exists(
+                        productHome.resolve(
+                            "context/" +
+                                "companion-lineage.vexlife.context-lineage/" +
+                                DirectConversationIdentity.ThreadRef +
+                                "/reasoning/" +
+                                request.turnRef +
+                                ".json",
+                        ),
+                    ),
+                    "oversized raw reasoning must be omitted whole rather than persisted and truncated later",
+                )
+            }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    @Test
     fun normalizedPromptAndInvocationEvidenceRoundTripWithoutRawProviderSecrets() {
         val parent =
             Files.createTempDirectory(
