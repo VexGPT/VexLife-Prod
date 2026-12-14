@@ -18,6 +18,7 @@ import kotlin.test.assertTrue
 import vexlife.consideration.VexLifeConsiderationContract
 import vexlife.contract.VexContractJson
 import vexlife.conversation.CanonicalLivedContextFixture
+import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.model.heretic.HereticModelCatalog
