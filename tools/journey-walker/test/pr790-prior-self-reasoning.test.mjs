@@ -8,6 +8,7 @@ import {
   ContinuityValueWitnessFirstRequest,
   classifyContinuityIntermediate,
   classifyContinuityValueCorrection,
+  classifyCurrentModelSourceProjection,
   classifyCurrentRequestPriority,
   classifyPriorSelfReasoningCarriage,
   parseSseEvents,
@@ -93,6 +94,55 @@ function fixture() {
     },
   };
 }
+
+test('source-aware Models currentness reads the normalized inference serving coordinate', () => {
+  const serving = {
+    handle:'gpt-oss-20b',
+    modelRef:'model.heretic.gpt-oss-20b',
+    sourceKind:'LOCAL',
+    providerRef:null,
+  };
+  assert.deepEqual(
+    classifyCurrentModelSourceProjection({
+      models:{
+        rows:[],
+        servingSource:'LOCAL',
+      },
+      inference:{
+        targeted:serving,
+        serving,
+        switchPending:false,
+        sourceSwitchPending:false,
+      },
+    }),
+    {
+      pass:true,
+      serving,
+    },
+  );
+});
+
+test('source-aware Models currentness holds when no Local inference coordinate is serving', () => {
+  assert.deepEqual(
+    classifyCurrentModelSourceProjection({
+      models:{
+        rows:[],
+        servingSource:null,
+      },
+      inference:{
+        targeted:null,
+        serving:null,
+        switchPending:false,
+        sourceSwitchPending:false,
+      },
+    }),
+    {
+      pass:false,
+      servingSource:null,
+      serving:null,
+    },
+  );
+});
 
 test('SSE parser returns the terminal COMPLETED service response without inventing framing', () => {
   const input =
