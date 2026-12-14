@@ -28,6 +28,7 @@ import vexlife.continuity.VexLifeWorkingContinuityOwner
 import vexlife.continuity.VexLifeWorkingFocus
 import vexlife.continuity.VexLifeWorkingFocusOwner
 import vexlife.contract.VexContractJson
+import vexlife.context.VexLifeContextProfile
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationIdentity
 import vexlife.conversation.DirectConversationStore
@@ -4912,6 +4913,31 @@ class DirectPromptContextTest {
                         "evidence.vexlife-prod.response-reasoning.prompt-test"
                     val observationRef =
                         "observation.vexlife-prod.prior-self-reasoning.prompt-test"
+                    val personalFoundationText =
+                        "Use this current personal Foundation while also perceiving and re-evaluating Vex's prior reasoning."
+                    val personalProfile =
+                        VexLifeContextProfile.Effective(
+                            profileRef = "profile.vexlife.context.prior-self-composition",
+                            revision = 2,
+                            definition =
+                                VexLifeContextProfile.Definition(
+                                    name = "Prior-self composition",
+                                    foundationMode =
+                                        VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                                    foundationText = personalFoundationText,
+                                ),
+                            basedOnProductFoundation =
+                                VexLifeContextProfile.ProductFoundationIdentity(
+                                    version =
+                                        VexLifeFoundationalFieldFixture.shipped.body.version,
+                                    bodySha256 =
+                                        VexLifeFoundationalFieldFixture.shipped.bodySha256,
+                                ),
+                            fingerprint = "f".repeat(64),
+                            formedAt = "2026-12-13T23:21:00Z",
+                            productDefault = false,
+                            productFoundationChangedSinceSave = false,
+                        )
                     val responseBoundReasoning =
                         DirectPromptContext.ResponseBoundReasoning(
                             turnRef =
@@ -4971,9 +4997,9 @@ class DirectPromptContextTest {
                             sourceReturnDiscovery =
                                 null,
                             foundationalField =
-                                null,
+                                VexLifeFoundationalFieldFixture.shipped,
                             contextProfile =
-                                null,
+                                personalProfile,
                             conversationExtentIncluded =
                                 false,
                             capabilityRequestsAdmitted =
@@ -4983,6 +5009,38 @@ class DirectPromptContextTest {
                             experimentEffectiveInputTokenBudget =
                                 null,
                         )
+
+                    val refs =
+                        materialized.receipt.contextComponents.map {
+                            it.componentRef
+                        }
+                    assertEquals(
+                        "PERSONAL_FOUNDATION",
+                        materialized.receipt.contextProfileFoundationMode,
+                    )
+                    assertEquals(
+                        "CARRIED",
+                        materialized.receipt.profileFoundationState,
+                    )
+                    assertNull(
+                        materialized.receipt.foundationalField,
+                        "personal Foundation must replace rather than prepend the shipped Product Foundation",
+                    )
+                    assertTrue(
+                        DirectPromptContext.ComponentRefs.ContextProfileFoundation in refs,
+                    )
+                    assertTrue(
+                        DirectPromptContext.ComponentRefs.PriorSelfReasoning in refs,
+                    )
+                    assertFalse(
+                        DirectPromptContext.ComponentRefs.FoundationalField in refs,
+                    )
+                    assertTrue(
+                        materialized.messages.first().content.contains(
+                            personalFoundationText,
+                        ),
+                        "the complete personal Foundation must remain visible to the same inference that receives prior-self reasoning",
+                    )
 
                     val component =
                         assertNotNull(
@@ -5128,9 +5186,9 @@ class DirectPromptContextTest {
                             sourceReturnDiscovery =
                                 null,
                             foundationalField =
-                                null,
+                                VexLifeFoundationalFieldFixture.shipped,
                             contextProfile =
-                                null,
+                                personalProfile,
                             conversationExtentIncluded =
                                 false,
                             capabilityRequestsAdmitted =

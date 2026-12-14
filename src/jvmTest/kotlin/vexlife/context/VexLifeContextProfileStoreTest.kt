@@ -268,6 +268,19 @@ class VexLifeContextProfileStoreTest {
             assertEquals(firstBytes, Files.readString(firstRevision))
             assertNotEquals(first.fingerprint, second.fingerprint)
 
+            // A new owner instance must recover the exact selected personal revision from Home;
+            // process/service lifetime never gets to substitute in-memory selection for durable truth.
+            val reopened = VexLifeContextProfileStore(home)
+            val recovered = reopened.readActive(productFoundation)
+            assertEquals(second.profileRef, recovered.profileRef)
+            assertEquals(second.revision, recovered.revision)
+            assertEquals(second.fingerprint, recovered.fingerprint)
+            assertEquals(
+                VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                recovered.definition.foundationMode,
+            )
+            assertEquals(second.definition.foundationText, recovered.definition.foundationText)
+
             val portable = store.portable(second)
             assertEquals(
                 VexLifeContextProfile.PortableSchema,
