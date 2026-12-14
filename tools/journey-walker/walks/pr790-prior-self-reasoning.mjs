@@ -326,6 +326,12 @@ export async function runPr790PriorSelfReasoning({
       sourceKind:serving.sourceKind,
     }),
   });
+  if (modelStep.status === 'HELD') {
+    return {
+      original,
+      held:modelStep.error?.code ?? 'HELD_LOCAL_MODEL_NOT_SERVING',
+    };
+  }
   const serving = modelStep.actionResult;
 
   let created = null;
@@ -413,6 +419,19 @@ export async function runPr790PriorSelfReasoning({
         };
       },
     });
+
+    if (firstStep.status === 'HELD') {
+      return {
+        original,
+        created,
+        model:{
+          handle:serving.handle,
+          modelRef:serving.modelRef,
+          sourceKind:serving.sourceKind,
+        },
+        held:firstStep.error?.code ?? 'HELD_SELECTED_LOCAL_MODEL_EXPOSED_NO_REASONING',
+      };
+    }
 
     const firstCompleted = await completedSendResponse({
       driver,
