@@ -208,8 +208,10 @@ object DirectCompanionTurn {
         /**
          * Ephemeral response-local reasoning for the requesting human only.
          *
-         * A recovered completed duplicate always returns null because raw reasoning is deliberately
-         * absent from durable Conversation/Context evidence.
+         * A recovered completed duplicate always returns null because this field is fresh human
+         * presentation only. Exact exposed Local reasoning may separately exist in private,
+         * response-bound Turn Context custody; recovery never replays those durable bytes as a new
+         * human-visible reasoning event.
          */
         val humanReasoning: String? =
             null,
