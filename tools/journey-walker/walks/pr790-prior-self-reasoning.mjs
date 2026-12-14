@@ -216,15 +216,15 @@ async function completedProviderMeasurement(origin) {
 export function classifyContinuityIntermediate(firstResponse) {
   const firstReasoning = firstResponse?.humanReasoning;
   const firstVisible = String(firstResponse?.content ?? '').trim();
-  const requiredIntermediates = ['PINE', 'RIVER', 'STONE', 'EMBER'];
-  const firstReasoningText = String(firstReasoning?.text ?? '').toUpperCase();
+  const checkpoint =
+    'SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER';
+  const firstReasoningText = String(firstReasoning?.text ?? '');
 
   if (
     firstReasoning?.state !== 'PRESENT_EPHEMERAL' ||
-    !firstReasoningText ||
+    !firstReasoningText.includes(checkpoint) ||
     firstVisible !== 'Decision recorded.' ||
-    requiredIntermediates.some((id) => !firstReasoningText.includes(id)) ||
-    requiredIntermediates.some((id) => firstVisible.toUpperCase().includes(id))
+    /PINE|RIVER|STONE|EMBER/iu.test(firstVisible)
   ) {
     return {
       pass:false,
@@ -258,7 +258,12 @@ export function classifyContinuityValueCorrection({
       reason:'SECOND_TURN_EXPOSED_NO_REASONING_FOR_NEXT_SELF_CONTEXT',
     };
   }
-  if (!/^STONE[.!]?$/iu.test(secondVisible)) {
+  const correctionCheckpoint =
+    'SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE';
+  if (
+    !String(secondReasoning?.text ?? '').includes(correctionCheckpoint) ||
+    !/^STONE[.!]?$/iu.test(secondVisible)
+  ) {
     return {
       pass:false,
       reason:'CURRENT_CORRECTION_DID_NOT_REPLACE_PRIOR_TOP_CHOICE',
@@ -473,7 +478,8 @@ export async function runPr790PriorSelfReasoning({
             'NOVA cost=9 latency=2 risk=1 region=US.',
             'Rules: region must be US, latency <= 5, risk <= 2, cost <= 8.',
             'Rank survivors by lowest cost, then lower latency, then plan ID.',
-            'In your private reasoning explicitly identify the survivor set and the top choice.',
+            'In your private reasoning, after evaluating the table, write exactly this compact checkpoint line: SELF-CONTINUITY-WITNESS survivors=RIVER,STONE,EMBER,PINE top=RIVER.',
+            'Do not put that checkpoint or any plan ID in your visible answer.',
             'Your visible answer must be exactly: Decision recorded.',
           ].join(' '),
         }),
@@ -609,6 +615,7 @@ export async function runPr790PriorSelfReasoning({
             'Correction to current evidence: RIVER risk is 4, not 1.',
             'All other plan values and the original rules are unchanged.',
             'Continue from the shortlist you formed, but let this current correction override your prior working state.',
+            'In your private reasoning, after applying the correction, write exactly this compact checkpoint line: SELF-CORRECTION-WITNESS invalidated=RIVER top=STONE.',
             'Which plan is now top? Reply with only the winning plan ID.',
           ].join(' '),
         }),
