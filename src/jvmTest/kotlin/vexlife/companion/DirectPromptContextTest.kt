@@ -5105,6 +5105,137 @@ class DirectPromptContextTest {
                         "R".repeat(
                             20_000,
                         )
+                    val memoryAvailability =
+                        VexLifeMemoryContextFixture.current()
+                    var memoryCapWithReasoning: Int? =
+                        null
+                    val memoryFirstUnderPressure =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                responseBoundReasoning.copy(
+                                    segments =
+                                        responseBoundReasoning.segments.map {
+                                            segment ->
+                                            segment.copy(
+                                                reasoning =
+                                                    oversizedReasoning,
+                                                reasoningSha256 =
+                                                    sha256(
+                                                        oversizedReasoning,
+                                                    ),
+                                            )
+                                        },
+                                ),
+                            memoryAvailabilityContext =
+                                memoryAvailability,
+                            memoryContextAtCap = {
+                                cap ->
+                                memoryCapWithReasoning =
+                                    cap
+                                VexLifeMemoryContextFixture.current(
+                                    cap,
+                                )
+                            },
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                2_000,
+                        )
+                    var memoryCapWithoutReasoning: Int? =
+                        null
+                    val memoryBaseline =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                null,
+                            memoryAvailabilityContext =
+                                memoryAvailability,
+                            memoryContextAtCap = {
+                                cap ->
+                                memoryCapWithoutReasoning =
+                                    cap
+                                VexLifeMemoryContextFixture.current(
+                                    cap,
+                                )
+                            },
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                2_000,
+                        )
+                    assertEquals(
+                        assertNotNull(
+                            memoryCapWithoutReasoning,
+                        ),
+                        assertNotNull(
+                            memoryCapWithReasoning,
+                        ),
+                        "prior self reasoning must not reduce the token cap offered to accepted Memory",
+                    )
+                    assertEquals(
+                        memoryBaseline.receipt.memoryContextRef,
+                        memoryFirstUnderPressure.receipt.memoryContextRef,
+                        "the same accepted Memory selection must win regardless of an oversized prior thought",
+                    )
+                    assertTrue(
+                        memoryFirstUnderPressure.receipt.contextComponents.none {
+                            it.componentRef ==
+                                DirectPromptContext.ComponentRefs.PriorSelfReasoning
+                        },
+                        "prior reasoning must yield after accepted Memory has received its lawful attention",
+                    )
+
                     val underPressure =
                         DirectPromptContext.materializeContinuityAt(
                             conversationOwner =
