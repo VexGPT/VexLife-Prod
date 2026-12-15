@@ -985,6 +985,192 @@ class DirectCompanionPartnerTextTurnTest {
                 .deleteRecursively()
         }
     }
+    @Test
+    fun partnerTurnDoesNotReadOrSendPriorLocalSelfReasoning() {
+        val home =
+            productHome()
+        val setup =
+            setup(
+                home,
+            )
+        val priorReasoning =
+            "LOCAL-SELF-REASONING-MUST-NOT-CROSS-PARTNER-BOUNDARY"
+
+        try {
+            val local =
+                DirectCompanionTurn.performWithHooks(
+                    setup = setup,
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.partner-boundary.local-prior.001",
+                            content =
+                                "Form one local response before switching to Partner.",
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            transport =
+                                DirectCompanionConnection.Transport {
+                                    DirectCompanionConnection.HttpResult(
+                                        status = 200,
+                                        body =
+                                            """
+                                            {
+                                              "model": "default_model",
+                                              "choices": [
+                                                {
+                                                  "message": {
+                                                    "role": "assistant",
+                                                    "content": "Local response before Partner.",
+                                                    "reasoning": ${JsonPrimitive(priorReasoning)}
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                            """.trimIndent(),
+                                    )
+                                },
+                            now = {
+                                Instant.parse(
+                                    "2026-12-13T23:40:00Z",
+                                )
+                            },
+                        ),
+                )
+
+            assertNotNull(
+                DirectTurnContextStore(
+                    home,
+                )
+                    .readResponseReasoning(
+                        local.turnRef,
+                    ),
+            )
+
+            val qualified =
+                qualifiedPartner()
+            val body =
+                resource(
+                    "openai/responses-text.stream.txt",
+                )
+            var partnerRequestBody: String? =
+                null
+            val partner =
+                DirectCompanionTurn.PartnerTextTurn(
+                    qualified = qualified,
+                    executor =
+                        VexLifePartnerHostEffect.Executor {
+                            plan ->
+                            partnerRequestBody =
+                                plan.requestBody
+                            VexLifePartnerHostEffect.Result.Http(
+                                status = 200,
+                                body = body,
+                                providerRequestId =
+                                    "req_partner_prior_reasoning_privacy",
+                                receipt =
+                                    VexLifePartnerHostEffect.receiptForHttp(
+                                        plan = plan,
+                                        status = 200,
+                                        body = body,
+                                    ),
+                            )
+                        },
+                    requestSemanticRelay =
+                        DirectCompanionTurn.SemanticRelayFactory {
+                            messageRef,
+                            originatorRef,
+                            recipientRefs,
+                            ->
+                            relay(
+                                messageRef = messageRef,
+                                originatorRef = originatorRef,
+                                originatorKind = "HUMAN",
+                                recipientRef = recipientRefs.single(),
+                                targetAudienceRef = "audience.vex",
+                            )
+                        },
+                    responseSemanticRelay =
+                        DirectCompanionTurn.SemanticRelayFactory {
+                            messageRef,
+                            originatorRef,
+                            recipientRefs,
+                            ->
+                            relay(
+                                messageRef = messageRef,
+                                originatorRef = originatorRef,
+                                originatorKind = "AI",
+                                recipientRef = recipientRefs.single(),
+                                targetAudienceRef = "audience.person",
+                            )
+                        },
+                )
+
+            val result =
+                DirectCompanionTurn.performWithHooks(
+                    setup = setup,
+                    intent =
+                        DirectCompanionTurn.Intent(
+                            idempotencyKey =
+                                "send.self-development.partner-boundary.partner.001",
+                            content =
+                                "Continue through Partner without disclosing private Local self-context.",
+                            personContext =
+                                DirectPromptContext.PersonContext(
+                                    replyLanguage = "en",
+                                    replyLanguageName = "English",
+                                    privateConversations = emptyList(),
+                                ),
+                        ),
+                    hooks =
+                        DirectCompanionTurn.Hooks(
+                            partnerTextTurn = partner,
+                            now = {
+                                Instant.parse(
+                                    "2026-12-13T23:40:01Z",
+                                )
+                            },
+                        ),
+                )
+
+            val requestBody =
+                assertNotNull(
+                    partnerRequestBody,
+                )
+            assertFalse(
+                requestBody.contains(
+                    priorReasoning,
+                ),
+                "Partner request must not receive private Local response reasoning",
+            )
+            assertFalse(
+                requestBody.contains(
+                    DirectPromptContext.PriorSelfReasoningHeader,
+                ),
+                "Partner request must not receive the Local prior-self-reasoning projection",
+            )
+            assertFalse(
+                result.promptContextReceipt.contextComponents.any {
+                    it.componentRef ==
+                        DirectPromptContext.ComponentRefs.PriorSelfReasoning
+                },
+            )
+            assertNull(
+                DirectTurnContextStore(
+                    home,
+                )
+                    .readResponseReasoning(
+                        result.turnRef,
+                    ),
+                "Partner response must not create Local response-reasoning custody",
+            )
+        } finally {
+            home.parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
 }
 
 // [VXG RealForever]

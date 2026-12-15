@@ -170,8 +170,11 @@ internal class VexLifeConversationTurnResponseProjection(
                 !trace.rawPersisted &&
                 trace.humanProjection ==
                 "SEALED_EXPLICIT_OPEN_ONLY" &&
-                trace.modelProjection ==
-                "NONE" &&
+                trace.modelProjection in
+                setOf(
+                    "NONE",
+                    "RESPONSE_BOUND_CONTEXT_WHEN_SELECTED",
+                ) &&
                 trace.trainingProjection ==
                 "NONE",
         ) {

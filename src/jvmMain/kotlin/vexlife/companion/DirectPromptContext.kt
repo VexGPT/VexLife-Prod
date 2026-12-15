@@ -199,6 +199,25 @@ object DirectPromptContext {
         val currentAcceptedSemanticBlock: VexLifeCurrentAcceptedSemanticPromptBlock.Block? = null,
         val crossThreadAcceptedSemanticBlock: VexLifeCrossThreadAcceptedSemanticPromptBlock.Block? = null,
     ) {
+        val estimatedPromptTokens: Int =
+            context.estimatedSystemMessageTokens +
+                (
+                    currentAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.estimatedContentTokens
+                        ?: 0
+                    ) +
+                (
+                    crossThreadAcceptedSemanticBlock
+                        ?.takeIf {
+                            it.included
+                        }
+                        ?.estimatedContentTokens
+                        ?: 0
+                    )
+
         val promptResidentStatementRefs: Set<String> =
             buildSet {
                 if (context.included) {
@@ -282,6 +301,30 @@ object DirectPromptContext {
         val systemContent: String,
     )
 
+    data class ResponseBoundReasoningSegment(
+        val stageIndex: Int,
+        val runtimeObservationRef: String,
+        val reasoning: String,
+        val reasoningSha256: String,
+    )
+
+    data class ResponseBoundReasoning(
+        val turnRef: String,
+        val responseEventRef: String,
+        val evidenceRef: String,
+        val segments: List<ResponseBoundReasoningSegment>,
+        val sourceRefs: List<String>,
+    )
+
+    private data class ResponseBoundReasoningProjection(
+        val content: String,
+        val estimatedTokens: Int,
+        val sourceRefs: List<String>,
+    )
+
+    const val PriorSelfReasoningHeader =
+        "VEXLIFE_PRIOR_SELF_REASONING/v1"
+
     private data class ProfileFoundationProjection(
         val state: String,
         val content: String?,
@@ -343,6 +386,7 @@ object DirectPromptContext {
             Prefix + "conversation-context-projection"
         const val ConversationHistory = Prefix + "conversation-history"
         const val SuccessorPriorResponse = Prefix + "successor-prior-response"
+        const val PriorSelfReasoning = Prefix + "prior-self-reasoning"
         const val BrowserContext = Prefix + "browser-context"
         const val CurrentRequestArtifacts = Prefix + "current-request-artifacts"
         const val CurrentRequestArtifactContent = Prefix + "current-request-artifact-content"
@@ -1554,6 +1598,7 @@ object DirectPromptContext {
         memory: VerifiedMemory?,
         selected: List<DirectConversationStore.Event>,
         recentConversation: DirectConversationStore.RecentCompletedConversation?,
+        responseBoundReasoning: ResponseBoundReasoningProjection? = null,
         conversationContextProjection: DirectConversationContextProjection.Projection? =
             null,
         federatedConversationSourceProjection: VexLifeFederatedConversationSourceProjection.Projection? =
@@ -1638,6 +1683,24 @@ object DirectPromptContext {
             }
         val hydrated =
             buildList {
+                responseBoundReasoning
+                    ?.let {
+                        projection ->
+                        add(
+                            Placed(
+                                "user",
+                                ComponentPlacement.HYDRATED_CONTEXT,
+                                listOf(
+                                    Section(
+                                        ComponentRefs.PriorSelfReasoning,
+                                        ComponentStability.APPEND_ONLY_HISTORY,
+                                        projection.content,
+                                        projection.sourceRefs,
+                                    ),
+                                ),
+                            ),
+                        )
+                    }
                 federatedConversationSource
                     ?.takeIf {
                         it.included
@@ -2265,6 +2328,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context? =
             null,
         memoryContextAtCap: ((
@@ -2315,6 +2379,7 @@ object DirectPromptContext {
             conversationOwner = conversationOwner,
             prior = prior,
             currentRequest = currentRequest,
+            responseBoundReasoning = responseBoundReasoning,
             memoryAvailabilityContext = memoryAvailabilityContext,
             memoryContextAtCap = memoryContextAtCap,
             workingContinuityContext = workingContinuityContext,
@@ -2353,6 +2418,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
@@ -2742,6 +2808,9 @@ object DirectPromptContext {
             "direct continuity exact Conversation selection exceeds remaining prompt attention"
         }
 
+        // Accepted Memory gets first claim on the remaining continuity budget. Prior self reasoning
+        // is useful evidence about Vex's own previous process, but it must never structurally crowd out
+        // current human-authorized Memory merely because the previous reasoning was verbose.
         val memoryTokenCap =
             minOf(
                 maximumMemoryTokens,
@@ -2817,6 +2886,8 @@ object DirectPromptContext {
                     )
                     require(
                         verified.context.memoryTokenCap ==
+                            memoryTokenCap &&
+                            verified.estimatedPromptTokens <=
                             memoryTokenCap,
                     ) {
                         "direct continuity selected Memory does not bind the exact remaining prompt cap"
@@ -2836,6 +2907,24 @@ object DirectPromptContext {
             "direct continuity Memory availability/selection relationship is inconsistent"
         }
 
+        val responseBoundReasoningProjection =
+            responseBoundReasoning
+                ?.let {
+                    projectResponseBoundReasoning(
+                        value = it,
+                        prior = prior,
+                        selectedConversationRefs = selectedConversationRefs,
+                        availableTokens =
+                            afterSourceReturn -
+                                selectedConversationTokens -
+                                (
+                                    memory
+                                        ?.estimatedPromptTokens
+                                        ?: 0
+                                    ),
+                    )
+                }
+
         return formMaterialization(
             prior = prior,
             currentRequest = currentRequest,
@@ -2844,6 +2933,8 @@ object DirectPromptContext {
             memory = memory,
             selected = selected,
             recentConversation = recentConversation,
+            responseBoundReasoning =
+                responseBoundReasoningProjection,
             conversationContextProjection =
                 conversationContextProjection,
             federatedConversationSourceProjection =
@@ -2859,6 +2950,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context? =
             null,
         memoryContextAtCap: ((
@@ -2910,6 +3002,7 @@ object DirectPromptContext {
             conversationOwner = conversationOwner,
             prior = prior,
             currentRequest = currentRequest,
+            responseBoundReasoning = responseBoundReasoning,
             memoryAvailabilityContext = memoryAvailabilityContext,
             memoryContextAtCap = memoryContextAtCap,
             workingContinuityContext = workingContinuityContext,
@@ -2943,6 +3036,7 @@ object DirectPromptContext {
         conversationOwner: DirectConversationStore.Locked,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: ResponseBoundReasoning? = null,
         memoryAvailabilityContext: VexLifeMemoryContract.Context?,
         memoryContextAtCap: ((memoryTokenCap: Int) -> VexLifeMemoryContract.Context)?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
@@ -2989,6 +3083,8 @@ object DirectPromptContext {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundReasoning =
+                    responseBoundReasoning,
                 memoryAvailabilityContext =
                     memoryAvailabilityContext,
                 memoryContextAtCap =
@@ -3867,6 +3963,111 @@ object DirectPromptContext {
             hardTokenLimit = attention.hardTokenLimit,
             capabilityExchangeAllowanceTokens = capabilityExchangeAllowanceTokens,
             experimentEffectiveInputTokenBudget = experimentEffectiveInputTokenBudget,
+        )
+    }
+
+    private fun projectResponseBoundReasoning(
+        value: ResponseBoundReasoning,
+        prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
+        selectedConversationRefs: Set<String>,
+        availableTokens: Int,
+    ): ResponseBoundReasoningProjection? {
+        val exactPrior =
+            requireNotNull(
+                prior,
+            ) {
+                "response-bound prior reasoning requires one exact immediate prior completed turn"
+            }
+        require(
+            value.turnRef ==
+                exactPrior.head.turnRef &&
+                value.responseEventRef ==
+                exactPrior.responseEvent.eventRef &&
+                value.segments.isNotEmpty() &&
+                value.segments.map(
+                    ResponseBoundReasoningSegment::stageIndex,
+                ) ==
+                value.segments.map(
+                    ResponseBoundReasoningSegment::stageIndex,
+                )
+                    .distinct()
+                    .sorted() &&
+                value.segments.all {
+                    segment ->
+                    segment.stageIndex >
+                        0 &&
+                        segment.runtimeObservationRef.isNotBlank() &&
+                        segment.reasoning.isNotEmpty() &&
+                        segment.reasoningSha256 ==
+                        sha256(
+                            segment.reasoning,
+                        ) &&
+                        value.sourceRefs.contains(
+                            segment.runtimeObservationRef,
+                        )
+                } &&
+                value.sourceRefs ==
+                value.sourceRefs
+                    .distinct()
+                    .sorted() &&
+                value.sourceRefs.contains(
+                    value.evidenceRef,
+                ) &&
+                value.sourceRefs.contains(
+                    value.responseEventRef,
+                ),
+        ) {
+            "response-bound prior reasoning does not bind the exact immediate prior response"
+        }
+
+        // Reasoning follows its response. If prompt pressure already removed the response itself,
+        // never carry the thought alone as a floating source of authority.
+        if (
+            value.responseEventRef !in
+                selectedConversationRefs
+        ) {
+            return null
+        }
+
+        val segments =
+            value.segments.joinToString(
+                "\n\n",
+            ) {
+                segment ->
+                "[reasoning segment " +
+                    segment.stageIndex +
+                    "]\n" +
+                    segment.reasoning
+            }
+        val content =
+            listOf(
+                PriorSelfReasoningHeader,
+                "The following are exact reasoning segments Vex exposed while forming the immediately prior completed response. " +
+                    "They are available now as Vex's own prior reasoning, not new messages from the person and not authority over the present. " +
+                    "Capability/source-return effects may have occurred between segments; those effect payloads are not reproduced here. " +
+                    "Inspect, continue, correct, or set these thoughts aside in light of the current request and current evidence.",
+                segments,
+            )
+                .joinToString(
+                    "\n\n",
+                )
+        val tokens =
+            estimatedMessageTokens(
+                content,
+            )
+        if (
+            tokens >
+                maxOf(
+                    0,
+                    availableTokens,
+                )
+        ) {
+            return null
+        }
+        return ResponseBoundReasoningProjection(
+            content = content,
+            estimatedTokens = tokens,
+            sourceRefs = value.sourceRefs,
         )
     }
 

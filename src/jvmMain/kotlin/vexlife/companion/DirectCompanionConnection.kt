@@ -2496,7 +2496,7 @@ object DirectCompanionConnection {
                         ),
                     rawPersisted = false,
                     humanProjection = "SEALED_EXPLICIT_OPEN_ONLY",
-                    modelProjection = "NONE",
+                    modelProjection = "RESPONSE_BOUND_CONTEXT_WHEN_SELECTED",
                     trainingProjection = "NONE",
                 )
             }

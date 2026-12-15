@@ -10,7 +10,9 @@ const syntaxTargets = [
   'lib/host-handoff.mjs',
   'lib/vexlife-ui.mjs',
   'walks/pr767-conversation-reliability.mjs',
+  'walks/pr790-prior-self-reasoning.mjs',
   'run-pr767.mjs',
+  'run-pr790.mjs',
   'surface-return.mjs',
 ];
 
@@ -38,6 +40,7 @@ run(
     path.join(root, 'test/host-handoff.test.mjs'),
     path.join(root, 'test/product-refs.test.mjs'),
     path.join(root, 'test/send-admission.test.mjs'),
+    path.join(root, 'test/pr790-prior-self-reasoning.test.mjs'),
   ],
   'JOURNEY_WALKER_NODE_TESTS',
 );

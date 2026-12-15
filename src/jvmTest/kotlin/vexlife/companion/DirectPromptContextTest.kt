@@ -4826,6 +4826,552 @@ class DirectPromptContextTest {
     }
 
     @Test
+    fun exactImmediatePriorReasoningIsHydratedAsVexSelfContextOnlyWhileItsResponseIsResident() {
+        val parent =
+            Files.createTempDirectory(
+                "vexlife-prod-prior-self-reasoning-",
+            )
+                .toAbsolutePath()
+        val productHome =
+            parent.resolve(
+                ".vexlife",
+            )
+
+        try {
+            home(
+                productHome,
+            )
+            DirectConversationStore(
+                productHome,
+            )
+                .withWriterLease {
+                    val priorRequest =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.prior-self-reasoning.prior",
+                            requestMessageRef =
+                                "message.self-development.human.prior-self-reasoning.prior",
+                            content =
+                                "Distinguish the present request from the old assumption.",
+                        )
+                    val priorResponse =
+                        appendResponse(
+                            request =
+                                priorRequest,
+                            responseMessageRef =
+                                "message.self-development.companion.prior-self-reasoning.prior",
+                            content =
+                                "The present request keeps its own standing.",
+                            model =
+                                "default_model",
+                            endpointOrigin =
+                                "http://127.0.0.1:8765",
+                            runtimeObservationRef =
+                                "observation.prior-self-reasoning.prior",
+                            invocationEvidenceRef =
+                                "evidence.prior-self-reasoning.prior",
+                        )
+                    val priorContext =
+                        CanonicalLivedContextFixture.write(
+                            productHome =
+                                productHome,
+                            request =
+                                priorRequest,
+                            response =
+                                priorResponse,
+                            formedAt =
+                                Instant.parse(
+                                    "2026-12-13T23:20:00Z",
+                                ),
+                        )
+                    commitCompletedTurn(
+                        request =
+                            priorRequest,
+                        response =
+                            priorResponse,
+                        contextSha256 =
+                            priorContext.sha256,
+                    )
+
+                    val prior =
+                        requireNotNull(
+                            immediatePriorCompletedTurn(),
+                        )
+                    val currentRequest =
+                        beginRequest(
+                            turnRef =
+                                "turn.self-development.prior-self-reasoning.current",
+                            requestMessageRef =
+                                "message.self-development.human.prior-self-reasoning.current",
+                            content =
+                                "What do you perceive now?",
+                        )
+                    val reasoning =
+                        "I noticed that reusing the older framing would answer a different question than the person asked."
+                    val evidenceRef =
+                        "evidence.vexlife-prod.response-reasoning.prompt-test"
+                    val observationRef =
+                        "observation.vexlife-prod.prior-self-reasoning.prompt-test"
+                    val responseBoundReasoning =
+                        DirectPromptContext.ResponseBoundReasoning(
+                            turnRef =
+                                prior.head.turnRef,
+                            responseEventRef =
+                                prior.responseEvent.eventRef,
+                            evidenceRef =
+                                evidenceRef,
+                            segments =
+                                listOf(
+                                    DirectPromptContext.ResponseBoundReasoningSegment(
+                                        stageIndex =
+                                            1,
+                                        runtimeObservationRef =
+                                            observationRef,
+                                        reasoning =
+                                            reasoning,
+                                        reasoningSha256 =
+                                            sha256(
+                                                reasoning,
+                                            ),
+                                    ),
+                                ),
+                            sourceRefs =
+                                listOf(
+                                    evidenceRef,
+                                    observationRef,
+                                    prior.responseEvent.eventRef,
+                                )
+                                    .sorted(),
+                        )
+
+                    val materialized =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                responseBoundReasoning,
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+
+                    val component =
+                        assertNotNull(
+                            materialized.receipt.contextComponents
+                                .singleOrNull {
+                                    it.componentRef ==
+                                        DirectPromptContext.ComponentRefs.PriorSelfReasoning
+                                },
+                        )
+                    assertEquals(
+                        DirectPromptContext.ComponentStability.APPEND_ONLY_HISTORY,
+                        component.stabilityClass,
+                    )
+                    assertEquals(
+                        DirectPromptContext.ComponentPlacement.HYDRATED_CONTEXT,
+                        component.placementClass,
+                    )
+                    assertEquals(
+                        responseBoundReasoning.sourceRefs,
+                        component.sourceRefs,
+                    )
+                    val selfReasoningMessage =
+                        materialized.messages
+                            .single {
+                                it.content.startsWith(
+                                    DirectPromptContext.PriorSelfReasoningHeader,
+                                )
+                            }
+                    assertContains(
+                        selfReasoningMessage.content,
+                        reasoning,
+                    )
+                    assertContains(
+                        selfReasoningMessage.content,
+                        "Vex's own prior reasoning",
+                    )
+                    assertContains(
+                        selfReasoningMessage.content,
+                        "not new messages from the person",
+                    )
+                    assertEquals(
+                        currentRequest.content,
+                        materialized.messages
+                            .last()
+                            .content,
+                    )
+                    val priorResponseIndex =
+                        materialized.messages
+                            .indexOfFirst {
+                                it.content ==
+                                    prior.responseEvent.content
+                            }
+                    val reasoningIndex =
+                        materialized.messages
+                            .indexOfFirst {
+                                it.content.startsWith(
+                                    DirectPromptContext.PriorSelfReasoningHeader,
+                                )
+                            }
+                    assertTrue(
+                        priorResponseIndex >=
+                            0 &&
+                            reasoningIndex >
+                            priorResponseIndex,
+                        "prior self reasoning may follow only the exact prior response it belongs to",
+                    )
+
+                    DirectPromptContext.reverifyContinuityAt(
+                        materialization =
+                            materialized,
+                        conversationOwner =
+                            this,
+                        prior =
+                            prior,
+                        currentRequest =
+                            currentRequest,
+                        responseBoundReasoning =
+                            responseBoundReasoning,
+                        memoryAvailabilityContext =
+                            null,
+                        memoryContextAtCap =
+                            null,
+                        workingContinuityContext =
+                            null,
+                        browserContext =
+                            null,
+                        personContext =
+                            null,
+                        runtimeEvidence =
+                            null,
+                        sourceReturnProtocolEnabled =
+                            false,
+                        sourceReturnDiscovery =
+                            null,
+                        foundationalField =
+                            null,
+                        contextProfile =
+                            null,
+                        conversationExtentIncluded =
+                            false,
+                        capabilityRequestsAdmitted =
+                            false,
+                        providerNativeTools =
+                            false,
+                        experimentEffectiveInputTokenBudget =
+                            null,
+                    )
+
+                    assertFailsWith<IllegalArgumentException> {
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                responseBoundReasoning.copy(
+                                    responseEventRef =
+                                        "event.vexlife-prod.response.wrong",
+                                    sourceRefs =
+                                        listOf(
+                                            evidenceRef,
+                                            observationRef,
+                                            "event.vexlife-prod.response.wrong",
+                                        )
+                                            .sorted(),
+                                ),
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                null,
+                        )
+                    }
+
+                    val oversizedReasoning =
+                        "R".repeat(
+                            20_000,
+                        )
+                    val memoryAvailability =
+                        VexLifeMemoryContextFixture.current()
+                    var memoryCapWithReasoning: Int? =
+                        null
+                    val memoryFirstUnderPressure =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                responseBoundReasoning.copy(
+                                    segments =
+                                        responseBoundReasoning.segments.map {
+                                            segment ->
+                                            segment.copy(
+                                                reasoning =
+                                                    oversizedReasoning,
+                                                reasoningSha256 =
+                                                    sha256(
+                                                        oversizedReasoning,
+                                                    ),
+                                            )
+                                        },
+                                ),
+                            memoryAvailabilityContext =
+                                memoryAvailability,
+                            memoryContextAtCap = {
+                                cap ->
+                                memoryCapWithReasoning =
+                                    cap
+                                VexLifeMemoryContextFixture.current(
+                                    cap,
+                                )
+                            },
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                2_000,
+                        )
+                    var memoryCapWithoutReasoning: Int? =
+                        null
+                    val memoryBaseline =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                null,
+                            memoryAvailabilityContext =
+                                memoryAvailability,
+                            memoryContextAtCap = {
+                                cap ->
+                                memoryCapWithoutReasoning =
+                                    cap
+                                VexLifeMemoryContextFixture.current(
+                                    cap,
+                                )
+                            },
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                2_000,
+                        )
+                    assertEquals(
+                        assertNotNull(
+                            memoryCapWithoutReasoning,
+                        ),
+                        assertNotNull(
+                            memoryCapWithReasoning,
+                        ),
+                        "prior self reasoning must not reduce the token cap offered to accepted Memory",
+                    )
+                    assertEquals(
+                        memoryBaseline.receipt.memoryContextRef,
+                        memoryFirstUnderPressure.receipt.memoryContextRef,
+                        "the same accepted Memory selection must win regardless of an oversized prior thought",
+                    )
+                    assertTrue(
+                        memoryFirstUnderPressure.receipt.contextComponents.none {
+                            it.componentRef ==
+                                DirectPromptContext.ComponentRefs.PriorSelfReasoning
+                        },
+                        "prior reasoning must yield after accepted Memory has received its lawful attention",
+                    )
+
+                    val underPressure =
+                        DirectPromptContext.materializeContinuityAt(
+                            conversationOwner =
+                                this,
+                            prior =
+                                prior,
+                            currentRequest =
+                                currentRequest,
+                            responseBoundReasoning =
+                                responseBoundReasoning.copy(
+                                    segments =
+                                        responseBoundReasoning.segments.map {
+                                            segment ->
+                                            segment.copy(
+                                                reasoning =
+                                                    oversizedReasoning,
+                                                reasoningSha256 =
+                                                    sha256(
+                                                        oversizedReasoning,
+                                                    ),
+                                            )
+                                        },
+                                ),
+                            memoryAvailabilityContext =
+                                null,
+                            memoryContextAtCap =
+                                null,
+                            workingContinuityContext =
+                                null,
+                            browserContext =
+                                null,
+                            personContext =
+                                null,
+                            runtimeEvidence =
+                                null,
+                            sourceReturnProtocolEnabled =
+                                false,
+                            sourceReturnDiscovery =
+                                null,
+                            foundationalField =
+                                null,
+                            contextProfile =
+                                null,
+                            conversationExtentIncluded =
+                                false,
+                            capabilityRequestsAdmitted =
+                                false,
+                            providerNativeTools =
+                                false,
+                            experimentEffectiveInputTokenBudget =
+                                2_000,
+                        )
+                    assertTrue(
+                        underPressure.receipt.contextComponents.none {
+                            it.componentRef ==
+                                DirectPromptContext.ComponentRefs.PriorSelfReasoning
+                        },
+                        "prior reasoning must yield under attention pressure rather than make the current Send fail",
+                    )
+                    assertEquals(
+                        currentRequest.content,
+                        underPressure.messages
+                            .last()
+                            .content,
+                    )
+                }
+        } finally {
+            parent
+                .toFile()
+                .deleteRecursively()
+        }
+    }
+
+    private fun sha256(
+        value: String,
+    ): String =
+        MessageDigest
+            .getInstance(
+                "SHA-256",
+            )
+            .digest(
+                value.toByteArray(
+                    StandardCharsets.UTF_8,
+                ),
+            )
+            .joinToString(
+                "",
+            ) {
+                "%02x".format(
+                    it.toInt() and
+                        0xff,
+                )
+            }
+
+    @Test
     fun historicalV10ReceiptRoundTripsWithoutWorkingFocusEvidence() {
         val parent =
             Files.createTempDirectory(

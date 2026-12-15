@@ -1728,6 +1728,18 @@ class DirectCompanionConnectionTest {
         assertFalse(
             result.runtimeObservation.reasoningTrace.rawPersisted,
         )
+        assertEquals(
+            "SEALED_EXPLICIT_OPEN_ONLY",
+            result.runtimeObservation.reasoningTrace.humanProjection,
+        )
+        assertEquals(
+            "RESPONSE_BOUND_CONTEXT_WHEN_SELECTED",
+            result.runtimeObservation.reasoningTrace.modelProjection,
+        )
+        assertEquals(
+            "NONE",
+            result.runtimeObservation.reasoningTrace.trainingProjection,
+        )
         assertTrue(
             result.runtimeObservation.reasoningTrace.contentSha256
                 ?.matches(

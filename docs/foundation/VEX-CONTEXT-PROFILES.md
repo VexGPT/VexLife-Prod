@@ -97,10 +97,21 @@ EXTEND_PRODUCT_DEFAULT
   then the person's profile Foundation extension
 ~~~
 
-The Product Foundation is never replaced or disabled by a Context Profile. The current
-Foundational-Field owner still requires its projection in every prompt mode and still holds open
-whether a person's Home should shape that field. The personal extension is a separate stable context
-component after the Product field; it does not edit, reclassify or impersonate Product source.
+The Product Foundation is never replaced or disabled by a Context Profile **in the current accepted
+implementation**. That is a statement about today's source behavior, not the completed human
+relationship.
+
+The completed Product direction is that a person can edit the effective Foundation itself, save a
+new durable revision, select it for future turns, and restore the shipped Product Foundation as a
+recoverable seed/default. A personal Foundation revision therefore must not be forced to remain an
+append-only suffix under wording the person is trying to refine. That direct Foundation-evolution
+edge remains separate from the prior-self-reasoning edge in this candidate and belongs to the
+Context Profile / Foundation semantic owners.
+
+The current Foundational-Field owner still requires its projection in every prompt mode. The current
+personal extension is a separate stable context component after the Product field; it does not edit,
+reclassify or impersonate Product source. That current limitation must not be mistaken for the final
+Foundation UX.
 
 The personal Foundation wrapper explicitly grants no effect authority and does not certify its text
 as true. It is user-selected context.
@@ -227,11 +238,30 @@ That choice is intentionally **not** stored in the portable Context Profile, not
 evidence and not changed by importing somebody else's profile. It answers a human-presentation
 question rather than the Family's question about how the next Vex turn is constructed.
 
-Both modes remain ephemeral browser-session policies. They do not make raw reasoning durable, feed it
-back into a later prompt, or promote it into Memory. Durable turn evidence still says raw reasoning is
-not persisted.
+Both modes remain ephemeral browser-session **presentation** policies. They do not decide whether
+response-bound self-context exists, and they never promote reasoning into Memory.
 
-`PREVIOUS_TURN` bounds the browser-session process projection to the most recently completed turn.
+A successfully completed **Local** response may separately retain the exact reasoning VexLife already
+received/exposed in private response-bound Turn Context custody. That custody is not browser state and
+does not make the reasoning canonical Conversation, accepted Memory or Foundation. When the exact
+immediate-prior RESPONSE is itself selected for the next eligible Local prompt and the full reasoning
+artifact fits remaining attention, DirectPromptContext may supply those exact prior thoughts back to
+Vex as its own prior working context.
+
+~~~text
+VIEWABLE / PROCESS PRESENTATION
+!= SELF-CONTEXT CUSTODY
+
+BROWSER RELOAD
+!= DELETE PRIOR SELF-CONTEXT
+
+PRIOR SELF-CONTEXT
+!= MEMORY
+!= FOUNDATION
+!= HUMAN MESSAGE
+~~~
+
+`PREVIOUS_TURN` bounds only the browser-session process projection to the most recently completed turn.
 
 ## Context changes
 
@@ -436,7 +466,9 @@ This slice deliberately does not:
 - make every Product token/runtime constant a human-editable setting;
 - expose the newly source-wired profile input-token budget through the human numeric editor yet;
 - change Memory formation or semantic acceptance;
-- persist raw reasoning or raw capability-return content;
+- promote response-bound prior-self reasoning into accepted Memory, Foundation, human speech, fact
+  authority or effect authority, or retain arbitrary reasoning beyond the exact response-bound
+  self-context contract;
 - create a public profile registry;
 - add human UI traversal across every immutable profile revision;
 - virtualize the full Conversation / Archives timeline yet;

@@ -82,7 +82,7 @@ export function classifyCleanupProjection({ projection, original, created }) {
   };
 }
 
-async function waitCleanupProjection({
+export async function waitCleanupProjection({
   origin,
   original,
   created,
@@ -302,7 +302,7 @@ async function waitCanonicalAdvance(origin, beforeHead, timeoutMs = 180_000) {
   throw new Error(`CANONICAL_HEAD_DID_NOT_ADVANCE:${beforeHead ?? 'null'}:${last?.currentConversationHeadSha256 ?? 'null'}`);
 }
 
-async function settledSend({ ui, origin, text, admissionBudgetMs = 180_000, settleTimeoutMs = 180_000 }) {
+export async function settledSend({ ui, origin, text, admissionBudgetMs = 180_000, settleTimeoutMs = 180_000 }) {
   const before = await currentWindow(origin);
   await ui.submit(text);
 

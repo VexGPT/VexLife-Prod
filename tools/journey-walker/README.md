@@ -420,6 +420,96 @@ HELD_REAL_MODEL_TOO_FAST_FOR_CANCELLATION
 
 That is not a Product failure and is not converted into a fake PASS. Rare deterministic transport/race branches remain the job of the existing pressure harness / future `DETERMINISTIC_PRESSURE_WALK` consumer.
 
+## Second consumer — PR790 prior self-reasoning
+
+PR790 is the first feature after patient zero to reuse the same Walker mechanics for a different
+human outcome. Its target-specific route does not ask Vex to claim that it remembered anything.
+
+It proves the owner circuit directly, then uses one **proof-local isolation/correction specimen**.
+The plan names, opaque token, checkpoint strings and unrelated dependency problem are disposable
+fixtures; they are not Product requirements and are not a benchmark of long-term Vex intelligence.
+
+```text
+turn 1: real Local Send
+-> Vex privately evaluates a bounded plan table
+-> Vex invents one opaque eight-character continuity token absent from the human request
+-> exposed reasoning binds that token to the ranked survivor/top-choice checkpoint
+-> visible response deliberately compresses the working path
+-> Viewable Thoughts remains OFF
+
+browser reload
+-> browser-session reasoning presentation is absent
+-> private response-bound custody remains source-addressable
+
+turn 2: current evidence corrects one prior plan fact
+-> Prompt Context contains component.vexlife-prod.prompt.prior-self-reasoning
+-> exact ephemeral provider request contains turn 1 reasoning bytes
+-> Vex must recover the same opaque token from prior self-reasoning
+-> Vex must invalidate the prior top choice and select the corrected winner
+-> exposed reasoning records one exact correction checkpoint with that same token
+-> /api/v1/context binds the same prompt component durably
+
+turn 3: unrelated current engineering request
+-> turn 2 reasoning is the immediate-prior self-context
+-> Vex solves a fresh transitive dependency-impact problem from the new request
+-> current request must still lead rather than being pulled back into the prior plan trajectory
+
+each completed turn
+-> /api/v1/conversation/turn contributes existing provider token/timing evidence
+
+cleanup
+-> exact run-owned Conversation is retired
+```
+
+The runner requires an exact source SHA and may additionally require one exact Local model ref:
+
+```bash
+node tools/journey-walker/run-pr790.mjs \
+  --expected-source-sha <exact-40-char-head> \
+  --expected-model-ref model.devex.heretic.qwen3.8-27b.mlx4.329658ee8f27
+```
+
+A selected Local model that exposes no reasoning is a typed HELD outcome, not a fabricated failure
+or proof. A model that does not satisfy this specimen's private continuity/correction/current-request
+predicate is also HELD rather than being credited with a witness it did not demonstrate. That HOLD is
+about this specimen, not a declaration that Vex lacks long-term value. Raw reasoning is used only
+ephemerally inside the host run to compare exact bytes; the Walker result records hashes/counts/refs
+and existing provider measurements rather than copying reasoning text into its durable evidence.
+
+What this specimen can establish:
+
+```text
+exact prior self-context reached the next provider request
++ information absent from visible Conversation participated across turns
++ current contradictory evidence can override prior reasoning
++ a new present can regain foreground
+```
+
+What it cannot establish by itself:
+
+```text
+Vex is meaningfully better over sustained real work
+Vex avoids important rediscovery across a real engineering/research trajectory
+Vex preserves the right unfinished edge over hours/days/restarts
+the additional attention cost is worthwhile in normal use
+```
+
+Those are lived Product-value questions. They require substantive work whose continuation matters,
+not permanent optimization around this synthetic fixture.
+
+```text
+VIEWABLE THOUGHTS OFF
+!= VEX SELF-CONTEXT OFF
+
+MODEL SAYS "I REMEMBER"
+!= OWNER EVIDENCE
+
+BROWSER RELOAD SURVIVES
+!= FULL SERVICE-RESTART PROOF
+```
+
+Full service-restart custody remains a separate host semantic-model predicate.
+
 ## Authoring another journey
 
 Keep the first reusable authoring language ordinary and source-readable:

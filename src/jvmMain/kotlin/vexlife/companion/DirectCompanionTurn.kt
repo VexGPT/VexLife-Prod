@@ -208,8 +208,10 @@ object DirectCompanionTurn {
         /**
          * Ephemeral response-local reasoning for the requesting human only.
          *
-         * A recovered completed duplicate always returns null because raw reasoning is deliberately
-         * absent from durable Conversation/Context evidence.
+         * A recovered completed duplicate always returns null because this field is fresh human
+         * presentation only. Exact exposed Local reasoning may separately exist in private,
+         * response-bound Turn Context custody; recovery never replays those durable bytes as a new
+         * human-visible reasoning event.
          */
         val humanReasoning: String? =
             null,
@@ -731,6 +733,7 @@ object DirectCompanionTurn {
 
     private data class ContinuityPromptSelection(
         val materialization: DirectPromptContext.Materialization,
+        val responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning?,
         val memoryContext: VexLifeMemoryContract.Context,
         val promptResidentMemoryStatementRefs: Set<String>,
         val federatedConversationSourceProjection:
@@ -756,6 +759,7 @@ object DirectCompanionTurn {
         val capabilityTrace: VexLifeCapabilityBridge.Trace?,
         val capabilityUses: List<VexLifeCapabilityBridge.Use>,
         val providerRequests: List<ProviderRequestView>,
+        val responseReasoning: List<DirectTurnContextStore.ResponseReasoningInput>,
         val workingFocusProposalOrNull: VexLifeWorkingFocusDefinitions.Proposal?,
     )
 
@@ -1016,14 +1020,65 @@ object DirectCompanionTurn {
 
                 val prior =
                     immediatePriorCompletedTurn()
+                val partnerTextTurn =
+                    hooks.partnerTextTurn
+                val priorResponseBoundReasoning =
+                    prior
+                        ?.takeIf {
+                            partnerTextTurn ==
+                                null
+                        }
+                        ?.let {
+                            exactPrior ->
+                            contextStore
+                                .readResponseReasoning(
+                                    exactPrior.head.turnRef,
+                                )
+                                ?.let {
+                                    evidence ->
+                                    require(
+                                        evidence.responseEventRef ==
+                                            exactPrior.responseEvent.eventRef
+                                    ) {
+                                        "prior self reasoning does not bind the exact immediate prior response"
+                                    }
+                                    DirectPromptContext.ResponseBoundReasoning(
+                                        turnRef =
+                                            evidence.turnRef,
+                                        responseEventRef =
+                                            evidence.responseEventRef,
+                                        evidenceRef =
+                                            evidence.evidenceRef,
+                                        segments =
+                                            evidence.segments.map {
+                                                segment ->
+                                                DirectPromptContext.ResponseBoundReasoningSegment(
+                                                    stageIndex =
+                                                        segment.stageIndex,
+                                                    runtimeObservationRef =
+                                                        segment.runtimeObservationRef,
+                                                    reasoning =
+                                                        segment.reasoning,
+                                                    reasoningSha256 =
+                                                        segment.reasoningSha256,
+                                                )
+                                            },
+                                        sourceRefs =
+                                            (
+                                                evidence.sourceRefs +
+                                                    evidence.evidenceRef
+                                            )
+                                                .distinct()
+                                                .sorted(),
+                                    )
+                                }
+                        }
                 var request: DirectConversationStore.Event? =
                     null
                 var response: DirectConversationStore.Event? =
                     null
                 var context: DirectTurnContextStore.Record? =
                     null
-                val partnerTextTurn =
-                    hooks.partnerTextTurn
                 require(
                     partnerTextTurn ==
                         null ||
@@ -1141,6 +1196,8 @@ object DirectCompanionTurn {
                                 productHome = productHome,
                                 setup = setup,
                                 currentRequest = request,
+                                responseBoundReasoning =
+                                    priorResponseBoundReasoning,
                                 workingContinuityContext =
                                     workingSuccessorContext,
                                 workingCycleRecovery =
@@ -1237,6 +1294,8 @@ object DirectCompanionTurn {
                                 providerMeasurement = inference.measurement,
                                 sourceReturnTrace = sourceReturnTrace,
                                 capabilityTrace = capabilityTrace,
+                                responseReasoning =
+                                    providerTurn.responseReasoning,
                                 formedAt = hooks.now(),
                             )
                         } else {
@@ -1720,6 +1779,7 @@ object DirectCompanionTurn {
         productHome: Path,
         setup: VexLifeProdRuntimeSession.Foundation,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning?,
         workingContinuityContext: DirectWorkingContinuity.CurrentSuccessor?,
         workingCycleRecovery: DirectWorkingContinuity.CycleRecovery?,
         workingFocusObservation: DirectWorkingFocus.Observation,
@@ -1817,6 +1877,8 @@ object DirectCompanionTurn {
                 productHome = productHome,
                 prior = initialPrior,
                 currentRequest = currentRequest,
+                responseBoundReasoning =
+                    responseBoundReasoning,
                 memoryAvailability =
                     currentInitialMemoryAvailability,
                 memoryContextAtCap = {
@@ -2060,6 +2122,8 @@ object DirectCompanionTurn {
         var sourceReturnTrace: DirectConversationSourceReturn.Trace? = null
         val exchanges = mutableListOf<VexLifeCapabilityBridge.Exchange>()
         val providerRequests = mutableListOf<ProviderRequestView>()
+        val responseReasoning =
+            mutableListOf<DirectTurnContextStore.ResponseReasoningInput>()
         val capabilityReadSession = VexLifeCapabilityBridge.TurnReadSession()
         // Exact current-turn custody for continuity reach: this turn binds which Conversation,
         // Memory and working position belong to it; the bridge only admits the request. Full owner
@@ -2402,9 +2466,28 @@ object DirectCompanionTurn {
             }
             hooks.cancellation?.checkpoint()
 
+            val providerStageIndex =
+                providerRequests.size +
+                    1
+            stage.inference.sealedHumanReasoning
+                ?.takeIf(
+                    String::isNotEmpty,
+                )
+                ?.let {
+                    reasoning ->
+                    responseReasoning +=
+                        DirectTurnContextStore.ResponseReasoningInput(
+                            stageIndex =
+                                providerStageIndex,
+                            reasoning =
+                                reasoning,
+                            runtimeObservation =
+                                stage.inference.requireLocalRuntimeObservation(),
+                        )
+                }
             providerRequests +=
                 ProviderRequestView(
-                    stageIndex = providerRequests.size + 1,
+                    stageIndex = providerStageIndex,
                     requestBodySha256 = stage.inference.invocationEvidence.requestBodySha256,
                     requestBody = stage.inference.providerRequestBody,
                 )
@@ -2585,6 +2668,8 @@ object DirectCompanionTurn {
                         exchanges.takeIf { it.isNotEmpty() }?.let { done -> VexLifeCapabilityBridge.trace(done.map { it.entry }) },
                     capabilityUses = exchanges.map { it.use },
                     providerRequests = providerRequests.toList(),
+                    responseReasoning =
+                        responseReasoning.toList(),
                     workingFocusProposalOrNull =
                         exchanges
                             .mapNotNull {
@@ -2666,6 +2751,8 @@ object DirectCompanionTurn {
                     productHome = productHome,
                     prior = finalPrior,
                     currentRequest = currentRequest,
+                    responseBoundReasoning =
+                        responseBoundReasoning,
                     memoryAvailability =
                         currentFinalMemoryAvailability,
                     memoryContextAtCap = {
@@ -3072,6 +3159,8 @@ object DirectCompanionTurn {
                         requestBody = inference.providerRequestBody,
                     ),
                 ),
+            responseReasoning =
+                emptyList(),
             workingFocusProposalOrNull =
                 null,
         )
@@ -3120,6 +3209,7 @@ object DirectCompanionTurn {
         productHome: Path,
         prior: DirectConversationStore.ImmediatePriorCompletedTurn?,
         currentRequest: DirectConversationStore.Event,
+        responseBoundReasoning: DirectPromptContext.ResponseBoundReasoning? = null,
         memoryAvailability: VexLifeMemoryContract.Context,
         memoryContextAtCap: (
             productHome: Path,
@@ -3196,6 +3286,7 @@ object DirectCompanionTurn {
                 conversationOwner = conversationOwner,
                 prior = prior,
                 currentRequest = currentRequest,
+                responseBoundReasoning = responseBoundReasoning,
                 memoryAvailabilityContext = memoryAvailability,
                 memoryContextAtCap = {
                     memoryTokenCap ->
@@ -3332,6 +3423,7 @@ object DirectCompanionTurn {
 
         return ContinuityPromptSelection(
             materialization = materialization,
+            responseBoundReasoning = responseBoundReasoning,
             memoryContext = selectedMemory,
             promptResidentMemoryStatementRefs = promptResidentMemoryStatementRefs,
             federatedConversationSourceProjection =
@@ -3465,6 +3557,8 @@ object DirectCompanionTurn {
             conversationOwner = conversationOwner,
             prior = prior,
             currentRequest = currentRequest,
+            responseBoundReasoning =
+                selection.responseBoundReasoning,
             memoryAvailabilityContext = memoryAvailability,
             memoryContextAtCap = {
                 memoryTokenCap ->

@@ -9,6 +9,7 @@ export const ProductRefs = Object.freeze({
   Send: 'element.vexlife-workspace.companion.conversation.send',
   Stop: 'element.vexlife-workspace.companion.conversation.stop',
   DiagnosticsExport: 'element.vexlife-workspace.companion.settings.diagnostics.export',
+  ThoughtVisibility: 'element.vexlife-workspace.companion.settings.thought-visibility',
   ContextProfilePortability: 'element.vexlife-workspace.browser.vex-context.profile.portability',
   ArchivesDeleteConversation: 'element.vexlife-workspace.browser.archives.threads.delete-conversation',
 });
@@ -300,6 +301,53 @@ export class VexLifeUi {
     const settingsVisible = await this.driver.evaluate('document.querySelector("#view-settings")?.hidden === false');
     if (settingsVisible) await this.click(ProductRefs.ViewSwitch);
     await this.driver.wait('document.querySelector("#view-settings")?.hidden !== false', { label:'Conversation view visible', timeoutMs:10_000 });
+  }
+
+  async thoughtVisibilitySnapshot() {
+    await this.ensureRef(ProductRefs.ThoughtVisibility);
+    return this.driver.evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(refSelector(ProductRefs.ThoughtVisibility))});
+      return {
+        checked: node?.getAttribute('aria-checked') === 'true',
+        stored: localStorage.getItem('vexlife-prod.presentation.thoughts-visible'),
+        visibleReasoningCount: Array.from(document.querySelectorAll('#timeline .reasoning'))
+          .filter((item) => {
+            const style = getComputedStyle(item);
+            return !item.hidden && style.display !== 'none' && style.visibility !== 'hidden';
+          }).length,
+      };
+    })()`);
+  }
+
+  async setThoughtVisibility(visible) {
+    await this.openSettings();
+    let snapshot = await this.thoughtVisibilitySnapshot();
+    if (snapshot.checked !== Boolean(visible)) {
+      await this.click(ProductRefs.ThoughtVisibility);
+      await this.driver.wait(
+        `document.querySelector(${JSON.stringify(refSelector(ProductRefs.ThoughtVisibility))})?.getAttribute('aria-checked') === ${JSON.stringify(String(Boolean(visible)))}`,
+        {
+          label:`Viewable Thoughts ${visible ? 'visible' : 'hidden'}`,
+          timeoutMs:10_000,
+        },
+      );
+      snapshot = await this.thoughtVisibilitySnapshot();
+    }
+    if (snapshot.checked !== Boolean(visible)) {
+      throw new Error(`THOUGHT_VISIBILITY_DID_NOT_CONVERGE:${JSON.stringify(snapshot)}`);
+    }
+    return snapshot;
+  }
+
+  async reloadProduct() {
+    await this.driver.evaluate('location.reload()');
+    await this.driver.wait('document.readyState === "complete"', {
+      label:'Product reload',
+      timeoutMs:30_000,
+    });
+    await this.waitForRef(ProductRefs.AppSelector, 30_000);
+    await this.waitForRef(ProductRefs.ConversationSelection, 30_000);
+    await this.waitConversationNavigationReady(30_000);
   }
 
   async retireConversation(address) {
