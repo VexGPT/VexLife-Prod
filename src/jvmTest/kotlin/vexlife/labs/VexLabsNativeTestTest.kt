@@ -4,20 +4,29 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectCompanionTurn
 import vexlife.companion.DirectPromptContext
 import vexlife.companion.DirectTurnContextStore
 import vexlife.context.VexLifeContextProfile
+import vexlife.context.VexLifeContextProfileStore
+import vexlife.contract.VexContractJson
 import vexlife.conversation.CanonicalLivedContextFixture
 import vexlife.conversation.DirectConversationStore
 import vexlife.conversation.VexLifeConversationNavigationFamily
@@ -29,6 +38,7 @@ import vexlife.conversation.VexLifeConversationRetirementPlan
 import vexlife.conversation.VexLifeConversationSelection
 import vexlife.conversation.VexLifeConversationSelectionStore
 import vexlife.conversation.VexLifeConversationTurnFamily
+import vexlife.foundational.VexLifeFoundationalField
 import vexlife.home.CanonicalVexLifeHomeFixture
 import vexlife.home.VexLifeProdHome
 import vexlife.home.VexLifeProdHomeFiles
@@ -506,6 +516,199 @@ class VexLabsNativeTestTest {
         } finally {
             parent.toFile()
                 .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun savedPersonalFoundationRevisionsGroundFreshLabSends() {
+        val (parent, home) = newAddressedHome()
+        val canonicalAddress = VexLifeConversationSelection.LegacyDirect
+        val productFoundation = activeProfile().basedOnProductFoundation
+        val firstFoundation =
+            """
+            Complete personal Foundation alpha.
+
+            Keep the exact phrase "alpha-only-grounding" and its whole paragraph.
+            This final sentence belongs only to the first saved revision.
+            """.trimIndent()
+        val secondFoundation =
+            """
+            Complete personal Foundation beta.
+
+            Keep the exact phrase "beta-only-grounding" and its whole paragraph.
+            This different final sentence belongs only to the second saved revision.
+            """.trimIndent()
+        val firstPrompt = "The first isolated Foundation experiment."
+        val firstReply = "The first isolated Lab response."
+        val firstReasoning = "Private reasoning from the first isolated Lab only."
+        val requestBodies = mutableListOf<String>()
+
+        try {
+            completeAddressedTurn(
+                home,
+                canonicalAddress,
+                "personal-foundation-canonical",
+                "Canonical history must remain outside both Foundation experiments.",
+            )
+            VexLifeConversationSelectionStore(home).select(canonicalAddress)
+            val canonicalHead = addressedHead(home, canonicalAddress)
+            val profiles = VexLifeContextProfileStore(home)
+            val firstSaved =
+                profiles.save(
+                    profileRef = null,
+                    definition =
+                        VexLifeContextProfile.Definition(
+                            name = "Personal Foundation experiment",
+                            description = "A complete saved Foundation, not a Product extension.",
+                            foundationMode = VexLifeContextProfile.FoundationMode.PERSONAL_FOUNDATION,
+                            foundationText = firstFoundation,
+                            inputTokenBudget = 96_000,
+                        ),
+                    productFoundation = productFoundation,
+                )
+            assertEquals(1, firstSaved.revision)
+            profiles.restoreProductDefault(productFoundation)
+            assertEquals(firstSaved, profiles.selectSaved(firstSaved.profileRef, productFoundation))
+            assertEquals(firstSaved, VexLifeContextProfileStore(home).readActive(productFoundation))
+
+            VexLabsNativeTest(
+                productHome = home,
+                currentRuntimeEvidence = ::runtimeEvidence,
+                activeContextProfile = {
+                    VexLifeContextProfileStore(home).readActive(productFoundation)
+                },
+                personContext = {
+                    DirectPromptContext.PersonContext(
+                        replyLanguage = "en",
+                        replyLanguageName = "English",
+                        privateConversations = emptyList(),
+                    )
+                },
+                currentProductConversationAddress = { selectedAddress(home) },
+                currentProductConversationHead = { addressedHead(home, canonicalAddress) },
+                transport =
+                    DirectCompanionConnection.Transport {
+                        call ->
+                        requestBodies += call.body
+                        val isFirst = requestBodies.size == 1
+                        DirectCompanionConnection.HttpResult(
+                            status = 200,
+                            body =
+                                """
+                                {
+                                  "model": "default_model",
+                                  "choices": [{
+                                    "finish_reason": "stop",
+                                    "message": {
+                                      "role": "assistant",
+                                      "content": ${JsonPrimitive(if (isFirst) firstReply else "The fresh revised Lab response.")},
+                                      "reasoning": ${JsonPrimitive(if (isFirst) firstReasoning else "Private reasoning from the revised Lab only.")}
+                                    }
+                                  }]
+                                }
+                                """.trimIndent(),
+                        )
+                    },
+                executionTopology = {
+                    HereticExecutionTopology.project(
+                        model = HereticModelCatalog.Models.Qwen4B,
+                        exactModelConfig = qwenConfig,
+                        modelConfigSourceRef = "artifact.test.qwen4b.config",
+                    )
+                },
+            ).use {
+                labs ->
+                fun assertSavedFoundationRequest(
+                    saved: VexLifeContextProfile.Effective,
+                    result: VexLifeProdServiceContract.VexLabsSendResult,
+                ) {
+                    assertEquals("LAB_TURN_COMPLETED", result.state)
+                    assertEquals(requestBodies.last(), result.providerRequestBody)
+                    val messages =
+                        VexContractJson.decode<JsonObject>(requestBodies.last())
+                            .getValue("messages").jsonArray.map { it.jsonObject }
+                    val system =
+                        messages.filter { it.getValue("role").jsonPrimitive.content == "system" }
+                            .joinToString("\n") { it.getValue("content").jsonPrimitive.content }
+                    assertTrue(saved.definition.foundationText in system)
+                    assertFalse(VexLifeFoundationalField.ProviderHeader in system)
+                    assertTrue("mode=PERSONAL_FOUNDATION" in system)
+
+                    // Labs keeps its temporary identity; bind that identity to the whole saved
+                    // definition at the temporary budget, not to an invented saved-revision receipt.
+                    val labDefinition = saved.definition.copy(inputTokenBudget = 64_000)
+                    val labFingerprint =
+                        MessageDigest.getInstance("SHA-256")
+                            .digest(VexContractJson.canonicalEncode(labDefinition).toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                    assertTrue("profileRef=profile.vexlife.context.vex-labs-native-test" in system)
+                    assertTrue("revision=0" in system)
+                    assertTrue("profileFingerprint=$labFingerprint" in system)
+                    val scratchRoot = scratchRootsFor(home).single()
+                    val head = assertNotNull(DirectConversationStore(scratchRoot).current().head)
+                    val receipt = assertNotNull(DirectTurnContextStore(scratchRoot).read(head.turnRef)).promptContext
+                    assertEquals(labFingerprint, receipt.contextProfileFingerprint)
+                    assertEquals("PERSONAL_FOUNDATION", receipt.contextProfileFoundationMode)
+                    assertEquals("CARRIED", receipt.profileFoundationState)
+                    assertNull(receipt.foundationalField)
+                    assertEquals(64_000, result.promptInputTokenBudget)
+                    assertEquals(saved, VexLifeContextProfileStore(home).readActive(productFoundation))
+                    assertEquals(96_000, saved.definition.inputTokenBudget)
+                    assertFalse(result.realConversationMutationPerformed)
+                    assertFalse(result.realMemoryMutationPerformed)
+                    assertFalse(result.memoryIncluded)
+                    assertEquals(canonicalHead, addressedHead(home, canonicalAddress))
+                    assertEquals(canonicalAddress, selectedAddress(home))
+                    assertFalse(requestBodies.last().contains("Canonical history must remain outside both Foundation experiments."))
+                }
+
+                val first = sendAddressedLab(labs, firstPrompt)
+                assertSavedFoundationRequest(firstSaved, first)
+                assertEquals(1, requestBodies.size)
+                assertEquals(firstReasoning, first.sealedHumanReasoning)
+                assertEquals(2, first.projection.scratchConversationMessageCount)
+                val firstScratchRoot = scratchRootsFor(home).single()
+
+                val secondSaved =
+                    profiles.save(
+                        profileRef = firstSaved.profileRef,
+                        definition = firstSaved.definition.copy(foundationText = secondFoundation),
+                        productFoundation = productFoundation,
+                    )
+                assertEquals(firstSaved.profileRef, secondSaved.profileRef)
+                assertEquals(2, secondSaved.revision)
+                assertNotEquals(firstSaved.fingerprint, secondSaved.fingerprint)
+                profiles.restoreProductDefault(productFoundation)
+                assertEquals(secondSaved, profiles.selectSaved(secondSaved.profileRef, productFoundation))
+                assertEquals(secondSaved, VexLifeContextProfileStore(home).readActive(productFoundation))
+
+                val cleared =
+                    labs.control(
+                        VexLifeProdServiceContract.VexLabsControlRequest(
+                            VexLabsNativeTest.ControlClearConversation,
+                        ),
+                    ).projection
+                assertEquals("EMPTY", cleared.conversationPreset)
+                assertEquals("NONE", cleared.memoryMode)
+                assertEquals(0, cleared.scratchConversationMessageCount)
+                assertTrue(cleared.exchanges.isEmpty())
+                assertFalse(Files.exists(firstScratchRoot))
+
+                val second = sendAddressedLab(labs, "The fresh experiment uses the revised Foundation.")
+                assertSavedFoundationRequest(secondSaved, second)
+                assertEquals(2, requestBodies.size)
+                assertEquals(2, second.projection.scratchConversationMessageCount)
+                assertEquals(1, second.projection.exchanges.size)
+                assertTrue("priorCompletedExchanges=0" in requestBodies.last())
+                listOf("alpha-only-grounding", firstPrompt, firstReply, firstReasoning).forEach {
+                    prior ->
+                    assertFalse(prior in requestBodies.last(), "a cleared Lab must not carry prior experiment content")
+                }
+                assertFalse(DirectPromptContext.PriorSelfReasoningHeader in requestBodies.last())
+            }
+            assertTrue(scratchRootsFor(home).isEmpty())
+        } finally {
+            parent.toFile().deleteRecursively()
         }
     }
 
