@@ -55,6 +55,7 @@ import vexlife.localasr.VexLifeLocalAsrSelectionStore
 import vexlife.localasr.VexLifeLocalAsrSpokenLanguage
 import vexlife.continuity.VexLifePrivateModeFamily
 import vexlife.memory.VexLifeDailyMemoryDream
+import vexlife.foundational.VexLifeFoundationalField
 import vexlife.foundational.VexLifeFoundationalFieldFixture
 import vexlife.memory.VexLifeMemoryContextFixture
 import vexlife.memory.VexLifeMemoryFamily
@@ -3313,6 +3314,20 @@ class VexLifeProdLocalServiceTest {
 
                     assertEquals(VexLifeProdServiceContract.FoundationalFieldSchema, projection.schemaVersion)
                     assertEquals(whole.systemContent, projection.kernelText)
+                    assertEquals(
+                        VexLifeFoundationalField.personalFoundationSeedText(
+                            shipped,
+                        ),
+                        projection.personalFoundationSeedText,
+                    )
+                    assertFalse(
+                        assertNotNull(
+                            projection.personalFoundationSeedText,
+                        ).contains(
+                            VexLifeFoundationalField.ProviderHeader,
+                        ),
+                        "the editable personal seed must not copy the Product provider/source envelope",
+                    )
                     assertEquals("CARRIED", projection.foundationalField.state)
                     assertEquals(shipped.body.version, projection.foundationalField.fieldVersion)
                     assertEquals(shipped.bodySha256, projection.foundationalField.bodySha256)

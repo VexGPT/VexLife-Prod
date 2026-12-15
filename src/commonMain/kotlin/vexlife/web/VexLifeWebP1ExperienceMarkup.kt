@@ -159,6 +159,7 @@ ${VexLifeWorkspaceApp.entries.joinToString("\n") { "        <option value=\"${it
             <span data-vex-text="workspace.label.context-profile-foundation-mode">workspace.label.context-profile-foundation-mode</span>
             <select id="context-profile-foundation-mode">
               <option value="PRODUCT_DEFAULT" data-vex-text="workspace.label.context-profile-foundation-product">workspace.label.context-profile-foundation-product</option>
+              <option value="PERSONAL_FOUNDATION" data-vex-text="workspace.label.context-profile-foundation-text">workspace.label.context-profile-foundation-text</option>
               <option value="EXTEND_PRODUCT_DEFAULT" data-vex-text="workspace.label.context-profile-foundation-extended">workspace.label.context-profile-foundation-extended</option>
             </select>
           </label>

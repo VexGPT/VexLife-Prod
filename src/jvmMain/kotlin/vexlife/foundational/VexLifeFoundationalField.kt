@@ -6,14 +6,17 @@ import kotlinx.serialization.Serializable
 import vexlife.contract.VexContractJson
 
 /**
- * Owner of the foundational field: the relational, investigative and architectural ground Vex is
- * given on every turn so that it stays recognizable when older Conversation leaves the window.
+ * Owner of the shipped Product foundational field: the default relational, investigative and
+ * architectural ground Vex can receive when older Conversation leaves the window.
  *
  * The body is Product source (`src/jvmMain/resources/foundational/`), authored and revised through
  * review like any other source. This owner reads it, refuses a body that is invalid or whose change
- * was not recorded as a revision, selects the always-carried kernel from it, and forms the evidence
- * of what one prompt received. Selection never rewrites: the kernel is the body's own paragraphs in
- * the body's own order, so no prompt assembler or model becomes an author of this text.
+ * was not recorded as a revision, selects its stable Product kernel, and forms the evidence of what
+ * one prompt received. Selection never rewrites: the kernel is the body's own paragraphs in the
+ * body's own order, so no prompt assembler or model becomes an author of this text.
+ *
+ * Context Profile owns whether a turn uses this shipped field, extends it, or uses a separately
+ * revisioned full personal Foundation. A personal Foundation never mutates this Product source.
  *
  * It is context only. It grants no effect authority, holds no Conversation, Memory, person or
  * capability truth, and does not decide where in a prompt it is placed.
@@ -71,9 +74,9 @@ object VexLifeFoundationalField {
     )
 
     /**
-     * One part of the field. [kernel] is carried on every turn; [depth] stays in source, addressed
-     * by [moduleRef]. Both are authored here once, so the compact form cannot drift from a separate
-     * long form.
+     * One part of the shipped field. [kernel] is carried whenever this Product field is selected;
+     * [depth] stays in source, addressed by [moduleRef]. Both are authored here once, so the compact
+     * form cannot drift from a separate long form.
      */
     @Serializable
     data class Module(
@@ -189,6 +192,33 @@ object VexLifeFoundationalField {
      * The body shipped inside this build. Read once; the classpath does not change under a process.
      */
     fun readCurrent(): Reading = shipped
+
+    /**
+     * Source-owned words suitable for starting a person's own full Foundation.
+     *
+     * This is deliberately not provider evidence: it omits [ProviderHeader], module refs, provenance,
+     * standing, source refs and unresolved metadata so an edited personal revision cannot masquerade
+     * as the shipped Product field. The relational words themselves remain source-authored and in
+     * source order.
+     */
+    fun personalFoundationSeedText(
+        reading: Reading,
+    ): String? =
+        when (reading) {
+            is Reading.Unavailable ->
+                null
+
+            is Reading.Current ->
+                buildList {
+                    addAll(reading.body.preamble)
+                    reading.body.modules.forEach {
+                        module ->
+                        add(module.title)
+                        addAll(module.kernel)
+                    }
+                }
+                    .joinToString("\n\n")
+        }
 
     /**
      * Forms a Reading from exact source text. A missing, undecodable, invalid or oversized body, or

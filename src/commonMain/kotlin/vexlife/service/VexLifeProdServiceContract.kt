@@ -1,5 +1,7 @@
 package vexlife.service
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import vexlife.attachment.VexLifeAttachmentDraftFamily
@@ -3652,11 +3654,14 @@ object VexLifeProdServiceContract {
      * A fresh no-effect read through the same owner the prompt uses. The lists are empty when the
      * body is unavailable; nothing is filled in from anywhere else.
      */
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     data class FoundationalFieldCurrentProjection(
         val schemaVersion: String,
         val foundationalField: FoundationalFieldProjection,
         val kernelText: String?,
+        @EncodeDefault(EncodeDefault.Mode.NEVER)
+        val personalFoundationSeedText: String? = null,
         val unavailableDetail: String?,
         val purpose: String?,
         val parts: List<FoundationalFieldPartProjection>,

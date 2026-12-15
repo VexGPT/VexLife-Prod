@@ -46,7 +46,7 @@ origins      SOURCE_DERIVED, HUMAN_PROPOSED, SYNTHESIZED (any that apply)
 standing     PROPOSED or ACCEPTED
 provenance   one sentence saying where the part came from
 sourceRefs   into the body's own source list (repository, commit, path, blob, coverage)
-kernel       paragraphs carried on every turn
+kernel       paragraphs carried whenever the shipped Product field is the selected Foundation
 depth        paragraphs that stay in source, addressed by moduleRef
 ~~~
 
@@ -150,15 +150,27 @@ protocol), any returned source, and the request itself
 ([DIRECT-PERSONAL-COMPANION.md](DIRECT-PERSONAL-COMPANION.md#current-state-is-placed-as-current)). The
 preamble states that the field does not outrank what is current.
 
-The same projection is present in every mode: `FIRST_TURN`, `IMMEDIATE_PRIOR_COMPLETED_TURN`,
+When Context Profile selects `PRODUCT_DEFAULT` or `EXTEND_PRODUCT_DEFAULT`, this shipped Product
+projection follows the same continuity modes: `FIRST_TURN`, `IMMEDIATE_PRIOR_COMPLETED_TURN`,
 `RECENT_COMPLETED_TURNS`, `WORKING_CHECKPOINT_SUCCESSOR`, `SOURCE_RETURN` and
 `SOURCE_RETURN_WORKING_CHECKPOINT_SUCCESSOR`. A turn fails before its final inference if the evidence
 of the final prompt differs from the evidence of the prompt that asked for source.
 
-A person's active Context Profile may add a separately identified personal Foundation extension
-**after** this Product field. That extension is not part of `VexLifeFoundationalField`: it cannot
-replace, disable, edit or reclassify the Product field, and it has its own component identity/evidence.
-The held question below—whether a person's Home should shape *this field*—therefore remains held.
+Context Profile v3 also admits `PERSONAL_FOUNDATION`. In that mode the person's immutable selected
+profile revision is the complete effective Foundation and this shipped Product field is **not**
+prepended. The shipped field remains the Product-owned seed / restore / provenance point and is not
+mutated or reclassified. The personal Foundation has its own component identity/evidence and grants
+no fact or effect authority.
+
+The narrower held question—whether a person's Home should directly rewrite *this Product-owned body*—
+therefore remains held; direct personal Foundation evolution does not need to take that ownership.
+
+For Vex Context authoring, this owner also exposes a **personal-Foundation seed projection** from the
+current body: preamble + module titles + kernel paragraphs in source order, but without the provider
+header, module refs, provenance/source metadata or unresolved metadata. This is not a second
+Foundation owner and not prompt evidence. It exists so copying the current Product relationship into
+an editable personal draft cannot leave stale Product-source identity markers inside words the person
+then changes.
 
 It is not placed inside the WorkingSet, Memory, Person Context or the capability frame, and the
 working-continuity packet does not name it.
