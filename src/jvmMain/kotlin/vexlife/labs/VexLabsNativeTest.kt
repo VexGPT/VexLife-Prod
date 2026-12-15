@@ -11,11 +11,12 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import vexlife.companion.DirectCompanionConnection
 import vexlife.companion.DirectCompanionTurn
-import vexlife.conversation.DirectConversationIdentity
 import vexlife.companion.DirectPromptContext
+import vexlife.companion.DirectTurnContextStore
 import vexlife.context.VexLifeContextProfile
 import vexlife.contract.VexContractJson
 import vexlife.conversation.DirectConversationStore
+import vexlife.conversation.VexLifeConversationSelection
 import vexlife.filesystem.VexOwnedPath
 import vexlife.home.VexLifeProdHome
 import vexlife.home.VexLifeProdHomeFiles
@@ -47,6 +48,7 @@ class VexLabsNativeTest(
     private val currentRuntimeEvidence: () -> HereticModelConfiguration.QualifiedRuntimeEvidence,
     private val activeContextProfile: () -> VexLifeContextProfile.Effective,
     private val personContext: () -> DirectPromptContext.PersonContext,
+    private val currentProductConversationAddress: () -> VexLifeConversationSelection.Address?,
     private val currentProductConversationHead: () -> String?,
     private val transport: DirectCompanionConnection.Transport =
         DirectCompanionConnection.SystemTransport,
@@ -103,6 +105,7 @@ class VexLabsNativeTest(
 
     private data class Scratch(
         val root: Path,
+        val conversationAddress: VexLifeConversationSelection.Address,
         val seedConversationHeadSha256: String?,
         val seededMessageCount: Int,
         val sourceHomeIdentity: SourceHomeIdentity,
@@ -148,35 +151,29 @@ class VexLabsNativeTest(
                 request.controlRef
             ) {
                 ControlClearConversation -> {
-                    conversationPreset =
-                        "EMPTY"
-                    lastAdmission =
-                        null
                     replaceScratch(
                         seedConversation = false,
                     )
+                    conversationPreset =
+                        "EMPTY"
                 }
 
                 ControlReloadCurrentConversation -> {
-                    conversationPreset =
-                        "CURRENT_SNAPSHOT"
-                    lastAdmission =
-                        null
                     replaceScratch(
                         seedConversation = true,
                     )
+                    conversationPreset =
+                        "CURRENT_SNAPSHOT"
                 }
 
                 ControlRestoreDefaults -> {
+                    replaceScratch(
+                        seedConversation = false,
+                    )
                     conversationPreset =
                         "EMPTY"
                     memoryMode =
                         "NONE"
-                    lastAdmission =
-                        null
-                    replaceScratch(
-                        seedConversation = false,
-                    )
                 }
 
                 ControlUseCurrentMemory -> {
@@ -286,6 +283,8 @@ class VexLabsNativeTest(
                                                     personContext(),
                                                 contextProfile =
                                                     effectiveProfile,
+                                                conversationAddress =
+                                                    currentScratch.conversationAddress,
                                             ),
                                         hooks =
                                             DirectCompanionTurn.Hooks(
@@ -492,7 +491,9 @@ class VexLabsNativeTest(
                 result.promptContextReceipt
             val scratchMessageCount =
                 DirectConversationStore(
-                    currentScratch.root,
+                    productHome = currentScratch.root,
+                    threadRef = currentScratch.conversationAddress.threadRef,
+                    channelRef = currentScratch.conversationAddress.channelRef,
                 )
                     .current()
                     .canonicalEvents
@@ -688,7 +689,9 @@ class VexLabsNativeTest(
         val observedScratchCount =
             scratchConversationMessageCount
                 ?: DirectConversationStore(
-                    currentScratch.root,
+                    productHome = currentScratch.root,
+                    threadRef = currentScratch.conversationAddress.threadRef,
+                    channelRef = currentScratch.conversationAddress.channelRef,
                 )
                     .withWriterLease(
                         instanceRef =
@@ -712,9 +715,9 @@ class VexLabsNativeTest(
                         effectiveProfileBudget,
                     maximumMemoryTokens =
                         VexLifeMemoryContract.MaximumMemoryTokens,
-                    memoryMode = "CURRENT",
+                    memoryMode = "NONE",
                     conversationPreset =
-                        "CURRENT_SNAPSHOT",
+                        "EMPTY",
                 ),
             conversationPreset =
                 conversationPreset,
@@ -857,159 +860,217 @@ class VexLabsNativeTest(
         current: VexLifeProdHomeFiles.Result =
             currentSourceHome(),
     ): Scratch {
-        lastAdmission =
-            null
-        scratch
-            ?.root
-            ?.let(
-                ::deleteScratch,
-            )
-        exchanges.clear()
-
         val currentIdentity =
             sourceHomeIdentity(
                 current,
             )
+        // Empty Lab formation has no dependency on any real Conversation. Only the
+        // explicit Reload Control asks the selected-Conversation owner for a source.
+        val sourceAddress =
+            if (seedConversation) {
+                requireNotNull(
+                    currentProductConversationAddress(),
+                ) {
+                    "Vex Labs requires one selected current Conversation to reload"
+                }
+            } else {
+                null
+            }
+        val sourceStore =
+            sourceAddress?.let {
+                DirectConversationStore(
+                    productHome = productHome,
+                    threadRef = it.threadRef,
+                    channelRef = it.channelRef,
+                )
+            }
+        val sourceConversationBefore =
+            sourceStore?.current()
+        val scratchAddress =
+            sourceAddress
+                ?: VexLifeConversationSelection.LegacyDirect
+        val scratchParent =
+            VexOwnedPath.ensureDirectory(
+                productHome,
+                VexOwnedPath.resolveInside(
+                    productHome,
+                    "runtime/vexlife-prod/labs",
+                ),
+            )
         val root =
             Files.createTempDirectory(
+                scratchParent,
                 "vexlife-labs-native-test-",
             )
                 .toAbsolutePath()
                 .normalize()
 
-        VexLifeProdHome.BaseDirectories.forEach {
-            relative ->
-            VexOwnedPath.ensureDirectory(
-                root,
-                VexOwnedPath.resolveInside(
+        try {
+            VexLifeProdHome.BaseDirectories.forEach {
+                relative ->
+                VexOwnedPath.ensureDirectory(
                     root,
-                    relative,
-                ),
-            )
-        }
-        copyFile(
-            from =
-                VexOwnedPath.resolveInside(
-                    productHome,
-                    VexLifeProdHome.HomeManifestRelativePath,
-                ),
-            to =
-                VexOwnedPath.resolveInside(
-                    root,
-                    VexLifeProdHome.HomeManifestRelativePath,
-                ),
-        )
-        copyFile(
-            from =
-                VexOwnedPath.resolveInside(
-                    productHome,
-                    "devices/${current.manifest.currentDeviceRef}.json",
-                ),
-            to =
-                VexOwnedPath.resolveInside(
-                    root,
-                    "devices/${current.manifest.currentDeviceRef}.json",
-                ),
-        )
-
-        val sourceConversationBefore =
-            DirectConversationStore(
-                productHome,
-            )
-                .current()
-
-        if (
-            seedConversation
-        ) {
-            val lineage =
-                current.manifest.currentCompanionLineageRef
-            copyTreeIfPresent(
+                    VexOwnedPath.resolveInside(
+                        root,
+                        relative,
+                    ),
+                )
+            }
+            copyFile(
                 from =
                     VexOwnedPath.resolveInside(
                         productHome,
-                        "conversations/$lineage/${DirectConversationIdentity.ThreadRef}",
+                        VexLifeProdHome.HomeManifestRelativePath,
                     ),
                 to =
                     VexOwnedPath.resolveInside(
                         root,
-                        "conversations/$lineage/${DirectConversationIdentity.ThreadRef}",
+                        VexLifeProdHome.HomeManifestRelativePath,
                     ),
             )
-            copyTreeIfPresent(
+            copyFile(
                 from =
                     VexOwnedPath.resolveInside(
                         productHome,
-                        "context/$lineage/${DirectConversationIdentity.ThreadRef}",
+                        "devices/${current.manifest.currentDeviceRef}.json",
                     ),
                 to =
                     VexOwnedPath.resolveInside(
                         root,
-                        "context/$lineage/${DirectConversationIdentity.ThreadRef}",
+                        "devices/${current.manifest.currentDeviceRef}.json",
                     ),
             )
-        }
 
-        val sourceConversationAfter =
-            DirectConversationStore(
-                productHome,
-            )
-                .current()
-        require(
-            sourceConversationBefore.head
-                ?.conversationHeadSha256 ==
-                sourceConversationAfter.head
-                    ?.conversationHeadSha256 &&
-                sourceConversationBefore.canonicalEvents.map {
-                    it.eventHash
-                } ==
-                sourceConversationAfter.canonicalEvents.map {
-                    it.eventHash
-                },
-        ) {
-            "real Conversation changed while Vex Labs was taking its scratch snapshot; reload the Lab from the new current Conversation"
-        }
-
-        require(
-            sourceHomeIdentity(
-                currentSourceHome(),
-            ) ==
-                currentIdentity,
-        ) {
-            "canonical VexLife Home identity changed while Vex Labs was taking its scratch snapshot"
-        }
-
-        requireNotNull(
-            VexLifeProdHomeFiles.observeExisting(
-                root,
-            ),
-        ) {
-            "Vex Labs scratch identity did not re-observe as a canonical shadow"
-        }
-
-        val snapshot =
-            DirectConversationStore(
-                root,
-            )
-                .withWriterLease(
-                    instanceRef =
-                        LabInstanceRef,
-                ) {
-                    current()
+            if (sourceAddress != null) {
+                val lineage =
+                    current.manifest.currentCompanionLineageRef
+                for (kind in listOf("conversations", "context")) {
+                    val relative =
+                        "$kind/$lineage/${sourceAddress.threadRef}"
+                    copyTreeIfPresent(
+                        from =
+                            VexOwnedPath.resolveInside(
+                                productHome,
+                                relative,
+                            ),
+                        to =
+                            VexOwnedPath.resolveInside(
+                                root,
+                                relative,
+                            ),
+                    )
                 }
-        val next =
-            Scratch(
-                root = root,
-                seedConversationHeadSha256 =
-                    snapshot.head
-                        ?.conversationHeadSha256,
-                seededMessageCount =
-                    snapshot.canonicalEvents.size,
-                sourceHomeIdentity =
+                val sourceContext =
+                    DirectTurnContextStore(
+                        productHome = productHome,
+                        threadRef = sourceAddress.threadRef,
+                    )
+                val scratchContext =
+                    DirectTurnContextStore(
+                        productHome = root,
+                        threadRef = sourceAddress.threadRef,
+                    )
+                // Context owns the exact runtime sidecar binding. Copy only sidecars
+                // bound by this selected snapshot's completed turns, never the runtime tree.
+                for (head in requireNotNull(sourceConversationBefore).completedHeads) {
+                    if (sourceContext.inspectPromptReceiptCompatibility(head.turnRef) != null) {
+                        copyFile(
+                            from = sourceContext.retirementRuntimeEvidencePath(head.turnRef),
+                            to = scratchContext.retirementRuntimeEvidencePath(head.turnRef),
+                        )
+                    }
+                }
+                require(
+                    currentProductConversationAddress() ==
+                        sourceAddress,
+                ) {
+                    "selected Conversation changed while Vex Labs was taking its scratch snapshot; reload the Lab from the new current Conversation"
+                }
+                val sourceConversationAfter =
+                    requireNotNull(sourceStore).current()
+                require(
+                    sourceConversationBefore?.head
+                        ?.conversationHeadSha256 ==
+                        sourceConversationAfter.head
+                            ?.conversationHeadSha256 &&
+                        sourceConversationBefore?.canonicalEvents?.map {
+                            it.eventHash
+                        } ==
+                        sourceConversationAfter.canonicalEvents.map {
+                            it.eventHash
+                        },
+                ) {
+                    "real Conversation changed while Vex Labs was taking its scratch snapshot; reload the Lab from the new current Conversation"
+                }
+            }
+
+            require(
+                sourceHomeIdentity(
+                    currentSourceHome(),
+                ) ==
                     currentIdentity,
-            )
-        scratch =
-            next
-        return next
+            ) {
+                "canonical VexLife Home identity changed while Vex Labs was taking its scratch snapshot"
+            }
+            requireNotNull(
+                VexLifeProdHomeFiles.observeExisting(
+                    root,
+                ),
+            ) {
+                "Vex Labs scratch identity did not re-observe as a canonical shadow"
+            }
+            val snapshot =
+                DirectConversationStore(
+                    productHome = root,
+                    threadRef = scratchAddress.threadRef,
+                    channelRef = scratchAddress.channelRef,
+                )
+                    .withWriterLease(
+                        instanceRef =
+                            LabInstanceRef,
+                    ) {
+                        current()
+                    }
+            if (sourceConversationBefore != null) {
+                require(
+                    snapshot.head?.conversationHeadSha256 ==
+                        sourceConversationBefore.head?.conversationHeadSha256 &&
+                        snapshot.canonicalEvents.map {
+                            it.eventHash
+                        } ==
+                        sourceConversationBefore.canonicalEvents.map {
+                            it.eventHash
+                        },
+                ) {
+                    "Vex Labs scratch snapshot differs from the selected current Conversation"
+                }
+            }
+            val next =
+                Scratch(
+                    root = root,
+                    conversationAddress = scratchAddress,
+                    seedConversationHeadSha256 =
+                        snapshot.head
+                            ?.conversationHeadSha256,
+                    seededMessageCount =
+                        snapshot.canonicalEvents.size,
+                    sourceHomeIdentity =
+                        currentIdentity,
+                )
+            // Keep the existing Lab available until its replacement has been observed.
+            scratch?.root?.let(::deleteScratch)
+            scratch = next
+            lastAdmission = null
+            exchanges.clear()
+            return next
+        } catch (error: Throwable) {
+            try {
+                deleteScratch(root)
+            } catch (cleanupError: Throwable) {
+                error.addSuppressed(cleanupError)
+            }
+            throw error
+        }
     }
 
     private fun copyFile(

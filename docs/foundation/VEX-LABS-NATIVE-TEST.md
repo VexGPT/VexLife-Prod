@@ -185,20 +185,34 @@ CURRENT_SNAPSHOT  (explicit opt-in)
   real currentness is checked before/after the copy
 ~~~
 
-A fresh Vex Labs context starts from Product Foundation/current host identity plus an empty disposable
-Conversation and no durable Memory content. Historical Product Conversation and current accepted
-Memory are not part of the Lab baseline merely because they exist in canonical Home.
+A fresh Vex Labs context starts from the active saved Context Profile's Foundation and current host
+identity plus an empty disposable Conversation and no durable Memory content. Historical Product
+Conversation and current accepted Memory are not part of the Lab baseline merely because they exist
+in canonical Home. Labs consumes the active saved Foundation at Send; unsaved Foundation editor text
+does not enter a Lab turn.
 
-**Reload current conversation** is the explicit human action that discards the current scratch lineage
-and forms a new exact snapshot from the canonical Conversation.
+**Reload current conversation** is the explicit human action that replaces the current scratch lineage
+with an exact snapshot of the currently selected canonical Conversation, retaining its thread/channel
+address in the scratch turn. Reload requires a current selection and checks that the selection and
+source Conversation did not change while copying. A retired source stays retired. A rejected reload
+removes its incomplete candidate and leaves the existing Lab available.
 
-**Restore defaults** restores the Lab's Product/context defaults, **no-Memory** mode, and an empty
-scratch Conversation. It does not erase saved profiles or Memory. **Use current Memory** remains an
-explicit Lab experiment control.
+Reload preserves the runtime evidence bound by the selected Conversation's completed turns, so its
+response-bound reasoning remains readable in the scratch context. It does not copy unrelated runtime
+evidence.
+
+Empty Lab formation, Clear, and Restore defaults do not copy canonical Conversation content or read
+the legacy default Conversation. Their projection may still observe the selected Conversation's head
+for currentness metadata. The legacy default Conversation may be retired or absent without preventing
+an empty experiment.
+
+**Restore defaults** restores the Lab's context defaults, **no-Memory** mode, and an empty scratch
+Conversation while keeping the active saved Foundation selected in Vex Context. It does not erase
+saved profiles or Memory. **Use current Memory** remains an explicit Lab experiment control.
 
 ~~~text
 LAB DEFAULT
-= PRODUCT FOUNDATION + FRESH LAB CONVERSATION
+= ACTIVE SAVED FOUNDATION + FRESH LAB CONVERSATION
 + NO DURABLE MEMORY CONTENT
 
 LAB DEFAULT

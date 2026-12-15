@@ -316,7 +316,11 @@ object HereticExecutionTopology {
                 require(hiddenLayers == null || types.size == hiddenLayers) {
                     "Heretic model layer_types count does not match num_hidden_layers"
                 }
-                require(types.all { it == "linear_attention" || it == "full_attention" }) {
+                require(
+                    types.all {
+                        it == "linear_attention" || it == "full_attention" || it == "sliding_attention"
+                    },
+                ) {
                     "Heretic model layer_types contains an unsupported attention kind"
                 }
                 if (interval != null) {
