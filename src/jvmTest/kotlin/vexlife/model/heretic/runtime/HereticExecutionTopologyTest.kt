@@ -36,6 +36,25 @@ class HereticExecutionTopologyTest {
         """
             .trimIndent()
 
+    // Architecture-only fixture from p-e-w/gpt-oss-20b-heretic-ara-v3 config.json,
+    // revision 6724faaffb39375d935aeb8b1641d19edd3b4752. This is not the full
+    // Product-pinned D8A MLX config; observe() still checks that artifact's exact size/hash.
+    private val gptOssConfig =
+        """
+        {
+          "architectures": ["GptOssForCausalLM"],
+          "model_type": "gpt_oss",
+          "max_position_embeddings": 131072,
+          "num_hidden_layers": 24,
+          "num_attention_heads": 64,
+          "num_key_value_heads": 8,
+          "head_dim": 64,
+          "layer_types": [${List(12) { "\"sliding_attention\",\"full_attention\"" }.joinToString(",")}],
+          "sliding_window": 128,
+          "use_cache": true
+        }
+        """.trimIndent()
+
     @Test
     fun topologyKeepsArchitectureRuntimeGenerationAndContinuitySourcesDistinct() {
         val topology =
@@ -116,6 +135,60 @@ class HereticExecutionTopologyTest {
             assertEquals(16_000, reservedOutputTokens.value)
             assertEquals(208_000, hardInputOutputTokenLimit.value)
             assertEquals("NOT_CONFIGURED", adaptiveContextPolicyState)
+        }
+    }
+
+    @Test
+    fun gptOssSlidingAttentionProjectsWithoutInventingAFullAttentionInterval() {
+        val model = HereticModelCatalog.Models.GptOss20B
+        val topology =
+            HereticExecutionTopology.project(
+                model = model,
+                exactModelConfig = gptOssConfig,
+                modelConfigSourceRef = "artifact.test.gpt-oss-20b.architecture-only",
+            )
+
+        assertEquals(model.modelRef, topology.modelRef)
+        assertEquals(model.identity.modelProfileRef, topology.modelProfileRef)
+        assertFalse(topology.effectsPerformed)
+        with(topology.architecture) {
+            assertEquals("GptOssForCausalLM", architectureClass.value)
+            assertEquals("gpt_oss", modelType.value)
+            assertEquals(131_072, nativeContextTokens.value)
+            assertEquals(24, hiddenLayers.value)
+            assertNull(fullAttentionInterval.value)
+            assertEquals(12, fullAttentionLayers.value)
+            assertEquals(0, linearAttentionLayers.value, "sliding attention is not linear attention")
+            assertEquals(64, attentionHeads.value)
+            assertEquals(8, keyValueHeads.value)
+            assertEquals(64, headDimension.value)
+            assertEquals(true, cacheEnabled.value)
+        }
+        val fields = topology.fieldCatalog.fields.associateBy { it.fieldRef }
+        assertEquals("12", fields.getValue("field.vexlife-prod.model.full-attention-layers").currentValue)
+        assertEquals("0", fields.getValue("field.vexlife-prod.model.linear-attention-layers").currentValue)
+        assertNull(fields.getValue("field.vexlife-prod.model.full-attention-interval").currentValue)
+    }
+
+    @Test
+    fun topologyStillRejectsUnknownAttentionKinds() {
+        assertFailsWith<IllegalArgumentException> {
+            HereticExecutionTopology.project(
+                model = HereticModelCatalog.Models.GptOss20B,
+                exactModelConfig = gptOssConfig.replaceFirst("\"sliding_attention\"", "\"unknown_attention\""),
+                modelConfigSourceRef = "artifact.test.gpt-oss-20b.unknown-kind",
+            )
+        }
+    }
+
+    @Test
+    fun topologyStillRejectsSlidingAttentionLayerCountMismatch() {
+        assertFailsWith<IllegalArgumentException> {
+            HereticExecutionTopology.project(
+                model = HereticModelCatalog.Models.GptOss20B,
+                exactModelConfig = gptOssConfig.replace("\"num_hidden_layers\": 24", "\"num_hidden_layers\": 23"),
+                modelConfigSourceRef = "artifact.test.gpt-oss-20b.wrong-layer-count",
+            )
         }
     }
 

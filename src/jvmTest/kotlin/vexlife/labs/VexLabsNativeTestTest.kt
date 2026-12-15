@@ -77,6 +77,25 @@ class VexLabsNativeTestTest {
         """
             .trimIndent()
 
+    // Architecture-only fixture from p-e-w/gpt-oss-20b-heretic-ara-v3 config.json,
+    // revision 6724faaffb39375d935aeb8b1641d19edd3b4752. This is not the full
+    // Product-pinned D8A MLX config; observe() still checks that artifact's exact size/hash.
+    private val gptOssConfig =
+        """
+        {
+          "architectures": ["GptOssForCausalLM"],
+          "model_type": "gpt_oss",
+          "max_position_embeddings": 131072,
+          "num_hidden_layers": 24,
+          "num_attention_heads": 64,
+          "num_key_value_heads": 8,
+          "head_dim": 64,
+          "layer_types": [${List(12) { "\"sliding_attention\",\"full_attention\"" }.joinToString(",")}],
+          "sliding_window": 128,
+          "use_cache": true
+        }
+        """.trimIndent()
+
     private fun runtimeEvidence(): HereticModelConfiguration.QualifiedRuntimeEvidence =
         HereticModelConfiguration.QualifiedRuntimeEvidence(
             runtimeReceiptRef =
@@ -1043,6 +1062,92 @@ class VexLabsNativeTestTest {
         } finally {
             parent.toFile()
                 .deleteRecursively()
+        }
+    }
+
+    @Test
+    fun gptOssSelectedRuntimeProjectsFreshLab() {
+        val (parent, home) = newAddressedHome()
+        val model = HereticModelCatalog.Models.GptOss20B
+        val runtime =
+            HereticModelConfiguration.QualifiedRuntimeEvidence(
+                runtimeReceiptRef = "receipt.vexlife-prod.vex-labs.gpt-oss-test",
+                runtimeState = HereticRuntimeState.Qualified,
+                modelRef = model.modelRef,
+                modelProfileRef = model.identity.modelProfileRef,
+                artifactRef = model.identity.artifactSetRef,
+                artifactContentSetSha256 = model.identity.artifactContentSetSha256,
+                runtimeAdapterRef = model.identity.runtimeAdapterRef,
+                runtimeClass = model.identity.runtimeClass,
+                endpoint = model.identity.endpoint,
+                requestModel = model.identity.requestModel,
+                qualification = HereticRuntimeQualification.qualified(),
+            )
+        val selected =
+            VexLifeConversationSelection.Address(
+                "thread.vex-labs.gpt-oss-selected",
+                "channel.vex-labs.gpt-oss-selected",
+            )
+        var modelRequests = 0
+        try {
+            completeAddressedTurn(home, selected, "gpt-oss-source", "Existing canonical Conversation.")
+            VexLifeConversationSelectionStore(home).select(selected)
+            val selectedHead = assertNotNull(addressedHead(home, selected))
+            VexLabsNativeTest(
+                productHome = home,
+                currentRuntimeEvidence = { runtime },
+                activeContextProfile = ::activeProfile,
+                personContext = {
+                    DirectPromptContext.PersonContext(
+                        replyLanguage = "en",
+                        replyLanguageName = "English",
+                        privateConversations = emptyList(),
+                    )
+                },
+                currentProductConversationAddress = { selectedAddress(home) },
+                currentProductConversationHead = {
+                    selectedAddress(home)?.let { addressedHead(home, it) }
+                },
+                transport =
+                    DirectCompanionConnection.Transport {
+                        modelRequests += 1
+                        error("rendering a fresh Lab must not send a model request")
+                    },
+                executionTopology = {
+                    HereticExecutionTopology.project(
+                        model = requireNotNull(HereticModelCatalog.entry(runtime.modelRef)),
+                        exactModelConfig = gptOssConfig,
+                        modelConfigSourceRef = "artifact.test.gpt-oss-20b.architecture-only",
+                    )
+                },
+            ).use {
+                labs ->
+                val projection = labs.projection()
+                assertEquals("READY", projection.state)
+                assertEquals(model.modelRef, projection.modelRef)
+                assertEquals(model.identity.modelProfileRef, projection.modelProfileRef)
+                assertEquals("EMPTY", projection.conversationPreset)
+                assertEquals("NONE", projection.memoryMode)
+                assertEquals("EMPTY", projection.defaults.conversationPreset)
+                assertEquals("NONE", projection.defaults.memoryMode)
+                assertEquals(0, projection.scratchConversationMessageCount)
+                assertEquals(null, projection.seedConversationHeadSha256)
+                assertEquals(selectedHead, projection.currentProductConversationHeadSha256)
+                assertTrue(projection.exchanges.isEmpty())
+                assertFalse(projection.effectsPerformed)
+                val fields = projection.fields.associateBy { it.fieldRef }
+                assertEquals("gpt_oss", fields.getValue("field.vexlife-prod.model.type").currentValue)
+                assertEquals("12", fields.getValue("field.vexlife-prod.model.full-attention-layers").currentValue)
+                assertEquals("0", fields.getValue("field.vexlife-prod.model.linear-attention-layers").currentValue)
+                assertEquals(null, fields.getValue("field.vexlife-prod.model.full-attention-interval").currentValue)
+            }
+            assertEquals(0, modelRequests)
+            assertEquals(selected, selectedAddress(home))
+            assertEquals(selectedHead, addressedHead(home, selected))
+            assertEquals(2, DirectConversationStore(home, selected.threadRef, selected.channelRef).current().canonicalEvents.size)
+            assertTrue(scratchRootsFor(home).isEmpty())
+        } finally {
+            parent.toFile().deleteRecursively()
         }
     }
 
