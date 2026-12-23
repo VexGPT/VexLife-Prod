@@ -76,4 +76,4 @@
   });
   window.setInterval(() => {
     if (!document.hidden) void loadReleaseAlerts().catch(() => {});
-  }, 15 * 60 * 1000);
+  }, {{kotlin:vexlife.release.VexLifePublishedReleaseRefreshPolicy.UnavailableRetryWindowMillis}});

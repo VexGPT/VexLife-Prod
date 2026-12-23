@@ -3,6 +3,7 @@ package vexlife.web
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import vexlife.release.VexLifePublishedReleaseRefreshPolicy
 import vexlife.release.VexLifeReleaseInboxFamily
 import vexlife.service.VexLifeProdServiceContract
 
@@ -118,6 +119,21 @@ class VexLifeReleaseAlertsCarrierTest {
             bundle.javascript.contains("document.addEventListener('visibilitychange'"),
             "foreground return should create a freshness opportunity",
         )
+    }
+
+    @Test
+    fun visibleReleaseOpportunityUsesOwnerRetryWindowAndNeverPollsConversation() {
+        val window = VexLifePublishedReleaseRefreshPolicy.UnavailableRetryWindowMillis
+        val intervals = Regex("""setInterval\(\(\) => \{[\s\S]*?\},\s*\d+\);""")
+            .findAll(bundle.javascript)
+            .map { it.value }
+            .filter { it.contains("loadReleaseAlerts()") }
+            .toList()
+        assertTrue(intervals.size == 1)
+        assertTrue(intervals.single().endsWith("}, $window);"))
+        assertTrue(intervals.single().contains("if (!document.hidden)"))
+        assertFalse(intervals.single().contains("loadConversation"))
+        assertFalse(intervals.single().contains("loadVision()"))
     }
 
     @Test

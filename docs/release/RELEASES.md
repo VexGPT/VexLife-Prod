@@ -59,7 +59,7 @@ Stable and no exact accepted version has already been supplied by current author
 
 | Channel | What it is | Made by | Tag |
 |---|---|---|---|
-| Pull-request proof | Exact candidate app/DMG proof. Never a public release. | `mac-app-proof` workflow on packaging/release branches and PRs | workflow artifact only |
+| Pull-request proof | Exact candidate app/DMG proof. Never a public release. | Product-owned proof via local/Mac carriage; manual `mac-app-proof` workflow optional | workflow artifact only |
 | Preview | A proof-gated immutable downloadable snapshot of an admitted first-parent `main` commit. | VexRelay/VexLocalBridge Mac release queue; manual hosted wrapper remains recovery/optional | `private-service-image-<sha>` prerelease |
 | Stable | A feature threshold on `main` that was lived and accepted. | `release` workflow, run by hand with channel = `stable` and a version | `v<major>.<minor>.<patch>`, marked latest |
 
