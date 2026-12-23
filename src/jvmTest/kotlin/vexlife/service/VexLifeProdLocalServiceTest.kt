@@ -2773,6 +2773,105 @@ class VexLifeProdLocalServiceTest {
     }
 
     @Test
+    fun recordedReleaseArrivalRealWorkspaceBrowserWitness() {
+        org.junit.Assume.assumeTrue(System.getenv("VEXLIFE_RELEASE_UI_WITNESS") == "1")
+        val parent = Files.createTempDirectory("vexlife-release-ui-witness-").toAbsolutePath()
+        val root = parent.resolve("VexLife-Prod")
+        val marker = parent.resolve("new-release")
+        val resultRoot = Path.of("build/release-update-witness/workspace").toAbsolutePath()
+        Files.createDirectories(resultRoot)
+        val source = checkNotNull(System.getenv("VEXLIFE_TEST_PRODUCT_SOURCE"))
+        val oldSource = "5528be01d29f90f0a538898c447f8fd544fce222"
+        val newSource = "f2c4017a2d5d066af87bd1575c3b76002daff9f5"
+        val wire = checkNotNull(javaClass.getResource("/release/published-stable-1.0.2-1.0.3.json")).readText()
+        val records = Json.parseToJsonElement(wire) as kotlinx.serialization.json.JsonArray
+        val oldOnly = kotlinx.serialization.json.JsonArray(records.filter {
+            (it as kotlinx.serialization.json.JsonObject)["tag_name"].toString() == "\"v1.0.2\""
+        }).toString()
+        val provider = vexlife.release.VexLifeGitHubReleaseProvider {
+            vexlife.release.VexLifeGitHubReleaseProvider.Response(200, if (Files.exists(marker)) wire else oldOnly)
+        }
+        fun updates(installedSource: String, patch: Int) = VexLifeReleaseUpdates(
+            sourceSha = installedSource,
+            productHome = root,
+            observer = VexLifeReleaseUpdates.Observer(provider::observe),
+            installedDistribution = {
+                vexlife.release.VexLifeInstalledReleaseIdentity.Distribution.Published(
+                    VexLifeReleaseIdentity.Value.Stable(
+                        VexLifeReleaseIdentity.SemanticVersion(1, 0, patch),
+                        VexLifeReleaseIdentity.SourceSha(installedSource),
+                    )
+                )
+            },
+            nowEpochMillis = {
+                100L + if (Files.exists(marker))
+                    vexlife.release.VexLifePublishedReleaseRefreshPolicy.FreshnessWindowMillis
+                else 0L
+            },
+        )
+        fun walk(phase: String, updates: VexLifeReleaseUpdates) {
+            VexLifeProdLocalService.startForTest(
+                sourceSha = source,
+                setup = setup(root),
+                currentStateObserver = { currentState(root) },
+                turnExecutor = VexLifeProdLocalService.TurnExecutor { _, _ ->
+                    error("A release observation must never run a Companion turn")
+                },
+                releaseAlertsProjection = { updates.projection() },
+                releaseAlertsControl = updates::control,
+            ).use { service ->
+                val phaseRoot = resultRoot.resolve(phase)
+                Files.createDirectories(phaseRoot)
+                val log = phaseRoot.resolve("walk.log")
+                val process = ProcessBuilder(
+                    "node", "tools/journey-walker/walks/release-alert-fixture.mjs",
+                    service.origin, source, phase, marker.toString(), phaseRoot.toString(),
+                ).redirectErrorStream(true).redirectOutput(log.toFile()).start()
+                try {
+                    assertTrue(process.waitFor(120, TimeUnit.SECONDS), "Browser witness timed out: " + phase)
+                    assertEquals(0, process.exitValue(), Files.readString(log))
+                } finally {
+                    if (process.isAlive) process.destroyForcibly()
+                }
+            }
+        }
+        try {
+            bootstrapHome(root)
+            val store = DirectConversationStore(root)
+            store.withWriterLease {
+                val time = Instant.parse("2026-12-01T02:30:00Z")
+                val request = beginRequest(
+                    turnRef = "turn.release-ui-witness",
+                    requestMessageRef = "message.release-ui-witness.human",
+                    content = "An existing Conversation must survive a release alert.",
+                    formedAt = time,
+                )
+                val response = appendResponse(
+                    request = request,
+                    responseMessageRef = "message.release-ui-witness.vex",
+                    content = "Preserved.",
+                    model = "default_model",
+                    endpointOrigin = "http://127.0.0.1:8765",
+                    runtimeObservationRef = "observation.vexlife-prod.model-runtime.release-ui-witness",
+                    invocationEvidenceRef = "evidence.vexlife-prod.model-runtime-invocation.release-ui-witness",
+                    formedAt = time.plusSeconds(1),
+                )
+                val context = CanonicalLivedContextFixture.write(root, request, response, time.plusSeconds(2))
+                commitCompletedTurn(request, response, context.sha256, time.plusSeconds(3))
+            }
+            val head = checkNotNull(store.currentHeadCoordinate())
+            walk("arrival", updates(oldSource, 2))
+            assertEquals(head, store.currentHeadCoordinate())
+            walk("viewed", updates(oldSource, 2))
+            assertEquals(head, store.currentHeadCoordinate())
+            walk("current", updates(newSource, 3))
+            assertEquals(head, store.currentHeadCoordinate())
+        } finally {
+            parent.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun localAsrSelectionProjectsStorageLawfulnessWithoutPretendingAbsentModelsAreUsable() {
         val root =
             Files.createTempDirectory(
