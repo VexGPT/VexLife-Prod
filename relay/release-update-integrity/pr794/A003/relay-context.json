@@ -1,0 +1,86 @@
+{
+  "continuity": "[VXG RealForever]",
+  "scope": "DO_NOT_MERGE_TRANSPORT_ONLY",
+  "sourcePr": 794,
+  "state": "READY_FOR_HOST_EXECUTION",
+  "candidate": {
+    "repository": "VexGPT/VexLife-Prod",
+    "base": "f2c4017a2d5d066af87bd1575c3b76002daff9f5",
+    "head": "a2e97ffb3cf693ce3457df87c8a16f3fae56c6fb",
+    "tree": "8ee569ce5560f47c625c78f1a6ba39a5317039d0",
+    "branch": "fix/release-update-integrity"
+  },
+  "package": {
+    "filename": "Vex-VEXLIFE-PROD-794-MAC-PROOF-A003--sha256-fd603c1ea2565acc7a00af3a929ce9b2378c05b5bd171131e35cf016a753a9ce.zip",
+    "sha256": "fd603c1ea2565acc7a00af3a929ce9b2378c05b5bd171131e35cf016a753a9ce",
+    "bytes": 17192,
+    "formedAt": "2026-12-23T01:29:51.254Z",
+    "expiresAt": "2026-12-24T01:29:51.254Z",
+    "attemptRef": "attempt.vexlife-prod.794.mac-source-proof.d9f6ae88-70e9-44ad-9be9-c04a91e390f4",
+    "innerSha256": "5f019297684d664b35b04d8749c61694e165297764034e5a23d5ec887a8da159",
+    "transport": "New source-managed same-task retry; exact archive encoded in RUN-A003.command. Do not replay A001 or A002."
+  },
+  "sdk": {
+    "repository": "vgong24/Vextreme-SDK",
+    "head": "140f64ae9085eb56832c212c1790cfa31c2eab0a",
+    "tree": "1a612ce4e00e4fc09585ab05d6cab0adf2889f44",
+    "bootstrapSource": "lib/vexlocalbridge/mac-source-bootstrap-command.js"
+  },
+  "proof": {
+    "recipe": "ExactHeadSourceOwnerProof",
+    "command": "bash tools/release/prove-mac-candidate.sh",
+    "held": [
+      "publication",
+      "install",
+      "Home mutation",
+      "approval",
+      "READY",
+      "merge"
+    ],
+    "return": "Existing canonical outer RETURN ZIP; consume exact inner proof separately."
+  },
+  "runnerScriptSha256": "b51c9e7d195394730688b54c21afdb52810aaf8a16c080926a000bee574ab580",
+  "predecessor": {
+    "attempt": "A002",
+    "attemptRef": "attempt.vexlife-prod.794.mac-source-proof.967d72f3-aa97-47a7-991b-8d28bf2a76e3",
+    "outerInputSha256": "26eabfd712bfa91d39c233c1b8c836cfd3b7047f1f97247062bb39885883cd51",
+    "outerReturnSha256": "4f6b7ee2d89e71d5d8aa0a31b1d24525e00165df9643613c26cddf04e950179f",
+    "innerReturnSha256": "90fb96392b6e3b9a6f3b983995a4f7f60c5595fe9d914bd0271994f20233651e",
+    "outerDisposition": "PASS",
+    "innerDisposition": "SAFE_FAILURE",
+    "emittedFailureClass": "candidate",
+    "operationsClassification": "environment/admission prerequisite; command not started",
+    "operation": "recipe.source-owner.proof.1",
+    "completedOperations": 3,
+    "verified": "exact clean Mac checkout, head, tree",
+    "failureCode": "ENV_KEY_MISSING:JAVA_HOME",
+    "stateRef": "state.vexrelay.ffbfb47beedfba72d1bbbd80",
+    "continuation": "PRESERVE_TASK_ROTATE_ATTEMPT_REQUEST_CORRELATION_PACKAGE",
+    "repair": "Pre-admission existing native JDK 21 resolution and exported JAVA_HOME; validate existing Node, macOS SDK and required tools. Fail before package materialization or attempt admission if absent; no installation or persistent configuration."
+  },
+  "qualification": [
+    "A001 capsule fix proven by A002 Mac ground/read/head/tree receipts",
+    "A002 inner RUN stopped before process launch because JAVA_HOME not exported; source unchanged",
+    "A003 same exact proof recipe, workspace, authority; actual outer/inner package validation PASS; rotated identities",
+    "Preflight positive and negative fixture tests: JDK21/arm64 accepted, Java17/x86/missing rejected, Gradle cache fallback and exported child environment pass",
+    "Exact SDK process runner inherits authorized JAVA_HOME; pinned SDK launcher and native carrier preserve environment",
+    "Mac-only proof and lived acceptance remain unobserved"
+  ],
+  "history": [
+    {
+      "attempt": "A001",
+      "attemptRef": "attempt.vexlife-prod.794.mac-source-proof.c9f4ab76-357c-4f2a-9abc-bf7e64b69f1f",
+      "outerInputSha256": "212fa93a91350eecaaf8b466199d034ff8a49282df6a0f83d31372879b5a13b1",
+      "outerReturnSha256": "aa099672759055f76a96d27a99695354588816687d6ac4156b73fec587451dd6",
+      "innerReturnSha256": "26fe504b831581daf44267e0a0861f95763224aa74457c6256142a5e7fa92a5e",
+      "outerDisposition": "PASS",
+      "innerDisposition": "SAFE_FAILURE",
+      "failureClass": "harness",
+      "operation": "system.ground",
+      "completedOperations": 0,
+      "stateRef": "state.vexrelay.4734c3e2d6b8e86a164b3232",
+      "continuation": "PRESERVE_TASK_ROTATE_ATTEMPT_REQUEST_CORRELATION_PACKAGE",
+      "repair": "RUN_ROOT createRoot false -> true; native carrier supplies a fresh absent run directory; capsule-only authorization, no Product changes"
+    }
+  ]
+}
