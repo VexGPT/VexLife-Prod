@@ -92,6 +92,7 @@ import vexlife.memory.VexLifeMemoryContract
 import vexlife.release.VexLifeReleaseIdentity
 import vexlife.release.VexLifeReleaseInboxFamily
 import vexlife.release.VexLifeReleaseUpdates
+import vexlife.release.VexLifeMacInstalledRelease
 import vexlife.sources.VexLifeLocalFolderPicker
 import vexlife.sources.VexLifeLocalSourceStore
 import vexlife.workspace.VexLifeWorkspaceEffectStore
@@ -1946,6 +1947,7 @@ class VexLifeProdLocalService private constructor(
                 VexLifeReleaseUpdates(
                     sourceSha = sourceSha,
                     productHome = productHome,
+                    installedDistribution = { VexLifeMacInstalledRelease.observe(sourceSha) },
                 )
             val realizedMemoryProviderSelectionAtCap =
                 memoryProviderSelectionAtCap

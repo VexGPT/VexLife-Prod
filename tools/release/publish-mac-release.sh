@@ -89,6 +89,9 @@ case "$CHANNEL" in
 esac
 
 cd "$ROOT"
+# Browser consequence of release communication is a separate deterministic witness.
+# This is before any public effects; Mac candidate proof below already runs the JVM suite.
+bash "$ROOT/tools/release/prove-release-update.sh" browser
 bash "$ROOT/tools/release/prove-mac-candidate.sh" "$APP_VERSION" "$CHANNEL"
 
 SERVICE_DIR="$ROOT/build/vexlife-prod-service-image/archives/$SOURCE_SHA"
@@ -136,6 +139,7 @@ if [ "$CHANNEL" = "preview" ]; then
     gh release create "$TAG" "$SERVICE_DIR"/* "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"       --repo "$REPOSITORY" --target "$SOURCE_SHA" --prerelease       --title "Preview ${SOURCE_SHA:0:7}" --notes-file "$NOTES"
   fi
 else
+  TAG="v$VERSION"
   NOTES="$(mktemp "${TMPDIR:-/tmp}/vexlife-stable-notes.XXXXXX")"
   trap 'rm -f -- "$NOTES"' EXIT HUP INT TERM
   {
@@ -156,6 +160,25 @@ else
   } > "$NOTES"
 
   gh release create "v$VERSION"     "$DMG" "$DMG_SUM" "$RECEIPT" "$THIRD_PARTY_NOTICES"     "$SERVICE_DIR"/*.command "$SERVICE_DIR"/*.sha256     --repo "$REPOSITORY" --target "$SOURCE_SHA" --title "VexLife $VERSION"     --notes-file "$NOTES" --latest
+fi
+
+# A successful publication command is not a readback. If provider currentness is held, do not
+# replay, clobber or rebuild the already-created public release to manufacture completion.
+DMG_DIGEST="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+DMG_SIZE="$(wc -c < "$DMG" | tr -d '[:space:]')"
+readback_passed=false
+for attempt in 1 2 3; do
+  if gh api "repos/$REPOSITORY/releases/tags/$TAG" |
+    python3 "$ROOT/tools/release/verify-release-publication.py" \
+      "$REPOSITORY" "$TAG" "$SOURCE_SHA" "$CHANNEL" "$DMG_NAME" "$DMG_DIGEST" "$DMG_SIZE"; then
+    readback_passed=true
+    break
+  fi
+  sleep 2
+done
+if [ "$readback_passed" != true ]; then
+  printf 'VEXLIFE_RELEASE_PUBLICATION_READBACK_HELD\t%s\t%s\n' "$TAG" "$SOURCE_SHA" >&2
+  exit 1
 fi
 
 # Release existence and the public download catalog are one human-facing publication outcome.

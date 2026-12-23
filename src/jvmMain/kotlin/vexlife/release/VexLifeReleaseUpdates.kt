@@ -11,12 +11,12 @@ import java.nio.file.Path
 class VexLifeReleaseUpdates(
     sourceSha: String,
     productHome: Path,
-    private val observer: Observer =
-        ProductObserver,
+    private val observer: Observer = ProductObserver,
     private val acknowledgements: VexLifeReleaseAcknowledgementStore =
-        VexLifeReleaseAcknowledgementStore(
-            productHome,
-        ),
+        VexLifeReleaseAcknowledgementStore(productHome),
+    private val installedDistribution: () -> VexLifeInstalledReleaseIdentity.Distribution = {
+        VexLifeInstalledReleaseIdentity.Distribution.LegacySourceOnly
+    },
     private val nowEpochMillis: () -> Long = {
         System.currentTimeMillis()
     },
@@ -39,10 +39,7 @@ class VexLifeReleaseUpdates(
         val pageToOpenOrNull: VexLifeReleaseIdentity.HttpsPage?,
     )
 
-    private val installedSourceSha =
-        VexLifeReleaseIdentity.SourceSha(
-            sourceSha,
-        )
+    private val installedSourceSha = VexLifeReleaseIdentity.SourceSha(sourceSha)
 
     private var observation: VexLifePublishedReleaseObservation.State =
         VexLifePublishedReleaseObservation.State.Unobserved
@@ -50,10 +47,9 @@ class VexLifeReleaseUpdates(
     @Synchronized
     fun projection(
         trigger: VexLifePublishedReleaseRefreshPolicy.Trigger =
-            VexLifePublishedReleaseRefreshPolicy.Trigger.PresentationArrived,
+            VexLifePublishedReleaseRefreshPolicy.Trigger.PresentationArrived
     ): VexLifeReleaseInboxFamily.DisplayState {
-        val now =
-            nowEpochMillis()
+        val now = nowEpochMillis()
         if (
             VexLifePublishedReleaseRefreshPolicy.shouldObserve(
                 observation = observation,
@@ -61,50 +57,30 @@ class VexLifeReleaseUpdates(
                 nowEpochMillis = now,
             )
         ) {
-            observation =
-                observer.observe(
-                    observation,
-                    now,
-                )
+            observation = observer.observe(observation, now)
         }
 
         return displayFromCurrentObservation()
     }
 
     @Synchronized
-    fun control(
-        controlRef: String,
-        release: VexLifeReleaseIdentity.Coordinate,
-    ): ControlResult {
-        val state =
-            familyStateFromCurrentObservation()
+    fun control(controlRef: String, release: VexLifeReleaseIdentity.Coordinate): ControlResult {
+        val state = familyStateFromCurrentObservation()
         val control =
             VexLifeReleaseInboxFamily.controlForRef(
                 controlRef = controlRef,
                 identity = release.value(),
-            )
-                ?: return notLawful(
-                    state,
-                )
+            ) ?: return notLawful(state)
         val act =
-            VexLifeReleaseInboxFamily.resolve(
-                currentState = state,
-                control = control,
-            )
-                ?: return notLawful(
-                    state,
-                )
+            VexLifeReleaseInboxFamily.resolve(currentState = state, control = control)
+                ?: return notLawful(state)
 
         val page =
-            when (
-                val effect =
-                    act.effect
-            ) {
+            when (val effect = act.effect) {
                 is VexLifeReleaseInboxFamily.Effect.ViewRelease -> {
                     acknowledgements.remember(
                         identity = effect.notice.identity,
-                        standing =
-                            VexLifeReleaseInboxFamily.AcknowledgementStanding.Viewed,
+                        standing = VexLifeReleaseInboxFamily.AcknowledgementStanding.Viewed,
                     )
                     effect.notice.release.page
                 }
@@ -112,16 +88,12 @@ class VexLifeReleaseUpdates(
                 is VexLifeReleaseInboxFamily.Effect.DismissRelease -> {
                     acknowledgements.remember(
                         identity = effect.identity,
-                        standing =
-                            VexLifeReleaseInboxFamily.AcknowledgementStanding.Dismissed,
+                        standing = VexLifeReleaseInboxFamily.AcknowledgementStanding.Dismissed,
                     )
                     null
                 }
 
-                null ->
-                    return notLawful(
-                        state,
-                    )
+                null -> return notLawful(state)
             }
 
         return ControlResult(
@@ -131,59 +103,42 @@ class VexLifeReleaseUpdates(
         )
     }
 
-    private fun notLawful(
-        state: VexLifeReleaseInboxFamily.State,
-    ): ControlResult =
+    private fun notLawful(state: VexLifeReleaseInboxFamily.State): ControlResult =
         ControlResult(
             outcome = ControlOutcome.NotLawfulNow,
-            display =
-                VexLifeReleaseInboxFamily.displayStateFor(
-                    state,
-                ),
+            display = VexLifeReleaseInboxFamily.displayStateFor(state),
             pageToOpenOrNull = null,
         )
 
     private fun displayFromCurrentObservation(): VexLifeReleaseInboxFamily.DisplayState =
-        VexLifeReleaseInboxFamily.displayStateFor(
-            familyStateFromCurrentObservation(),
-        )
+        VexLifeReleaseInboxFamily.displayStateFor(familyStateFromCurrentObservation())
 
     private fun familyStateFromCurrentObservation(): VexLifeReleaseInboxFamily.State {
         val snapshot =
-            when (
-                val current =
-                    observation
-            ) {
-                is VexLifePublishedReleaseObservation.State.Current ->
-                    current.snapshot
+            when (val current = observation) {
+                is VexLifePublishedReleaseObservation.State.Current -> current.snapshot
 
-                is VexLifePublishedReleaseObservation.State.Unavailable ->
-                    current.priorSnapshot
+                is VexLifePublishedReleaseObservation.State.Unavailable -> current.priorSnapshot
 
-                VexLifePublishedReleaseObservation.State.Unobserved ->
-                    null
+                VexLifePublishedReleaseObservation.State.Unobserved -> null
             }
                 ?: return VexLifeReleaseInboxFamily.observe(
                     notices = emptyList(),
                     acknowledgements = acknowledgements.read(),
-                    sourceCurrentness =
-                        VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
+                    sourceCurrentness = VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
                 )
 
         val installed =
             VexLifeInstalledReleaseIdentity.resolve(
                 sourceSha = installedSourceSha,
                 snapshot = snapshot,
+                distribution = installedDistribution(),
             )
-        if (
-            installed !is
-                VexLifeInstalledReleaseIdentity.State.Identified
-        ) {
+        if (installed !is VexLifeInstalledReleaseIdentity.State.Identified) {
             return VexLifeReleaseInboxFamily.observe(
                 notices = emptyList(),
                 acknowledgements = acknowledgements.read(),
-                sourceCurrentness =
-                    VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
+                sourceCurrentness = VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
             )
         }
 
@@ -196,17 +151,10 @@ class VexLifeReleaseUpdates(
         ) {
             is VexLifePublishedReleaseAvailability.State.Available ->
                 VexLifeReleaseInboxFamily.observe(
-                    notices =
-                        listOf(
-                            VexLifeReleaseInboxFamily.Notice(
-                                availability.published,
-                            ),
-                        ),
+                    notices = listOf(VexLifeReleaseInboxFamily.Notice(availability.published)),
                     acknowledgements = acknowledgements.read(),
                     sourceCurrentness =
-                        when (
-                            availability.currentness
-                        ) {
+                        when (availability.currentness) {
                             VexLifePublishedReleaseAvailability.Currentness.Current ->
                                 VexLifeReleaseInboxFamily.SourceCurrentness.Current
 
@@ -219,34 +167,27 @@ class VexLifeReleaseUpdates(
                 VexLifeReleaseInboxFamily.observe(
                     notices = emptyList(),
                     acknowledgements = acknowledgements.read(),
-                    sourceCurrentness =
-                        VexLifeReleaseInboxFamily.SourceCurrentness.Current,
+                    sourceCurrentness = VexLifeReleaseInboxFamily.SourceCurrentness.Current,
                 )
 
             is VexLifePublishedReleaseAvailability.State.Unknown ->
                 VexLifeReleaseInboxFamily.observe(
                     notices = emptyList(),
                     acknowledgements = acknowledgements.read(),
-                    sourceCurrentness =
-                        VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
+                    sourceCurrentness = VexLifeReleaseInboxFamily.SourceCurrentness.Unavailable,
                 )
         }
     }
 
     companion object {
-        private val ProductProvider =
-            VexLifeGitHubReleaseProvider()
+        private val ProductProvider = VexLifeGitHubReleaseProvider()
 
-        private val ProductObserver =
-            Observer {
-                previous,
-                observedAtEpochMillis,
-                ->
-                ProductProvider.observe(
-                    previous = previous,
-                    observedAtEpochMillis = observedAtEpochMillis,
-                )
-            }
+        private val ProductObserver = Observer { previous, observedAtEpochMillis ->
+            ProductProvider.observe(
+                previous = previous,
+                observedAtEpochMillis = observedAtEpochMillis,
+            )
+        }
     }
 }
 

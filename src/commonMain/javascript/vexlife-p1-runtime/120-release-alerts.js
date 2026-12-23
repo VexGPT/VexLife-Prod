@@ -1,6 +1,14 @@
 //! Owner: VexLifeReleaseInboxFamily
 //! One fragment of the single VexLife P1 runtime closure; see README.md in this directory.
-  const releaseAlertControl = async (entry, controlRef) => {
+  // Keep observation and acknowledgement projections ordered even when a focus/refresh
+  // opportunity arrives while View or Dismiss is being realized.
+  let releaseAlertQueue = Promise.resolve();
+  const enqueueReleaseAlert = (action) => {
+    const result = releaseAlertQueue.then(action);
+    releaseAlertQueue = result.catch(() => {});
+    return result;
+  };
+  const releaseAlertControl = (entry, controlRef) => enqueueReleaseAlert(async () => {
     try {
       const response = await effectFetch(service.releaseAlertsControlPath, {
         method: 'POST',
@@ -24,7 +32,7 @@
     } catch (error) {
       notify(error instanceof Error ? error.message : workspaceText('release-alerts.status.action-failed'));
     }
-  };
+  });
 
   const renderReleaseAlerts = () => {
     if (!ui.releaseAlertsPanel) return;
@@ -95,7 +103,7 @@
     ui.releaseAlertsList.replaceChildren(...items);
   };
 
-  const loadReleaseAlerts = async () => {
+  const loadReleaseAlerts = () => enqueueReleaseAlert(async () => {
     const response = await productFetch(service.releaseAlertsPath, {
       headers: { accept: 'application/json' },
       cache: 'no-store'
@@ -104,5 +112,5 @@
     renderReleaseAlerts();
     renderQuickActions();
     return state.releaseAlerts;
-  };
+  });
 

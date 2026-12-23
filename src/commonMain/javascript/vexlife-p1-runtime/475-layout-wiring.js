@@ -67,3 +67,13 @@
     }
   });
 
+
+  // A continuously visible workspace must also get a bounded observation opportunity.
+  // This is not remote polling: the service's ReleaseRefreshPolicy retains its 12h/15m
+  // freshness/retry authority. Never join the high-frequency Vision observation loop.
+  window.addEventListener('online', () => {
+    if (!document.hidden) void loadReleaseAlerts().catch(() => {});
+  });
+  window.setInterval(() => {
+    if (!document.hidden) void loadReleaseAlerts().catch(() => {});
+  }, {{kotlin:vexlife.release.VexLifePublishedReleaseRefreshPolicy.UnavailableRetryWindowMillis}});

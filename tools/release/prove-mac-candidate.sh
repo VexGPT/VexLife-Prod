@@ -195,6 +195,15 @@ MOUNTED_SOURCE="$(/usr/bin/plutil -extract VexLifeProdExpectedSourceSha raw -o -
   exit 1
 }
 
+[ "$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$MOUNTED_INFO")" = "com.vexlife.prod" ] ||
+  proof_fail "MOUNTED_APP_BUNDLE_IDENTIFIER"
+[ "$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$MOUNTED_INFO")" = "$APP_VERSION" ] ||
+  proof_fail "MOUNTED_APP_VERSION"
+[ "$(/usr/bin/plutil -extract VexLifeProdDistributionChannel raw -o - "$MOUNTED_INFO")" = "$DISTRIBUTION_CHANNEL" ] ||
+  proof_fail "MOUNTED_APP_DISTRIBUTION_CHANNEL"
+[ "$(/usr/bin/plutil -extract VexLifeProdDistributionIdentity raw -o - "$MOUNTED_INFO")" = "$EXPECTED_DISTRIBUTION_IDENTITY" ] ||
+  proof_fail "MOUNTED_APP_DISTRIBUTION_IDENTITY"
+
 PROVIDER="$MOUNTED_APP/Contents/Resources/private-service-image/local-asr-provider/whispercpp/v1.9.5"
 printf 'VEXLIFE_MAC_CANDIDATE_PROOF_STAGE\tMOUNTED_PROVIDER\n'
 require_executable "MOUNTED_WHISPER_SERVER_EXECUTABLE" "$PROVIDER/bin/whisper-server"
