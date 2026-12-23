@@ -1,0 +1,50 @@
+# Exact-head relationship witness; no publication, mutable Home or Mac provisioning.
+name: release-update-integrity
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-update-integrity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bind exact checkout
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          mkdir -p build/release-update-witness
+          git rev-parse HEAD HEAD^{tree} > build/release-update-witness/identity.txt
+      - name: Release relationship and actual public page witness
+        shell: bash
+        run: |
+          set -o pipefail
+          export VEXLIFE_CHROME="$(command -v google-chrome || command -v chromium)"
+          bash tools/release/prove-release-update.sh all 2>&1 | tee build/release-update-witness/proof.log
+      - name: Retain exact-head evidence (not a Relay terminal disposition)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-update-integrity-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            build/release-update-witness/
+            build/test-results/jvmTest/

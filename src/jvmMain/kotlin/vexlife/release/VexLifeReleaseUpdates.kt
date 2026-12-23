@@ -17,6 +17,9 @@ class VexLifeReleaseUpdates(
         VexLifeReleaseAcknowledgementStore(
             productHome,
         ),
+    private val installedDistribution: () -> VexLifeInstalledReleaseIdentity.Distribution = {
+        VexLifeInstalledReleaseIdentity.Distribution.LegacySourceOnly
+    },
     private val nowEpochMillis: () -> Long = {
         System.currentTimeMillis()
     },
@@ -174,6 +177,7 @@ class VexLifeReleaseUpdates(
             VexLifeInstalledReleaseIdentity.resolve(
                 sourceSha = installedSourceSha,
                 snapshot = snapshot,
+                distribution = installedDistribution(),
             )
         if (
             installed !is

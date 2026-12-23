@@ -11,6 +11,14 @@ object VexLifeInstalledReleaseIdentity {
     enum class UnknownReason {
         SourceNotPublished,
         AmbiguousPublicationIdentity,
+        DistributionIdentityUnresolved,
+    }
+
+    /** Local distribution evidence, independent of provider publication truth. */
+    sealed interface Distribution {
+        data object LegacySourceOnly : Distribution
+        data object Held : Distribution
+        data class Published(val identity: VexLifeReleaseIdentity.Value) : Distribution
     }
 
     sealed interface State {
@@ -26,7 +34,19 @@ object VexLifeInstalledReleaseIdentity {
     fun resolve(
         sourceSha: VexLifeReleaseIdentity.SourceSha,
         snapshot: VexLifePublishedReleaseObservation.Snapshot,
+        distribution: Distribution = Distribution.LegacySourceOnly,
     ): State {
+        when (distribution) {
+            Distribution.Held -> return State.Unknown(UnknownReason.DistributionIdentityUnresolved)
+            is Distribution.Published -> {
+                if (distribution.identity.sourceSha != sourceSha ||
+                    snapshot.releases.none { it.identity == distribution.identity }) {
+                    return State.Unknown(UnknownReason.DistributionIdentityUnresolved)
+                }
+                return State.Identified(distribution.identity)
+            }
+            Distribution.LegacySourceOnly -> Unit
+        }
         val matches =
             snapshot.releases
                 .map(

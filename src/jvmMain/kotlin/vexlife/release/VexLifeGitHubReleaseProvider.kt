@@ -194,18 +194,18 @@ class VexLifeGitHubReleaseProvider(
             release.requiredArray(
                 "assets",
             )
-        val carriesMacApplication =
-            assets.any {
-                asset ->
-                (
-                    asset as?
-                        JsonObject
-                )
-                    ?.requiredString(
-                        "name",
-                    ) ==
-                    MacDiskImageAssetName
-            }
+        // The release tag owns identity. A DMG filename is only its platform manifestation.
+        // Admit the historical alias or the exact channel-specific distribution, never another
+        // version, candidate, architecture, or similarly named executable.
+        val versionedAssetName = if (stable != null) {
+            "VexLife-${tag.removePrefix("v")}-macOS-AppleSilicon.dmg"
+        } else {
+            "VexLife-Preview-${preview!!.groupValues[1].take(7)}-macOS-AppleSilicon.dmg"
+        }
+        val carriesMacApplication = assets.any { asset ->
+            (asset as? JsonObject)?.requiredString("name") in
+                setOf(MacDiskImageAssetName, versionedAssetName)
+        }
         if (
             !carriesMacApplication
         ) {
@@ -305,6 +305,7 @@ class VexLifeGitHubReleaseProvider(
             release.requiredString(
                 "html_url",
             ),
+            tag,
         )
 
         return VexLifeReleaseIdentity.Published(
@@ -312,13 +313,14 @@ class VexLifeGitHubReleaseProvider(
             publishedAtEpochMillis = publishedAt,
             page =
                 VexLifeReleaseIdentity.HttpsPage(
-                    PublicDownloadPage,
+                    "https://vexgpt.github.io/VexLife-Prod/?release=$tag#download",
                 ),
         )
     }
 
     private fun validateCanonicalReleasePage(
         value: String,
+        tag: String,
     ) {
         val uri =
             URI(
@@ -337,9 +339,7 @@ class VexLifeGitHubReleaseProvider(
                 null &&
                 uri.fragment ==
                 null &&
-                uri.path.startsWith(
-                    ReleasePagePathPrefix,
-                ),
+                uri.rawPath == ReleasePagePathPrefix + tag,
         ) {
             "published VexLife release page escaped the canonical GitHub repository"
         }
@@ -414,39 +414,17 @@ class VexLifeGitHubReleaseProvider(
                 )
                 .build()
 
-        override fun get(): Response {
-            val request =
-                HttpRequest
-                    .newBuilder(
-                        ReleasesUri,
-                    )
-                    .timeout(
-                        Duration.ofSeconds(
-                            4,
-                        ),
-                    )
-                    .header(
-                        "accept",
-                        "application/vnd.github+json",
-                    )
-                    .header(
-                        "user-agent",
-                        "VexLife-Prod-release-observer",
-                    )
-                    .GET()
-                    .build()
-            val response =
-                client.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString(
-                        StandardCharsets.UTF_8,
-                    ),
-                )
-
-            return Response(
-                status = response.statusCode(),
-                body = response.body(),
+        override fun get(): Response = collectPages { page ->
+            val request = HttpRequest.newBuilder(
+                URI.create("${ReleasesUri}&page=$page")
             )
+                .timeout(Duration.ofSeconds(4))
+                .header("accept", "application/vnd.github+json")
+                .header("user-agent", "VexLife-Prod-release-observer")
+                .GET()
+                .build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+            Response(response.statusCode(), response.body())
         }
     }
 
@@ -459,11 +437,32 @@ class VexLifeGitHubReleaseProvider(
         internal const val MacDiskImageAssetName =
             "VexLife-macOS-AppleSilicon.dmg"
 
-        internal const val PublicDownloadPage =
-            "https://vexgpt.github.io/VexLife-Prod/#download"
+        private const val MaximumPageBytes = 2 * 1024 * 1024
+        private const val MaximumResponseBytes = 8 * 1024 * 1024
+        private const val PageSize = 100
+        private const val MaximumPages = 10
 
-        private const val MaximumResponseBytes =
-            2 * 1024 * 1024
+        /** Fixed repository, numeric page coordinates only. Do not follow provider-supplied links.
+         * A partial catalog is not current truth; if a bound/fetch fails retain the prior observation.
+         */
+        internal fun collectPages(fetchPage: (Int) -> Response): Response {
+            val releases = mutableListOf<JsonElement>()
+            var bytes = 0L
+            for (page in 1..MaximumPages) {
+                val response = fetchPage(page)
+                if (response.status != 200) return response
+                val pageBytes = response.body.toByteArray(StandardCharsets.UTF_8).size
+                require(pageBytes <= MaximumPageBytes) { "GitHub release page exceeded byte bound" }
+                bytes += pageBytes
+                require(bytes <= MaximumResponseBytes) { "GitHub release catalog exceeded byte bound" }
+                val items = Json.parseToJsonElement(response.body) as? JsonArray
+                    ?: error("GitHub release page must be an array")
+                require(items.size <= PageSize) { "GitHub release page exceeded count bound" }
+                releases.addAll(items)
+                if (items.size < PageSize) return Response(200, JsonArray(releases).toString())
+            }
+            error("GitHub release catalog exceeded page bound")
+        }
 
         private const val ReleasePagePathPrefix =
             "/VexGPT/VexLife-Prod/releases/tag/"

@@ -31,6 +31,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Publish the exact VexLife cutoff
         env:
           GH_TOKEN: ${{ github.token }}

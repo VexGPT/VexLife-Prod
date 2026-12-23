@@ -60,8 +60,15 @@
 
   // Releases --------------------------------------------------------------------------------
 
-  var macAssetOf = function (assets) {
-    var dmg = assets.filter(function (asset) { return /\.dmg$/.test(asset.name) && /(darwin|macos)/i.test(asset.name); })[0];
+  var macAssetOf = function (assets, tag) {
+    var preview = MainTag.exec(tag);
+    var expected = StableTag.test(tag)
+      ? 'VexLife-' + tag.slice(1) + '-macOS-AppleSilicon.dmg'
+      : preview ? 'VexLife-Preview-' + preview[1].slice(0, 7) + '-macOS-AppleSilicon.dmg' : null;
+    var dmg = expected && assets.filter(function (asset) {
+      var validName = asset.name === expected || asset.name === 'VexLife-macOS-AppleSilicon.dmg';
+      return validName && asset.url === 'https://github.com/' + Repository + '/releases/download/' + tag + '/' + asset.name;
+    })[0];
     if (dmg) return { kind: 'dmg', name: dmg.name, size: dmg.size, url: dmg.url, sha256: dmg.sha256 || null };
     var command = assets.filter(function (asset) { return MacCommand.test(asset.name); })[0];
     if (command) return { kind: 'command', name: command.name, size: command.size, url: command.url, sha256: command.sha256 || null };
@@ -78,16 +85,17 @@
             return { name: asset.name, size: asset.size, url: asset.browser_download_url };
           });
           var stable = StableTag.test(release.tag_name) && !release.prerelease;
-          var main = MainTag.exec(release.tag_name);
-          var sourceLine = /source-sha:\s*([0-9a-f]{40})/.exec(release.body || '');
+          var main = release.prerelease ? MainTag.exec(release.tag_name) : null;
+          var sourceLines = (release.body || '').split(/\r?\n/).filter(function (line) { return line.indexOf('source-sha:') === 0; });
+          var sourceLine = sourceLines.length === 1 && /^source-sha: ([0-9a-f]{40})$/.exec(sourceLines[0]);
           return {
             tag: release.tag_name,
             name: release.name || release.tag_name,
             channel: stable ? 'stable' : main ? 'main' : 'other',
-            sourceSha: main ? main[1] : sourceLine ? sourceLine[1] : null,
+            sourceSha: sourceLine ? sourceLine[1] : null,
             publishedAt: release.published_at,
             url: release.html_url,
-            mac: macAssetOf(assets)
+            mac: macAssetOf(assets, release.tag_name)
           };
         })
     };
@@ -98,17 +106,41 @@
       formedAt: snapshot.formedAt,
       mainSha: snapshot.mainSha,
       releases: (snapshot.releases || []).map(function (release) {
-        release.mac = macAssetOf(release.assets || []);
+        release.mac = macAssetOf(release.assets || [], release.tag);
         return release;
       })
     };
   };
 
+  // Explicit update navigation must not silently resolve to a different public download.
+  var requestedTag = new URLSearchParams(window.location.search).get('release');
+  var exactMacRelease = function (catalog) {
+    return catalog.releases.find(function (release) {
+      return release.tag === requestedTag && release.mac && release.mac.kind === 'dmg' &&
+        ((StableTag.test(release.tag) && release.channel === 'stable' && /^[0-9a-f]{40}$/.test(release.sourceSha || '')) ||
+          (MainTag.test(release.tag) && release.channel === 'main' &&
+            release.sourceSha === MainTag.exec(release.tag)[1])) &&
+        release.url === 'https://github.com/' + Repository + '/releases/tag/' + release.tag;
+    });
+  };
   var loadReleases = function () {
     return getJson('data/releases.json')
       .then(fromSnapshot)
       .catch(function () {
         return getJson('https://api.github.com/repos/' + Repository + '/releases?per_page=100').then(fromApi);
+      }).then(function (catalog) {
+        if (requestedTag === null || exactMacRelease(catalog)) return catalog;
+        if (!StableTag.test(requestedTag) && !MainTag.test(requestedTag)) return catalog;
+        // The GitHub release may already exist while the generated Pages catalog is catching up.
+        return getJson('https://api.github.com/repos/' + Repository + '/releases/tags/' + requestedTag)
+          .then(function (release) {
+            var exact = fromApi([release]);
+            if (exactMacRelease(exact)) {
+              catalog.releases = catalog.releases.filter(function (item) { return item.tag !== requestedTag; })
+                .concat(exact.releases);
+            }
+            return catalog;
+          }).catch(function () { return catalog; });
       });
   };
 
@@ -128,16 +160,23 @@
     // expose only the newest Stable. Before the first Stable, expose only the newest Preview.
     // Historical releases remain immutable GitHub provenance, not current download choices.
     var choices = stable.length ? stable.slice(0, 1) : mains.slice(0, 1);
+    if (requestedTag !== null) {
+      var exact = exactMacRelease(catalog);
+      choices = exact ? [exact] : [];
+    }
 
     var select = byId('mac-version');
     var badge = byId('mac-badge');
     select.textContent = '';
     if (!choices.length) {
-      select.append(text('option', 'Nothing published yet'));
-      badge.textContent = 'Not published yet';
+      select.append(text('option', requestedTag === null ? 'Nothing published yet' : 'Requested release unavailable'));
+      select.disabled = true;
+      badge.textContent = requestedTag === null ? 'Not published yet' : 'Unavailable';
       badge.className = 'badge badge-pending';
       byId('download-lede').textContent =
-        'No public build has been published yet. A preview appears only when one is intentionally published; stable versions appear when a feature threshold is accepted.';
+        requestedTag === null
+          ? 'No public build has been published yet. A preview appears only when one is intentionally published; stable versions appear when a feature threshold is accepted.'
+          : 'This exact update could not be verified right now. No different release has been selected. Please try again later.';
       return;
     }
     choices.forEach(function (release, index) {
@@ -249,7 +288,14 @@
       var download = byId('mac-download');
       download.href = 'https://github.com/' + Repository + '/releases';
       download.textContent = 'Open GitHub Releases';
-      download.removeAttribute('aria-disabled');
+      if (requestedTag !== null) {
+        byId('download-lede').textContent = 'The requested release could not be verified right now. No other download has been substituted.';
+        download.removeAttribute('href');
+        download.textContent = 'Requested release unavailable';
+        download.setAttribute('aria-disabled', 'true');
+      } else {
+        download.removeAttribute('aria-disabled');
+      }
     });
 
 

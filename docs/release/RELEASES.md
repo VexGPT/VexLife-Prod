@@ -126,8 +126,8 @@ installed Product remains singular.
 
 Migration is forward-only. Releases published before this contract remain immutable with their
 historical asset/volume names; they are not renamed or rebuilt. The Pages catalog accepts both legacy
-and release-identified DMG names because it discovers the Mac artifact by platform/file type rather
-than one fixed basename. The first release formed after this v2 contract begins the versioned
+and release-identified DMG names by the exact admitted tag/distribution relationship rather
+than one fixed basename or an arbitrary platform suffix. The first release formed after this v2 contract begins the versioned
 distribution line.
 
 The realized app also embeds `VexLifeProdDistributionChannel` and
@@ -147,6 +147,64 @@ release/page catalog, but a published preview or stable release carries the Prod
 `VexLife.app` embeds the same exact source-bound private service image beneath its Resources and
 uses the existing native Setup Journey / Product Entry owners. Packaging does not create a second
 setup decision tree.
+
+## Release-update experience and integrity witness
+
+A release being present on GitHub is not the same as the installed Product recognizing an update.
+The human outcome is an **unread, accurate update notification**, a deliberate View action leading
+to that exact downloadable distribution, and disappearance of the outdated alert once the newer
+canonical Product is actually serving. Opening or dismissing an alert is not installation.
+
+| Relationship / owner | Invariant and reason | Witness |
+|---|---|---|
+| Build / `packaging/macos-app/release-contract.json` and `prove-mac-candidate.sh` | Candidate, Preview and Stable carry their exact distribution identity and source; staged and mounted app agree. One app identifier and one Home remain. | Mac artifact proof (requires Mac). |
+| Publish / `publish-mac-release.sh` | Publish only an admitted distribution; read back canonical tag, channel, source, DMG name, reported size, checksum metadata and exact URL before reporting publication success or refreshing Pages. A held readback is not permission to republish. | `verify-release-publication.py`, fixture tests, live readback at publication. |
+| Observe / `VexLifeGitHubReleaseProvider` | Accept historical unversioned DMG and exact current tag-derived DMG; reject candidate, wrong version/architecture, wrong tag URL. Read fixed public GitHub API, without credentials or Home data; complete pagination (maximum 10 pages, 8 MiB total) or retain prior observation as unavailable. | Historical wire records plus adversarial JVM tests. |
+| Resolve / `VexLifeInstalledReleaseIdentity`, `VexLifeMacInstalledRelease` | For ordinary `/Applications/VexLife.app`, observe embedded channel, identity, version and serving SHA. Same-SHA Preview and Stable are distinct. No cross-channel promotion, downgrade, candidate masquerade or ambiguous legacy match; legacy absent metadata may resolve only a unique source. Noncanonical installs are not claimed by this witness. | JVM identity/projection tests; actual replacement still requires Mac witness. |
+| Project / `VexLifeReleaseUpdates`, release Inbox and runtime carrier | Preserve durable acknowledgement and channel selection, serialize publication/control projection, give startup, foreground, Inbox open, online and bounded active-session opportunities. Product owns network fresh/retry cadence (12h/15min), not Vision polling. No auto-download, install or restart. | Release JVM tests and generated runtime carrier contracts. |
+| Navigate / `site/assets/site.js` and Pages catalog | Default public selection remains latest Stable (or Preview before any Stable). Notification carries `?release=<tag>#download`; exact verified DMG only, including when Pages lags and the exact public tag API is available. Missing/malformed exact release stays unavailable; never silently substitute another release. | Actual public page browser pressure walk using the Product snapshot generator. |
+
+### When and why to run
+
+On any PR or admitted main change, `release-update-integrity` runs the same read-only Product-owned
+entry point, retaining checkout SHA/tree, test XML and logs:
+
+~~~bash
+bash tools/release/prove-release-update.sh all
+# bounded diagnosis only:
+bash tools/release/prove-release-update.sh jvm
+bash tools/release/prove-release-update.sh browser
+~~~
+
+The full witness requires Java 21, the repo Gradle wrapper, Node 24, Python 3 and an installed
+Chrome/Chromium (set `VEXLIFE_CHROME` when not discovered by Journey Walker).
+Browser proof and readback tests also run before the publisher's public effects. Neither the
+read-only job nor browser proof runs a publishing command, uses live account credentials, or
+touches Home. The manual hosted Mac wrapper is not the ordinary release cadence.
+
+Regression provenance: distribution v2 (PR #693) introduced release-derived filenames while the
+consumer still admitted only the original fixed DMG basename. Existing Stable 1.0.2 and 1.0.3
+are not replaced or repaired retroactively; their reduced, actually published public wire records
+and a versioned Preview record live under `src/jvmTest/resources/release/`. Keep those fixtures
+independent of the reader's constants. On an intentional distribution schema change update
+producer, consumer, page and witnesses together; do not weaken the real historical cases.
+
+### Completion is scoped to the evidence
+
+Source tests and browser checks must pass on the exact candidate, not a predecessor. Mac
+candidate proof must then inspect the real staged and mounted application and deliver the
+exact receipt through the existing VexRelay/VexLocalBridge carriage. A lived replacement
+witness should start from an older canonical app (or an explicit channel-matched test fixture),
+observe the newer publication, View its exact file, replace the app via Applications, verify
+serving identity, notification currentness, existing Home/Conversation continuity and normal
+startup; include same-source Preview/Stable separation. Record held/unavailable outcomes
+instead of claiming a successful journey. A candidate is never itself a public update.
+
+A future authorized release repeats source and Mac artifact gates, then verifies the real
+publication record and Pages convergence. A Relay is terminal only with the existing exact
+RETURN evidence and applicable review/acceptance dispositions; a green source check or
+upload alone is not a terminal release or lived Stable threshold. No Stable version is inferred
+from a repair, and historical release assets/tags are not rewritten by this contract.
 
 ## Current Mac trust boundary
 

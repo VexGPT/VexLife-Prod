@@ -187,6 +187,7 @@
       event.stopPropagation();
       state.releaseAlertsOpen = !state.releaseAlertsOpen;
       if (state.releaseAlertsOpen) {
+        void loadReleaseAlerts().catch(() => {});
         state.languageOpen = false;
         speech.open = false;
         speech.choosing = false;
