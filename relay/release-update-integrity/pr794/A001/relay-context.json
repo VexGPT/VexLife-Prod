@@ -1,0 +1,42 @@
+{
+  "continuity": "[VXG RealForever]",
+  "scope": "DO_NOT_MERGE_TRANSPORT_ONLY",
+  "sourcePr": 794,
+  "state": "READY_FOR_HOST_EXECUTION",
+  "candidate": {
+    "repository": "VexGPT/VexLife-Prod",
+    "base": "f2c4017a2d5d066af87bd1575c3b76002daff9f5",
+    "head": "a2e97ffb3cf693ce3457df87c8a16f3fae56c6fb",
+    "tree": "8ee569ce5560f47c625c78f1a6ba39a5317039d0",
+    "branch": "fix/release-update-integrity"
+  },
+  "package": {
+    "filename": "Vex-VEXLIFE-PROD-794-MAC-PROOF--sha256-212fa93a91350eecaaf8b466199d034ff8a49282df6a0f83d31372879b5a13b1.zip",
+    "sha256": "212fa93a91350eecaaf8b466199d034ff8a49282df6a0f83d31372879b5a13b1",
+    "bytes": 17193,
+    "formedAt": "2026-12-23T00:36:12.115Z",
+    "expiresAt": "2026-12-24T00:36:12.115Z",
+    "attemptRef": "attempt.vexlife-prod.794.mac-source-proof.c9f4ab76-357c-4f2a-9abc-bf7e64b69f1f",
+    "transport": "Exact archive bytes encoded in RUN-A001.command; no new attempt."
+  },
+  "sdk": {
+    "repository": "vgong24/Vextreme-SDK",
+    "head": "140f64ae9085eb56832c212c1790cfa31c2eab0a",
+    "tree": "1a612ce4e00e4fc09585ab05d6cab0adf2889f44",
+    "bootstrapSource": "lib/vexlocalbridge/mac-source-bootstrap-command.js"
+  },
+  "proof": {
+    "recipe": "ExactHeadSourceOwnerProof",
+    "command": "bash tools/release/prove-mac-candidate.sh",
+    "held": [
+      "publication",
+      "install",
+      "Home mutation",
+      "approval",
+      "READY",
+      "merge"
+    ],
+    "return": "Existing canonical outer RETURN ZIP; consume exact inner proof separately."
+  },
+  "runnerScriptSha256": "959a834115b7cd6b6b039c6afb64e363a9ce042de5cbfd67160cc0c98b054786"
+}
